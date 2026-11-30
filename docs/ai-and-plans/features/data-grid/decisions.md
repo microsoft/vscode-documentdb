@@ -17,6 +17,7 @@ implementation remains subject to the planned work items and later gates.
 | 0003 | Confirmed migration scope                         | Accepted | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
 | 0004 | RDG migration review outcomes                     | Accepted | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
 | 0005 | Object `_id` values with integer-like keys        | Accepted | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
+| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Width policy itself awaits an operator debug run      | 2026-11-30 | #1142 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -197,3 +198,30 @@ report such `_id`s often enough to justify exact identity.
 - [Object `_id` field order and document identity](./iterations/04-object-id-field-order.md),
   including the offline `bson` 7.2.0 experiment in its appendix. Server matching follows the
   MongoDB documentation and was not reproduced; DocumentDB was not verified.
+
+## 0006 - UX review: sizing gate, previews, copy and hover
+
+**Status:** Accepted direction, not implemented · **Date:** 2026-11-30
+
+These O-numbers refer to the [iteration 6 UX review](./iterations/06-rdg-ux-review.md),
+not the earlier migration gates.
+
+- **O1 — approve the evaluation, not the width policy.** Prototype stable neighbors during
+  header drag and reflow of automatic columns on pane resize. Stop for the operator to test
+  it under F5 before proceeding. Decide the policy and automatic width cap at that hands-on
+  test; if it cannot run yet, leave them undecided.
+- **O2 — B in Table, A in Tree.** Preserve at-a-glance comparison by previewing the first two
+  fields in Table. Use short type placeholders for nested objects and arrays; do not recurse
+  or stringify them. In Tree, show direct field/element counts; contents can be expanded there
+  within the existing expansion limit.
+- **O3 — B now, C later.** Replace native substring selection with active-cell display-text
+  copy (Ctrl/Cmd+C) in the migration. It can copy a preview as shown. Host-backed typed copy
+  (e.g. EJSON) is future work and must not derive its output from that preview.
+- **Item 6 — either preference suppresses hover.** Disable pointer tracking in Table and Tree
+  when the extension opt-out is true **or** reduced motion is enabled. Preserve keyboard focus
+  and selection feedback. The setting is `documentDB.accessibility.disableHighlightOnHover`, default
+  `false`; the setting description must say reduced motion overrides it. Reuse this rule in
+  the later rollout to other surfaces.
+- **Item 7 — keep the Escape hint on entry.** Announce it once per entry to Table or Tree,
+  not on each cell move. With Table rows selected, Escape clears selection before a second
+  press exits. NVDA/Narrator checks verify delivery; they do not reopen the feature decision.

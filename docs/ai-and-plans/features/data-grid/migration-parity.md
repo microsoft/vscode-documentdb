@@ -50,6 +50,11 @@ missing-field `"This field is not set"` label/Tooltip behavior is unchanged. Thi
 implementation disposition, not a rewrite of the legacy baseline above or a spoken-screen-reader
 verification claim.
 
+**Approved RDG disposition for T10/T11 (2026-11-30, pending implementation):** Table keeps
+a shallow two-field preview of embedded objects, not a count alone; Tree shows counts.
+Replace substring selection with active-cell display-text copy. Typed copy of the underlying
+value is follow-up work. See [decision 0006](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover).
+
 Primary sources:
 [table](../../../../src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelTable.tsx),
 [type styles](../../../../src/webviews/documentdb/collectionView/components/resultsTab/dataViewPanelTable.scss),

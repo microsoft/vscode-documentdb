@@ -98,6 +98,17 @@ not a row-selection binding. Styling removes the remembered active-cell outline 
 not focused, so only the currently focused control shows a focus ring. Tree Space remains
 scrolling, not selection or expansion.
 
+## Approved changes not yet implemented
+
+The [UX review decision](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover)
+calls for shallow two-field object previews in Table, direct-child counts in Tree, and
+Ctrl/Cmd+C to copy the active cell's display text rather than a substring. Future typed copy
+uses the host value instead. Either `documentDB.accessibility.disableHighlightOnHover` or effective
+reduced motion suppresses row hover highlighting without hiding focus or selection. Keep the
+once-per-entry Escape hint for Table and Tree, including Table's clear-selection-first behavior.
+The operator will decide the column sizing policy at the prototype's F5 test in the Extension
+Development Host.
+
 ## Verification and limits
 
 The Vite L2-dev scenario runner is used on demand, not in CI. Start `npm run watch:views`, open

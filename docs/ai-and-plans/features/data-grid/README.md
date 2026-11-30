@@ -65,6 +65,12 @@ for A9 evidence and the remaining workbench checks.
   outstanding handover checks.
 - [Review-fix plan](./iterations/05-review-fixes-plan.md): proposed implementation of the
   approved "do now" findings, excluding the explanation and numeric-fidelity follow-up issues.
+- [UX review](./iterations/06-rdg-ux-review.md): hands-on UX findings (column widths, composite
+  value display, cell text selection, hover setting, Escape announcement). [Decision 0006](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover)
+  records the accepted directions and the required operator debug stop for sizing; these changes
+  are not implemented yet.
+- [Post-migration accessibility backlog](./iterations/01-rdg-migration-plan.md#next-remaining-accessibility-issues):
+  **Resize by Content** and **Resize…** (exact width in pixels) from a column header, without dragging.
 
 WI-G3-1 through WI-G3-5 are now implemented; the plan records their earned source evidence.
 

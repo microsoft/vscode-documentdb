@@ -1521,8 +1521,7 @@ An unmodified retest was attempted before the operator requested a stop. Native 
 G3b checks remain outstanding. A11 is not passed, and G3a/G3b have not been released.
 
 **Authorized environment-resilience follow-up (2026-11-28).** The operator subsequently
-approved test-only corrections for environment changes. The DNS stub now uses random
-dynamic-range candidates, retrying TCP/UDP port conflicts or reservations up to ten times,
+approved test-only corrections for environment changes. The DNS stub now uses rando mdynamic-range candidates, retrying TCP/UDP port conflicts or reservations up to ten times,
 with cleanup and explicit failure on exhaustion. Other bind errors remain fail-fast.
 The shell width sweeps retain every width from 20 through 200 and every original assertion,
 but each width is a separate case under the unchanged 15-second timeout.

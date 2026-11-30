@@ -313,6 +313,19 @@ Known candidates today:
 | Type marker contrast                         | [#382](https://github.com/microsoft/vscode-documentdb/issues/382)                                                                                                                   |
 | Selection announcements, focus after refresh | Parity S06, W09, if the G3 pass finds RDG's defaults insufficient                                                                                                                   |
 
+**Confirmed follow-up from the [UX review](./06-rdg-ux-review.md), not part of #1142:**
+for #776, expose both column-header actions in Table and Tree through the native menu, usable
+by keyboard or pointer without dragging:
+
+- **Resize by Content** fits the chosen column to its header and displayed values, not the
+  full underlying documents. It is an explicit fit, not the capped initial autosize; scope
+  measurement to the loaded results, not a new database query.
+- **Resize…** asks for a width in pixels, initially showing the current width. Apply a valid
+  width only to the chosen column; cancelling leaves its width unchanged.
+
+Both produce an explicit width that survives pane resizing. Neither depends on F-5 (persist and
+reset widths) or F-4 (cell-selection menus).
+
 ### Later: new features
 
 Ordered by the operator's stated priorities. Effort figures are the research's judgments.
@@ -328,6 +341,11 @@ Ordered by the operator's stated priorities. Effort figures are the research's j
 | F-7 | Column reorder and hide/show                                  | S–M     | [react-data-grid-capabilities.md §2](../react-data-grid-capabilities.md#2-what-is-actually-cheap)                                                                                                                           |
 | F-8 | In-cell editing                                               | M+      | [grid-scorecard.md category 6](../grid-scorecard.md#6-in-cell-editing-weight-2--slickgrid-8-rdg-6); [capabilities §3](../react-data-grid-capabilities.md#3-available-library-features-that-are-not-cheap-database-features) |
 | F-9 | Type badge or icon instead of short type text                 | S       | [react-data-grid-capabilities.md §2](../react-data-grid-capabilities.md#2-what-is-actually-cheap)                                                                                                                           |
+
+**F-3/F-4 copy scope (UX review O3):** the migration targets active-cell display-text copy
+(B). Host-backed typed copy (C), including an EJSON representation of the underlying value,
+belongs here after the migration, alongside range copy and native selection-aware menus.
+Do not reconstruct a typed value from display text.
 
 Not planned: header sorting of the loaded page, grouping, paste/fill writes and visible-row export
 ([react-data-grid-capabilities.md §3](../react-data-grid-capabilities.md#3-available-library-features-that-are-not-cheap-database-features)).
