@@ -1341,6 +1341,11 @@ The operator explicitly approved a **mock-only update, keeping every TDD asserti
 No contract expectation or production guard is being weakened. That fixture repair and its
 focused verification must be committed/pushed before repeating the full eight-command run.
 Final follow-up head, Case 2 outcomes and VSIX receipt are recorded in draft #1149.
+The next post-push run on `a9d540c83` passed all 10,501 runtime tests (one skipped),
+localization, formatting, lint, strict package-test type checks and packaging, but root build
+rejected Vitest's getter-spy overload for a function-valued event getter. The mock fixture uses a
+typed property descriptor instead; the event contract and every TDD assertion remain unchanged.
+Root build, lint and the focused fixture must pass before publishing that typing correction.
 
 **Short manual retest for this feedback (not yet run by the agent):** open each update command on
 a connected disposable target and verify the shared explanation before accepting or cancelling.
