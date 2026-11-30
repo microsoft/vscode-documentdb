@@ -806,7 +806,7 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   `af8ace13b` plus the working changes; the combined command failed in W, not R.
   Build and affected suites are being rerun on the stabilized R/F1 candidate before
   claiming the integrated gate.
-- **W / `mai-code-2`, implementation running:** agent
+- **W / `mai-code-2`, host pass; integrated rerun pending:** agent
   `6b87164b-c07d-4fb5-a918-488b29840278`. Characterize held worker-token replies and evaluations across
   Disconnect/reconnect, including a valid-worker positive control and retained text. Own the
   manager/evaluator, PTY and execution tests; preserve `TDD:` contracts. Existing production
@@ -819,11 +819,39 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   assertion also failed. Evidence: runner `05e84afa-064f-49cb-95bb-5e07f6ac1441`
   (22.22 s). Technical diagnosis is assigned to the advisor; no production behavior or
   existing contract has been changed to make this failure disappear.
+  **Done (2026-11-30), commit `4c5ff5fa2`:** added held-token and in-flight evaluation
+  regressions. The first attempt latched before the evaluation reached the worker; advised
+  (`claude-opus-5.5`), about 90% confidence, the correction waits for the actual `old`
+  `sendEval` effect before teardown. Exact no-replay sequence, replacement reply count and
+  silent pinned-account assertions are unchanged. No production behavior or existing
+  `TDD:` contract changed.
+  **Host pass:** at `d6be5ea89` plus W/F1 working changes,
+  `npx vitest run src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts`
+  passed all 391 tests in five files (14.58 s), no failures/unhandled errors/TDD failures.
+  Evidence: runner `05e84afa-064f-49cb-95bb-5e07f6ac1441`, corrected-test rerun.
 - **F1 / `gpt-6.1-sol`, implementation running:** agent
   `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Reuse the existing binding-retirement cutoff as the one-way host
   lifetime end, with its reason and synchronous cancellation. Explicit teardown ends that
   lifetime before awaiting; same-account replacement does not. Detach retained surfaces from
   the active registry and cover absent/held clients and pending startup.
+  **Review/checks fail (2026-11-30):** advised (`claude-opus-5.5`), changes requested at
+  85% confidence. Failed storage removal must not leave kept tabs/old RPCs claiming the
+  connection was removed; the detached-surface failure path needs truthful disconnected
+  feedback without reviving the lifetime. This is an introduced regression, not an accepted
+  cosmetic exception.
+  At `af8ace13b` plus working R/F1 changes, `npm run build` failed after 55 s with TS2352
+  in `src/commands/disconnect/disconnect.test.ts:190`: the new shell fixture lacks its
+  required terminal and complete info. The F1 command above, preceded by the three R suites,
+  passed 292/293 tests in 10/11 files (5 s), failing
+  `keeps teardown scoped to the current registered surfaces for one cluster` because a new
+  `it()` was nested inside it. Evidence: runner `cb8fea69-b6fd-4ce2-95b1-b2d18f2a7bb2`
+  and advisor `873c8316-29fd-47c1-aa2d-ff9dce2f1254`. Neither failure is a `TDD:`
+  behavior-contract failure; fix the fixture/registration, not the assertions.
+  **Correction authorized by the advisor:** only the matching newest failed-removal
+  retirement range can be corrected to `userDisconnected`, under the existing epoch/latch
+  guard. Captured detached surfaces receive the truthful notice; their signals stay aborted
+  and earlier/later lifetimes are untouched. Fix the shell fixture with complete proper types
+  and move the surface test to top level. Worker rework is running; review and checks must rerun.
 - **F2 / `gpt-6.1-sol`, after F1:** route native Dashboard actions to the originating panel
   session, never a replacement panel; remove frozen panels from the live-panel lookup.
   F1/F2 are genuinely complex host lifecycle and cross-module work.
@@ -846,10 +874,18 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   unavailable; the operator will have manual tests performed at a selected candidate checkpoint.
   A dedicated physical sleep/wake environment is unavailable. Deterministic implementation
   continues; these responses are not live passes or permission to waive required readiness gates.
+  **Prerequisite evidence:** runner `f2f3b0ec-2762-4135-b213-b7778305f791` verified an
+  integrated browser page at `about:blank` (`readyState: complete`). Direct cached Chromium
+  launches failed because `libatk-1.0.so.0` is missing; pinned VS Code 1.109.0 is cached and
+  the X11 display socket is reachable, but packaged activation is untested. Use the working
+  integrated browser for U; attempt candidate packaged checks or matching candidate CI for P.
+  Neither a blank-page check nor an old VSIX is candidate rendered/activation/live evidence.
 
 **F shared boundary:** `retireConnectionBindings(clusterId, generation, reason)` records
 an ended lifetime without lowering its cutoff; `getRetiredBindingReason(binding)` preserves
 the first end reason; `getBindingLifetimeSignal(binding)` aborts synchronously on teardown.
+On failed Remove, correct only the matching latest retirement range to the truthful
+`userDisconnected` reason; its lifetime remains permanently ended.
 `ClustersClient.assertBindingActive(binding)` rejects ended lifetimes or current holds at
 side-effect boundaries. `takeConnectionSurfaces(clusterId)` removes and returns the active
 surfaces, so an old frozen snapshot is not closed by the next session's Close all.
