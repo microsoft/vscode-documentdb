@@ -391,6 +391,70 @@ focused acceptance checks to any proposed WI-1a/WI-1b follow-ups. These are prop
 sub-items, not a silent increase to the five accepted parent items. Record the proposal
 and obtain the operator's choice before coding or closing G-F5.
 
+### Sizing/cache proposals returned - not approved
+
+The advisor found no public full-width switch in pinned RDG
+(`lib/index.d.ts:13-20`, `:394`, `:442-444`). String CSS widths apply during measurement
+(`lib/index.js:1128-1130`); the resulting widths are pixel snapshots thereafter
+(`:903-905`). Substituting `1fr` alone does not preserve bounded content sizing.
+The current measuring-cell maximum (`:237-245`) can clamp a wide content measurement
+without redistributing the space it consumed, leaving unused pane space.
+
+| Option | Presentation | Trade-off |
+| --- | --- | --- |
+| A - retain cap | Keep current automatic maximum and whitespace | Compact columns, but sparse results leave gaps |
+| B - cap content, then fill | Bound content-fit sizing; divide remaining space equally among automatic columns | Recommended; two columns can become wide, many columns still scroll |
+| C - native uncapped | Remove the automatic cap, retain stable drag handling | Long strings/composites can dominate the table |
+
+For B, the content-fit cap is **not** a final allocated-width maximum. Automatic
+columns may exceed it when consuming otherwise unused space. Manual widths are never
+stretched. Fill runs on measurement/new scope/real pane resize, not at pointer-up;
+an intentional narrowing can leave a gap until the next pane resize. All-manual
+layouts remain fixed and may leave whitespace. B design confidence: about 80%;
+neighbor movement at release or stale fill after pane resize would change the verdict.
+The final policy, sharing rule and cap require an operator choice and renewed F5 evidence.
+
+**WI-1a - proposed cache:** recommended `mai-code-2` (local state handling).
+Only explicit `resized` widths are cached, per query and visited path. Query changes
+to filter/project/sort/skip/limit clear the cache; paging and identical-query reruns
+preserve it. Automatic layouts remeasure instead of being restored stale.
+Proposed private hook arguments split `scopeKey` into `queryKey: string` and
+`pathKey: string`, leaving `gridRef`, `columnKeys`, `attached` and result unchanged.
+Initial owned files: `useStableColumnWidths.ts`, its test and `DataViewPanelTable.tsx`.
+Table-lifetime storage is the smallest option but is lost on Tree/JSON switch or close.
+Collection-View-lifetime storage could survive view switches and would additionally
+own `CollectionView.tsx`; exact lift interface must be settled before dispatch.
+No persistence across sessions, new settings or wire messages are proposed.
+
+Cache acceptance: root/nested/root restores manual widths but not old automatic
+measurements; another query starts fresh; paging remains stable; all-manual restored
+paths remain stable on the next drag. The advisor identified a stale internal RDG
+map edge on all-manual restoration; that is a **technical refinement gate**, not a
+known bug authorized for implementation. Resolve it before a coding prompt.
+
+**WI-1b - proposed B fill:** recommended `mai-code-2` (subtle but bounded local logic),
+after WI-1a because files overlap. Add optional `minWidth` to `overrideFor`'s result;
+maintain a current-scope fill map. At callback time, use actual grid client width;
+on a changed accepted measurement with all column widths known and space left,
+share leftover among automatic columns. Fill acts as their minimum; the active
+resizer/manual columns have no fill minimum. Clear fill on pane/scope changes.
+Do not turn an end-of-resize report into a neighbor reflow. Before coding, verify
+this trigger and geometry against the refined cache and pinned RDG ordering.
+
+Fill acceptance: only automatic columns get surplus, no forced fit when total widths
+exceed the pane, release keeps neighbors stable, active resize is unconstrained,
+pane/scope reset drops stale fill. Test 2, 6-7 and 100 columns, including all-manual.
+Focused command remains
+`npx vitest run --project extension src/webviews/documentdb/collectionView/components/resultsTab/`;
+`mai-code-2-flash` handles build, focused tests and actual browser/workbench checks.
+No genuinely difficult Sol task is currently identified; any instability requires
+advisor escalation rather than silently substituting models.
+
+**Proposal return usage, 11:43 UTC:** advisor cumulative 1546.2 AIU, 103 requests /
+30m11s summed, 54s tool spans. Tokens: input 20.1M, output 181k, cache-read 18.5M,
+cache-write 1.6M; reasoning not reported. Run totals: leader 181.1 AIU,
+subagents 1577.2 AIU, run 1758.3 AIU. No new code has been written.
+
 ## WI-2 / O2 - Table preview and Tree counts
 
 **Goal:** compare small embedded documents in Table without formatting the whole subtree.
