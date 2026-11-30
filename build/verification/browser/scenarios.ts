@@ -620,7 +620,7 @@ export const collectionViewContracts = {
             name: 'TDD: M4 document root is labelled by its ID and starts collapsed',
             requiresGrid: 'treegrid',
             selector: '[role="treegrid"]',
-            includes: ['"deep-root"', '{...}'],
+            includes: ['"deep-root"', '{ 2 fields }'],
             excludes: ['profile', 'latitude'],
         },
         {
@@ -823,7 +823,7 @@ export const collectionViewContracts = {
             name: 'TDD: M4 tree summaries retain counts for 0, 10 and 11 elements',
             requiresGrid: 'treegrid',
             selector: '[role="treegrid"]',
-            includes: ['(elements: 0)', '(elements: 10)', '(elements: 11)'],
+            includes: ['[]', '[ 10 elements ]', '[ 11 elements ]'],
             excludes: ['ten\\[0\\]', 'eleven\\[0\\]'],
             steps: [
                 { action: 'focus', role: 'gridcell', name: '"arrays-root"' },
@@ -867,7 +867,7 @@ export const collectionViewContracts = {
             name: 'TDD: M4 the top viewport is mounted before comparing over-ten array text',
             requiresGrid: 'treegrid',
             selector: '[role="treegrid"]',
-            includes: ['"arrays-root"', '(elements: 11)'],
+            includes: ['"arrays-root"', '[ 11 elements ]'],
             excludes: ['eleven\\[0\\]'],
             waitForText: true,
         },

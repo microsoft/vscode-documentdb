@@ -388,7 +388,7 @@ describe('TDD: Collection View grid contracts', (): void => {
                 name: 'TDD: M4 the top viewport is mounted before comparing over-ten array text',
                 requiresGrid: 'treegrid',
                 selector: '[role="treegrid"]',
-                includes: ['"arrays-root"', '(elements: 11)'],
+                includes: ['"arrays-root"', '[ 11 elements ]'],
                 excludes: ['eleven\\[0\\]'],
                 waitForText: true,
             }),

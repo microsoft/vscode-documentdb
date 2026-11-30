@@ -119,6 +119,63 @@ describe('toTablePage', () => {
         expect(page.rows.every((row) => row.documentId !== undefined)).toBe(true);
     });
 
+    it('previews two own fields with distinct shallow values and placeholders', () => {
+        const nested = {
+            toJSON: vi.fn(() => {
+                throw new Error('nested values must not be serialized');
+            }),
+        };
+        const first = toGridCellValue({
+            street: '1 Main St',
+            city: 'Paris',
+            nested,
+            values: [1, 2],
+        });
+        const second = toGridCellValue({ street: '9 Side St', city: 'London' });
+
+        expect(first).toEqual({
+            display: '{ street: "1 Main St", city: "Paris", ... }',
+            type: 'object',
+        });
+        expect(second.display).toBe('{ street: "9 Side St", city: "London" }');
+        expect(toGridCellValue({ nested, values: [1, 2], explicit: undefined }).display).toBe(
+            '{ nested: {...}, values: [...], ... }',
+        );
+        expect(toGridCellValue({ count: 7, active: false, nested }).display).toBe(
+            '{ count: 7, active: false, ... }',
+        );
+        expect(nested.toJSON).not.toHaveBeenCalled();
+    });
+
+    it('bounds preview keys, strings and total object displays without reading omitted getters', () => {
+        const longKey = 'a'.repeat(100);
+        const longString = 'b'.repeat(100);
+        const value: Record<string, unknown> = {};
+        Object.defineProperty(value, longKey, { enumerable: true, value: longString });
+        Object.defineProperty(value, 'c'.repeat(100), { enumerable: true, value: longString });
+        const thirdGetter = vi.fn(() => 'not read');
+        Object.defineProperty(value, 'third', { enumerable: true, get: thirdGetter });
+
+        const result = toGridCellValue(value).display;
+        expect(result).toHaveLength(120);
+        expect(result.endsWith('…')).toBe(true);
+        expect(result).not.toContain('a'.repeat(25));
+        expect(result).not.toContain('b'.repeat(41));
+        expect(result).not.toContain('c'.repeat(25));
+        expect(result).not.toContain('third');
+        expect(thirdGetter).not.toHaveBeenCalled();
+        expect(toGridCellValue({}).display).toBe('{}');
+    });
+
+    it('formats only own enumerable preview fields and empty values without false omission', () => {
+        const value = Object.create({ inherited: 'hidden' }) as Record<string, unknown>;
+        value.visible = 1;
+        Object.defineProperty(value, 'hidden', { enumerable: false, value: 2 });
+
+        expect(toGridCellValue(value).display).toBe('{ visible: 1 }');
+        expect(toGridCellValue({ explicit: undefined }).display).toBe('{ explicit: undefined }');
+    });
+
     it('retains root IDs at nested and missing paths while hiding nested _id and inherited fields', () => {
         const nested: Document = Object.create({ inherited: 'hidden' }) as Document;
         nested._id = 'nested';

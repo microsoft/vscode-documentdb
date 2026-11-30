@@ -188,7 +188,7 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: null,
         depth: 0,
         field: '"deep-root"',
-        value: { display: '{...}', type: 'object' },
+        value: { display: '{ 2 fields }', type: 'object' },
         expandable: true,
     },
     {
@@ -204,7 +204,7 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: deepRootKey,
         depth: 1,
         field: 'profile',
-        value: { display: '{...}', type: 'object' },
+        value: { display: '{ 1 field }', type: 'object' },
         expandable: true,
     },
     {
@@ -212,7 +212,7 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: deepProfileKey,
         depth: 2,
         field: 'address',
-        value: { display: '{...}', type: 'object' },
+        value: { display: '{ 1 field }', type: 'object' },
         expandable: true,
     },
     {
@@ -220,7 +220,7 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: deepAddressKey,
         depth: 3,
         field: 'location',
-        value: { display: '{...}', type: 'object' },
+        value: { display: '{ 1 field }', type: 'object' },
         expandable: true,
     },
     {
@@ -228,7 +228,7 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: deepLocationKey,
         depth: 4,
         field: 'coordinates',
-        value: { display: '{...}', type: 'object' },
+        value: { display: '{ 2 fields }', type: 'object' },
         expandable: true,
     },
     {
@@ -252,7 +252,7 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: null,
         depth: 0,
         field: '"second-root"',
-        value: { display: '{...}', type: 'object' },
+        value: { display: '{ 1 field }', type: 'object' },
         expandable: true,
     },
     {
@@ -276,7 +276,7 @@ const arrayNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: null,
         depth: 0,
         field: '"arrays-root"',
-        value: { display: '{...}', type: 'object' },
+        value: { display: '{ 4 fields }', type: 'object' },
         expandable: true,
     },
     {
@@ -292,7 +292,7 @@ const arrayNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: arraysRootKey,
         depth: 1,
         field: 'empty',
-        value: { display: '(elements: 0)', type: 'array' },
+        value: { display: '[]', type: 'array' },
         expandable: false,
     },
     {
@@ -300,7 +300,7 @@ const arrayNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: arraysRootKey,
         depth: 1,
         field: 'ten',
-        value: { display: '(elements: 10)', type: 'array' },
+        value: { display: '[ 10 elements ]', type: 'array' },
         expandable: true,
     },
     ...Array.from(
@@ -319,7 +319,7 @@ const arrayNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         parentKey: arraysRootKey,
         depth: 1,
         field: 'eleven',
-        value: { display: '(elements: 11)', type: 'array' },
+        value: { display: '[ 11 elements ]', type: 'array' },
         expandable: false,
     },
 ];
@@ -535,7 +535,10 @@ const heterogeneousTreeNodes: CollectionOutputs['getCurrentPageAsTree'] = hetero
             parentKey: null,
             depth: 0,
             field: row.documentId ?? '',
-            value: { display: '{...}', type: 'object' },
+            value: {
+                display: `{ ${Object.keys(row.cells).length} fields }`,
+                type: 'object',
+            },
             expandable: true,
         },
         {

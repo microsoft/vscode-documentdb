@@ -4,12 +4,29 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { BSONTypes } from '@documentdb-js/schema-analyzer';
+import * as l10n from '@vscode/l10n';
 import { type Document, type ObjectId } from 'mongodb';
 import { assignRowIdentities } from './documentIdentity';
 import { toGridCellValue } from './toTablePage';
 import { type GridCellValue, type TreeNode } from './types';
 
 const ARRAY_EXPANSION_LIMIT = 10;
+
+function toObjectDisplay(fieldCount: number): string {
+    if (fieldCount === 0) {
+        return '{}';
+    }
+    const count = fieldCount === 1 ? l10n.t('1 field') : l10n.t('{0} fields', fieldCount);
+    return `{ ${count} }`;
+}
+
+function toArrayDisplay(elementCount: number): string {
+    if (elementCount === 0) {
+        return '[]';
+    }
+    const count = elementCount === 1 ? l10n.t('1 element') : l10n.t('{0} elements', elementCount);
+    return `[ ${count} ]`;
+}
 
 export function toTreeNodes(documents: readonly Document[], identityTrusted: boolean): TreeNode[] {
     const nodes: TreeNode[] = [];
@@ -26,16 +43,17 @@ export function toTreeNodes(documents: readonly Document[], identityTrusted: boo
         } else {
             field = JSON.stringify(id) ?? '';
         }
+        const rootEntries = Object.entries(document);
         nodes.push({
             key: rootKey,
             parentKey: null,
             depth: 0,
             field,
-            value: { display: '{...}', type: BSONTypes.Object },
-            expandable: Object.keys(document).length > 0,
+            value: { display: toObjectDisplay(rootEntries.length), type: BSONTypes.Object },
+            expandable: rootEntries.length > 0,
         });
 
-        const stack = Object.entries(document)
+        const stack = rootEntries
             .reverse()
             .map(([key, value]) => ({
                 segments: [key] as (string | number)[],
@@ -54,12 +72,12 @@ export function toTreeNodes(documents: readonly Document[], identityTrusted: boo
             const children: { segment: string | number; field: string; value: unknown }[] = [];
             let value: GridCellValue;
             if (type === BSONTypes.Object) {
-                value = { display: '{...}', type };
                 for (const [field, child] of Object.entries(entry.value as object)) {
                     children.push({ segment: field, field, value: child });
                 }
+                value = { display: toObjectDisplay(children.length), type };
             } else if (Array.isArray(entry.value)) {
-                value = { display: `(elements: ${entry.value.length})`, type };
+                value = { display: toArrayDisplay(entry.value.length), type };
                 if (entry.value.length <= ARRAY_EXPANSION_LIMIT) {
                     entry.value.forEach((child, childIndex) => {
                         children.push({

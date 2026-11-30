@@ -124,12 +124,34 @@ describe('toTreeNodes', () => {
         const empty = tree.find((node) => node.field === 'empty');
         const ten = tree.find((node) => node.field === 'ten');
         const eleven = tree.find((node) => node.field === 'eleven');
-        expect(empty).toMatchObject({ expandable: false, value: { display: '(elements: 0)', type: 'array' } });
-        expect(ten).toMatchObject({ expandable: true, value: { display: '(elements: 10)', type: 'array' } });
-        expect(eleven).toMatchObject({ expandable: false, value: { display: '(elements: 11)', type: 'array' } });
+        expect(empty).toMatchObject({ expandable: false, value: { display: '[]', type: 'array' } });
+        expect(ten).toMatchObject({ expandable: true, value: { display: '[ 10 elements ]', type: 'array' } });
+        expect(eleven).toMatchObject({ expandable: false, value: { display: '[ 11 elements ]', type: 'array' } });
         expect(tree.filter((node) => node.parentKey === ten?.key)).toHaveLength(10);
         expect(tree.find((node) => node.field === 'ten[0]')?.key).toBe(JSON.stringify(['id:"root"', 'ten', 0]));
         expect(tree.filter((node) => node.parentKey === eleven?.key)).toHaveLength(0);
+    });
+
+    it('shows localized direct field and element counts for zero, one and many', () => {
+        const tree = toTreeNodes(
+            [
+                {
+                    _id: 'root',
+                    empty: {},
+                    oneField: { value: 1 },
+                    twoFields: { first: 1, second: 2 },
+                    oneElement: [1],
+                },
+            ],
+            true,
+        );
+        const root = tree.find((node) => node.parentKey === null);
+
+        expect(root?.value.display).toBe('{ 5 fields }');
+        expect(tree.find((node) => node.field === 'empty')?.value.display).toBe('{}');
+        expect(tree.find((node) => node.field === 'oneField')?.value.display).toBe('{ 1 field }');
+        expect(tree.find((node) => node.field === 'twoFields')?.value.display).toBe('{ 2 fields }');
+        expect(tree.find((node) => node.field === 'oneElement')?.value.display).toBe('[ 1 element ]');
     });
 
     it('keeps all roots distinct for missing, duplicate and untrusted identities', () => {
