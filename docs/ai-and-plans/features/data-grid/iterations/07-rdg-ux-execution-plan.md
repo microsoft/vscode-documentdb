@@ -37,7 +37,7 @@ progress records are coordination, not extra accepted implementation scope.
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Released; 320 px content-fit cap |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / `mai-code-2` | Done |
 | WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Source committed; browser evidence pending |
-| WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / `mai-code-2` | Implementing |
+| WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / `mai-code-2` | Source committed; browser evidence pending |
 | WI-5 / Escape | Polite entry hint, selection-first Escape | WI-4; shared Collection View file | `mai-code-2` / pending | Queued |
 
 WI-2 may run alongside a later item only when their searched file ownership is disjoint.
@@ -1144,6 +1144,20 @@ Existing setting contribution checks are pins; add focused producer tests for
 true and unset/default-false. No new browser routes. Start coding only after
 WI-3's shared theme edits are committed. Actual live class propagation in the
 workbench remains a manual verification, not a new operator policy gate.
+
+**Source committed (2026-11-30), commit `0beb74d26`; browser acceptance pending:**
+coding `25e47887-46b3-45bc-ad74-3a42147d2898`, actual/recommended `mai-code-2`,
+implemented the exact setting, reopen-only configuration and scoped hover CSS.
+Operator approved the setting/description/timing in the accepted item; the
+advisor settled the plumbing at 85% and approved this revision at 90%.
+Three focused cases were added; settings/controller checks passed 18/18 via
+`f779e405-b529-4a61-8d69-cbbb503f52a3` (`mai-code-2-flash`).
+That agent found no installed Playwright import, so the leader authorized
+temporary missing browser tooling in session scratch storage after this
+missing-dependency failure. No repository dependency change is authorized.
+The same bounded checks context is retrying combined WI-3/WI-4 browser evidence
+on stable source; initial HTML configuration injection is advisor-approved.
+No browser pass or actual-workbench live-class delivery is claimed yet.
 
 ## WI-5 / Escape - Polite entry hint
 
