@@ -549,6 +549,24 @@ Tokens: input 21.3M, output 194k, cache-read 19.3M, cache-write 2.0M;
 reasoning not reported. Totals: leader 203.6 AIU, subagents 1819.3 AIU, run 2022.9 AIU.
 G-F5 remains open; WI-2 through WI-5 are still blocked.
 
+#### WI-1a progress
+
+**Implementation returned (2026-11-30):** coding agent
+`1bc9edb9-085e-42ec-a43d-e1cdaf0dbda9`, actual/recommended `mai-code-2`, third
+same-agent turn (WI-1a attempt 1). Changed exactly the six owned files and added
+four regressions. Reported no deviations, outside-item edits or technical questions.
+Existing Table test helper now supplies the required cache; Collection View mocks
+expose query/view controls for the cache tests. Leader reviewed those test diffs:
+existing TDD focus assertions remain unchanged. Hook argument/gesture preconditions
+and neighbor pin expectations change only as required by the accepted stale-map fix.
+Tests/build are deliberately delegated to `mai-code-2-flash`.
+
+Coding-agent cumulative 12:01 UTC: 49.3 AIU, 55 requests / 15m40s summed,
+17s tool spans. Tokens: input 6.4M, output 51k, cache-read 5.9M, cache-write 0;
+reasoning not reported. Totals: leader 226.2 AIU, subagents 1845.4 AIU, run 2071.6 AIU.
+Next: advisor lifecycle/merge review and focused Case 1 checks, then a separate
+WI-1a commit before WI-1b. No fill or other UX item has started.
+
 ## WI-2 / O2 - Table preview and Tree counts
 
 **Goal:** compare small embedded documents in Table without formatting the whole subtree.
