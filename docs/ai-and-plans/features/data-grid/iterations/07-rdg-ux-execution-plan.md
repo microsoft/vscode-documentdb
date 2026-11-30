@@ -36,7 +36,7 @@ progress records are coordination, not extra accepted implementation scope.
 | WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Released; 320 px content-fit cap |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / `mai-code-2` | Done |
-| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Reopened: actual-host Ctrl+C retains previous clipboard |
+| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Done; WI-3-F1 actual-host retest passed |
 | WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / `mai-code-2` | Done; operator workbench test passed |
 | WI-5 / Escape | Polite entry hint, selection-first Escape | WI-4; shared Collection View file | `mai-code-2` / `mai-code-2` | Done; operator NVDA test passed, Narrator unreported |
 
@@ -59,10 +59,10 @@ copy and three-theme hover checks passed; actual-workbench checks remain explici
 Earlier pending/failed sizing notes below are historical evidence, not current gate
 status. No push or PR-state change is authorized.
 
-**Latest operator feedback (2026-11-30, 19:43 UTC):** WI-3 is reopened after
-actual-host Ctrl+C retained previous clipboard contents. WI-4's workbench test
-passed, and WI-5 passed with NVDA; Narrator was not reported. The diagnostic
-follow-up below supersedes the earlier outstanding-manual-evidence status.
+**Latest operator acceptance (2026-11-30, 21:10 UTC):** all listed actual-host
+Copy checks passed after WI-3-F1. WI-4's workbench test and WI-5's NVDA test
+also passed; Narrator was not reported. The earlier failed Copy test and
+diagnostic follow-up below explain the correction; WI-3 is no longer reopened.
 
 ## Planning and interface gate
 
@@ -1219,6 +1219,94 @@ remain uncommitted pending operator Table/Tree Copy results; historical
 diagnostic preparation is documentation only, not committed runtime logging.
 No new localized strings or Case 2 commands were introduced.
 
+> **Done (2026-11-30), commit `e62dfff69`:** body-targeted native Copy now
+> resolves the actual focused gridcell through a scoped document fallback,
+> preserving RDG's in-grid route. Actual/recommended coding model
+> `mai-code-2`, checks `mai-code-2-flash`, no substitutions. The operator's
+> metadata trace supplied the routing evidence; same-item advisor
+> `claude-opus-5.5` approved the private correction design and logic at 85%.
+> Its typed clipboard-data correction was applied without changing the route.
+> Six additional runtime cases (45 to 51) cover the body event and related
+> guards/freshness; the Table and Tree regressions demonstrably failed before
+> implementation, with all earlier assertions passing. Latest Case 1 build
+> and 51 focused tests passed. No temporary trace code was committed.
+>
+> **Operator gate WI3-F1-HOST released:** the operator explicitly selected
+> "All listed checks passed": Table scalar/preview/missing Copy, Tree
+> Field/Value/Type, header exclusion and JSON menu Copy. This is actual-host
+> acceptance, not inferred from the incomplete supporting browser probe.
+> The existing native-platform Copy policy was carried out without a new host
+> API, permission, setting, public/wire schema or localized string.
+> WI-4 and NVDA acceptance remain earned; Narrator and broader migration gates
+> are not silently released. No push or PR-state change was performed.
+
+#### WI-3 host follow-up usage snapshot
+
+Follow-up window: `2026-11-30T19:43:53.807Z` to `2026-11-30T21:12:04Z`,
+88m11s wall-clock including operator-response waits; model-request spans sum to
+32m54s. Snapshot excludes the final response and subsequent record/closure requests.
+The checks agent's 7m47s tool spans include version/source probes, builds, tests,
+dependency setup and the incomplete browser probe, not just test runtime; final
+focused Vitest runtime was 7.16s. No CI ran. Overlapping spans are not additive.
+
+| Model | Role | Requests | Model time | AIU | AIU share |
+| --- | --- | ---: | ---: | ---: | ---: |
+| claude-opus-5.5 | advisor | 10 | 2m36s | 257.5 | 45.7% |
+| gpt-6.1-sol | leader | 51 | 20m24s | 276.2 | 49.0% |
+| mai-code-2 | coding | 20 | 4m48s | 28.0 | 5.0% |
+| mai-code-2-flash | checks | 32 | 5m06s | 2.3 | 0.4% |
+
+| Role | Requests | Model time | AIU | AIU share |
+| --- | ---: | ---: | ---: | ---: |
+| leader | 51 | 20m24s | 276.2 | 49.0% |
+| coding | 20 | 4m48s | 28.0 | 5.0% |
+| advisor | 10 | 2m36s | 257.5 | 45.7% |
+| checks | 32 | 5m06s | 2.3 | 0.4% |
+
+| Model | Role | Input | Output | Cache read | Cache write | Reasoning |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| claude-opus-5.5 | advisor | 1,373,115 | 15,584 | 958,790 | 414,297 | 9,979 |
+| gpt-6.1-sol | leader | 11,716,614 | 49,815 | 11,261,628 | 454,833 | 30,978 |
+| mai-code-2 | coding | 1,795,243 | 16,486 | 1,386,496 | 0 | 5,203 |
+| mai-code-2-flash | checks | 1,491,543 | 17,406 | 1,253,888 | 0 | 7,074 |
+
+Follow-up totals: leader 276.2 AIU, subagents 287.8 AIU, run 563.9 AIU.
+Four same-item advisor consultations covered diagnosis, diagnostic safety, exact
+correction design and correction review. No model substitution or declined design
+verdict; the first hypothesis remained provisional until the operator supplied the
+body-targeted event trace. The typed clipboard-data correction was carried out as
+reviewed; no out-of-scope lint run was made in this follow-up.
+
+**Cumulative `/lead` window, separately:** `2026-11-30T14:56:11.7607254Z`
+to the same `21:12:04Z` snapshot, 6h15m53s wall-clock including operator waits;
+about 97m32s summed model-request spans.
+
+| Model | Role | Requests | Model time | AIU | AIU share |
+| --- | --- | ---: | ---: | ---: | ---: |
+| claude-opus-5.5 | advisor | 113 | 17m16s | 1,045.5 | 62.9% |
+| gpt-6.1-sol | leader | 153 | 41m17s | 533.3 | 32.1% |
+| mai-code-2 | coding | 75 | 17m45s | 72.8 | 4.4% |
+| mai-code-2-flash | checks | 122 | 21m14s | 11.0 | 0.7% |
+
+Cumulative role totals: leader 533.3, coding 72.8, advisor 1,045.5,
+checks 11.0 AIU. Leader 533.3 AIU, subagents 1,129.4 AIU, run 1,662.8 AIU.
+
+| Model | Role | Input | Output | Cache read | Cache write | Reasoning |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| claude-opus-5.5 | advisor | 9,714,824 | 101,887 | 8,365,905 | 1,348,661 | 59,411 |
+| gpt-6.1-sol | leader | 24,315,964 | 105,822 | 23,547,757 | 767,748 | 47,969 |
+| mai-code-2 | coding | 4,984,998 | 59,214 | 4,025,344 | 0 | 25,809 |
+| mai-code-2-flash | checks | 8,209,622 | 82,183 | 7,122,944 | 0 | 38,539 |
+
+Cache and reasoning fields may overlap input/output; no token total is inferred.
+AIU are not dollars; reported totals may differ slightly from sums of rounded rows.
+Leading (49.0%) and advising (45.7%) dominated this follow-up; context reloads after
+operator waits, staged red/green coordination and one unsuccessful supporting
+browser locator added overhead. For future host-only input defects, collect a
+metadata event-target trace and prefer the verified host reproduction early,
+instead of extending unrelated browser setup. This does not rank model quality
+or silently change the approved model assignments.
+
 **Acceptance:** keyboard-only active cell copies exact visible text under Ctrl and Cmd;
 Alt/Shift variants do not copy; headers are excluded; missing-field behavior is explicit;
 no substring selection/I-beam; expander remains usable. Test through existing
@@ -1418,22 +1506,20 @@ investigation or renewed sizing verdict occurred in this continuation. No genuin
 difficult Sol work was identified, no model substitutions were made and no push or
 PR-state change was performed.
 
-**Workbench checks still unverified, recommended before pushing:**
+**Operator workbench results (updated 21:10 UTC):**
 
-- WI-3: in the Development Host, Copy a scalar, preview, missing value and Tree
-  Field/Value/Type; confirm headers do not copy the previously active data cell.
-  Exercise native platform Copy/menu shortcuts. Headless `execCommand` is not
-  evidence of installed VS Code's host routing.
-- WI-4: change `workbench.reduceMotion` live and confirm Table/Tree suppression,
-  then test the extension setting after reopening. Focus/selection should remain.
-- WI-5: NVDA/Narrator should deliver one polite hint per entry, not per cell move;
-  enter with a Table selection, clear it with Escape, then exit on a second Escape.
-  Null/window focus transitions do not rearm the hint. These checks verify delivery,
-  not whether to keep the accepted hint.
+- WI-3: all listed Table/Tree Copy, header-exclusion and JSON Copy checks passed
+  after correction `e62dfff69`; see WI3-F1-HOST above.
+- WI-4: the operator passed the reported hover/reduced-motion workbench checklist.
+- WI-5: NVDA passed. Narrator remains unreported; delivery there must not be inferred
+  from NVDA or browser results.
+
+Broader migration G3a/G3b, native packaged contrast-theme and minimum-supported-version
+checks remain governed by their existing plans; these UX passes do not release them.
 
 No operator policy questions remain parked. The sole new operator question, native
 platform Copy versus Ctrl/Cmd+C-only tracking, was explicitly answered A. The above
-manual checks are evidence still needed, not silently released workbench gates.
+recorded passes do not imply unreported Narrator evidence or broader gate releases.
 User documentation, feature README/design, parity disposition and decision 0006 were
 updated to match the changed behavior; historical baseline tables were not rewritten.
 

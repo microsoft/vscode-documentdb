@@ -87,6 +87,13 @@ not the type glyph, accessible type label or selected rows. A missing field copi
 Preview copy is not typed BSON/EJSON export. Read-only Table/Tree cells disable native substring
 selection and the text cursor. Tree Copy shares the Field/Value/Type rendering text.
 
+A document-level native Copy fallback covers desktop-host events targeted at the
+document body, which do not reach RDG's grid-root handler. It acts only while an actual
+body gridcell in the current grid has focus; headers, editors, outside focus and
+already-handled events are excluded. In-grid events still use RDG. The fallback resolves
+the current Table page or visible Tree rows, not DOM text containing type decorations.
+Its ARIA index mapping assumes the existing single header row and no summary rows.
+
 ### Table column sizing - G-F5 accepted
 
 The Table controls RDG's width map and distinguishes automatic measurements from manual
@@ -140,7 +147,8 @@ chosen from the entry view/selection and stays frozen during cell moves or selec
 so delayed delivery is not cancelled. A known focus destination outside the grid rearms it;
 null focus targets, including window/webview switching, do not. Re-entry gets a fresh keyed
 Announcer. Existing selection-first Escape and popup precedence are unchanged.
-Actual spoken delivery and host clipboard routing still need workbench verification.
+The operator passed NVDA entry-hint delivery and, after the document-Copy correction,
+the listed Table/Tree/header/JSON host clipboard checks. Narrator remains unreported.
 
 ## Verification and limits
 

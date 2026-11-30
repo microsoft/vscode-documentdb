@@ -114,9 +114,11 @@ has not been rerun for these UX changes; localization generation and formatting 
 deferred. An advisor's unrequested read-only formatting check flagged the WI-5 files.
 
 Operator workbench feedback on 2026-11-30 accepted the hover checks and NVDA entry
-hints. Narrator was not reported. Actual-host Ctrl+C retained the previous clipboard
-contents, so display-text Copy acceptance is reopened for diagnosis; the successful
-Chromium checks do not establish installed VS Code clipboard behavior.
+hints. Narrator was not reported. Actual-host Ctrl+C initially retained the previous
+clipboard contents because body-targeted Copy events bypassed RDG's grid-root handler.
+The focused-cell document fallback in `e62dfff69` resolved this: the operator passed
+all listed Table/Tree Copy, header-exclusion and JSON Copy checks. The correction's
+Case 1 build and 51 focused tests passed; temporary tracing was removed before commit.
 
 R3's packaged checks are now earned from
 `vscode-documentdb-1.1.1-alpha.0.vsix` at `3429b30f` (SHA-256
