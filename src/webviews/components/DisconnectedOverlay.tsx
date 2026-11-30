@@ -51,16 +51,17 @@ export function DisconnectedOverlay({
         setConfirming(true);
         setConfirmationFailed(false);
         try {
-            const { confirmed } = await trpcClient.common.confirm.mutate({
-                message: l10n.t('Close this view?'),
-                detail: warnOnClose
-                    ? l10n.t('Closing this view discards unsaved changes.')
-                    : l10n.t('Dismiss the notice instead if you need to copy anything from the view.'),
-                confirmLabel: l10n.t('Close view'),
-            });
-            if (confirmed) {
-                onClose();
+            if (warnOnClose) {
+                const { confirmed } = await trpcClient.common.confirm.mutate({
+                    message: l10n.t('Close this view?'),
+                    detail: l10n.t('Closing this view discards unsaved changes.'),
+                    confirmLabel: l10n.t('Close view'),
+                });
+                if (!confirmed) {
+                    return;
+                }
             }
+            onClose();
         } catch {
             setConfirmationFailed(true);
         } finally {

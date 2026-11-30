@@ -114,6 +114,63 @@ it('closes only after dirty confirmation succeeds', async (): Promise<void> => {
     }
 });
 
+it('closes immediately without confirmation when warnOnClose is omitted', async (): Promise<void> => {
+    const onClose = vi.fn();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+        await act(async () =>
+            root.render(
+                <DisconnectedOverlay unavailable={unavailable} onClose={onClose} onDismiss={() => undefined}>
+                    <div>Retained content</div>
+                </DisconnectedOverlay>,
+            ),
+        );
+        await act(async () =>
+            [...document.querySelectorAll<HTMLButtonElement>('.fui-DialogActions button')]
+                .find((button) => button.textContent === 'Close view')
+                ?.click(),
+        );
+        expect(confirm).not.toHaveBeenCalled();
+        expect(onClose).toHaveBeenCalledOnce();
+    } finally {
+        await act(async () => root.unmount());
+        host.remove();
+    }
+});
+
+it('closes immediately without confirmation when warnOnClose is false', async (): Promise<void> => {
+    const onClose = vi.fn();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+        await act(async () =>
+            root.render(
+                <DisconnectedOverlay
+                    unavailable={unavailable}
+                    onClose={onClose}
+                    onDismiss={() => undefined}
+                    warnOnClose={false}
+                >
+                    <div>Retained content</div>
+                </DisconnectedOverlay>,
+            ),
+        );
+        await act(async () =>
+            [...document.querySelectorAll<HTMLButtonElement>('.fui-DialogActions button')]
+                .find((button) => button.textContent === 'Close view')
+                ?.click(),
+        );
+        expect(confirm).not.toHaveBeenCalled();
+        expect(onClose).toHaveBeenCalledOnce();
+    } finally {
+        await act(async () => root.unmount());
+        host.remove();
+    }
+});
+
 it('does not submit a second close confirmation while one is pending', async (): Promise<void> => {
     let resolve!: (value: { confirmed: boolean }) => void;
     confirm.mockReturnValueOnce(
@@ -127,7 +184,12 @@ it('does not submit a second close confirmation while one is pending', async ():
     try {
         await act(async () =>
             root.render(
-                <DisconnectedOverlay unavailable={unavailable} onClose={() => undefined} onDismiss={() => undefined}>
+                <DisconnectedOverlay
+                    unavailable={unavailable}
+                    onClose={() => undefined}
+                    onDismiss={() => undefined}
+                    warnOnClose
+                >
                     <div>Retained content</div>
                 </DisconnectedOverlay>,
             ),
@@ -155,7 +217,12 @@ it('keeps the notice and reports a failed close confirmation', async (): Promise
     try {
         await act(async () =>
             root.render(
-                <DisconnectedOverlay unavailable={unavailable} onClose={() => undefined} onDismiss={() => undefined}>
+                <DisconnectedOverlay
+                    unavailable={unavailable}
+                    onClose={() => undefined}
+                    onDismiss={() => undefined}
+                    warnOnClose
+                >
                     <div>Retained content</div>
                 </DisconnectedOverlay>,
             ),
