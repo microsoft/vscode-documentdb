@@ -1333,6 +1333,15 @@ Focused coding verification is Case 1. The operator subsequently chose to push t
 commits to draft #1149 and rerun Case 2 after that push. Previous-head Case 2 results remain
 historical until the new requested full run completes; manual/live readiness gates stay pending.
 
+**Follow-up post-push Case 2, first run:** on `117e9cce5`, localization, formatting,
+localization check, lint, build, strict `typecheck:tests` and packaging passed. The full runtime
+suite passed 10,493 tests but failed eight setup-dependent cases in
+`TDD: CollectionNameCache`: its automatic client mock omitted the new latch-change subscription.
+The operator explicitly approved a **mock-only update, keeping every TDD assertion unchanged**.
+No contract expectation or production guard is being weakened. That fixture repair and its
+focused verification must be committed/pushed before repeating the full eight-command run.
+Final follow-up head, Case 2 outcomes and VSIX receipt are recorded in draft #1149.
+
 **Short manual retest for this feedback (not yet run by the agent):** open each update command on
 a connected disposable target and verify the shared explanation before accepting or cancelling.
 Disconnect with kept views, then Close view on Dashboard, Collection View and a clean Document:
