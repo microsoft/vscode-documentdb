@@ -102,6 +102,69 @@ Test pointer and keyboard holds, cap exemption, scope reset and manual preservat
 changes, not only mocked hook assertions. Existing L2-dev Collection View scenarios
 cover step-in focus. These checks support usability, not policy approval.
 
+**Advisor revision returned (2026-11-30), advised (`claude-opus-5.5`), confidence 85%:**
+use a controlled width map, numeric neighbor definitions during gestures, and explicit
+border-box pane observation. Do not remount the grid or rely on native-only reflow.
+RDG ignores controlled widths during resize (`lib/index.js:3399-3400`), remeasures
+string-width neighbors (`:1181-1186`), and measures missing entries even with offscreen
+columns (`:1128`). This revised design, not the first proposal, clears the coding gate.
+No genuinely difficult Sol task is currently identified.
+
+Exact private hook interface:
+
+```typescript
+import { type ColumnWidths, type DataGridHandle } from 'react-data-grid';
+
+export const AUTO_COLUMN_MAX_WIDTH = 320; // Trial, pending G-F5.
+
+export interface StableColumnWidths {
+    readonly columnWidths: ColumnWidths;
+    readonly onColumnWidthsChange: (widths: ColumnWidths) => void;
+    readonly overrideFor: (columnKey: string) => {
+        readonly width?: number;
+        readonly maxWidth?: number;
+    };
+}
+
+export function useStableColumnWidths(
+    gridRef: React.RefObject<DataGridHandle | null>,
+    columnKeys: readonly string[],
+    scopeKey: string,
+    attached: boolean,
+): StableColumnWidths;
+```
+
+Algorithm: state holds the scope and width map. A scope mismatch presents an empty map;
+reports belong to the current scope. Derive scope only on page-object changes, from
+`JSON.stringify([filter, project, sort, skip, limit, page.path])`, excluding page number
+and page size. Merge RDG reports only for `resized` entries or currently mounted measuring
+cells; reject stale offscreen automatic measurements, and preserve map identity on no-op
+reports. The `resized` type identifies manual choices without a second manual-key set.
+
+Document-capture listeners, filtered to the current grid, start a hold on the main-button
+resize handle, handle double-click, or Ctrl/Cmd+Left/Right in a header. In `flushSync`,
+capture every other rendered header's numeric width and the resizing key before RDG
+processes the gesture. Clear the hold on pointer-up/cancel or key-up using `setTimeout(0)`
+so RDG records the manual width first; a double-click also needs a timed release.
+Remove the automatic cap from the active resizer and all `resized` columns.
+
+Observe the mounted grid border-box inline size, using `attached` to handle loading and
+cleanup. First notification establishes the baseline; changes greater than 0.5 px remove
+all automatic entries while preserving every manual entry. Height and scrollbar changes
+must not masquerade as pane resize. Retain the stable Table scrollbar gutter.
+Newly revealed columns measure when mounted; do not render every column to measure it.
+Automatic widths retain their current same-scope paging behavior.
+
+**Dispatch:** actual/recommended `mai-code-2`; reason: fully specified moderate local
+state/event work. It owns only the four WI-1 files above; existing tests/scenarios are
+checks, not permission for unrelated edits. It must return technical blockers below 90%
+to the leader, who will consult the advisor rather than invent a different policy.
+
+Advisor cumulative helper snapshot at 10:47 UTC: 759.1 AIU, 81 model requests / 19m08s
+summed, 45s tool spans, no checks. Tokens: input 12.7M, output 117k, cache-read 12.1M,
+cache-write 568k; reasoning not reported. The helper's elapsed field still describes
+the initial 16m42s turn; it does not establish follow-up wall-clock time.
+
 ### G-F5 - Required operator test
 
 In VS Code select **Default: Launch Extension (Vite)** and press F5.
