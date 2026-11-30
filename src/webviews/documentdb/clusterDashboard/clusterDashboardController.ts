@@ -16,6 +16,7 @@ import { type DeepLinkTelemetry } from '../../../deepLinks/deepLinkTelemetry';
 import { copyNamespaceReference } from '../../../commands/copyReference/copyReference';
 import { openCollectionViewInternal } from '../../../commands/openCollectionView/openCollectionView';
 import { ClustersClient, type ConnectionBinding } from '../../../documentdb/ClustersClient';
+import { getRetiredBindingReason } from '../../../documentdb/connectionBindingRetirement';
 import { registerConnectionSurface } from '../../../documentdb/connectionSurfaces';
 import {
     ConnectionUnavailableError,
@@ -113,13 +114,13 @@ export type ClusterDashboardWebviewConfigurationType = {
  * its panel, while a different database can remain open beside it.
  */
 const openPanels = new Map<string, OpenPanel>();
+const panelsBySession = new Map<string, OpenPanel>();
 
 interface OpenPanel {
     readonly controller: AppWebviewController<ClusterDashboardWebviewConfigurationType>;
     readonly config: ClusterDashboardWebviewConfigurationType;
     readonly binding: ConnectionBinding;
     readonly postUnavailable: (reason: ConnectionUnavailableReason) => void;
-    readonly getUnavailable: () => ConnectionUnavailableMessage['unavailable'] | undefined;
 }
 
 /**
@@ -212,6 +213,7 @@ function isContextMenuContext(value: unknown): value is ClusterDashboardContextM
     const context = value as Partial<ClusterDashboardContextMenuContext>;
     return (
         typeof context.clusterDashboardClusterId === 'string' &&
+        typeof context.clusterDashboardSessionId === 'string' &&
         typeof context.clusterDashboardDatabase === 'string' &&
         (context.clusterDashboardSelectedDatabase === undefined ||
             typeof context.clusterDashboardSelectedDatabase === 'string') &&
@@ -261,28 +263,22 @@ async function runRowAction(
     const databaseName = menuContext.clusterDashboardDatabase;
     const collectionName = menuContext.clusterDashboardCollection;
     actionContext.telemetry.properties.namespaceLevel = collectionName === undefined ? 'database' : 'collection';
-    const unavailable = panel.getUnavailable();
-    if (unavailable) {
+    const retiredReason = getRetiredBindingReason(panel.binding);
+    if (retiredReason) {
         if (action.kind === 'treeCommand' && action.commandId === 'vscode-documentdb.command.copyReference') {
             // The retained row has enough information to copy without expanding the tree.
             await copyNamespaceReference(actionContext, databaseName, collectionName);
         } else {
             const message: ConnectionUnavailableMessage = {
                 type: 'clusterDashboard.connectionUnavailable',
-                unavailable,
+                unavailable: describeUnavailableConnection(retiredReason).unavailable,
             };
             await panel.controller.panel.webview.postMessage(message);
         }
         return;
     }
 
-    const assertBound = guardBoundViewOperation(panel.binding);
-    const assertCurrent = (): void => {
-        if (panel.getUnavailable()) {
-            throw new UserCancelledError('staleBoundViewOperation');
-        }
-        assertBound();
-    };
+    const assertCurrent = guardBoundViewOperation(panel.binding);
     if (!ClustersClient.getBinding(panel.binding.clusterId)) {
         throw new ConnectionUnavailableError(ClustersClient.getLatchReason(panel.binding.clusterId) ?? 'unreachable');
     }
@@ -348,7 +344,7 @@ async function runRowAction(
             await postInventoryChanged(panel, databaseName);
         }
     } finally {
-        if (action.reportsBusy && !panel.controller.isDisposed && !panel.getUnavailable()) {
+        if (action.reportsBusy && !panel.controller.isDisposed && !getRetiredBindingReason(panel.binding)) {
             await postNamespaceBusy(panel, databaseName, collectionName, 'delete', false);
         }
     }
@@ -362,9 +358,7 @@ export function registerClusterDashboardContextMenuCommands(context: vscode.Exte
                     return;
                 }
 
-                const panel = openPanels.get(
-                    getPanelKey(menuContext.clusterDashboardClusterId, menuContext.clusterDashboardSelectedDatabase),
-                );
+                const panel = panelsBySession.get(menuContext.clusterDashboardSessionId ?? '');
                 if (!panel || panel.controller.isDisposed) {
                     return;
                 }
@@ -404,42 +398,34 @@ export function openClusterDashboardWebview(
     initialData: ClusterDashboardWebviewConfigurationType,
     binding: ConnectionBinding,
     deepLink?: DeepLinkTelemetry,
-    autoOpenOnConnect = false,
+    _autoOpenOnConnect = false,
 ): AppWebviewController<ClusterDashboardWebviewConfigurationType> {
     const panelKey = getPanelKey(initialData.clusterId, initialData.selectedDatabaseName);
     const existingPanel = openPanels.get(panelKey);
     if (existingPanel && !existingPanel.controller.isDisposed) {
         existingPanel.controller.revealToForeground();
-        if (
-            autoOpenOnConnect &&
-            existingPanel.getUnavailable()?.reason === 'userDisconnected' &&
-            existingPanel.binding.fingerprint === binding.fingerprint
-        ) {
-            void existingPanel.controller.panel.webview.postMessage({ type: 'clusterDashboard.retryAfterReconnect' });
-        }
         return existingPanel.controller;
     }
 
     // Assigned here rather than by the caller so a reveal of an existing panel cannot mint a
     // second id for the same session.
-    initialData = { ...initialData, dashboardSessionId: randomUUID() };
+    const dashboardSessionId = randomUUID();
+    initialData = { ...initialData, dashboardSessionId };
 
     // Declared before `trpcContext` because that context closes over it, and assigned after,
     // because `openAppWebview` needs the context. `const` is not available for that ordering.
     // eslint-disable-next-line prefer-const
     let controller: AppWebviewController<ClusterDashboardWebviewConfigurationType>;
 
-    let unavailable: ReturnType<typeof describeUnavailableConnection> | undefined;
-    const rememberUnavailable = (
+    const describeUnavailable = (
         reason: ConnectionUnavailableReason,
     ): ReturnType<typeof describeUnavailableConnection> => {
-        unavailable = describeUnavailableConnection(reason);
-        return unavailable;
+        return describeUnavailableConnection(getRetiredBindingReason(binding) ?? reason);
     };
     const postUnavailable = (reason: ConnectionUnavailableReason): void => {
         const message: ConnectionUnavailableMessage = {
             type: 'clusterDashboard.connectionUnavailable',
-            unavailable: rememberUnavailable(reason).unavailable,
+            unavailable: describeUnavailable(reason).unavailable,
         };
         if (!controller.isDisposed) {
             void controller.panel.webview.postMessage(message);
@@ -452,18 +438,9 @@ export function openClusterDashboardWebview(
         webviewName: 'clusterDashboard',
         clusterId: initialData.clusterId,
         binding,
-        describeUnavailable: rememberUnavailable,
-        recoverUnavailable: async (request) => {
-            const previous = unavailable;
-            const response = await recoverBoundView(binding, 'clusterDashboard', () => controller.dispose(), request);
-            if (request.action === 'retry') {
-                if (unavailable !== previous && unavailable) {
-                    return unavailable;
-                }
-                unavailable = 'unavailable' in response ? response : undefined;
-            }
-            return response;
-        },
+        describeUnavailable,
+        recoverUnavailable: (request) =>
+            recoverBoundView(binding, 'clusterDashboard', () => controller.dispose(), request),
         clusterDisplayName: initialData.clusterDisplayName,
         viewId: initialData.viewId,
         dashboardSessionId: initialData.dashboardSessionId,
@@ -504,23 +481,31 @@ export function openClusterDashboardWebview(
         },
     });
 
-    openPanels.set(panelKey, {
+    const panelEntry: OpenPanel = {
         controller,
         config: initialData,
         binding,
         postUnavailable,
-        getUnavailable: () => unavailable?.unavailable,
-    });
+    };
+    openPanels.set(panelKey, panelEntry);
+    panelsBySession.set(dashboardSessionId, panelEntry);
     const session = initialData;
     trackDashboardLifetime(controller, (lifetime) => reportDashboardClosed(lifetime, session));
     const registration = registerConnectionSurface({
         clusterId: initialData.clusterId,
         kind: 'clusterDashboard',
-        disable: postUnavailable,
+        disable: (reason): void => {
+            registration.dispose();
+            if (openPanels.get(panelKey) === panelEntry) {
+                openPanels.delete(panelKey);
+            }
+            postUnavailable(reason);
+        },
         dispose: () => controller.dispose(),
     });
     controller.onDisposed(() => {
         registration.dispose();
+        panelsBySession.delete(dashboardSessionId);
         if (openPanels.get(panelKey)?.controller === controller) {
             openPanels.delete(panelKey);
         }

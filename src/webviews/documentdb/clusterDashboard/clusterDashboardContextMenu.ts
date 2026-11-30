@@ -31,6 +31,7 @@ export type ClusterDashboardContextMenuCommandId =
  * hands to the context-menu command.
  */
 export interface ClusterDashboardContextMenuContext {
+    readonly clusterDashboardSessionId?: string;
     readonly clusterDashboardClusterId: string;
     readonly clusterDashboardSelectedDatabase?: string;
     readonly clusterDashboardDatabase: string;

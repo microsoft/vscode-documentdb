@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../services/survey/SurveyService', (): object => ({ recordSurveyActivityWithInvitation: vi.fn() }));
 
@@ -12,6 +12,7 @@ import { type Document, type MongoClient } from 'mongodb';
 import * as vscode from 'vscode';
 
 import { ClustersClient } from '../../../documentdb/ClustersClient';
+import { retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { API } from '../../../DocumentDBExperiences';
 
@@ -22,6 +23,7 @@ const mockUpdateGlobalSetting = vi.fn();
 vi.mock('vscode', async (importOriginal) => ({
     ...(await importOriginal<typeof vscode>()),
     commands: { executeCommand: vi.fn() },
+    authentication: { getSession: vi.fn<typeof vscode.authentication.getSession>() },
 }));
 
 vi.mock('../../../commands/openCollectionView/openCollectionView', () => ({
@@ -31,6 +33,7 @@ vi.mock('../../../commands/openCollectionView/openCollectionView', () => ({
 vi.mock('../../../documentdb/ClustersClient', () => ({
     ClustersClient: {
         resolveBoundClient: vi.fn(),
+        assertBindingActive: vi.fn(),
         getBinding: vi.fn(),
         getEpoch: vi.fn(),
         getLatchReason: vi.fn(),
@@ -79,12 +82,13 @@ const binding = { clusterId: 'cluster-id', fingerprint: 'dashboard-fingerprint',
 function createContext(
     onNamespaceBusy?: RouterContext['onNamespaceBusy'],
     selectedDatabaseName?: string,
+    capturedBinding = binding,
 ): WithTelemetry<RouterContext> {
     return {
         dbExperience: API.DocumentDB,
         webviewName: 'clusterDashboard',
-        clusterId: 'cluster-id',
-        binding,
+        clusterId: capturedBinding.clusterId,
+        binding: capturedBinding,
         describeUnavailable: (reason) => ({
             unavailable: { reason, title: 'Connection unavailable', detail: 'Close this view.', action: 'close' },
         }),
@@ -142,6 +146,12 @@ describe('collectRawCommandReplies', () => {
 });
 
 describe('clusterDashboardRouter create actions', () => {
+    afterEach((): void => {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+        vi.mocked(ClustersClient.resolveBoundClient).mockReset();
+    });
+
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(ClustersClient.getBinding).mockReturnValue(binding);
@@ -225,6 +235,84 @@ describe('clusterDashboardRouter create actions', () => {
             });
         });
     });
+
+    it('blocks frozen poll timers before acquisition, database calls or prompts and lets a fresh poll run once', async (): Promise<void> => {
+        const { ClustersClient: actualClient } = await vi.importActual<
+            typeof import('../../../documentdb/ClustersClient')
+        >('../../../documentdb/ClustersClient');
+        const old = { ...binding, clusterId: 'frozen-dashboard-poll' };
+        const fresh = { ...old, generation: 2 };
+        const command = vi.fn(async (): Promise<Document> => ({ ok: 1, uptime: 42 }));
+        const acquisition = vi.spyOn(
+            actualClient as unknown as { acquireClient: () => Promise<ClustersClient> },
+            'acquireClient',
+        ).mockResolvedValue({
+            binding: fresh,
+            getMongoClient: () => ({ db: () => ({ admin: () => ({ command }) }) }),
+        } as unknown as ClustersClient);
+        vi.mocked(ClustersClient.resolveBoundClient).mockImplementation(actualClient.resolveBoundClient);
+        vi.mocked(ClustersClient.getBinding).mockReturnValue(fresh);
+        retireConnectionBindings(old.clusterId, old.generation, 'userDisconnected');
+        const frozen = createCallerFactory(clusterDashboardRouter)(createContext(undefined, undefined, old));
+        const poll = vi.fn(async (): Promise<void> => {
+            await expect(frozen.measureRtt()).resolves.toMatchObject({
+                unavailable: { reason: 'userDisconnected' },
+            });
+        });
+        vi.useFakeTimers();
+        const scheduledPolls: Promise<void>[] = [];
+        const timer = setInterval((): void => {
+            scheduledPolls.push(poll());
+        }, 100);
+        try {
+            await vi.advanceTimersByTimeAsync(500);
+        } finally {
+            clearInterval(timer);
+        }
+        const resolvedPolls = await Promise.all(scheduledPolls);
+        expect(scheduledPolls).toHaveLength(5);
+        expect(resolvedPolls).toHaveLength(5);
+        expect(poll).toHaveBeenCalledTimes(5);
+        expect(acquisition).not.toHaveBeenCalled();
+        expect(command).not.toHaveBeenCalled();
+        expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+        expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+        expect(vscode.authentication.getSession).not.toHaveBeenCalled();
+        await expect(
+            createCallerFactory(clusterDashboardRouter)(createContext(undefined, undefined, fresh)).measureRtt(),
+        ).resolves.toMatchObject({ uptimeSeconds: 42 });
+        expect(acquisition).toHaveBeenCalledOnce();
+        expect(command).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['createDatabase', 'createCollection'] as const)(
+        'rejects old %s RPCs after explicit teardown without tree lookup or writes; a fresh action works once',
+        async (action): Promise<void> => {
+            const old = { ...binding, clusterId: `frozen-dashboard-${action}` };
+            const fresh = { ...old, generation: 2 };
+            vi.mocked(ClustersClient.getBinding).mockReturnValue(fresh);
+            mockResolveClusterNode.mockResolvedValue({ id: 'cluster-tree-id' });
+            mockResolveNamespaceNode.mockResolvedValue({ id: 'database-tree-id' });
+            retireConnectionBindings(old.clusterId, old.generation, 'userDisconnected');
+            const frozen = createCallerFactory(clusterDashboardRouter)(createContext(undefined, undefined, old));
+            const input = { databaseName: 'database', activationSource: 'inventoryToolbar' as const };
+            await expect(
+                action === 'createDatabase' ? frozen.createDatabase(input) : frozen.createCollection(input),
+            ).resolves.toMatchObject({ unavailable: { reason: 'userDisconnected' } });
+            expect(mockResolveClusterNode).not.toHaveBeenCalled();
+            expect(mockResolveNamespaceNode).not.toHaveBeenCalled();
+            expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+            const live = createCallerFactory(clusterDashboardRouter)(createContext(undefined, undefined, fresh));
+            await (action === 'createDatabase' ? live.createDatabase(input) : live.createCollection(input));
+            expect(vscode.commands.executeCommand).toHaveBeenCalledOnce();
+            expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
+                `vscode-documentdb.command.${action}`,
+                action === 'createDatabase' ? { id: 'cluster-tree-id' } : { id: 'database-tree-id' },
+                null,
+                expect.objectContaining({ binding: fresh }),
+            );
+        },
+    );
 
     it('returns unavailable when a storage collector observes rejected credentials', async () => {
         const rejected = new Error('authentication failed');

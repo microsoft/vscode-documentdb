@@ -350,6 +350,7 @@ export const NamespaceTable = ({
                             preventDefaultContextMenuItems: true,
                             clusterDashboardNamespace: isDatabases ? 'database' : 'collection',
                             clusterDashboardClusterId: configuration.clusterId,
+                            clusterDashboardSessionId: configuration.dashboardSessionId,
                             clusterDashboardSelectedDatabase: configuration.selectedDatabaseName,
                             clusterDashboardDatabase: isDatabases ? row.name : databaseName,
                             clusterDashboardCollection: isDatabases ? undefined : row.name,
