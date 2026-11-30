@@ -25,18 +25,26 @@ code:
 
 ## Verdict
 
-**Yes, but keeping tabs is not the expensive promise. Reviving them is.**
+**Recover the connection, not a retired tab.** A socket closing does not mean the user chose
+Disconnect. The “80%” is a product priority, not a measured usage share. Build and verify the
+common path first. [Decisions 0031–0032](../decisions.md) define the following minimum for #1136;
+[section 6](#6-packages-regenerated-2026-11-30) compares packages. **Implementers:** read this
+table, then use the [implementation handoff](#implementation-handoff).
 
-**Revised on 2026-11-30:** the operator approved **A2** instead of A1 and selected the examined
-options B2, C-balanced and D2. The chosen package is **P, practical simplification**
-(section 6): A2 + permanently read-only retained views (B2) + smaller host-side lifetime guards
-(C-balanced) + ordinary actionable errors for recoverable failures (D2).
+| What the user does or sees | What must happen |
+| --- | --- |
+| Work continues across Entra token expiry or the machine wakes after sleep | Renew silently or recover the connection for the same account. Keep the tab, query and draft. If an operation failed, report it; don't silently replay it. |
+| Silent renewal needs help | Offer **Sign in again** in the tree for the pinned account. Once repaired, the user can run the next operation **in the same tab**. No separate Retry to unlock it. |
+| Explicit **Disconnect** or **Remove** | Honor Close/Keep/Cancel and protect unsaved edits. A **kept** tab is permanently read-only, even after reconnecting to the same account. New work belongs in a fresh tab. |
+| Look at a kept tab | Show a notice such as **“This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.”** **X** dismisses the notice for copying; **Close view** closes the tab. Neither enables database access. |
+| Change credentials or the connection string | Offer **Disconnect and update**. Edit only once the old session has ended. This is a new session, not same-account repair. |
+| Use Shell or Playground | Renew and recover for the pinned account without a background prompt. Keep scrollback or file text on Disconnect, stop the worker, and never replay a command or silently bind old work to another identity. |
 
-Keep the original goals: silent Entra renewal and recovery after a drop. Require an explicit
-Disconnect before identity-changing edits, offering to perform it. A disconnected tab can remain
-as a copyable snapshot without ever using a later connection. Keep the client cache, rejection
-hold, pinned authentication and stale-operation cancellation. Remove the recovery workflow that
-tries to revive a retained tab, not every mechanism that happens to mention a generation.
+**Scope cutoff.** The things missing from that user-facing list are safeguards, not new flows:
+keep unsaved text, block teardown during an active transfer, and prevent old work from acting on
+a new connection. No multi-identity reconnect, tab revival, cross-window synchronization or new
+recovery setting. The separate Azure Discovery token fix, existing diagnostic Shell option and
+telemetry are already on the branch; none requires more features for this minimum to be met.
 
 The deeper read corrects four claims in the first version:
 
@@ -381,11 +389,11 @@ credentials unchanged; cancel after Disconnect does not silently reconnect.
   [Disconnect](../../../../../src/commands/disconnect/disconnect.ts) currently returns early when
   there is no client or a latch, and `commitTeardown` can return `superseded`. A2 must cover these
   cases and distinguish completion from cancellation; blindly calling the command is insufficient.
-- During a wizard, another command can reconnect. Keep a small **host-side exclusion spanning
-  editing/saving**, recognized by both edit and connect paths. At minimum, revalidate after prompts
-  and exclude reconnect for the full asynchronous storage write. A check before the first `await`
-  is not a transaction. Reuse existing latch/epoch machinery where suitable rather than promise
-  that all editing state disappears.
+- During a wizard, another command can reconnect. The minimum is a **safe save**, not a lock
+  for the time the user spends typing: revalidate after the prompts and refuse a stale save if
+  the session or settings changed. Once a save starts, exclude conflicting local saves and
+  reconnect until the storage writes finish. Prefer the existing latch/epoch; do not queue
+  reconnects, resume stale wizards, or try to roll back Disconnect.
 - [saveConnectionEdit](../../../../../src/commands/saveConnectionEdit.ts) handles non-atomic
   secrets/metadata writes. Ending the old lifetime removes the need to reconcile *live views* on
   partial failure, not the obligation to report an incomplete save and clear stale cached auth.
@@ -430,10 +438,10 @@ failure does **not** freeze the tab permanently; that is D's separate choice.
    A B2 host lifetime must invalidate active requests too. Both B1 and B2 still need cooperative
    checks at external side-effect boundaries: JavaScript promises do not stop just because the
    transport discards their replies.
-5. **Keep a small, copy-friendly notice.** The existing dismissible dialog can be simplified to
-   Close only. A nonblocking read-only notice would avoid the dismiss/reopen dance, but changing
-   that presentation is optional. Dismissing a notice must never remove the host's frozen state.
-   Keep dirty-document confirmation on an actual close; Keep must not discard edits.
+5. **Keep the dismissible notice.** Show why the tab is permanently read-only. Its **X** must
+   expose the existing query, results and draft for local selection/copy without closing the tab
+   or re-enabling operations. **Close view** is separate and retains the dirty-document warning.
+   The notice needs no Retry, recovery RPC or success transition.
 6. **Fix Dashboard reuse for old and new panels.**
    [openClusterDashboardWebview](../../../../../src/webviews/documentdb/clusterDashboard/clusterDashboardController.ts)
    currently reveals any matching panel, and may auto-retry it. A frozen panel must not block
@@ -626,7 +634,10 @@ Query -> network still down -> operation error, keep query/results
 Save -> uncertain connection failure -> explain failure; keep edited text
      -> user checks/retries deliberately; never automatically replay the write
 
-Disconnect -> Keep open -> permanently read-only notice
+Credentials rejected -> repair requires editing settings -> Disconnect and update
+                     -> old kept tab stays read-only; run in a NEW tab
+
+Disconnect -> Keep open -> read-only notice -> X -> select/copy loaded text
            -> Reconnect -> open a NEW tab; old tab never offers Retry
 ```
 
@@ -712,34 +723,93 @@ Withdraw the original R/M estimates (2,000-3,000 production lines and "70%") as 
 A defensible net deletion count requires an implementation diff; this analysis verifies the
 mechanisms and boundaries, not that hypothetical diff.
 
-#### Implementation order and stop conditions for chosen package P
+#### Implementation handoff
 
-1. Implement the selected D2 and C/E contract; A2 is already recorded in 0030.
-2. Make Disconnect end host lifetimes before allowing an edit; preserve Cancel, transfer and
-   dirty-content behavior. Handle held/evicted clients and pending startup, not just cached clients.
-3. Introduce B2's irreversible frozen state through existing controllers/sessions. Ensure a new
-   Dashboard can coexist with its frozen predecessor without native commands routing to it.
-4. Rework edit orchestration with reconnect/save exclusion and explicit partial-failure reporting.
-5. Remove the recoverable-view unlock workflow (D2), retaining ordinary translated errors,
-   frozen notices and background restraint.
-6. Consolidate handoff guards. Only delete fingerprint paths once replacements cover their callers;
-   do not weaken the contract just to meet a line-count target.
+**Deliverable:** implement P on the feature line for #1136. The table at the top and decisions
+0030–0032 are the target; old tests which revive a *deliberately disconnected* view describe the
+previous target. Preserve their protections for dirty text and late replies, not the revival. Do
+not add a recovery framework, redesign unrelated worker features, or pursue a line-count target.
 
-Required verification scenarios (not executed in this documentation-only task):
+**First run:** record the starting SHA, run `npm run build`, then run the relevant existing tests
+before modifying their area. For example, from the repository root:
 
-| Boundary | Required outcome |
-| --- | --- |
-| A2 cancelled, transfer-blocked, dirty-close refused, or teardown failed | No edit begins; no success-shaped fallthrough |
-| Cancel edit after Disconnect | Stay disconnected; credentials unchanged if no write started |
-| Reconnect races edit/save, including partial storage failure | No client starts with mixed settings; report failure explicitly |
-| Keep an unsaved Document View, then reconnect | Text still copyable; no Save or stale reply changes it; a fresh view works |
-| Delayed RPC / native menu from a frozen Dashboard | No operation on the new live Dashboard/client |
-| Disconnect during picker, schema sampling, model selection, Playground opening | No new side effect or binding under the replacement lifetime |
-| Same-account client replacement, followed by old client's late error | Existing active tab can continue; healthy replacement is not evicted |
-| Token renewal and sign-in failure | Silent callback stays noninteractive; explicit same-account repair works; no write replay |
-| Frozen/background Dashboard | No polling from frozen views; no background redial or auth/modal loop |
+```sh
+npx vitest run src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts
+```
 
-This is a smaller product contract, not a promise of no asynchronous checks.
+Use the [repository verification rules](../../../../../.github/copilot-instructions.md#verification-two-cases):
+build and focused Vitest during implementation; full Case 2 only for review handoff. Record any
+baseline failure separately. Reuse passing behavior tests; for a missing contract, add the
+smallest regression that distinguishes old and new behavior. Do not add a test-only production
+switch. Respect the repository's `TDD:` contract rule if an existing contract conflicts.
+
+**Work and progress ledger.** All rows start **not run** for this iteration. Start R first; R and
+W can be characterized independently. Settle the F host invalidation boundary before integrating
+E, U or H; their test cases can be prepared in parallel. Integrate and rerun affected rows on the
+combined revision before P. Plan the live gate early; unavailable live infrastructure does not
+block independent deterministic work.
+
+| ID / status | Deliverable | How the agent demonstrates it |
+| --- | --- | --- |
+| **R — not run** | Token expiry/drop is not Disconnect. Same-account tree repair keeps the same tab usable. | In the client/auth and `signInAgain.test.ts` suites, drive silent success, no session and a rejected callback. Replace the client, then release an old client's failure: no extra replacement or eviction. Assert no background interactive request; wrong account cannot repair; next explicit operation on the repaired connection runs once. |
+| **W — not run** | Shell and Playground renew independently; explicit teardown stops the old worker, not the user's text. | Exercise both manager/evaluator suites, PTY and `executePlaygroundCode.test.ts`. Hold a token reply or evaluation across Disconnect, release it after reconnect: no delivery to the replacement worker, automatic command replay or silent rebinding; scrollback/file contents survive. Positive control: a valid pinned worker receives its reply and executes once. |
+| **F — not run** | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard. | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. |
+| **E — not run** | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials. | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. |
+| **U — not run** | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it. | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. |
+| **H — not run** | Shared host checks stop delayed side effects without making ordinary reads carry identity policy. | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. |
+| **P — not run** | Combined candidate and release evidence. | Rerun affected checks after integration. Walk a normal read and a delayed write/send in the diff: the read uses a shared path, the delayed side effect checks its captured origin. Record obsolete recovery handlers/tests removed and guards intentionally retained. Update user-facing docs/localization and affected telemetry contracts for the behavior actually shipped. Run the repository handoff gates and the live checks below on the identified candidate. |
+
+For each completed slice update **its row** with status, revision, exact command or test name,
+observed result and a short evidence pointer. Use `pass`, `fail`, or `blocked: <prerequisite>`;
+where layers differ, record them separately (e.g. `host pass; live blocked: test account`).
+A rerun on a different revision needs its own result. Report failures, fix and rerun, or give
+the smallest reproducible blocker and continue independent rows. The orchestrator owns the
+integrated verdict; a worker's “done” or a green suite from the pre-change baseline is not it.
+
+#### Evidence the agent collects directly
+
+- **Host/race evidence:** run the affected suites with `npx vitest run <paths>`. Use deferred
+  promises at real production boundaries, fake timers only for timers, and spies at the *effect*
+  (driver write, prompt, worker reply, model send). Don't infer “nothing happened” from an empty
+  screen or a cancelled return value. Never try to undo an operation already sent.
+- **Rendered UI evidence:** adapt the checked-in [`disconnected-dirty`, `stale-save-after-reconnect`
+  and Dashboard `disconnected` scenarios](../../../../../build/verification/browser/scenarios.ts);
+  some fixtures currently expect Retry. Test both X/copy on a frozen tab and same-tab recovery
+  on a still-live one. Run `npm run watch:views` on port 18080 and drive the affected routes with
+  the [L2-dev Playwright runner](../../../../../build/verification/README.md#l2-dev-source-scenarios).
+  Retain the route, readiness, assertions, errors and relevant RPC call counts; stop the server
+  afterwards. The manifest test below validates fixtures, **not** rendered behavior. Browser RPCs
+  are fixtures: pair U with F's real host code tests rather than claiming end-to-end coverage.
+
+  ```sh
+  npx vitest run --config build/verification/browser/vitest.config.ts build/verification/browser/scenarios.test.ts
+  ```
+
+- **Packaged/live evidence ([OP-6 and CP-5](./01-dev-plan.md#pr-f-featureconnection-lifecycle--main)):**
+  use an authorized test cluster, disposable data and an isolated VS Code profile. Use an existing
+  matching VSIX for baselining when available; identify the final artifact by SHA/version and hash.
+  At handoff run the Case 2 list; use the [packaged checks](../../../../../build/verification/README.md)
+  or matching CI results for VSIX contents and activation. Activation alone does not test renewal.
+  Drive the actual workbench when available, including both worker paths and a blocked transfer.
+  For OP-6 record separately: continuous queries for ~90 min across expiry without a prompt;
+  a dirty document idle ≥2 h with `retrywrites=false` and **Save as the first DB operation**, no
+  warm-up read; genuine sleep/wake across expiry; Shell and Playground use after expiry. Use
+  separate sessions for continuous traffic and first-write idle; pause incidental Dashboard
+  traffic on the idle target. Capture elapsed time, sanitized callback evidence, prompt count,
+  operation count and observed outcome per surface. Follow the existing telemetry gate for
+  ingestion; local emission is not proof of ingestion.
+- **Operator exception, not the default:** the agent sets up, drives and records everything its
+  authorized environment permits. Request only the missing input/action (e.g. MFA, a disposable
+  live target, genuine suspend/resume on a dedicated machine, or access to ingested telemetry).
+  Never suspend a shared host, use personal/production data, or request tokens, passwords or
+  connection strings. Give the candidate ID, exact remaining steps, expected result and safe
+  evidence needed. A mocked token, fake clock, browser screenshot or socket interruption does
+  **not** pass a real Entra expiry or physical sleep gate. Leave it explicitly blocked rather
+  than waiving it or making the operator repeat local tests.
+
+**Completion:** hand back the per-row evidence, outstanding live/CI gates and a clear verdict:
+implemented, verified at each named layer, or still blocked. Do not declare release readiness
+while a required gate is failing, unrun or tied to a superseded candidate.
 
 ## 7. What is not reduced
 
@@ -788,6 +858,7 @@ strong. A2 approval and B2 acceptance do not authorize stale writes or unintende
 | 0028 | Broad deletion rejected by 0031; section 5C's C-balanced replacement chosen |
 | 0029 | Before 1.2.0, inside #1136, unchanged |
 | 0030 | A2 approved on 2026-11-30 |
+| 0031/0032 | Package P chosen; same-account repair keeps tabs live, explicit session end freezes kept tabs, and X only dismisses the notice |
 
 Decisions are immutable: record each reversal as a new entry plus a status change in the index.
 
@@ -847,6 +918,7 @@ recommendation, and the earlier broad deletion estimate is withdrawn.
   Section 5C separates physical client identity, startup cancellation and logical lifetime.
 - **D:** the operator requested explanation, not approval. Section 5D separates frozen tabs from
   recoverable errors and recommends D2.
-- **Section 6 regenerated.** At the time of this response, C-balanced and D2 were only
-  recommendations. The operator's subsequent choice of both is recorded in decision 0031 below.
-  No code changes or PR thread resolution were implied.
+- **Subsequent choices:** 0031 accepted package P. In 0032 the operator confirmed same-account
+  recovery keeps the existing tab live, including tree sign-in. Only an explicit session end
+  freezes a kept tab; X exposes its contents for copying without reviving it. Section 6 puts
+  packaged verification of token renewal, recovery and workers first. Implementation is pending.

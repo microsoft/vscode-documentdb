@@ -27,14 +27,14 @@ created: 2026-11-19
 | 0013 | Correct the minimal design where it lost edits, identity or recovery: latch before save, epoch checks      | Accepted (modifies 0012)    | Operator: "update the plan" after the omissions review                               | 2026-11-19 | —                                                                |
 | 0014 | Keep in-memory connection settings after a rejection for a verified Entra identity                         | Accepted                    | Operator selected A to make sign-in recovery smoother                                | 2026-11-23 | Yes; WI-5 previously said to delete the entry                    |
 | 0015 | Use the existing latch to block startup after authentication rejection                                     | Accepted (modified by 0022) | Operator selected A; keep the approach simple and pragmatic                          | 2026-11-23 | Yes; expands the existing latch rather than adding a second hold |
-| 0016 | Keep disconnected webviews open under a full-view overlay                                                  | Accepted (modified by 0017) | Operator chose a simple disabled state with explicit actions                         | 2026-11-24 | Yes; replaces the inline banner and single-action layout         |
-| 0017 | Limit unavailable webview recovery to Retry and Close view                                                 | Accepted (modified by 0018) | Operator wants credential repair in the tree and no extra recovery workflow in a tab | 2026-11-24 | Yes; removes in-view credential repair                           |
+| 0016 | Keep disconnected webviews open under a full-view overlay                                                  | Accepted (modified by 0031–0032) | Dismissible notice for ended sessions, not for unlocking a recoverable view | 2026-11-24 | Yes; retains copy access                                         |
+| 0017 | Limit unavailable webview recovery to Retry and Close view                                                 | Superseded by 0031          | No view-level Retry; same-account repair stays in the tree                           | 2026-11-24 | See 0032 for notice dismissal versus closing a tab               |
 | 0018 | Saved connection edits permanently lock existing views                                                     | Superseded by 0026, 0027    | Operator prefers simple reconnect for unchanged settings over recovery after edits   | 2026-11-24 | Yes; removes same-identity recovery after a saved edit           |
 | 0019 | Require a fresh Dashboard delete after Disconnect and keep Paste Collection in the tree                    | Accepted                    | Operator: a lifecycle change cancels the pending delete and never replays it         | 2026-11-24 | —                                                                |
 | 0020 | Defer the cross-release comparison of late failures                                                        | Accepted                    | Operator: keep descriptive telemetry and defer the comparison                        | 2026-11-26 | Yes; removes the WI-9 before/after comparison for 1.2.0          |
 | 0021 | Key the in-memory connection fingerprint per extension host                                                | Accepted                    | Operator: use HMAC and verify CodeQL without dismissing a remaining alert            | 2026-11-26 | Yes; replaces unkeyed SHA-256 without changing identity rules    |
 | 0022 | Offer a separately unauthenticated Shell from failure rows only                                            | Accepted                    | Operator approved the bounded F1 policy in the iteration 2 lead run                  | 2026-11-27 | Modifies 0015 only for this explicit anonymous entry             |
-| 0023 | Keep retained-view Retry failure feedback inside the unavailable dialog                                    | Accepted                    | Operator selected F4 option B and bounded failure copy                               | 2026-11-27 | No host modal or operation replay                                |
+| 0023 | Keep retained-view Retry failure feedback inside the unavailable dialog                                    | Superseded by 0031          | D2 removes the retained-view Retry episode                                          | 2026-11-27 | No automatic operation replay                                    |
 | 0024 | Classify explicit stale recovery clicks and explain only failed actions                                    | Accepted                    | Operator selected F5 option C                                                        | 2026-11-27 | Cancellation, disposed work and obsolete replies remain quiet    |
 | 0025 | Tree-origin failures use modals; webview-origin command feedback stays unchanged                           | Accepted                    | Operator confirmed F3 scope                                                          | 2026-11-27 | Shared command registrations must preserve origin                |
 | 0026 | Update Credentials and Update Connection String require a closed connection; Sign in again keeps the pin   | Accepted (modified by 0030) | Operator initially chose A1; 0030 replaces it with A2                                | 2026-11-29 | Yes; removes the edit-while-connected path                       |
@@ -43,6 +43,7 @@ created: 2026-11-19
 | 0029 | Land the simplification inside #1136 before 1.2.0                                                          | Accepted                    | Operator: before 1.2.0, as part of the feature PR                                    | 2026-11-29 | —                                                                |
 | 0030 | Offer Disconnect and update, performing the ordinary Disconnect flow before editing                       | Accepted                    | Operator reconsidered A1 and explicitly approved A2                                 | 2026-11-30 | Modifies 0026; pinned-account rule and pre-release timing remain |
 | 0031 | Choose package P: A2, B2, C-balanced, D2 and guarded handoffs                                               | Accepted                    | Operator chose the revised proposals in iteration 3                                 | 2026-11-30 | Simplifies recovery without dropping lifetime or worker guards   |
+| 0032 | Keep tabs live through same-account recovery; X on a frozen tab dismisses only its notice | Accepted | Clarifies B2 and D2; only explicit session end freezes kept tabs | 2026-11-30 | No tab revival or extra recovery workflow |
 
 > Entries below are **semantically** immutable: append new entries rather than rewriting old ones,
 > and record reversals as a new entry plus a status change above. Heading text is frozen once
@@ -810,3 +811,21 @@ migration.
 
 **Implementation remains pending** on `feature/connection-lifecycle`, before 1.2.0 as required
 by 0029. Follow the ordered work and required verification scenarios in iteration 3, section 6.
+
+## 0032. Keep tabs live through same-account recovery; X on a frozen tab dismisses only its notice
+
+**Accepted** on 2026-11-30 as a clarification of 0031. The operator selected:
+
+> Keep it live after same-account recovery, including tree sign-in; freeze only when the old session is explicitly ended (recommended).
+
+A token expiry, sleep/wake, socket drop, physical client replacement or sign-in requirement is
+not Disconnect. If recovery is silent, leave the tab alone. If an action failed, keep the query,
+results or draft and explain the next action. After repair with the pinned account the same tab
+can be used again; there is no separate unlock or automatic replay of the failed operation.
+
+Explicit Disconnect, Remove, or the successful Disconnect step of **Disconnect and update** ends
+the old session. A tab the user keeps is permanently read-only. Its notice explains that the tab
+is finished. **X dismisses the notice**, exposing already-loaded contents for copying; **Close
+view closes the tab**. Neither action reconnects it. A new connection opens fresh live views,
+even for the same account. Freezing on every drop, or on same-account tree sign-in, was not chosen:
+it would force users to reopen their work in precisely the recovery scenario they want to preserve.

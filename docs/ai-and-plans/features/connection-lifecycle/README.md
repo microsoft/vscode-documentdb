@@ -89,12 +89,13 @@ entries are unpublished drafts and do not represent a shipped release.
   flow, and proceed only after successful teardown. Cancel, a task conflict or teardown failure
   must not fall through to editing. Disconnect and Remove Connection still offer Close or Keep
   open. A kept view stays open and copyable under a shaded, disabled dialog, but it is permanently
-  disabled and offers **Close** only; it is never rebound, even for the same identity. Open new
-  views from the tree.
+  disabled. **X** dismisses the notice so the user can select and copy existing text; **Close
+  view** closes the tab. Neither restores database access. Open fresh views from the tree.
   **Sign in again** accepts only the pinned account and tenant. Credential repair stays in the tree.
   **Close view** asks for confirmation. On an ordinary recoverable operation failure, show a
   translated actionable error; after repairing the cause, the user reruns the operation. Do not
   require a separate view-level Retry to unlock it, and never replay a write automatically.
+  A network drop or same-account tree sign-in does not end the session or freeze its tabs (0032).
 - After an explicit Disconnect, the tree offers **Reconnect**. Views kept open across the
   Disconnect do not resume; Reconnect opens nothing in them (0027).
 - A pending Dashboard delete confirmation does not survive Disconnect, even when the
@@ -149,14 +150,14 @@ See [decisions.md](./decisions.md):
 - 0013 corrections to 0012: latch before a credential save, epoch checks on replies, bindings carried through handoffs, an operation wrapper, folder deletion runs teardown.
 - 0014 retain in-memory settings for explicit sign-in recovery after verified Entra rejection.
 - 0015 use the existing latch to block startup after authentication rejection until explicit recovery.
-- 0016 keep disconnected webviews open under a full-view overlay with explicit actions.
-- 0017 limit unavailable webview recovery to Retry and Close view.
+- 0016 keep a notice on frozen webviews; 0031–0032 distinguish it from ordinary recoverable errors.
+- 0017 view-level Retry and Close policy (superseded by 0031).
 - 0018 saved connection edits permanently lock existing views (superseded by 0026 and 0027).
 - 0019 require a fresh Dashboard delete after Disconnect and retain tree-only Paste.
 - 0020 defer the late-failure comparison across releases and retain descriptive telemetry.
 - 0021 key the in-memory connection fingerprint per extension host.
 - 0022 separately unauthenticated Shell entry from failure rows only.
-- 0023 keep failed retained-view Retry feedback inside the unavailable dialog.
+- 0023 retained-view Retry feedback (superseded by 0031).
 - 0024 classify explicit stale recovery clicks without disturbing quiet background paths.
 - 0025 use modal feedback for tree-origin commands, leaving webview feedback unchanged;
   descendant expansion is deferred to #1143 until foreground attribution is supported.
@@ -166,6 +167,7 @@ See [decisions.md](./decisions.md):
 - 0029 land the simplification inside #1136 before 1.2.0.
 - 0030 offer Disconnect and update and perform the ordinary teardown before editing (A2).
 - 0031 choose package P: A2, B2, C-balanced, D2 and guarded handoffs.
+- 0032 same-account recovery keeps the tab live; only explicit session end freezes it, and X dismisses only the notice.
 
 ## Timeline
 
