@@ -784,19 +784,41 @@ npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/playg
 
 **Implementation mapping (2026-11-30, advised by `claude-opus-5.5`):** the seven
 accepted checkpoints remain the plan; the lettered slices below do not expand its scope.
+Advisor verdict: follow the mapping, **82/100 confidence**. The remaining technical risks
+require direct effects checks for synchronous cutoff retirement, retained-registry exclusion
+and originating Dashboard menu routing; they are not substitutes for passing tests.
 Coordination decision (leader, 99% confidence): run disjoint files in parallel, but serialize
 shared controllers/routers and teardown edits so every work-item commit has clear ownership.
 
-- **R / `mai-code-2`, implementation running:** agent
+- **R / `mai-code-2`, implementation committed; integrated checks pending:** agent
   `48d5a5d1-32c4-4352-a808-ae0dd072317f`. Enforce the existing pinned-account tree sign-in contract and add
   recovery/late-failure controls in the sign-in, client and auth tests. It is independent of W
   and F, but must not edit F's client implementation. The advisor recommended this model for
   the small source change and focused tests.
+  **Done (2026-11-30), commit `b58b74501`:** tree recovery now rejects every different account
+  ID, retaining the pinned-account success path and existing messages. Seven regressions
+  cover account rejection, silent callbacks, same-account replacement and late-failure
+  attribution. Decision: implement the operator's pinned-account contract without new wording;
+  advised (`claude-opus-5.5`), review approved at 88% confidence. The changed acceptance test
+  preserves exact pinned-session/startup assertions and adds zero-startup/unchanged-pin/hold
+  assertions for rejection; no `TDD:` contract was weakened.
+  **Interim host pass:** the three R suites passed within the R/W command below at
+  `af8ace13b` plus the working changes; the combined command failed in W, not R.
+  Build and affected suites are being rerun on the stabilized R/F1 candidate before
+  claiming the integrated gate.
 - **W / `mai-code-2`, implementation running:** agent
   `6b87164b-c07d-4fb5-a918-488b29840278`. Characterize held worker-token replies and evaluations across
   Disconnect/reconnect, including a valid-worker positive control and retained text. Own the
   manager/evaluator, PTY and execution tests; preserve `TDD:` contracts. Existing production
   guards should suffice; a discovered production lifecycle defect returns to the advisor.
+  **Host fail (2026-11-30), revision `af8ace13b` plus R/W/F1 working changes:**
+  `npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts`
+  passed 601 tests in seven files but failed the new held-evaluation test in
+  `PlaygroundEvaluator.test.ts` after 15 s, with one unhandled rejection: expected
+  `Worker terminated`, received `The connection is unavailable.` The credential-cleanup
+  assertion also failed. Evidence: runner `05e84afa-064f-49cb-95bb-5e07f6ac1441`
+  (22.22 s). Technical diagnosis is assigned to the advisor; no production behavior or
+  existing contract has been changed to make this failure disappear.
 - **F1 / `gpt-6.1-sol`, implementation running:** agent
   `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Reuse the existing binding-retirement cutoff as the one-way host
   lifetime end, with its reason and synchronous cancellation. Explicit teardown ends that
