@@ -7,17 +7,24 @@ import { UserCancelledError, type IActionContext } from '@microsoft/vscode-azext
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { ClustersClient } from '../../documentdb/ClustersClient';
+import { getConnectionSurfaces } from '../../documentdb/connectionSurfaces';
 import { teardownConnection } from '../../documentdb/connectionTeardown';
+import { type PlaygroundEvaluator } from '../../documentdb/playground/PlaygroundEvaluator';
+import { getRegisteredShellTerminals } from '../../documentdb/shell/ShellTerminalLinkProvider';
 import { Views } from '../../documentdb/Views';
 import { ext } from '../../extensionVariables';
 import { ClusterItemBase } from '../../tree/documentdb/ClusterItemBase';
+import { getPlaygroundEvaluators } from '../playground/executePlaygroundCode';
 import { refreshAuthenticationNode } from '../retryAuthentication/retryAuthentication';
 import { connectDisconnected, disconnect } from './disconnect';
 
 vi.mock('../../documentdb/ClustersClient', () => ({
-    ClustersClient: { exists: vi.fn(), getLatchReason: vi.fn(), unlatch: vi.fn() },
+    ClustersClient: { exists: vi.fn(), hasPendingStartup: vi.fn(), getLatchReason: vi.fn(), unlatch: vi.fn() },
 }));
+vi.mock('../../documentdb/connectionSurfaces', () => ({ getConnectionSurfaces: vi.fn() }));
 vi.mock('../../documentdb/connectionTeardown', () => ({ teardownConnection: vi.fn() }));
+vi.mock('../../documentdb/shell/ShellTerminalLinkProvider', () => ({ getRegisteredShellTerminals: vi.fn() }));
+vi.mock('../playground/executePlaygroundCode', () => ({ getPlaygroundEvaluators: vi.fn() }));
 vi.mock('../../extensionVariables', () => ({ ext: { state: { notifyChildrenChanged: vi.fn() } } }));
 vi.mock('../../tree/documentdb/ClusterItemBase', () => ({ ClusterItemBase: class {} }));
 vi.mock('../retryAuthentication/retryAuthentication', () => ({ refreshAuthenticationNode: vi.fn() }));
@@ -38,7 +45,11 @@ describe('tree disconnect recovery', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(ClustersClient.exists).mockReturnValue(true);
+        vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(false);
         vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
+        vi.mocked(getConnectionSurfaces).mockReturnValue([]);
+        vi.mocked(getPlaygroundEvaluators).mockReturnValue(new Map());
+        vi.mocked(getRegisteredShellTerminals).mockReturnValue([]);
     });
 
     it.each([disconnect, connectDisconnected])(
@@ -47,6 +58,9 @@ describe('tree disconnect recovery', () => {
             for (const reason of ['connectionRemoved', 'credentialsChanged', 'identityChanged'] as const) {
                 vi.clearAllMocks();
                 vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
+                if (command === disconnect) {
+                    vi.mocked(ClustersClient.exists).mockReturnValue(false);
+                }
                 const context = actionContext();
                 const node = clusterNode();
 
@@ -152,6 +166,72 @@ describe('tree disconnect recovery', () => {
     it('keeps an absent Disconnect selection cancelled without UI', async (): Promise<void> => {
         await expect(disconnect(actionContext())).rejects.toBeInstanceOf(UserCancelledError);
         expect(refreshAuthenticationNode).not.toHaveBeenCalled();
+        expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+    });
+
+    it.each(['surface', 'startup', 'evaluator', 'shell', 'heldClient'] as const)(
+        'does not bypass ordinary Disconnect for a surviving %s on a rejected or absent client',
+        async (survivor): Promise<void> => {
+            vi.mocked(ClustersClient.exists).mockReturnValue(survivor === 'heldClient');
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue('credentialsRejected');
+            vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(survivor === 'startup');
+            if (survivor === 'surface') {
+                vi.mocked(getConnectionSurfaces).mockReturnValue([
+                    { clusterId: 'stable-cluster', kind: 'documentView', disable: vi.fn(), dispose: vi.fn() },
+                ]);
+            }
+            if (survivor === 'evaluator') {
+                vi.mocked(getPlaygroundEvaluators).mockReturnValue(
+                    new Map([['stable-cluster', {} as PlaygroundEvaluator]]),
+                );
+            }
+            if (survivor === 'shell') {
+                const terminal: vscode.Terminal = {
+                    name: 'Test shell',
+                    processId: Promise.resolve(undefined),
+                    creationOptions: {},
+                    exitStatus: undefined,
+                    state: { isInteractedWith: false, shell: undefined },
+                    shellIntegration: undefined,
+                    sendText: vi.fn(),
+                    show: vi.fn(),
+                    hide: vi.fn(),
+                    dispose: vi.fn(),
+                };
+                const shell: ReturnType<typeof getRegisteredShellTerminals>[number] = {
+                    terminal,
+                    info: {
+                        clusterId: 'stable-cluster',
+                        clusterDisplayName: 'Cluster',
+                        activeDatabase: 'database',
+                        isInitialized: true,
+                        isEvaluating: false,
+                        workerState: 'ready',
+                        authMethod: 'NoAuth',
+                        username: undefined,
+                    },
+                    disconnect: vi.fn(),
+                };
+                vi.mocked(getRegisteredShellTerminals).mockReturnValue([shell]);
+            }
+            const node = clusterNode();
+            await disconnect(actionContext(), node);
+            expect(teardownConnection).toHaveBeenCalledExactlyOnceWith(
+                'stable-cluster',
+                'userDisconnected',
+                expect.any(Function),
+            );
+            expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+        },
+    );
+
+    it('leaves credentialsUpdating safely terminal even with surviving surfaces', async (): Promise<void> => {
+        vi.mocked(ClustersClient.getLatchReason).mockReturnValue('credentialsUpdating');
+        vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(true);
+        const node = clusterNode();
+        await disconnect(actionContext(), node);
+        expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
+        expect(teardownConnection).not.toHaveBeenCalled();
         expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
     });
 });

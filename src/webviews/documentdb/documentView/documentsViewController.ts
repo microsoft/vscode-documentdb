@@ -52,6 +52,7 @@ export function openDocumentWebview(
     let dirty = initialData.mode === 'add';
 
     const postUnavailable = (reason: ConnectionUnavailableReason): void => {
+        registration.dispose();
         const message: ConnectionUnavailableMessage = {
             type: 'documentView.connectionUnavailable',
             unavailable: describeUnavailableConnection(reason).unavailable,

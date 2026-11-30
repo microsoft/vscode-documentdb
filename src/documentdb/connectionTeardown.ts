@@ -16,7 +16,8 @@ import { TaskService } from '../services/taskService/taskService';
 import { settingsKeys } from '../settingsKeys';
 import { clearEntraTokenFailure } from './auth/entraErrors/entraTokenFailures';
 import { ClustersClient } from './ClustersClient';
-import { getConnectionSurfaces } from './connectionSurfaces';
+import { correctFailedRemovalRetirement } from './connectionBindingRetirement';
+import { getConnectionSurfaces, takeConnectionSurfaces, type ConnectionSurface } from './connectionSurfaces';
 import { CredentialCache } from './CredentialCache';
 import { getRegisteredShellTerminals } from './shell/ShellTerminalLinkProvider';
 
@@ -33,6 +34,7 @@ export interface TeardownOptions {
     readonly dropCredentials?: boolean;
     /** A caller that fenced a batch or a save must still hold the matching latch. */
     readonly alreadyLatched?: boolean;
+    readonly onRetired?: (generation: number, surfaces: readonly ConnectionSurface[]) => void;
     readonly refreshTree: () => void;
 }
 
@@ -122,15 +124,23 @@ export async function commitTeardown(
     clusterId: string,
     options: TeardownOptions,
 ): Promise<'committed' | 'blockedByTask' | 'superseded'> {
-    const { reason, choice, dropCredentials, alreadyLatched, refreshTree } = options;
+    const { reason, choice, dropCredentials, alreadyLatched, onRetired, refreshTree } = options;
     if (alreadyLatched) {
         if (ClustersClient.getLatchReason(clusterId) !== reason) {
             return 'superseded';
         }
     } else {
+        const latch = ClustersClient.getLatchReason(clusterId);
         if (
             reason === 'userDisconnected' &&
-            (!ClustersClient.exists(clusterId) || ClustersClient.getLatchReason(clusterId))
+            (latch === 'userDisconnected' ||
+                latch === 'connectionRemoved' ||
+                latch === 'credentialsUpdating' ||
+                (!ClustersClient.exists(clusterId) &&
+                    !ClustersClient.hasPendingStartup(clusterId) &&
+                    getConnectionSurfaces(clusterId).length === 0 &&
+                    !getPlaygroundEvaluators().has(clusterId) &&
+                    !getRegisteredShellTerminals().some((shell) => shell.info.clusterId === clusterId)))
         ) {
             return 'superseded';
         }
@@ -141,7 +151,10 @@ export async function commitTeardown(
     }
 
     try {
-        for (const surface of getConnectionSurfaces(clusterId)) {
+        const generation = ClustersClient.retireBoundViews(clusterId, reason);
+        const surfaces = takeConnectionSurfaces(clusterId);
+        onRetired?.(generation, surfaces);
+        for (const surface of surfaces) {
             if (choice === 'close') {
                 surface.dispose();
             } else {
@@ -195,7 +208,16 @@ async function removeConnections(
     properties.surfacesChoice = confirmed.choice;
 
     const targets = new Map(
-        clusterIds(ids).map((id) => [id, { previous: ClustersClient.getLatchReason(id), epoch: 0, started: false }]),
+        clusterIds(ids).map((id) => [
+            id,
+            {
+                previous: ClustersClient.getLatchReason(id),
+                epoch: 0,
+                started: false,
+                generation: undefined as number | undefined,
+                surfaces: [] as readonly ConnectionSurface[],
+            },
+        ]),
     );
     if (
         [...targets.values()].some(
@@ -229,6 +251,10 @@ async function removeConnections(
                 choice: confirmed.choice,
                 dropCredentials: true,
                 alreadyLatched: true,
+                onRetired: (generation, surfaces): void => {
+                    target.generation = generation;
+                    target.surfaces = surfaces;
+                },
                 refreshTree: () => {},
             });
             if (result !== 'committed' || ClustersClient.getEpoch(id) !== target.epoch) {
@@ -247,10 +273,15 @@ async function removeConnections(
             }
             if (target.started) {
                 // A failed storage delete must not leave the surviving connection locked as removed.
-                ClustersClient.latch(id, 'userDisconnected');
-                if (confirmed.choice === 'keepOpenDisabled') {
-                    for (const surface of getConnectionSurfaces(id)) {
-                        surface.disable('userDisconnected');
+                if (
+                    target.generation !== undefined &&
+                    correctFailedRemovalRetirement(id, target.generation)
+                ) {
+                    ClustersClient.latch(id, 'userDisconnected');
+                    if (confirmed.choice === 'keepOpenDisabled') {
+                        for (const surface of target.surfaces) {
+                            surface.disable('userDisconnected');
+                        }
                     }
                 }
             } else if (target.previous) {

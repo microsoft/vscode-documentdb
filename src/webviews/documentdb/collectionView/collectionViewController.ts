@@ -83,6 +83,7 @@ export function openCollectionWebview(
     const binding = ClusterSession.getSession(initialData.sessionId).getBinding();
 
     const postUnavailable = (reason: ConnectionUnavailableReason): void => {
+        registration.dispose();
         const message: ConnectionUnavailableMessage = {
             type: 'collectionView.connectionUnavailable',
             unavailable: describeUnavailableConnection(reason).unavailable,

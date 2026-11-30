@@ -123,6 +123,22 @@ it('registers the panel, sends typed disable payloads and unregisters on dispose
     expect(context.binding).toBe(originalBinding);
 });
 
+it('detaches a kept dirty Document snapshot without discarding its panel or the next registration', (): void => {
+    const oldContext = openPanel(originalBinding, 'add');
+    const [snapshot] = getConnectionSurfaces(clusterId);
+    const oldDispose = vi.spyOn(opened[0], 'dispose');
+    snapshot.disable('userDisconnected');
+    expect(snapshot.isDirty?.()).toBe(true);
+    expect(oldDispose).not.toHaveBeenCalled();
+    expect(getConnectionSurfaces(clusterId)).toEqual([]);
+    openPanel({ ...originalBinding, generation: 2 });
+    const [fresh] = getConnectionSurfaces(clusterId);
+    expect(fresh).not.toBe(snapshot);
+    opened[0].dispose();
+    expect(getConnectionSurfaces(clusterId)).toEqual([fresh]);
+    expect(oldContext.binding).toBe(originalBinding);
+});
+
 it('resumes a same-identity binding without replaying document operations', async (): Promise<void> => {
     const context = openPanel();
     mocks.resolveBoundClient.mockResolvedValue({ binding: { ...originalBinding, generation: 2 } });

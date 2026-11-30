@@ -6,11 +6,14 @@
 import { UserCancelledError, type IActionContext } from '@microsoft/vscode-azext-utils';
 import { l10n, window } from 'vscode';
 import { ClustersClient } from '../../documentdb/ClustersClient';
+import { getConnectionSurfaces } from '../../documentdb/connectionSurfaces';
 import { teardownConnection } from '../../documentdb/connectionTeardown';
+import { getRegisteredShellTerminals } from '../../documentdb/shell/ShellTerminalLinkProvider';
 import { Views } from '../../documentdb/Views';
 import { ext } from '../../extensionVariables';
 import { ClusterItemBase } from '../../tree/documentdb/ClusterItemBase';
 import { type TreeElement } from '../../tree/TreeElement';
+import { getPlaygroundEvaluators } from '../playground/executePlaygroundCode';
 import { refreshAuthenticationNode } from '../retryAuthentication/retryAuthentication';
 
 function isClusterNode(node: TreeElement | undefined): node is ClusterItemBase {
@@ -25,7 +28,16 @@ export async function disconnect(context: IActionContext, node?: TreeElement): P
 
     const { clusterId } = node.cluster;
     const reason = ClustersClient.getLatchReason(clusterId);
-    if (!ClustersClient.exists(clusterId) || reason) {
+    if (
+        reason === 'userDisconnected' ||
+        reason === 'connectionRemoved' ||
+        reason === 'credentialsUpdating' ||
+        (!ClustersClient.exists(clusterId) &&
+            !ClustersClient.hasPendingStartup(clusterId) &&
+            getConnectionSurfaces(clusterId).length === 0 &&
+            !getPlaygroundEvaluators().has(clusterId) &&
+            !getRegisteredShellTerminals().some((shell) => shell.info.clusterId === clusterId))
+    ) {
         if (
             node.cluster.viewId !== String(Views.ConnectionsView) &&
             node.cluster.viewId !== String(Views.DiscoveryView) &&

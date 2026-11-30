@@ -128,6 +128,20 @@ it('registers the Collection View and pushes a typed unavailable payload', (): v
     expect(getConnectionSurfaces(clusterId)).toEqual([]);
 });
 
+it('detaches a kept Collection snapshot without disposing it or touching the next panel registration', (): void => {
+    openPanel();
+    const [snapshot] = getConnectionSurfaces(clusterId);
+    const oldDispose = vi.spyOn(opened[0], 'dispose');
+    snapshot.disable('userDisconnected');
+    expect(getConnectionSurfaces(clusterId)).toEqual([]);
+    expect(oldDispose).not.toHaveBeenCalled();
+    openPanel('fresh');
+    const [fresh] = getConnectionSurfaces(clusterId);
+    expect(fresh).not.toBe(snapshot);
+    opened[0].dispose();
+    expect(getConnectionSurfaces(clusterId)).toEqual([fresh]);
+});
+
 it('reconnects the existing session without replaying a query', async (): Promise<void> => {
     openPanel();
     mocks.resolveBoundClient.mockResolvedValue({ binding: { ...originalBinding, generation: 2 } });

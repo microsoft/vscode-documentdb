@@ -14,7 +14,7 @@ import { getDataAtPath } from '../utils/slickgrid/mongo/toSlickGridTable';
 import { toSlickGridTree, type TreeData } from '../utils/slickgrid/mongo/toSlickGridTree';
 import { type QueryInsightsStage2Response } from '../webviews/documentdb/collectionView/types/queryInsights';
 import { ClustersClient, type ConnectionBinding, type FindQueryParams } from './ClustersClient';
-import { isRetiredConnectionBinding } from './connectionBindingRetirement';
+import { getRetiredBindingReason, isRetiredConnectionBinding } from './connectionBindingRetirement';
 import { classifyConnectionFailure } from './connectionFailures';
 import { ConnectionUnavailableError } from './ConnectionUnavailableError';
 import { runWithClient } from './runWithClient';
@@ -109,9 +109,7 @@ export class ClusterSession {
         if (signal?.aborted) {
             throw new UserCancelledError('staleCollectionViewOperation');
         }
-        const reason = isRetiredConnectionBinding(this.binding)
-            ? 'credentialsChanged'
-            : ClustersClient.getLatchReason(this.binding.clusterId);
+        const reason = getRetiredBindingReason(this.binding) ?? ClustersClient.getLatchReason(this.binding.clusterId);
         if (reason) {
             throw new ConnectionUnavailableError(reason);
         }
