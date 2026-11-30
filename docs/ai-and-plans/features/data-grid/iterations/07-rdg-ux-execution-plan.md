@@ -600,6 +600,34 @@ Checks-agent cumulative 12:08 UTC: 11.0 AIU, 120 requests / 12m54s summed,
 reasoning not reported. Totals: leader 249.2 AIU, subagents 2071.6 AIU, run 2320.8 AIU.
 WI-1a commit and WI-1b remain blocked on this evidence, not on a failed unit contract.
 
+**Runtime diagnosis returned (2026-11-30), advised (`claude-opus-5.5`),
+confidence 85%:** current source has no `scopeKey`, and Collection View always creates
+and passes the cache. No current-source producer explains an undefined cache on fresh
+load. Mixed stale HMR modules fit the observed errors; a clean fresh-page step-in/cache
+probe is still required before treating that diagnosis as confirmed.
+Do not patch the product or add HMR-specific fallback behavior without a fresh failure.
+Advisor cumulative 12:11 UTC: 2231.7 AIU, 110 requests / 33m27s summed, 56s tool spans.
+Tokens: input 23.0M, output 200k, cache-read 20.1M, cache-write 2.9M;
+reasoning not reported. Totals: leader 262.2 AIU, subagents 2293.3 AIU, run 2555.5 AIU.
+
+**Fresh isolation returned (2026-11-30):** the worker used its own localhost:18081
+helper with matching origin/HMR; current served modules included query/path keys and
+the cache prop, not `scopeKey`. Fresh paging loaded and navigated without page/console
+errors. Step-in still stayed pending with no grid, so the previously reported JS errors
+were stale but the required step-in/cache evidence is still missing.
+The alternate helper and named scratch/outputs were cleaned; user watcher and DevHost
+were untouched. No source changes or build/unit rerun.
+
+Leader confirmed the declared `/collectionView/step-in/dark` route and its existing
+contracts/fixtures (`build/verification/browser/scenarios.ts:1083-1208`,
+`collectionViewFixtures.ts:472-480`, `:688`). The route is not a guessed alias; its root
+RPC has an immediate fixture response. Next diagnostic must capture visible page state,
+current host RPC calls/errors and the actual runner result, not merely repeat navigation.
+Helper-agent metadata requested from the checks worker has not yet been supplied.
+Checks-agent cumulative 12:15 UTC: 13.8 AIU, 143 requests / 15m44s summed,
+12m47s tool spans. Tokens: input 19.8M, output 38k, cache-read 19.2M, cache-write 0;
+reasoning not reported. Totals: leader 272.0 AIU, subagents 2294.9 AIU, run 2567.0 AIU.
+
 ## WI-2 / O2 - Table preview and Tree counts
 
 **Goal:** compare small embedded documents in Table without formatting the whole subtree.
