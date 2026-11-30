@@ -183,17 +183,13 @@ export const CollectionView = (): JSX.Element => {
         revisionRef: lifecycleRevisionRef,
         disposedRef,
         recovering,
-        recoveryFailure,
-        retryOffered,
-        recoveryAnnouncement,
         showUnavailable,
         isOperationCurrent,
         handleUnavailableAction,
     } = useBoundViewRecovery({
-        recovery: trpcClient.mongoClusters.collectionView.recoverUnavailable,
+        close: trpcClient.mongoClusters.collectionView.recoverUnavailable,
         common: trpcClient.common,
         onShowUnavailable,
-        advanceRevisionAfterRecovery: true,
     });
 
     const beginOperation = useCallback((revealUnavailable = true): number | undefined => {
@@ -825,15 +821,13 @@ export const CollectionView = (): JSX.Element => {
             onDismiss={() => setUnavailable(undefined)}
             onAction={handleUnavailableAction}
             recovering={recovering}
-            retryFailure={recoveryFailure}
-            retryOffered={retryOffered}
         >
             <CollectionViewContext.Provider
                 value={[
                     {
                         ...currentContext,
                         lifecycle: {
-                            unavailable,
+                            unavailable: unavailableRef.current,
                             beginOperation,
                             isOperationCurrent,
                             showUnavailable,
@@ -1024,7 +1018,6 @@ export const CollectionView = (): JSX.Element => {
                     </div>
                 </div>
             </CollectionViewContext.Provider>
-            <Announcer when={recoveryAnnouncement !== undefined} message={recoveryAnnouncement ?? ''} />
         </DisconnectedOverlay>
     );
 };

@@ -4,18 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as l10n from '@vscode/l10n';
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useRef, useState } from 'react';
-import {
-    type ConnectionRecoveryAction,
-    type ConnectionRecoveryRequest,
-    type ConnectionRecoveryResponse,
-    type ConnectionUnavailableDetails,
-    type ConnectionUnavailableResponse,
-} from '../_integration/connectionUnavailable';
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
+import { type ConnectionUnavailableDetails } from '../_integration/connectionUnavailable';
 
 interface BoundViewRecoveryOptions {
-    recovery: {
-        mutate(input: ConnectionRecoveryRequest): Promise<ConnectionUnavailableResponse | ConnectionRecoveryResponse>;
+    close: {
+        mutate(input: { action: 'close' }): Promise<unknown>;
     };
     common: {
         explainOperationFailure: {
@@ -33,8 +27,6 @@ interface BoundViewRecoveryOptions {
         };
     };
     onShowUnavailable: () => void;
-    resetRecoveringOnUnavailable?: boolean;
-    advanceRevisionAfterRecovery?: boolean;
 }
 
 export function explainRecoveryFailure(
@@ -56,48 +48,51 @@ interface BoundViewRecovery {
     revisionRef: RefObject<number>;
     disposedRef: RefObject<boolean>;
     recovering: boolean;
-    recoveryFailure: string | undefined;
-    retryOffered: boolean;
-    recoveryAnnouncement: string | undefined;
     showUnavailable(failure: ConnectionUnavailableDetails): void;
     isOperationCurrent(revision: number): boolean;
-    handleUnavailableAction(action: ConnectionRecoveryAction): void;
+    handleUnavailableAction(action: 'close'): void;
 }
 
 export function useBoundViewRecovery({
-    recovery,
+    close,
     common,
     onShowUnavailable,
-    resetRecoveringOnUnavailable = false,
-    advanceRevisionAfterRecovery = false,
 }: BoundViewRecoveryOptions): BoundViewRecovery {
-    // Dismissing the dialog clears only its render state. The ref still blocks submissions.
+    // Dismissing the notice clears only its render state. The ref still blocks submissions.
     const [unavailable, setUnavailable] = useState<ConnectionUnavailableDetails>();
     const unavailableRef = useRef<ConnectionUnavailableDetails | undefined>(undefined);
     const revisionRef = useRef(0);
     const disposedRef = useRef(false);
+    const closingRef = useRef(false);
     const [recovering, setRecovering] = useState(false);
-    const [recoveryFailure, setRecoveryFailure] = useState<string>();
-    const [retryOffered, setRetryOffered] = useState(false);
-    const [recoveryAnnouncement, setRecoveryAnnouncement] = useState<string>();
+    const commonRef = useRef(common);
+    useEffect(() => {
+        commonRef.current = common;
+    }, [common]);
 
     const showUnavailable = useCallback(
         (failure: ConnectionUnavailableDetails): void => {
             revisionRef.current += 1;
-            const newEpisode = unavailableRef.current === undefined;
-            unavailableRef.current = failure;
-            setUnavailable(failure);
-            setRetryOffered((offered) =>
-                newEpisode ? failure.action === 'retry' : offered || failure.action === 'retry',
-            );
-            setRecoveryFailure(undefined);
-            setRecoveryAnnouncement(undefined);
-            if (resetRecoveringOnUnavailable) {
-                setRecovering(false);
-            }
             onShowUnavailable();
+            if (failure.action === 'close') {
+                unavailableRef.current = failure;
+                setUnavailable(failure);
+                return;
+            }
+            if (unavailableRef.current !== undefined) {
+                return;
+            }
+            void commonRef.current.displayErrorMessage
+                .mutate({
+                    message: failure.detail,
+                    modal: false,
+                    cause: failure.reason,
+                })
+                .catch(() => {
+                    console.debug('Failed to display a recoverable connection error');
+                });
         },
-        [onShowUnavailable, resetRecoveringOnUnavailable],
+        [onShowUnavailable],
     );
 
     const isOperationCurrent = useCallback(
@@ -107,72 +102,41 @@ export function useBoundViewRecovery({
     );
 
     const handleUnavailableAction = useCallback(
-        (action: ConnectionRecoveryAction): void => {
+        (action: 'close'): void => {
             const current = unavailableRef.current;
-            if (!current || recovering) {
+            if (!current || current.action !== 'close' || closingRef.current) {
                 return;
             }
 
             const revision = ++revisionRef.current;
+            closingRef.current = true;
             setRecovering(true);
-            setRecoveryFailure(undefined);
-            void recovery
+            void close
                 .mutate({ action })
-                .then((response) => {
-                    if (disposedRef.current || revision !== revisionRef.current || action === 'close') {
-                        return;
-                    }
-                    if ('unavailable' in response) {
-                        const current = unavailableRef.current;
-                        if (
-                            current &&
-                            (current.reason !== response.unavailable.reason ||
-                                current.action !== response.unavailable.action)
-                        ) {
-                            unavailableRef.current = response.unavailable;
-                            setUnavailable(response.unavailable);
-                        }
-                        setRecoveryFailure(
-                            l10n.t('Unable to recover the connection. Try Retry again, or close this view.'),
-                        );
-                        return;
-                    }
-                    if (advanceRevisionAfterRecovery) {
-                        revisionRef.current += 1;
-                    }
-                    unavailableRef.current = undefined;
-                    setUnavailable(undefined);
-                    setRecoveryFailure(undefined);
-                    setRetryOffered(false);
-                    setRecoveryAnnouncement(response.recovered.text);
-                })
                 .catch(async (error: unknown) => {
                     if (disposedRef.current || revision !== revisionRef.current) {
-                        return;
-                    }
-                    if (action === 'retry') {
-                        setRecoveryFailure(
-                            l10n.t('Unable to recover the connection. Try Retry again, or close this view.'),
-                        );
                         return;
                     }
                     const cause = error instanceof Error ? error.message : String(error);
                     const explained = await explainRecoveryFailure(common, cause);
                     if (!disposedRef.current && revision === revisionRef.current) {
                         void common.displayErrorMessage.mutate({
-                            message: explained ?? l10n.t('Unable to recover the connection'),
+                            message: explained ?? l10n.t('Unable to close the view. Try again.'),
                             modal: false,
                             cause,
                         });
                     }
                 })
                 .finally(() => {
-                    if (!disposedRef.current && (!resetRecoveringOnUnavailable || revision === revisionRef.current)) {
+                    if (closingRef.current) {
+                        closingRef.current = false;
+                    }
+                    if (!disposedRef.current) {
                         setRecovering(false);
                     }
                 });
         },
-        [advanceRevisionAfterRecovery, common, recovering, recovery, resetRecoveringOnUnavailable],
+        [close, common],
     );
 
     return {
@@ -182,9 +146,6 @@ export function useBoundViewRecovery({
         revisionRef,
         disposedRef,
         recovering,
-        recoveryFailure,
-        retryOffered,
-        recoveryAnnouncement,
         showUnavailable,
         isOperationCurrent,
         handleUnavailableAction,

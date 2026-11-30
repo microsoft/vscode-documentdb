@@ -18,74 +18,93 @@ vi.mock('../_integration/useTrpcClient', () => ({
     useTrpcClient: () => ({ common: { confirm: { mutate: confirm } } }),
 }));
 
+const unavailable: ConnectionUnavailableDetails = {
+    reason: 'userDisconnected',
+    title: 'Disconnected',
+    detail:
+        'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+    action: 'close',
+};
+
 beforeEach((): void => {
     confirm.mockReset();
 });
 
-it('dismisses without closing, and only closes a dirty view after confirmation', async (): Promise<void> => {
-    const unavailable: ConnectionUnavailableDetails = {
-        reason: 'signInRequired',
-        title: 'Sign-in required',
-        detail: 'Sign in from the connection tree, then click Retry.',
-        action: 'retry',
-    };
+it('dismisses only the notice and never enables terminal content actions', async (): Promise<void> => {
     const onAction = vi.fn();
     const onDismiss = vi.fn();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const render = async (failure?: ConnectionUnavailableDetails): Promise<void> => {
+        await act(async () =>
+            root.render(
+                <DisconnectedOverlay
+                    unavailable={failure}
+                    onAction={onAction}
+                    onDismiss={onDismiss}
+                    warnOnClose
+                >
+                    <textarea aria-label="Document" defaultValue="unsaved edit" readOnly />
+                </DisconnectedOverlay>,
+            ),
+        );
+    };
+    try {
+        await render(unavailable);
+        const dialog = (): HTMLElement | null => document.querySelector('.disconnectedOverlay[aria-modal="true"]');
+        const draft = host.querySelector('textarea');
+        expect(host.querySelector('[inert] textarea')).toBe(draft);
+        expect(draft?.value).toBe('unsaved edit');
+        expect(dialog()?.textContent).toContain(unavailable.detail);
+        expect([...dialog()!.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+            '',
+            'Close view',
+        ]);
+        expect(dialog()?.textContent).not.toContain('Retry');
+
+        await act(async () =>
+            dialog()?.querySelector<HTMLButtonElement>('button[aria-label="Dismiss notice"]')?.click(),
+        );
+        expect(onDismiss).toHaveBeenCalledOnce();
+        expect(onAction).not.toHaveBeenCalled();
+
+        await render();
+        expect(dialog()).toBeNull();
+        expect(host.querySelector('[inert]')).toBeNull();
+        expect(host.querySelector('textarea')).toBe(draft);
+        expect(draft?.readOnly).toBe(true);
+    } finally {
+        await act(async () => root.unmount());
+        host.remove();
+    }
+});
+
+it('closes only after dirty confirmation succeeds', async (): Promise<void> => {
+    const onAction = vi.fn();
     confirm.mockResolvedValueOnce({ confirmed: false }).mockResolvedValueOnce({ confirmed: true });
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = createRoot(host);
     try {
-        const render = async (failure?: ConnectionUnavailableDetails, recovering?: boolean): Promise<void> => {
-            await act(async () =>
-                root.render(
-                    <DisconnectedOverlay
-                        unavailable={failure}
-                        onAction={onAction}
-                        onDismiss={onDismiss}
-                        recovering={recovering}
-                        warnOnClose
-                    >
-                        <textarea aria-label="Document" defaultValue="unsaved edit" />
-                    </DisconnectedOverlay>,
-                ),
+        await act(async () =>
+            root.render(
+                <DisconnectedOverlay
+                    unavailable={unavailable}
+                    onAction={onAction}
+                    onDismiss={() => undefined}
+                    warnOnClose
+                >
+                    <textarea defaultValue="draft" readOnly />
+                </DisconnectedOverlay>,
+            ),
+        );
+        const closeButton = (): HTMLButtonElement | undefined =>
+            [...document.querySelectorAll<HTMLButtonElement>('.fui-DialogActions button')].find(
+                (button) => button.textContent === 'Close view',
             );
-        };
-        await render();
-        const draft = host.querySelector('textarea');
-        await render({
-            reason: 'identityChanged',
-            title: 'Connection changed',
-            detail: 'Reopen it from the tree.',
-            action: 'close',
-        });
-        const dialog = (): HTMLElement | null => document.querySelector('.disconnectedOverlay[aria-modal="true"]');
-        const buttons = (): HTMLButtonElement[] => [
-            ...(dialog()?.querySelectorAll<HTMLButtonElement>('.fui-DialogActions button') ?? []),
-        ];
-        expect(host.querySelector('[inert] textarea')).toBe(draft);
-        expect(draft?.value).toBe('unsaved edit');
-        expect(dialog()?.getAttribute('role')).toBe('dialog');
-        expect(buttons().map((button) => button.textContent)).toEqual(['Close view']);
-        await act(async () =>
-            buttons()[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
-        );
-        expect(onAction).not.toHaveBeenCalled();
-        expect(dialog()).not.toBeNull();
-        await act(async () =>
-            dialog()
-                ?.querySelector<HTMLButtonElement>('button[aria-label="Dismiss dialog to access view contents"]')
-                ?.click(),
-        );
-        expect(onDismiss).toHaveBeenCalledOnce();
-        expect(confirm).not.toHaveBeenCalled();
-        expect(onAction).not.toHaveBeenCalled();
-        await render();
-        expect(host.querySelector('[inert]')).toBeNull();
-        expect(host.querySelector('textarea')).toBe(draft);
 
-        await render({ ...unavailable, action: 'close' });
-        await act(async () => buttons()[0]?.click());
+        await act(async () => closeButton()?.click());
         expect(confirm).toHaveBeenCalledWith(
             expect.objectContaining({
                 detail: 'Closing this view discards unsaved changes.',
@@ -93,102 +112,22 @@ it('dismisses without closing, and only closes a dirty view after confirmation',
             }),
         );
         expect(onAction).not.toHaveBeenCalled();
-        expect(dialog()).not.toBeNull();
-        await act(async () => buttons()[0]?.click());
+
+        await act(async () => closeButton()?.click());
         expect(onAction).toHaveBeenCalledExactlyOnceWith('close');
-
-        await render(unavailable, true);
-        expect(document.getElementById(dialog()?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
-            unavailable.title,
-        );
-        const description = document.getElementById(dialog()?.getAttribute('aria-describedby') ?? '');
-        expect(description?.textContent).toContain(unavailable.detail);
-        expect(description?.textContent).toContain('Closing this view discards unsaved changes.');
-        expect(buttons().map((button) => button.textContent)).toEqual(['Retry', 'Close view']);
-        expect(buttons()[0]?.getAttribute('aria-disabled')).toBe('true');
-        await act(async () => buttons()[0]?.click());
-        expect(onAction).toHaveBeenCalledTimes(1);
-        await render(unavailable);
-        await act(async () => buttons()[0]?.click());
-        expect(onAction).toHaveBeenLastCalledWith('retry');
-
-        await render();
-        expect(dialog()).toBeNull();
-        expect(host.querySelector('[inert]')).toBeNull();
-        expect(host.querySelector('textarea')).toBe(draft);
-        expect(draft?.value).toBe('unsaved edit');
     } finally {
         await act(async () => root.unmount());
         host.remove();
     }
 });
 
-it('announces retry failure and restores dialog controls', async (): Promise<void> => {
-    const unavailable: ConnectionUnavailableDetails = {
-        reason: 'userDisconnected',
-        title: 'Disconnected',
-        detail: 'Connect from the connection tree, then click Retry.',
-        action: 'retry',
-    };
-    const retryFailure = 'Unable to recover the connection. Try Retry again, or close this view.';
-    const onAction = vi.fn();
-    const host = document.createElement('div');
-    document.body.appendChild(host);
-    const root = createRoot(host);
-    const render = async (recovering: boolean, failure?: string): Promise<void> => {
-        await act(async () =>
-            root.render(
-                <DisconnectedOverlay
-                    unavailable={unavailable}
-                    onAction={onAction}
-                    onDismiss={() => undefined}
-                    recovering={recovering}
-                    retryFailure={failure}
-                >
-                    <textarea aria-label="Document" defaultValue="retained edit" />
-                </DisconnectedOverlay>,
-            ),
-        );
-    };
-    try {
-        await render(true);
-        const dialog = (): HTMLElement | null => document.querySelector('.disconnectedOverlay[aria-modal="true"]');
-        expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
-
-        await render(false, retryFailure);
-        const alert = dialog()?.querySelector('[role="alert"]');
-        expect(alert?.textContent).toBe(retryFailure);
-        const buttons = [...(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
-        expect(
-            dialog()
-                ?.querySelector('button[aria-label="Dismiss dialog to access view contents"]')
-                ?.getAttribute('aria-disabled'),
-        ).not.toBe('true');
-        expect(buttons.filter((button) => button.textContent).map((button) => button.textContent)).toEqual([
-            'Retry',
-            'Close view',
-        ]);
-        expect(buttons.every((button) => button.getAttribute('aria-disabled') !== 'true')).toBe(true);
-
-        await render(true);
-        expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
-        await render(false, retryFailure);
-        expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe(retryFailure);
-        expect((host.querySelector('textarea') as HTMLTextAreaElement | null)?.value).toBe('retained edit');
-    } finally {
-        await act(async () => root.unmount());
-        host.remove();
-    }
-});
-
-it('retains Retry for a close-only reason and sends an explicit retry action', async (): Promise<void> => {
-    const unavailable: ConnectionUnavailableDetails = {
-        reason: 'identityChanged',
-        title: 'Connection changed',
-        detail: 'The saved connection has changed.',
-        action: 'close',
-    };
-    const onAction = vi.fn();
+it('does not submit a second close confirmation while one is pending', async (): Promise<void> => {
+    let resolve!: (value: { confirmed: boolean }) => void;
+    confirm.mockReturnValueOnce(
+        new Promise<{ confirmed: boolean }>((complete) => {
+            resolve = complete;
+        }),
+    );
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = createRoot(host);
@@ -197,25 +136,53 @@ it('retains Retry for a close-only reason and sends an explicit retry action', a
             root.render(
                 <DisconnectedOverlay
                     unavailable={unavailable}
-                    onAction={onAction}
+                    onAction={() => undefined}
                     onDismiss={() => undefined}
-                    retryOffered
                 >
                     <div>Retained content</div>
                 </DisconnectedOverlay>,
             ),
         );
-        const buttons = (): HTMLButtonElement[] => [
-            ...(document
-                .querySelector('.disconnectedOverlay[aria-modal="true"]')
-                ?.querySelectorAll<HTMLButtonElement>('.fui-DialogActions button') ?? []),
-        ];
-        expect(buttons().map((button) => button.textContent)).toEqual(['Retry', 'Close view']);
+        const closeButton = [...document.querySelectorAll<HTMLButtonElement>('.fui-DialogActions button')].find(
+            (button) => button.textContent === 'Close view',
+        );
+        await act(async () => {
+            closeButton?.click();
+            closeButton?.click();
+        });
+        expect(confirm).toHaveBeenCalledOnce();
+        await act(async () => resolve({ confirmed: false }));
+    } finally {
+        await act(async () => root.unmount());
+        host.remove();
+    }
+});
 
-        await act(async () => buttons()[0]?.click());
-
-        expect(onAction).toHaveBeenCalledExactlyOnceWith('retry');
-        expect(confirm).not.toHaveBeenCalled();
+it('keeps the notice and reports a failed close confirmation', async (): Promise<void> => {
+    confirm.mockRejectedValueOnce(new Error('transport failure'));
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    try {
+        await act(async () =>
+            root.render(
+                <DisconnectedOverlay
+                    unavailable={unavailable}
+                    onAction={() => undefined}
+                    onDismiss={() => undefined}
+                >
+                    <div>Retained content</div>
+                </DisconnectedOverlay>,
+            ),
+        );
+        await act(async () =>
+            [...document.querySelectorAll<HTMLButtonElement>('.fui-DialogActions button')]
+                .find((button) => button.textContent === 'Close view')
+                ?.click(),
+        );
+        expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+            'Unable to confirm closing the view. Try again.',
+        );
     } finally {
         await act(async () => root.unmount());
         host.remove();

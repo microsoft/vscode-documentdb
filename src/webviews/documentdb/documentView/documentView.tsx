@@ -16,7 +16,6 @@ import {
 } from '../../_integration/connectionUnavailable';
 import { useTrpcClient } from '../../_integration/useTrpcClient';
 import { useViewLoadTelemetry } from '../../_integration/useViewLoadTelemetry';
-import { Announcer } from '../../components/accessibility';
 import { DisconnectedOverlay } from '../../components/DisconnectedOverlay';
 import { MonacoEditor } from '../../components/MonacoEditor';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
@@ -93,14 +92,11 @@ export const DocumentView = (): JSX.Element => {
         revisionRef: operationRevisionRef,
         disposedRef,
         recovering,
-        recoveryFailure,
-        retryOffered,
-        recoveryAnnouncement,
         showUnavailable,
         isOperationCurrent: isCurrentOperation,
         handleUnavailableAction,
     } = useBoundViewRecovery({
-        recovery: trpcClient.mongoClusters.documentView.recoverUnavailable,
+        close: trpcClient.mongoClusters.documentView.recoverUnavailable,
         common: trpcClient.common,
         onShowUnavailable,
     });
@@ -447,8 +443,6 @@ export const DocumentView = (): JSX.Element => {
             onDismiss={() => setUnavailable(undefined)}
             onAction={handleUnavailableAction}
             recovering={recovering}
-            retryFailure={recoveryFailure}
-            retryOffered={retryOffered}
         >
             <div className="documentView">
                 <div className="toolbarContainer">
@@ -459,9 +453,9 @@ export const DocumentView = (): JSX.Element => {
                             !isDirty ||
                             isLoading ||
                             !documentLoaded ||
-                            unavailable !== undefined
+                            unavailableRef.current !== undefined
                         }
-                        disableRefreshButton={isLoading || unavailable !== undefined}
+                        disableRefreshButton={isLoading || unavailableRef.current !== undefined}
                         onSaveRequest={handleOnSaveRequest}
                         onValidateRequest={handleOnValidateRequest}
                         onRefreshRequest={handleOnRefreshRequest}
@@ -473,7 +467,10 @@ export const DocumentView = (): JSX.Element => {
                         height={'100%'}
                         width={'100%'}
                         language="json"
-                        options={{ ...monacoOptions, readOnly: configuration.mode === 'view' }}
+                        options={{
+                            ...monacoOptions,
+                            readOnly: configuration.mode === 'view' || unavailableRef.current !== undefined,
+                        }}
                         value={editorContent}
                         onMount={handleMonacoEditorMount}
                         onEscapeEditor={handleEscapeEditor}
@@ -485,7 +482,6 @@ export const DocumentView = (): JSX.Element => {
                         }}
                     />
                 </div>
-                <Announcer when={recoveryAnnouncement !== undefined} message={recoveryAnnouncement ?? ''} />
             </div>
         </DisconnectedOverlay>
     );
