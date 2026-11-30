@@ -749,6 +749,20 @@ E, U or H; their test cases can be prepared in parallel. Integrate and rerun aff
 combined revision before P. Plan the live gate early; unavailable live infrastructure does not
 block independent deterministic work.
 
+**Run started (2026-11-30, 12:16 UTC):** baseline
+`3d66aa9374fefadcde8c236e0384cc8d18310372`; implementation branch
+`dev/tnaum/connection-lifecycle-simplification`, targeting `feature/connection-lifecycle`.
+The operator requested a stacked draft PR, then Case 2 after the implementation push, fixes for
+any failures, and readiness only after the required gates pass. The existing untracked relay
+and telemetry directories are outside this work.
+
+**Baseline evidence (2026-11-30):** at the starting revision, `npm run build` passed
+(exit 0, 51.09 s). The exact first-run Vitest command above passed all 271 tests in four
+files (5.44 s wall time). Evidence: command-runner agent
+`6fe1d510-b864-4fc4-81f1-2667393cb664`, completed baseline report. This establishes the
+pre-change host baseline, not R/W completion, rendered behavior, packaged activation or live
+expiry/sleep-wake. Planning advisor: `claude-opus-5.5`; command runner: `mai-code-2-flash`.
+
 | ID / status | Deliverable | How the agent demonstrates it |
 | --- | --- | --- |
 | **R — not run** | Token expiry/drop is not Disconnect. Same-account tree repair keeps the same tab usable. | In the client/auth and `signInAgain.test.ts` suites, drive silent success, no session and a rejected callback. Replace the client, then release an old client's failure: no extra replacement or eviction. Assert no background interactive request; wrong account cannot repair; next explicit operation on the repaired connection runs once. |
