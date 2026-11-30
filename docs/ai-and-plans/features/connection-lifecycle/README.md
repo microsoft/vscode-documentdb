@@ -18,8 +18,9 @@ code:
 
 # Connection lifecycle
 
-**Status:** package P (A2, B2, C-balanced and D2; decisions 0026, 0027, 0029–0032) is approved.
-Implementation and integration are in progress; the
+**Status:** package P (A2, B2, C-balanced and D2; decisions 0026, 0027, 0029–0032) is implemented
+in [draft #1149](https://github.com/microsoft/vscode-documentdb/pull/1149), stacked on the feature
+branch. Integrated host checks pass; rendered/workbench and live verification remain incomplete. The
 [iteration 3 section 6 evidence ledger](./iterations/03-complexity-reduction-analysis.md#6-packages-regenerated-2026-11-30)
 records committed slices and remaining verification. **Issues:**
 
