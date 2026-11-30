@@ -176,6 +176,23 @@ Tests/build were deliberately not run by the coding model: tool/check routing is
 Helper: 6m40s elapsed, 14.5 AIU, 20 model requests / 6m32s summed, 8s tool spans.
 Tokens: input 1.6M, output 23k, cache-read 1.5M, cache-write 0; reasoning not reported.
 
+**Logic review returned (2026-11-30), advised (`claude-opus-5.5`), confidence 85%:**
+the current revision preserves manual/automatic separation, stale offscreen-measurement
+filtering, scope reset without remounting, gesture ordering and observer/listener cleanup.
+No blocking F5 bug was found. The advisor recommends two directly coupled corrections:
+depend on `stableColumnWidths.overrideFor`, not the freshly allocated whole hook result,
+in the Table columns memo; and clear hold state when listener cleanup cancels its release
+timer, so a column-key change cannot strand the gesture hold. The leader will send these
+back to the same worker after the active checks return, avoiding a source/check race.
+The DOM-query-in-updater minor observation is noted, not added as optional work.
+
+Active checks agent: `bb41fc15-dfe2-46f5-9ae6-4a965c37ec46`, `mai-code-2-flash`.
+It was informed of the pending corrections and will report the current revision's
+evidence without waiting for edits. No later UX implementation has begun.
+Advisor cumulative 10:59 UTC helper: 956.5 AIU, 86 model requests / 20m22s summed,
+48s tool spans; no tests/builds. Tokens: input 14.2M, output 124k, cache-read 13.3M,
+cache-write 884k; reasoning not reported. Initial-turn elapsed remains 16m42s.
+
 ### G-F5 - Required operator test
 
 In VS Code select **Default: Launch Extension (Vite)** and press F5.
