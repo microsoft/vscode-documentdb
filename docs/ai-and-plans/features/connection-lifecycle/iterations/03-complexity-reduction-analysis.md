@@ -778,7 +778,7 @@ npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/playg
 | **W — host pass; integrated/live pending** | Shell and Playground renew independently; explicit teardown stops the old worker, not the user's text. | Exercise both manager/evaluator suites, PTY and `executePlaygroundCode.test.ts`. Hold a token reply or evaluation across Disconnect, release it after reconnect: no delivery to the replacement worker, automatic command replay or silent rebinding; scrollback/file contents survive. Positive control: a valid pinned worker receives its reply and executes once. Commit/revision/command evidence is recorded under W below. |
 | **F — host pass; integrated pending** | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard. | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. Commit/revision/command evidence is recorded under F1/F2 below. |
 | **E — host pass; integrated pending** | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials. | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. Commit/revision/command evidence is recorded under E below. |
-| **U — U1 implementing; rendered/U2 pending** | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it. | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. |
+| **U — host/unit pass; rendered pending** | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it. | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. Commit/revision/command evidence is recorded under U1/U2 below. |
 | **H — host pass; integrated pending** | Shared host checks stop delayed side effects without making ordinary reads carry identity policy. | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. Commit/revision/command evidence is recorded under H1/H2/H3 below. |
 | **P — not run** | Combined candidate and release evidence. | Rerun affected checks after integration. Walk a normal read and a delayed write/send in the diff: the read uses a shared path, the delayed side effect checks its captured origin. Record obsolete recovery handlers/tests removed and guards intentionally retained. Update user-facing docs/localization and affected telemetry contracts for the behavior actually shipped. Run the repository handoff gates and the live checks below on the identified candidate. |
 
@@ -1130,6 +1130,19 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   blocked until the organization policy administrator reviews access. Do not mark the PR
   ready or infer a pass from earlier candidate checks. The already committed work through
   `c640d447d` and docs commit `1a1c6ceff` remains separate from this unfinished slice.
+  **Access restored and Done (2026-11-30), commit `6bcf634e7`:** the operator confirmed
+  administrator restoration; a direct source read succeeded before normal checks resumed.
+  U2 removes the obsolete recovery/action protocol and supplies dedicated no-input
+  `closeView` RPCs. Three close-router cases prove disposal does not acquire a client or
+  revive a retired binding. Decision: advised (`claude-opus-5.5`), final corrections
+  approved at 90% confidence. Unique retirement IDs prevent test-state pollution, and the
+  hook retains the prior fire-and-forget callback shape with its existing error/busy guards.
+  No assertions were weakened. Automatic telemetry uses the new close procedure name.
+  **Integrated host/unit pass:** at `9222ec8f1` plus final U2 changes, `npm run build`
+  passed (7 s), all 1,157 tests in the 51 affected suites passed (31.58 s), and the
+  browser-manifest command passed 47/47 tests (1.30 s). Evidence: runner
+  `82a22618-e841-49f1-af0c-df4bb76f3613`, corrected integrated run. Rendered and live
+  results are separate; this is not a packaged or expiry pass.
   **Latest endpoint clarification (2026-11-30):** the organization administrator restored
   source access before this runbook was written; that updates the access prerequisite, not the
   historical fact that U2's earlier inspection was content-restricted. H3 source is committed
@@ -1142,6 +1155,17 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   docs/contracts, rerun the integrated effects, collect rendered and packaged evidence, and
   preserve separate live gates. The authorized order is implementation push and stacked
   draft PR, then Case 2, then readiness only if all required gates and pre-review pass.
+  **Case 1 integrated pass (2026-11-30):** the candidate containing the committed U2
+  source passed the build, 1,157 focused runtime tests and 47 fixture-manifest tests.
+  The exact root focused command follows. Publication is authorized now; Case 2 follows
+  the implementation push even with manual gates outstanding. The draft must not imply
+  readiness, final AI pre-review, packaged activation or live evidence that has not run.
+
+  ```sh
+  npm run build
+  npx vitest run src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/commands/signInAgain/signInAgain.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/documentdb/connectionBindingRetirement.test.ts src/commands/disconnect/disconnect.test.ts src/commands/updateCredentials src/commands/updateConnectionString src/commands/saveConnectionEdit.test.ts src/commands/runBoundNamespaceCommand.test.ts src/commands/dashboardBoundCommands.test.ts src/commands/importDocuments/importDocuments.test.ts src/commands/llmEnhancedCommands/queryGenerationCommands.test.ts src/services/copilotService.test.ts src/commands/playground/newPlayground.test.ts src/documentdb/playground/PlaygroundService.test.ts src/documentdb/shell/ShellTerminalLinkProvider.test.ts src/commands/openInteractiveShell/openInteractiveShell.test.ts src/webviews/_integration src/webviews/components/DisconnectedOverlay.test.tsx src/webviews/documentdb/useBoundViewRecovery.test.tsx src/webviews/documentdb/documentView src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/collectionView/indexesTab/indexViewRouter.test.ts src/webviews/documentdb/clusterDashboard
+  npx vitest run --config build/verification/browser/vitest.config.ts build/verification/browser/scenarios.test.ts
+  ```
   **Documentation slice Done (2026-11-30), commit `1a1c6ceff`:** aligned the feature
   intent/index, user manual, existing unpublished 1.2 draft and shared cluster skill with
   one-way teardown and live same-account repair. Removed Retry-unlock/revival and post-save
