@@ -201,7 +201,7 @@ report such `_id`s often enough to justify exact identity.
 
 ## 0006 - UX review: sizing gate, previews, copy and hover
 
-**Status:** Accepted direction, not implemented · **Date:** 2026-11-30
+**Status:** Accepted direction; partial implementation, follow-up F5 pending · **Date:** 2026-11-30
 
 These O-numbers refer to the [iteration 6 UX review](./iterations/06-rdg-ux-review.md),
 not the earlier migration gates.
@@ -225,3 +225,25 @@ not the earlier migration gates.
 - **Item 7 — keep the Escape hint on entry.** Announce it once per entry to Table or Tree,
   not on each cell move. With Table rows selected, Escape clears selection before a second
   press exits. NVDA/Narrator checks verify delivery; they do not reopen the feature decision.
+
+### F5 follow-up - selected prototypes, not final cap
+
+The operator tested the sizing prototype in `cf26da52d`: drag stability, manual resizing
+above the trial cap, pane resizing, paging and all-manual layouts passed. Offscreen behavior
+was inconclusive. They reported that stepping out loses prior manual widths and that six or
+seven columns leave unused pane space, then requested proposals before closing the gate.
+
+The operator selected these follow-ups and explicitly approved recording the choices here:
+
+- **Content cap, then fill:** bound content-fit sizing and distribute remaining pane space
+  equally as extra width among automatic columns. Manual widths are not stretched. The final
+  allocated automatic width may exceed the content-fit cap.
+- **Panel-lifetime path cache:** keep manual widths in memory per executed query and visited
+  path, restoring them on return. The cache survives Tree/JSON view switches within the same
+  Collection View; a different query or panel close resets it. Do not cache stale automatic
+  layouts or persist widths/query text across sessions.
+
+These choices authorize the next prototypes, not release of G-F5. The cap field was left
+blank; 320 px remains the existing trial value, not a finalized numeric decision. Repeat F5
+for the changed sizing and path restoration before proceeding to the other UX work.
+See [iteration 07](./iterations/07-rdg-ux-execution-plan.md) for interfaces and evidence.

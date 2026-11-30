@@ -30,6 +30,8 @@ progress records are coordination, not extra accepted implementation scope.
 | Item | Goal | Dependencies | Recommended / actual model | Status |
 | --- | --- | --- | --- | --- |
 | WI-1 / O1 | Usable Table sizing prototype | Settled sizing interfaces | `mai-code-2` / `mai-code-2` | Prototype committed; G-F5 pending |
+| WI-1a / O1 follow-up | Restore manual widths across paths and view switches | Settled panel cache interface | `mai-code-2` / pending | Approved scope; technical refinement |
+| WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / pending | Approved scope; technical refinement |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Pending |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / pending | Queued |
 | WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / pending | Queued |
@@ -454,6 +456,20 @@ advisor escalation rather than silently substituting models.
 30m11s summed, 54s tool spans. Tokens: input 20.1M, output 181k, cache-read 18.5M,
 cache-write 1.6M; reasoning not reported. Run totals: leader 181.1 AIU,
 subagents 1577.2 AIU, run 1758.3 AIU. No new code has been written.
+
+**Operator choices:** B (capped content sizing, then equal extra space to automatic
+columns); cache within Collection View, surviving Tree/JSON switches and lost on panel
+close; record the choices in decision 0006. These explicitly approve WI-1a and WI-1b
+follow-up prototypes. WI-1 is now split into original prototype, WI-1a and WI-1b:
+five parent items remain, with seven implementation units. No other scope was added.
+
+The content-cap field was blank. Keep the existing 320 px trial for prototype work,
+without treating it as a finalized numeric choice. G-F5 remains open for the follow-ups.
+The advisor was informed of the panel-lifetime choice and must settle its exact lifted
+interface, executed-query invalidation while Table is unmounted, and searched consumer/
+test ownership before a coding prompt. Merely typing an unexecuted filter must not clear
+the cache. The all-manual restoration/next-drag issue and fill-release geometry also
+remain technical refinement gates. No follow-up code has started.
 
 ## WI-2 / O2 - Table preview and Tree counts
 
