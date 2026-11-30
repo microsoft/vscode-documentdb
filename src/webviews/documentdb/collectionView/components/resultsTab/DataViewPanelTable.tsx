@@ -10,16 +10,12 @@ import { Cell, DataGrid, Row, type Column, type DataGridHandle, type DefaultColu
 import 'react-data-grid/lib/styles.css';
 import { getCell, type ColumnKey, type TablePage, type TableRow } from '../../../../../utils/documentGrid/types';
 import { CollectionViewContext } from '../../collectionViewContext';
-import { LoadingAnimationTable } from './LoadingAnimationTable';
-import { TypedValueCell } from './TypedValueCell';
-import {
-    columnWidthQueryKey,
-    type ColumnWidthCache,
-    useStableColumnWidths,
-} from './useStableColumnWidths';
-import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
 import './dataGridTheme.scss';
 import './dataViewPanelTable.scss';
+import { LoadingAnimationTable } from './LoadingAnimationTable';
+import { TypedValueCell } from './TypedValueCell';
+import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
+import { columnWidthQueryKey, useStableColumnWidths, type ColumnWidthCache } from './useStableColumnWidths';
 
 interface DataViewPanelTableProps {
     readonly page: TablePage | undefined;

@@ -231,17 +231,13 @@ vi.mock('./components/resultsTab/DataViewPanelTable', async () => {
                     </button>
                     <button
                         type="button"
-                        onClick={(): void =>
-                            setContext((previous) => ({ ...previous, currentView: Views.JSON }))
-                        }
+                        onClick={(): void => setContext((previous) => ({ ...previous, currentView: Views.JSON }))}
                     >
                         JSON view
                     </button>
                     <button
                         type="button"
-                        onClick={(): void =>
-                            setContext((previous) => ({ ...previous, currentView: Views.TREE }))
-                        }
+                        onClick={(): void => setContext((previous) => ({ ...previous, currentView: Views.TREE }))}
                     >
                         Tree view
                     </button>
@@ -311,10 +307,7 @@ vi.mock('./components/resultsTab/DataViewPanelJSON', async () => {
                                 ...previous,
                                 activeQuery: {
                                     ...previous.activeQuery,
-                                    filter:
-                                        previous.activeQuery.filter === '{ query: 2 }'
-                                            ? '{  }'
-                                            : '{ query: 2 }',
+                                    filter: previous.activeQuery.filter === '{ query: 2 }' ? '{  }' : '{ query: 2 }',
                                     pageNumber: 1,
                                     executionIntent: 'refresh',
                                 },
@@ -448,9 +441,7 @@ describe('CollectionView column width cache', (): void => {
     it('keeps one cache across paging, unexecuted edits and view switches', async (): Promise<void> => {
         await render();
         const cache = tableWidthCache();
-        const manualWidths = new Map<string, ColumnWidth>([
-            ['details', { type: 'resized', width: 420 }],
-        ]);
+        const manualWidths = new Map<string, ColumnWidth>([['details', { type: 'resized', width: 420 }]]);
         cache.byPath.set('[]', manualWidths);
 
         await click(button('Edit query text'));
@@ -468,18 +459,12 @@ describe('CollectionView column width cache', (): void => {
     it('clears executed-query widths even while Table is unmounted', async (): Promise<void> => {
         await render();
         const cache = tableWidthCache();
-        cache.byPath.set(
-            '[]',
-            new Map<string, ColumnWidth>([['details', { type: 'resized', width: 420 }]]),
-        );
+        cache.byPath.set('[]', new Map<string, ColumnWidth>([['details', { type: 'resized', width: 420 }]]));
 
         await click(button('JSON view'));
         await click(button('Run other query'));
         expect(cache.byPath.size).toBe(0);
-        cache.byPath.set(
-            '["details"]',
-            new Map<string, ColumnWidth>([['nested', { type: 'resized', width: 260 }]]),
-        );
+        cache.byPath.set('["details"]', new Map<string, ColumnWidth>([['nested', { type: 'resized', width: 260 }]]));
 
         await click(button('Run other query'));
         expect(cache.byPath.size).toBe(0);
@@ -506,10 +491,7 @@ describe('CollectionView grid entry hint', (): void => {
         await flush();
         await act(async () => objectCell.focus());
         await flush();
-        expect(politeHints()).toEqual([
-            'Press Escape to leave the table.',
-            'Press Escape to leave the table.',
-        ]);
+        expect(politeHints()).toEqual(['Press Escape to leave the table.', 'Press Escape to leave the table.']);
     });
 
     it('does not rearm for null-related-target blur and focus', async (): Promise<void> => {
@@ -536,14 +518,10 @@ describe('CollectionView grid entry hint', (): void => {
         await act(async () => objectCell.focus());
         await flush();
 
-        expect(politeHints()).toEqual([
-            'Press Escape to clear the selection, then again to leave the table.',
-        ]);
+        expect(politeHints()).toEqual(['Press Escape to clear the selection, then again to leave the table.']);
         await pressEscape(objectCell, false);
         expect(document.activeElement).toBe(objectCell);
-        expect(politeHints()).toEqual([
-            'Press Escape to clear the selection, then again to leave the table.',
-        ]);
+        expect(politeHints()).toEqual(['Press Escape to clear the selection, then again to leave the table.']);
         await pressEscape(objectCell, true);
         expect(document.activeElement).toBe(objectCell);
         await pressEscape(objectCell, false);

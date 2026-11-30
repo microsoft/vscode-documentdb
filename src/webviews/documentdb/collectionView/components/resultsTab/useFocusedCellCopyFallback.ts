@@ -35,12 +35,7 @@ export function useFocusedCellCopyFallback(
             // Both grids have one header row and no summaries, so data rows begin at aria-rowindex 2.
             const rowIdx = Number(activeElement.parentElement?.getAttribute('aria-rowindex')) - 2;
             const columnIdx = Number(activeElement.getAttribute('aria-colindex')) - 1;
-            if (
-                !Number.isInteger(rowIdx) ||
-                rowIdx < 0 ||
-                !Number.isInteger(columnIdx) ||
-                columnIdx < 0
-            ) {
+            if (!Number.isInteger(rowIdx) || rowIdx < 0 || !Number.isInteger(columnIdx) || columnIdx < 0) {
                 return;
             }
             const text = cellText(rowIdx, columnIdx);

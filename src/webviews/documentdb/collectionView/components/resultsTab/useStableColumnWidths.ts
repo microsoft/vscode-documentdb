@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as React from 'react';
-import { flushSync } from 'react-dom';
 import { type ColumnWidth, type ColumnWidths, type DataGridHandle } from 'react-data-grid';
+import { flushSync } from 'react-dom';
 
 export const AUTO_COLUMN_MAX_WIDTH = 320;
 
@@ -137,8 +137,7 @@ export function useStableColumnWidths(
         });
         return widths;
     }, [hold, stateWidths]);
-    const fill =
-        state.queryKey === queryKey && state.pathKey === pathKey ? state.fill : emptyFill;
+    const fill = state.queryKey === queryKey && state.pathKey === pathKey ? state.fill : emptyFill;
 
     React.useLayoutEffect(() => {
         const grid = gridRef.current?.element;
@@ -193,17 +192,13 @@ export function useStableColumnWidths(
                 gridElement === undefined
                     ? undefined
                     : new Set(
-                          [
-                              ...gridElement.querySelectorAll<HTMLElement>(
-                                  '[data-measuring-cell-key]',
-                              ),
-                          ].map((cell) => cell.dataset.measuringCellKey),
+                          [...gridElement.querySelectorAll<HTMLElement>('[data-measuring-cell-key]')].map(
+                              (cell) => cell.dataset.measuringCellKey,
+                          ),
                       );
             setState((current) => {
                 const sameScope = current.queryKey === queryKey && current.pathKey === pathKey;
-                const nextWidths = new Map(
-                    sameScope ? current.widths : restoredWidths(cache, queryKey, pathKey),
-                );
+                const nextWidths = new Map(sameScope ? current.widths : restoredWidths(cache, queryKey, pathKey));
                 let changed = !sameScope;
                 let measuredChanged = false;
                 for (const [key, width] of widths) {
@@ -211,8 +206,7 @@ export function useStableColumnWidths(
                         continue;
                     }
                     const previous = nextWidths.get(key);
-                    const measuringCellPresent =
-                        measuringCellKeys === undefined || measuringCellKeys.has(key);
+                    const measuringCellPresent = measuringCellKeys === undefined || measuringCellKeys.has(key);
                     if (
                         (width.type === 'resized' && gestureColumnKey !== key) ||
                         (width.type === 'measured' && previous?.type === 'resized')
@@ -248,16 +242,13 @@ export function useStableColumnWidths(
     );
 
     const overrideFor = React.useCallback(
-        (
-            columnKey: string,
-        ): { readonly width?: number; readonly minWidth?: number; readonly maxWidth?: number } => {
+        (columnKey: string): { readonly width?: number; readonly minWidth?: number; readonly maxWidth?: number } => {
             const activeResizer = hold?.columnKey === columnKey;
             const fillWidth = fill.get(columnKey);
             let heldWidth: number | undefined;
             if (hold && !activeResizer) {
                 heldWidth =
-                    hold.widths.get(columnKey) ??
-                    Math.max(columnWidths.get(columnKey)?.width ?? 50, fillWidth ?? 0);
+                    hold.widths.get(columnKey) ?? Math.max(columnWidths.get(columnKey)?.width ?? 50, fillWidth ?? 0);
             }
             const width = columnWidths.get(columnKey);
             let minWidth: number | undefined;
@@ -283,9 +274,7 @@ export function useStableColumnWidths(
         if (cache.queryKey !== state.queryKey) {
             return;
         }
-        const manualWidths = new Map(
-            [...state.widths].filter(([, width]) => width.type === 'resized'),
-        );
+        const manualWidths = new Map([...state.widths].filter(([, width]) => width.type === 'resized'));
         if (manualWidths.size === 0) {
             cache.byPath.delete(state.pathKey);
         } else {
@@ -390,10 +379,7 @@ export function useStableColumnWidths(
         }
 
         function onKeyDown(event: KeyboardEvent): void {
-            if (
-                (event.ctrlKey || event.metaKey) &&
-                (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-            ) {
+            if ((event.ctrlKey || event.metaKey) && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
                 startHold(event.target);
             }
         }
@@ -435,17 +421,12 @@ export function useStableColumnWidths(
                 if (inlineSize === undefined) {
                     continue;
                 }
-                if (
-                    previousInlineSize !== undefined &&
-                    Math.abs(inlineSize - previousInlineSize) > 0.5
-                ) {
+                if (previousInlineSize !== undefined && Math.abs(inlineSize - previousInlineSize) > 0.5) {
                     setState((current) => {
                         if (current.queryKey !== queryKey || current.pathKey !== pathKey) {
                             return current;
                         }
-                        const widths = new Map(
-                            [...current.widths].filter(([, width]) => width.type === 'resized'),
-                        );
+                        const widths = new Map([...current.widths].filter(([, width]) => width.type === 'resized'));
                         return widths.size === current.widths.size
                             ? current.fill.size === 0
                                 ? current

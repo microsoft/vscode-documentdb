@@ -17,7 +17,7 @@ implementation remains subject to the planned work items and later gates.
 | 0003 | Confirmed migration scope                         | Accepted | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
 | 0004 | RDG migration review outcomes                     | Accepted | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
 | 0005 | Object `_id` values with integer-like keys        | Accepted | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
-| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified        | 2026-11-30 | #1142 |
+| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 

@@ -68,8 +68,7 @@ export function openCollectionWebview(
     // Get the experimental AI query generation setting
     const enableAIQueryGeneration = SettingsService.getSetting<boolean>(settingsKeys.enableAIQueryGeneration) ?? false;
 
-    const disableHighlightOnHover =
-        SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false;
+    const disableHighlightOnHover = SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false;
 
     const fullInitialData: CollectionViewWebviewConfigurationType = {
         ...initialData,

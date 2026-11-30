@@ -25,8 +25,7 @@ function toObjectPreview(value: object, maxLength = 120): string {
             break;
         }
 
-        const fieldKey =
-            key.length > OBJECT_PREVIEW_KEY_LENGTH ? `${key.slice(0, OBJECT_PREVIEW_KEY_LENGTH)}…` : key;
+        const fieldKey = key.length > OBJECT_PREVIEW_KEY_LENGTH ? `${key.slice(0, OBJECT_PREVIEW_KEY_LENGTH)}…` : key;
         const displayKey = /^[A-Za-z_$][\w$]*$/.test(fieldKey) ? fieldKey : JSON.stringify(fieldKey);
         const fieldValue = (value as Record<string, unknown>)[key];
         const fieldType = BSONTypes.inferType(fieldValue);

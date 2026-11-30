@@ -53,14 +53,12 @@ export function toTreeNodes(documents: readonly Document[], identityTrusted: boo
             expandable: rootEntries.length > 0,
         });
 
-        const stack = rootEntries
-            .reverse()
-            .map(([key, value]) => ({
-                segments: [key] as (string | number)[],
-                field: key,
-                value: value as unknown,
-                parentKey: rootKey,
-            }));
+        const stack = rootEntries.reverse().map(([key, value]) => ({
+            segments: [key] as (string | number)[],
+            field: key,
+            value: value as unknown,
+            parentKey: rootKey,
+        }));
 
         while (stack.length > 0) {
             const entry = stack.pop();

@@ -5,7 +5,7 @@
 
 // @vitest-environment jsdom
 
-import { act, type ClipboardEvent as ReactClipboardEvent, type JSX, type ReactNode } from 'react';
+import { act, type JSX, type ClipboardEvent as ReactClipboardEvent, type ReactNode } from 'react';
 import { type DataGridHandle, type DataGridProps } from 'react-data-grid';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -45,12 +45,7 @@ vi.mock('react-data-grid', async () => {
                                     throw new Error('Unexpected column group in DataViewPanelTree');
                                 }
                                 return (
-                                    <div
-                                        key={column.key}
-                                        role="gridcell"
-                                        aria-colindex={columnIdx + 1}
-                                        tabIndex={-1}
-                                    />
+                                    <div key={column.key} role="gridcell" aria-colindex={columnIdx + 1} tabIndex={-1} />
                                 );
                             })}
                         </div>

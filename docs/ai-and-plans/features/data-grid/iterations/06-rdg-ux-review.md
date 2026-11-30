@@ -403,13 +403,13 @@ None yet.
 
 ### Iteration 1
 
-| Item | Operator disposition | Still outstanding |
-| ---- | -------------------- | ----------------- |
-| 1, 2 | Trial the hybrid sizing policy; stop for hands-on evaluation. | F5 verdict and final automatic width cap. |
-| 3, 4 | B in Table for comparison; A in Tree for expansion. | Implementation; 120 characters is a trial text budget, not a fixed limit. |
-| 5 | B now so one cell's display text can be copied; C later for typed values. | Implementation; exact future copy formats belong to F-3/F-4. |
-| 6 | `documentDB.accessibility.disableHighlightOnHover` or reduced motion suppresses hover. | Implement the confirmed key and precedence. |
-| 7 | Keep the brief Escape hint on entry to Table and Tree. | Implement it; verify delivery with NVDA and Narrator. |
+| Item | Operator disposition                                                                   | Still outstanding                                                         |
+| ---- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 1, 2 | Trial the hybrid sizing policy; stop for hands-on evaluation.                          | F5 verdict and final automatic width cap.                                 |
+| 3, 4 | B in Table for comparison; A in Tree for expansion.                                    | Implementation; 120 characters is a trial text budget, not a fixed limit. |
+| 5    | B now so one cell's display text can be copied; C later for typed values.              | Implementation; exact future copy formats belong to F-3/F-4.              |
+| 6    | `documentDB.accessibility.disableHighlightOnHover` or reduced motion suppresses hover. | Implement the confirmed key and precedence.                               |
+| 7    | Keep the brief Escape hint on entry to Table and Tree.                                 | Implement it; verify delivery with NVDA and Narrator.                     |
 
 ---
 
@@ -436,10 +436,10 @@ widened (1098 available minus 893 used); at 480 px it required horizontal scroll
 893 px of columns. It also locked in uneven initial widths in this probe. A first measurement
 is not necessarily the settled layout.
 
-| Policy | On a column drag | On a wider / narrower pane | Trade-off |
-| ------ | ---------------- | -------------------------- | --------- |
-| Native RDG | Untouched neighbors can move. | Auto columns share spare space or shrink; manual widths stay put. Horizontal virtualization limits remeasurement. | Least change for the migration; does not resolve item 2. |
-| Freeze all after initial fit | Only the dragged column moves. | Same pixel widths; blank space when wider, earlier horizontal scroll when narrower. | Predictable for comparison, poor use of space after docking or splitting an editor. |
+| Policy                                                          | On a column drag                            | On a wider / narrower pane                                                                                                                            | Trade-off                                                                                                |
+| --------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Native RDG                                                      | Untouched neighbors can move.               | Auto columns share spare space or shrink; manual widths stay put. Horizontal virtualization limits remeasurement.                                     | Least change for the migration; does not resolve item 2.                                                 |
+| Freeze all after initial fit                                    | Only the dragged column moves.              | Same pixel widths; blank space when wider, earlier horizontal scroll when narrower.                                                                   | Predictable for comparison, poor use of space after docking or splitting an editor.                      |
 | **Keep manual widths; reflow automatic columns on pane resize** | Hold neighbors still, including on release. | Give space back to automatic columns up to the auto cap; shrink them to their minima before scrolling. Leave spare space if all are capped or manual. | Best match for the two gestures; needs a distinction between a temporary layout width and a user choice. |
 
 **Recommended trial, not an accepted design:** use the third policy. Respond to a change in the
@@ -465,11 +465,11 @@ test cannot run, leave the gate pending. Neither headless results nor an automat
 
 ### O2. How should embedded documents be displayed in a table cell? (items 3, 4)
 
-| Option                                                               | Pros                                                                                                   | Cons                                                                                    |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| **A. Field-count summary `{ 7 fields }` (and `[ 12 elements ]`)**    | Tiny payload; same wording as Tree; matches the existing array summary; step-in is the way to see more | Loses the at-a-glance preview of small objects such as `{ "x": 1 }`                     |
-| **B. Bounded field/value preview**                                   | Two small objects with different values remain distinguishable without opening either row               | Needs explicit limits and an omission marker; not a serialization format                |
-| **C. Keep `JSON.stringify` but cap the length on the host**          | Smallest change                                                                                        | Still lossy BSON rendering; still uses CPU on large documents; inconsistent with arrays |
+| Option                                                            | Pros                                                                                                   | Cons                                                                                    |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| **A. Field-count summary `{ 7 fields }` (and `[ 12 elements ]`)** | Tiny payload; same wording as Tree; matches the existing array summary; step-in is the way to see more | Loses the at-a-glance preview of small objects such as `{ "x": 1 }`                     |
+| **B. Bounded field/value preview**                                | Two small objects with different values remain distinguishable without opening either row              | Needs explicit limits and an omission marker; not a serialization format                |
+| **C. Keep `JSON.stringify` but cap the length on the host**       | Smallest change                                                                                        | Still lossy BSON rendering; still uses CPU on large documents; inconsistent with arrays |
 
 > **Approved:** **B for Table, A for Tree.** Use the first two own enumerable fields in display
 > order, one level deep. Try a 120-character total text budget including omission markers
@@ -484,11 +484,11 @@ test cannot run, leave the gate pending. Neither headless results nor an automat
 
 ### O3. What copies a value between now and F-3/F-4? (item 5)
 
-| Option                                                                     | Pros                                                                     | Cons                                                                                                                  |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| **A. Nothing new; JSON view and Document View are the copy route**         | No interim code to replace later                                         | A visible regression from SlickGrid-era text selection until F-3/F-4 ship                                             |
-| **B. Ctrl/Cmd+C on the active cell via RDG `onCellCopy`, copying the display** | Keyboard-accessible copy without a new host operation | Copies a preview or count when that is the display text, not a typed value |
-| **C. Ctrl+C on the active cell, value fetched raw from the host as EJSON** | The first slice of the real F-4 copy design; correct for every BSON type | Needs a new tRPC procedure now, which is scope creep for a migration PR                                               |
+| Option                                                                         | Pros                                                                     | Cons                                                                       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| **A. Nothing new; JSON view and Document View are the copy route**             | No interim code to replace later                                         | A visible regression from SlickGrid-era text selection until F-3/F-4 ship  |
+| **B. Ctrl/Cmd+C on the active cell via RDG `onCellCopy`, copying the display** | Keyboard-accessible copy without a new host operation                    | Copies a preview or count when that is the display text, not a typed value |
+| **C. Ctrl+C on the active cell, value fetched raw from the host as EJSON**     | The first slice of the real F-4 copy design; correct for every BSON type | Needs a new tRPC procedure now, which is scope creep for a migration PR    |
 
 > **Approved:** **B in #1142; C after the migration.** One cell's display text is useful now
 > without waiting for typed copy. C must resolve the underlying host value for EJSON or other
@@ -501,10 +501,10 @@ test cannot run, leave the gate pending. Neither headless results nor an automat
 How each item relates to the planned work in
 [01-rdg-migration-plan.md, "After this feature"](./01-rdg-migration-plan.md#after-this-feature).
 
-| Item | Planned work it touches                                             | Effect                                                                                          |
-| ---- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Item | Planned work it touches                                             | Effect                                                                                                                                                  |
+| ---- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1, 2 | **#776** resize without dragging; **F-5** remember and reset widths | Confirmed for follow-up: **Resize by Content** and **Resize…** set one explicit width. F-5 remembers user choices, not transient viewport measurements. |
-| 3, 4 | **F-3** range copy; **F-4** context menu; **F-9** type badge        | Previews and counts are valid for display-text copy, never as the source for typed copy. |
-| 5    | **F-3** range selection; **F-4** selection-aware context menu       | Settles the drag-versus-text-selection conflict in favor of cell selection (amend T11)          |
-| 6    | Remaining accessibility iteration                                   | Starts a general setting; the roll-out to all surfaces becomes a follow-up issue                |
-| 7    | Remaining accessibility iteration (S06/W09 announcements, G3b)      | Evaluate in the same NVDA/Narrator pass as the other announcements.                            |
+| 3, 4 | **F-3** range copy; **F-4** context menu; **F-9** type badge        | Previews and counts are valid for display-text copy, never as the source for typed copy.                                                                |
+| 5    | **F-3** range selection; **F-4** selection-aware context menu       | Settles the drag-versus-text-selection conflict in favor of cell selection (amend T11)                                                                  |
+| 6    | Remaining accessibility iteration                                   | Starts a general setting; the roll-out to all surfaces becomes a follow-up issue                                                                        |
+| 7    | Remaining accessibility iteration (S06/W09 announcements, G3b)      | Evaluate in the same NVDA/Narrator pass as the other announcements.                                                                                     |

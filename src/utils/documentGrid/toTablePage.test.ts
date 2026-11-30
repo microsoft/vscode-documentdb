@@ -141,9 +141,7 @@ describe('toTablePage', () => {
         expect(toGridCellValue({ nested, values: [1, 2], explicit: undefined }).display).toBe(
             '{ nested: {...}, values: [...], ... }',
         );
-        expect(toGridCellValue({ count: 7, active: false, nested }).display).toBe(
-            '{ count: 7, active: false, ... }',
-        );
+        expect(toGridCellValue({ count: 7, active: false, nested }).display).toBe('{ count: 7, active: false, ... }');
         expect(nested.toJSON).not.toHaveBeenCalled();
     });
 

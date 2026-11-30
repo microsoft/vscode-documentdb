@@ -27,8 +27,8 @@ import { DataViewPanelTable, type DataViewPanelTableFocusRequest } from './DataV
 import {
     columnWidthQueryKey,
     createColumnWidthCache,
-    type ColumnWidthCache,
     resetColumnWidthCache,
+    type ColumnWidthCache,
 } from './useStableColumnWidths';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

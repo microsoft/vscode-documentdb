@@ -11,8 +11,8 @@ import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     AUTO_COLUMN_MAX_WIDTH,
-    createColumnWidthCache,
     type ColumnWidthCache,
+    createColumnWidthCache,
     resetColumnWidthCache,
     type StableColumnWidths,
     useStableColumnWidths,
@@ -170,9 +170,7 @@ describe('useStableColumnWidths', () => {
         const handle = resizeHandle('middle');
 
         act(() => {
-            handle.dispatchEvent(
-                new MouseEvent('pointerdown', { bubbles: true, button: 0, cancelable: true }),
-            );
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, cancelable: true }));
         });
 
         expect(latest.overrideFor('first')).toEqual({
@@ -370,9 +368,7 @@ describe('useStableColumnWidths', () => {
         addHeader('first', 80);
         addHeader('middle', 100);
         act(() => {
-            resizeHandle('middle').dispatchEvent(
-                new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
-            );
+            resizeHandle('middle').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
             document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
         });
 
@@ -421,9 +417,7 @@ describe('useStableColumnWidths', () => {
 
         await render();
         expect([...latest.columnWidths]).toEqual([['middle', { type: 'resized', width: 480 }]]);
-        expect(cache.byPath.get('[]')).toEqual(
-            new Map([['middle', { type: 'resized', width: 480 }]]),
-        );
+        expect(cache.byPath.get('[]')).toEqual(new Map([['middle', { type: 'resized', width: 480 }]]));
 
         await render({ pathKey: '["details"]' });
         expect([...latest.columnWidths]).toEqual([['middle', { type: 'resized', width: 360 }]]);
@@ -487,11 +481,7 @@ describe('useStableColumnWidths', () => {
                 addMeasuringCell(key);
             }
 
-            report(
-                new Map<string, ColumnWidth>(
-                    keys.map((key) => [key, { type: 'measured', width: baseWidth }]),
-                ),
-            );
+            report(new Map<string, ColumnWidth>(keys.map((key) => [key, { type: 'measured', width: baseWidth }])));
 
             const allocated = keys.map((key) => latest.overrideFor(key).minWidth ?? 0);
             expect(allocated.map((width) => width - baseWidth)).toEqual(expected);
@@ -500,14 +490,8 @@ describe('useStableColumnWidths', () => {
     );
 
     it('fills automatic widths only and ignores unused cached manual keys', async () => {
-        cache.byPath.set(
-            '[]',
-            new Map<string, ColumnWidth>([['middle', { type: 'resized', width: 400 }]]),
-        );
-        cache.byPath.set(
-            '["other"]',
-            new Map<string, ColumnWidth>([['unused', { type: 'resized', width: 900 }]]),
-        );
+        cache.byPath.set('[]', new Map<string, ColumnWidth>([['middle', { type: 'resized', width: 400 }]]));
+        cache.byPath.set('["other"]', new Map<string, ColumnWidth>([['unused', { type: 'resized', width: 900 }]]));
         await render();
         setGridMetrics(1001.5, 1.5);
         for (const key of columnKeys) {
@@ -529,9 +513,7 @@ describe('useStableColumnWidths', () => {
         });
         expect(latest.overrideFor('first').minWidth).toBe(300);
         expect(latest.overrideFor('last').minWidth).toBe(300);
-        expect(cache.byPath.get('[]')).toEqual(
-            new Map([['middle', { type: 'resized', width: 400 }]]),
-        );
+        expect(cache.byPath.get('[]')).toEqual(new Map([['middle', { type: 'resized', width: 400 }]]));
     });
 
     it('defers fill until all current columns are known and never fits a wider-than-pane layout', async () => {
@@ -541,9 +523,7 @@ describe('useStableColumnWidths', () => {
             addMeasuringCell(key);
         }
         report(
-            new Map<string, ColumnWidth>(
-                columnKeys.slice(0, 2).map((key) => [key, { type: 'measured', width: 20 }]),
-            ),
+            new Map<string, ColumnWidth>(columnKeys.slice(0, 2).map((key) => [key, { type: 'measured', width: 20 }])),
         );
         expect(latest.overrideFor(columnKeys[0]).minWidth).toBeUndefined();
 
@@ -552,11 +532,7 @@ describe('useStableColumnWidths', () => {
         for (const key of hundredKeys) {
             addMeasuringCell(key);
         }
-        report(
-            new Map<string, ColumnWidth>(
-                hundredKeys.map((key) => [key, { type: 'measured', width: 20 }]),
-            ),
-        );
+        report(new Map<string, ColumnWidth>(hundredKeys.map((key) => [key, { type: 'measured', width: 20 }])));
         expect(latest.overrideFor(hundredKeys[99]).minWidth).toBeUndefined();
     });
 
@@ -593,10 +569,7 @@ describe('useStableColumnWidths', () => {
     });
 
     it('clears fill on pane and scope changes without clearing manual widths', async () => {
-        cache.byPath.set(
-            '[]',
-            new Map<string, ColumnWidth>([['middle', { type: 'resized', width: 400 }]]),
-        );
+        cache.byPath.set('[]', new Map<string, ColumnWidth>([['middle', { type: 'resized', width: 400 }]]));
         await render();
         setGridMetrics(1000);
         for (const key of columnKeys) {
@@ -723,9 +696,7 @@ describe('useStableColumnWidths', () => {
         addHeader('middle', 50);
         addHeader('last', 50);
         act(() => {
-            header.dispatchEvent(
-                new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight', ctrlKey: true }),
-            );
+            header.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight', ctrlKey: true }));
         });
         expect(latest.columnWidths.get('first')).toEqual({ type: 'measured', width: 618 });
 
@@ -793,9 +764,7 @@ describe('useStableColumnWidths', () => {
         addHeader('first', 80);
         addHeader('middle', 100);
         act(() => {
-            resizeHandle('middle').dispatchEvent(
-                new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
-            );
+            resizeHandle('middle').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
             document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
         });
 

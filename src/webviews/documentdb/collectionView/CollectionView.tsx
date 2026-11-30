@@ -8,9 +8,9 @@ import { EmojiRegular } from '@fluentui/react-icons';
 import { useConfiguration } from '@microsoft/vscode-ext-webview/react';
 import * as l10n from '@vscode/l10n';
 import {
-    type FocusEvent as ReactFocusEvent,
     type JSX,
     type KeyboardEvent,
+    type FocusEvent as ReactFocusEvent,
     useCallback,
     useEffect,
     useRef,
@@ -876,8 +876,7 @@ export const CollectionView = (): JSX.Element => {
             return;
         }
 
-        const fromOutside =
-            event.relatedTarget instanceof Node && !grid.contains(event.relatedTarget);
+        const fromOutside = event.relatedTarget instanceof Node && !grid.contains(event.relatedTarget);
         if (gridFocusInsideRef.current && !fromOutside) {
             return;
         }
@@ -897,11 +896,7 @@ export const CollectionView = (): JSX.Element => {
 
     function handleGridBlur(event: ReactFocusEvent<HTMLDivElement>): void {
         const grid = closestGrid(event.target);
-        if (
-            grid === null ||
-            !(event.relatedTarget instanceof Node) ||
-            grid.contains(event.relatedTarget)
-        ) {
+        if (grid === null || !(event.relatedTarget instanceof Node) || grid.contains(event.relatedTarget)) {
             return;
         }
 
@@ -927,12 +922,7 @@ export const CollectionView = (): JSX.Element => {
                     }
                 />
                 {gridEntryHint !== undefined && (
-                    <Announcer
-                        key={gridEntryHint.id}
-                        when={true}
-                        message={gridEntryHint.message}
-                        politeness="polite"
-                    />
+                    <Announcer key={gridEntryHint.id} when={true} message={gridEntryHint.message} politeness="polite" />
                 )}
 
                 <div className="collectionTabHeader">
