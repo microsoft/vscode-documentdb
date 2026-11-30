@@ -52,7 +52,10 @@ describe('TDD: CollectionNameCache', () => {
     let cache: CollectionNameCache;
 
     beforeAll(() => {
-        vi.spyOn(ClustersClient, 'onDidChangeLatch', 'get').mockReturnValue(onDidChangeLatch);
+        Object.defineProperty(ClustersClient, 'onDidChangeLatch', {
+            configurable: true,
+            get: (): Event<string> => onDidChangeLatch,
+        });
     });
 
     beforeEach(() => {
