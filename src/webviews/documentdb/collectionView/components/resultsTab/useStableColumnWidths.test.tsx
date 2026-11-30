@@ -632,6 +632,162 @@ describe('useStableColumnWidths', () => {
         expect(latest.overrideFor('first').minWidth).toBeUndefined();
     });
 
+    it('preserves a filled width at pointer down and accepts the resize delta before release', async () => {
+        await render();
+        setGridMetrics(1314);
+        for (const key of columnKeys) {
+            addMeasuringCell(key);
+        }
+        report(
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'measured', width: 320 }],
+                ['middle', { type: 'measured', width: 50 }],
+                ['last', { type: 'measured', width: 50 }],
+            ]),
+        );
+        const first = addHeader('first', 320);
+        addHeader('middle', 50);
+        addHeader('last', 50);
+        expect(latest.overrideFor('first').minWidth).toBe(618);
+        first.getBoundingClientRect = (): DOMRect => rect(618);
+        const handle = resizeHandle('first');
+
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        });
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'measured', width: 618 });
+        expect(latest.overrideFor('first')).toEqual({
+            width: undefined,
+            minWidth: undefined,
+            maxWidth: undefined,
+        });
+
+        report(new Map<string, ColumnWidth>([['first', { type: 'resized', width: 668 }]]));
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 668 });
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+        });
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 668 });
+        act(() => vi.runOnlyPendingTimers());
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 668 });
+        expect(latest.overrideFor('first').maxWidth).toBeUndefined();
+    });
+
+    it('keeps a no-movement filled resize automatic and retains a filled minimum', async () => {
+        await render();
+        setGridMetrics(1314);
+        for (const key of columnKeys) {
+            addMeasuringCell(key);
+        }
+        report(
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'measured', width: 320 }],
+                ['middle', { type: 'measured', width: 50 }],
+                ['last', { type: 'measured', width: 50 }],
+            ]),
+        );
+        addHeader('first', 618);
+        addHeader('middle', 50);
+        addHeader('last', 50);
+        const handle = resizeHandle('first');
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+            handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+        });
+        report(new Map<string, ColumnWidth>([['first', { type: 'measured', width: 320 }]]));
+        act(() => vi.runOnlyPendingTimers());
+
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'measured', width: 320 });
+        expect(latest.overrideFor('first')).toEqual({
+            width: undefined,
+            minWidth: 618,
+            maxWidth: AUTO_COLUMN_MAX_WIDTH,
+        });
+        expect(cache.byPath.has('[]')).toBe(false);
+    });
+
+    it('seeds keyboard resizing from the filled header width and permits shrinking below fill', async () => {
+        await render();
+        setGridMetrics(1314);
+        for (const key of columnKeys) {
+            addMeasuringCell(key);
+        }
+        report(
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'measured', width: 320 }],
+                ['middle', { type: 'measured', width: 50 }],
+                ['last', { type: 'measured', width: 50 }],
+            ]),
+        );
+        const header = addHeader('first', 618);
+        addHeader('middle', 50);
+        addHeader('last', 50);
+        act(() => {
+            header.dispatchEvent(
+                new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight', ctrlKey: true }),
+            );
+        });
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'measured', width: 618 });
+
+        report(new Map<string, ColumnWidth>([['first', { type: 'resized', width: 628 }]]));
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 628 });
+        report(new Map<string, ColumnWidth>([['first', { type: 'resized', width: 500 }]]));
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 500 });
+        act(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', ctrlKey: true })));
+        act(() => vi.runOnlyPendingTimers());
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 500 });
+    });
+
+    it('applies a pending initial fill when the grid element becomes available', async () => {
+        const keys = ['left', 'right'] as const;
+        gridRef.current = null;
+        await render({ keys });
+        report(
+            new Map<string, ColumnWidth>([
+                ['left', { type: 'measured', width: 100 }],
+                ['right', { type: 'measured', width: 200 }],
+            ]),
+        );
+        expect(latest.overrideFor('left').minWidth).toBeUndefined();
+
+        setGridMetrics(1000);
+        gridRef.current = { element: grid, scrollToCell: vi.fn(), setActivePosition: vi.fn() };
+        await render({ keys });
+
+        expect(latest.overrideFor('left').minWidth).toBe(450);
+        expect(latest.overrideFor('right').minWidth).toBe(550);
+    });
+
+    it('discards pending initial fill after scope change or detachment', async () => {
+        const keys = ['left', 'right'] as const;
+        gridRef.current = null;
+        await render({ keys });
+        report(
+            new Map<string, ColumnWidth>([
+                ['left', { type: 'measured', width: 100 }],
+                ['right', { type: 'measured', width: 200 }],
+            ]),
+        );
+
+        await render({ keys, pathKey: '["nested"]' });
+        gridRef.current = { element: grid, scrollToCell: vi.fn(), setActivePosition: vi.fn() };
+        setGridMetrics(1000);
+        await render({ keys, pathKey: '["nested"]' });
+        expect(latest.overrideFor('left').minWidth).toBeUndefined();
+
+        gridRef.current = null;
+        report(
+            new Map<string, ColumnWidth>([
+                ['left', { type: 'measured', width: 100 }],
+                ['right', { type: 'measured', width: 200 }],
+            ]),
+        );
+        await render({ keys, pathKey: '["nested"]', attached: false });
+        gridRef.current = { element: grid, scrollToCell: vi.fn(), setActivePosition: vi.fn() };
+        await render({ keys, pathKey: '["nested"]' });
+        expect(latest.overrideFor('left').minWidth).toBeUndefined();
+    });
+
     it('disconnects and cancels release timers when unmounted', async () => {
         await render();
         addHeader('first', 80);
