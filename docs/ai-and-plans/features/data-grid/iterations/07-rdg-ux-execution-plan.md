@@ -471,6 +471,84 @@ test ownership before a coding prompt. Merely typing an unexecuted filter must n
 the cache. The all-manual restoration/next-drag issue and fill-release geometry also
 remain technical refinement gates. No follow-up code has started.
 
+**Refinement returned (2026-11-30), advised (`claude-opus-5.5`), confidence 85%:**
+the stale-map restoration problem is real. RDG updates its internal map only on
+measurement (`lib/index.js:3402-3405`), uses it during drag (`:3399-3400`), and reports it
+at release (`:3766-3769`). An all-manual restored path causes no measurement.
+Fix without remounting: pin every neighbor with equal numeric `width`, `minWidth`
+and `maxWidth` during the gesture; accept `resized` reports only for the active
+gesture's key, and never let a measured report replace a manual entry.
+Rendered neighbors use actual header widths; offscreen neighbors use the known
+width or RDG's 50 px minimum (and any fill added later).
+
+The panel cache lift also clears the technical gate at 85%. Collection View owns
+one cache ref and resets it from the five **active/executed** query fields, independent
+of whether Table is mounted. Paging fields are excluded, and unexecuted text changes
+do not change `activeQuery` (`ToolbarViewNavigation.tsx:27-112`).
+Cache only manual entries; restore per path, and guard saves against an obsolete query.
+
+Exact WI-1a private interfaces (`ColumnWidth` is exported by RDG, verified at
+`lib/index.d.ts:552`; `ColumnWidths` is a readonly map at `:378`):
+
+```typescript
+export interface ColumnWidthCache {
+    queryKey: string | undefined;
+    readonly byPath: Map<string, ReadonlyMap<string, ColumnWidth>>;
+}
+export function createColumnWidthCache(): ColumnWidthCache;
+export function columnWidthQueryKey(q: {
+    readonly filter: string;
+    readonly project: string;
+    readonly sort: string;
+    readonly skip: number;
+    readonly limit: number;
+}): string;
+export function resetColumnWidthCache(cache: ColumnWidthCache, queryKey: string): void;
+export function useStableColumnWidths(
+    gridRef: React.RefObject<DataGridHandle | null>,
+    columnKeys: readonly string[],
+    cache: ColumnWidthCache,
+    queryKey: string,
+    pathKey: string,
+    attached: boolean,
+): StableColumnWidths;
+```
+
+`StableColumnWidths.overrideFor` additionally returns optional `minWidth` for neighbor
+pins. Table receives required `columnWidthCache: ColumnWidthCache`; query/path keys
+are still snapshotted on page changes. Collection View creates and passes the stable
+cache and resets it on active filter/project/sort/skip/limit changes.
+No wire API, persisted data or settings schema changes.
+
+**WI-1a searched ownership:** `CollectionView.tsx`, `CollectionView.test.tsx`,
+`DataViewPanelTable.tsx`, `DataViewPanelTable.test.tsx`, `useStableColumnWidths.ts`,
+`useStableColumnWidths.test.tsx`, under the existing collectionView/resultsTab paths.
+Existing tests may receive required prop/hook-argument/gesture precondition updates;
+retain their behavior assertions. No scenario/fixture files need changes.
+Recommended/actual coding model for dispatch: `mai-code-2`; moderate bounded local
+state/lifecycle work with settled interfaces, no genuinely difficult Sol task flagged.
+
+**WI-1b refinement:** do not calculate fill while a gesture is active, including its
+delayed release. A changed accepted measurement is required. Use
+`innerWidth = rect.width - (offsetWidth - clientWidth)`, subtract current total, floor
+the spare pixels, distribute quotient equally and remainder to the first automatic
+columns. Expected unused rounding space is below 1 px. Preserve neighbor pins/manual
+exemptions; no end-of-drag redistribution. This is scheduled after WI-1a's separate
+commit, with its own code prompt/review/commit.
+
+WI-1a acceptance: root/nested/root manual restoration with fresh automatic sizes;
+view switches retain the cache; A/B/A executed queries clear it even from Tree/JSON;
+paging and unexecuted query edits retain it; all-manual restoration followed by stale
+neighbor reports cannot overwrite widths or move the neighbors.
+Focused checks combine `CollectionView.test.tsx`, `DataViewPanelTable.test.tsx`,
+`useStableColumnWidths.test.tsx` in one Vitest invocation, plus `npm run build`.
+`mai-code-2-flash` runs them; code workers only write the focused regressions.
+
+Advisor cumulative 11:50 UTC: 1788.3 AIU, 106 requests / 32m22s summed, 55s tool spans.
+Tokens: input 21.3M, output 194k, cache-read 19.3M, cache-write 2.0M;
+reasoning not reported. Totals: leader 203.6 AIU, subagents 1819.3 AIU, run 2022.9 AIU.
+G-F5 remains open; WI-2 through WI-5 are still blocked.
+
 ## WI-2 / O2 - Table preview and Tree counts
 
 **Goal:** compare small embedded documents in Table without formatting the whole subtree.
