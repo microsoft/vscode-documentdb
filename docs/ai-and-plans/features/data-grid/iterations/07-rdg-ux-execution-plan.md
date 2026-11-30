@@ -696,6 +696,19 @@ clear old fill; unused cached keys do not consume pane space. 320 px stays a con
 trial, not a final allocated-width cap. The next F5 retest covers both this presentation
 and the combined manual-width path/view restoration.
 
+**WI-1b implementation returned (2026-11-30):** same coding agent
+`1bc9edb9-085e-42ec-a43d-e1cdaf0dbda9`, actual/recommended `mai-code-2`,
+fourth same-agent turn (WI-1b attempt 1). Changed only the hook and its test;
+added six fill regressions, with existing tests unchanged. Reported no outside-item
+edits, deviations or technical questions. Build/tests are delegated to checks.
+No source consumer, user-facing string, persisted setting or wire schema changed.
+Next: advisor review and focused Case 1/geometry checks, then the fill commit and
+mandatory combined F5 handoff. Other UX items remain gated.
+
+Coding-agent cumulative 12:41 UTC: 74.4 AIU, 69 requests / 19m37s summed,
+20s tool spans. Tokens: input 8.8M, output 61k, cache-read 8.0M, cache-write 0;
+reasoning not reported. Totals: leader 353.3 AIU, subagents 2324.8 AIU, run 2678.2 AIU.
+
 ## WI-2 / O2 - Table preview and Tree counts
 
 **Goal:** compare small embedded documents in Table without formatting the whole subtree.
