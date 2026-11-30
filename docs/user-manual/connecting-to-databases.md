@@ -41,7 +41,9 @@ connection. It does not open a sign-in prompt from a background refresh.
 
 If Microsoft sign-in can no longer be renewed, the tree offers **Retry sign-in**. The Interactive
 Shell and Query Playground can instead offer **Sign in again**. Sign in with the identity originally
-used for that connection. The old view is not moved to a different account.
+used for that connection. The old view is not moved to a different account. After the repair,
+run the operation again in the same view when recovery was for the unchanged connection; failed
+commands are not replayed automatically.
 
 ## Disconnect and reconnect
 
@@ -54,7 +56,9 @@ When open connection views exist and the setting `documentDB.connections.openTab
 
 - **Close all**, which closes open connection views. Closing a dirty Document View first asks
   whether to **Discard changes**.
-- **Keep open**, which keeps view contents but prevents database operations.
+- **Keep open**, which retains a copyable snapshot but permanently prevents database operations in
+  those views.
+- **Cancel**, by closing the modal, which leaves the connection running.
 
 This choice applies to Collection View, Document View, and Cluster Dashboard tabs. It does not close
 the Interactive Shell terminal or the Query Playground file; Disconnect stops their database
@@ -64,39 +68,28 @@ The setting can use `closeAll` or `keepOpenDisabled` as a default instead of sho
 time. It never bypasses the unsaved-document confirmation. **Delete Connection…** uses the same
 choice, but also removes the saved connection and its cached credentials.
 
-A retained Collection View, Document View, or Cluster Dashboard is covered by a dialog that explains
-why it is unavailable:
+A retained Collection View, Document View, or Cluster Dashboard shows a read-only notice:
 
-- Select **Retry** after repairing or reconnecting the connection. Retry checks the binding and
-  does not replay the operation that failed.
+- Use the **X** to dismiss the notice and inspect or copy the loaded contents. Database operations
+  remain disabled.
 - Select **Close view** to close the tab. A dirty Document View warns before closing.
-- Use the **X** to dismiss the dialog when you need to inspect or copy view contents. Database operations stay
-  disabled, and the next operation shows the dialog again.
 
-Once **Retry** is offered, it remains available while that connection problem is unresolved,
-even if the reason changes or you dismiss and reopen the dialog. Attempts still check the original
-binding and cannot bypass a blocked connection or switch identity. After successful recovery,
-a later problem can offer **Close view** only.
+Use the cluster's **Reconnect** action in the tree to start a new session, then open a fresh view.
+Neither Reconnect nor same-account sign-in revives a retained view after an explicit Disconnect or
+removal. This is different from an ordinary token, authentication or network recovery: those do not
+turn a live view into a read-only snapshot.
 
-Use the cluster's **Reconnect** action in the tree to restore the same connection. If reconnect
-automatically opens the retained Dashboard for that connection, it retries on its own. If it
-stays disabled, select **Retry**, as you would in other retained webviews.
-
-After reconnecting to the same connection with unchanged settings, run a command in the existing
-Interactive Shell or run the retained Query Playground again. No new terminal or connection pick
-is needed. The terminal scrollback and Playground text remain, but worker-local state such as
-variables and open cursors is lost. Interrupted commands are not replayed.
+Disconnect stops the connection's Shell and Playground workers, but their terminal scrollback or
+file text remains. Interrupted commands and evaluations are not replayed.
 
 ## After changing connection details
 
-Saving a change with **Update Credentials…** or **Update Connection String…** permanently disables
-database operations in the existing Collection View, Document View, and Cluster Dashboard tabs.
-This includes a password-only edit. Their contents remain available for inspection or copying.
-Select **Close view** and open a new view from the tree to use the saved settings.
+**Update Credentials…** and **Update Connection String…** cannot edit a live connection. When it
+is connected, choose **Disconnect and update**. The extension performs the ordinary Disconnect
+flow first, including its task checks, tab choice and dirty-document confirmation. The wizard opens
+only after teardown succeeds; cancelling, a task conflict or a failure writes nothing.
 
-Shell and Playground follow different rules. If you choose to keep a running Shell connected when
-prompted, its worker can continue using the previous settings. After a password-only edit, a new
-worker can use the updated password in the existing terminal or Playground without a new connection
-pick. To use a different host, user, or sign-in identity, open a new Shell or explicitly select the
-connection again in the Playground. Cancelling an edit or saving unchanged settings does not lock
-the open views.
+If you keep tabs during that Disconnect, they remain permanently read-only, even after a later
+reconnect with the same account. Their loaded contents are still available for copying. Open fresh
+views from the tree to use the updated settings. A cancelled edit leaves the connection disconnected
+but does not partially save settings.

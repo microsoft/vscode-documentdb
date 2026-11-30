@@ -18,10 +18,10 @@ code:
 
 # Connection lifecycle
 
-**Status:** implemented in the feature branch; documentation draft ready; release and final
-integration pending. Package P (A2, B2, C-balanced and D2; decisions 0026, 0027, 0029–0031) is
-approved but not implemented. Code still has the older edit-while-connected and recoverable-view
-Retry behavior · **Issues:**
+**Status:** package P (A2, B2, C-balanced and D2; decisions 0026, 0027, 0029–0032) is approved.
+Implementation and integration are in progress; the
+[iteration 3 section 6 evidence ledger](./iterations/03-complexity-reduction-analysis.md#6-packages-regenerated-2026-11-30)
+records committed slices and remaining verification. **Issues:**
 
 - [#1102](https://github.com/microsoft/vscode-documentdb/issues/1102)
 - [#1059](https://github.com/microsoft/vscode-documentdb/issues/1059)
@@ -36,17 +36,17 @@ Retry behavior · **Issues:**
 does not wait for intermediate merges; the operator handles approvals and merges (decision 0006).
 
 > How database connections stay usable across Entra token expiry, idle drops and credential
-> changes, and what open surfaces do when the user must act or the identity changes.
+> changes, and what open surfaces do when the user must act or explicitly ends the session.
 
 ## Problem
 
-After an hour or more, connections stop working, and only restarting VS Code helps. There are three
-defects:
+Before this work, connections could stop working after an hour or more and require restarting VS
+Code. The original defects were:
 
 1. Interactive Entra ID returns a captured token from the OIDC callback forever.
 2. Azure Discovery holds subscriptions whose ARM token is frozen, and the ARM 401 challenge crashes.
-3. Nothing evicts or recreates a failed client, Retry reuses it, and Collection View tabs hold the
-   old instance.
+3. Nothing evicted or recreated a failed client, Retry reused it, and Collection View tabs held
+   the old instance.
 
 Evidence, telemetry and source pointers: [research-findings.md](./research-findings.md).
 
@@ -81,23 +81,25 @@ entries are unpublished drafts and do not represent a shipped release.
   A partial listing shows one warning with a **Show Output** action, and telemetry counts
   skipped accounts and tenants without identifying them.
 - **Keep one client per cluster.** Preserve same-identity physical-client replacement and its
-  internal generation check for late failures. A one-way host lifetime ends on Disconnect;
-  pending work from the old lifetime must not adopt a later connection. The implementation
-  currently carries more fingerprint/binding plumbing than the chosen C-balanced design needs.
+  internal generation check for late failures. Keep the fingerprint and identity checks where
+  async callers are not yet covered by an equivalent host lifetime. A one-way host lifetime ends
+  on explicit Disconnect; pending work from that lifetime must not adopt a later connection.
 - **Change identity only while disconnected** (0003, 0026, 0027, 0030). **Update Credentials** and
   **Update Connection String** offer **Disconnect and update**, perform the ordinary Disconnect
   flow, and proceed only after successful teardown. Cancel, a task conflict or teardown failure
-  must not fall through to editing. Disconnect and Remove Connection still offer Close or Keep
-  open. A kept view stays open and copyable under a shaded, disabled dialog, but it is permanently
-  disabled. **X** dismisses the notice so the user can select and copy existing text; **Close
-  view** closes the tab. Neither restores database access. Open fresh views from the tree.
+  must not fall through to editing. Disconnect and Remove Connection still offer Close, Keep open
+  and Cancel. A kept view stays open and copyable under a shaded, disabled dialog, but it is
+  permanently disabled. **X** dismisses the notice so the user can select and copy existing text;
+  **Close view** closes the tab. Neither restores database access. Open fresh views from the tree.
   **Sign in again** accepts only the pinned account and tenant. Credential repair stays in the tree.
-  **Close view** asks for confirmation. On an ordinary recoverable operation failure, show a
-  translated actionable error; after repairing the cause, the user reruns the operation. Do not
-  require a separate view-level Retry to unlock it, and never replay a write automatically.
-  A network drop or same-account tree sign-in does not end the session or freeze its tabs (0032).
+  **Close view** asks for confirmation. On an ordinary recoverable operation failure, keep the
+  tab usable, retain its query, results or draft, and show a translated actionable error. After
+  repairing the cause, the user explicitly runs the operation again. There is no separate
+  Retry-to-unlock step and failed writes are never replayed automatically. A network drop or
+  same-account tree sign-in does not end the session or freeze its tabs (0032).
 - After an explicit Disconnect, the tree offers **Reconnect**. Views kept open across the
-  Disconnect do not resume; Reconnect opens nothing in them (0027).
+  Disconnect do not resume; **Reconnect** creates a new session and does not revive old tabs
+  (0027, 0032). New live views are opened from the tree.
 - A pending Dashboard delete confirmation does not survive Disconnect, even when the
   user reconnects as the same identity. Dashboard **Copy Collection** keeps a tree reference;
   **Paste Collection** stays in the tree and uses the current connection.
@@ -109,10 +111,12 @@ entries are unpublished drafts and do not represent a shipped release.
   promise that anonymous commands are authorized. Normal context-menu Shell startup is unchanged.
   Pre-terminal failures use a tree modal; later failures stay in the terminal.
 - **Disconnect and Remove Connection** share a teardown and a tab choice. Saving a change to
-  connection details is possible only while the connection is closed (0026, 0030). Enforce this
-  across asynchronous saves/reconnects; host work already in flight still needs cancellation at
-  side-effect boundaries. Silent token renewal and a network reconnect for the unchanged identity
-  remain supported. Worker pinning is not removed by the retained-webview decision.
+  connection details is possible only after the old connection has ended (0026, 0030). A
+  connected edit starts with **Disconnect and update**; cancellation, a task conflict or failed
+  teardown starts no wizard or save. Enforce the session boundary across asynchronous
+  saves/reconnects; pending host work still needs cancellation at side-effect boundaries. Silent
+  token renewal and a network reconnect for the unchanged identity remain supported. Workers stay
+  pinned to their originating identity and do not replay interrupted work.
 - Disconnect uses the existing task-conflict guard: if a copy or export is using the cluster,
   leave the task and connection running. The user can retry after the task finishes or is stopped.
 
@@ -167,7 +171,8 @@ See [decisions.md](./decisions.md):
 - 0029 land the simplification inside #1136 before 1.2.0.
 - 0030 offer Disconnect and update and perform the ordinary teardown before editing (A2).
 - 0031 choose package P: A2, B2, C-balanced, D2 and guarded handoffs.
-- 0032 same-account recovery keeps the tab live; only explicit session end freezes it, and X dismisses only the notice.
+- 0032 same-account recovery keeps the tab live; only an explicit session end freezes it, and X
+  dismisses only the terminal notice.
 
 ## Timeline
 
@@ -182,4 +187,4 @@ See [decisions.md](./decisions.md):
 | 2026-11-26 | WI-10 documentation draft, skill updates and unpublished 1.2.0 notes        |
 | 2026-11-27 | UX review findings organized into a draft implementation plan               |
 | 2026-11-29 | Complexity analysis (iteration 3); decisions 0026, 0027 and 0029; 0028 proposed |
-| 2026-11-30 | A2 approved (0030); package P chosen (0031); implementation pending             |
+| 2026-11-30 | A2 approved (0030); package P chosen (0031–0032); implementation partially committed |
