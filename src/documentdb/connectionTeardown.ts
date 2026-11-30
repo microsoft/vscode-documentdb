@@ -87,7 +87,12 @@ export async function ensureDisconnectedForEdit(clusterId: string, refreshTree: 
     const disconnectAndUpdate = vscode.l10n.t('Disconnect and update');
     const selected = await vscode.window.showWarningMessage(
         vscode.l10n.t('Disconnect?'),
-        { modal: true },
+        {
+            modal: true,
+            detail: vscode.l10n.t(
+                'You can only update credentials or the connection string while disconnected.',
+            ),
+        },
         disconnectAndUpdate,
     );
     if (selected !== disconnectAndUpdate || ClustersClient.getEpoch(clusterId) !== epoch) {

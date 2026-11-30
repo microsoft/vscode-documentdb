@@ -646,6 +646,15 @@ describe('connection teardown', () => {
         expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
         finishClose();
         await expect(disconnecting).resolves.toBe(8);
+        expect(showWarning).toHaveBeenNthCalledWith(
+            1,
+            'Disconnect?',
+            {
+                modal: true,
+                detail: 'You can only update credentials or the connection string while disconnected.',
+            },
+            'Disconnect and update',
+        );
         expect(refreshTree).toHaveBeenCalledOnce();
         expect(mocks.deleteCredentials).not.toHaveBeenCalled();
         expect(mocks.clearLastVerifiedIdentity).not.toHaveBeenCalled();
