@@ -105,6 +105,14 @@ function report(widths: ColumnWidths): void {
     act(() => latest.onColumnWidthsChange(widths));
 }
 
+function setGridMetrics(width: number, scrollbarWidth = 0): void {
+    grid.getBoundingClientRect = (): DOMRect => rect(width);
+    Object.defineProperties(grid, {
+        offsetWidth: { configurable: true, value: Math.ceil(width) },
+        clientWidth: { configurable: true, value: Math.ceil(width) - scrollbarWidth },
+    });
+}
+
 function notifyResize(observer: ResizeObserverMock, inlineSize: number, blockSize = 100): void {
     act(() => {
         observer.callback(
@@ -459,6 +467,169 @@ describe('useStableColumnWidths', () => {
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 90 });
         expect(latest.columnWidths.get('middle')).toEqual({ type: 'resized', width: 480 });
         expect(latest.columnWidths.get('last')).toEqual({ type: 'resized', width: 140 });
+    });
+
+    it.each([
+        { automaticCount: 2, innerWidth: 1001.5, baseWidth: 400, expected: [101, 100] },
+        {
+            automaticCount: 7,
+            innerWidth: 1000.4,
+            baseWidth: 95,
+            expected: [48, 48, 48, 48, 48, 48, 47],
+        },
+    ])(
+        'allocates equal extra width to $automaticCount automatic columns',
+        async ({ automaticCount, innerWidth, baseWidth, expected }) => {
+            const keys = Array.from({ length: automaticCount }, (_, index) => `column-${index}`);
+            await render({ keys });
+            setGridMetrics(innerWidth);
+            for (const key of keys) {
+                addMeasuringCell(key);
+            }
+
+            report(
+                new Map<string, ColumnWidth>(
+                    keys.map((key) => [key, { type: 'measured', width: baseWidth }]),
+                ),
+            );
+
+            const allocated = keys.map((key) => latest.overrideFor(key).minWidth ?? 0);
+            expect(allocated.map((width) => width - baseWidth)).toEqual(expected);
+            expect(innerWidth - allocated.reduce((sum, width) => sum + width, 0)).toBeLessThan(1);
+        },
+    );
+
+    it('fills automatic widths only and ignores unused cached manual keys', async () => {
+        cache.byPath.set(
+            '[]',
+            new Map<string, ColumnWidth>([['middle', { type: 'resized', width: 400 }]]),
+        );
+        cache.byPath.set(
+            '["other"]',
+            new Map<string, ColumnWidth>([['unused', { type: 'resized', width: 900 }]]),
+        );
+        await render();
+        setGridMetrics(1001.5, 1.5);
+        for (const key of columnKeys) {
+            addMeasuringCell(key);
+        }
+
+        report(
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'measured', width: 100 }],
+                ['middle', { type: 'resized', width: 400 }],
+                ['last', { type: 'measured', width: 100 }],
+            ]),
+        );
+
+        expect(latest.overrideFor('middle')).toEqual({
+            width: undefined,
+            minWidth: undefined,
+            maxWidth: undefined,
+        });
+        expect(latest.overrideFor('first').minWidth).toBe(300);
+        expect(latest.overrideFor('last').minWidth).toBe(300);
+        expect(cache.byPath.get('[]')).toEqual(
+            new Map([['middle', { type: 'resized', width: 400 }]]),
+        );
+    });
+
+    it('defers fill until all current columns are known and never fits a wider-than-pane layout', async () => {
+        await render({ keys: columnKeys });
+        setGridMetrics(1000.4);
+        for (const key of columnKeys.slice(0, 2)) {
+            addMeasuringCell(key);
+        }
+        report(
+            new Map<string, ColumnWidth>(
+                columnKeys.slice(0, 2).map((key) => [key, { type: 'measured', width: 20 }]),
+            ),
+        );
+        expect(latest.overrideFor(columnKeys[0]).minWidth).toBeUndefined();
+
+        const hundredKeys = Array.from({ length: 100 }, (_, index) => `column-${index}`);
+        await render({ keys: hundredKeys });
+        for (const key of hundredKeys) {
+            addMeasuringCell(key);
+        }
+        report(
+            new Map<string, ColumnWidth>(
+                hundredKeys.map((key) => [key, { type: 'measured', width: 20 }]),
+            ),
+        );
+        expect(latest.overrideFor(hundredKeys[99]).minWidth).toBeUndefined();
+    });
+
+    it('does not fill during a delayed resize release and leaves the active resizer uncapped', async () => {
+        await render();
+        setGridMetrics(1000);
+        for (const key of columnKeys) {
+            addMeasuringCell(key);
+        }
+        addHeader('first', 90);
+        addHeader('middle', 180);
+        addHeader('last', 120);
+        const handle = resizeHandle('middle');
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+            handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+        });
+
+        report(
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'measured', width: 90 }],
+                ['middle', { type: 'resized', width: 480 }],
+                ['last', { type: 'measured', width: 120 }],
+            ]),
+        );
+
+        expect(latest.overrideFor('first')).toEqual({ width: 90, minWidth: 90, maxWidth: 90 });
+        expect(latest.overrideFor('middle')).toEqual({
+            width: undefined,
+            minWidth: undefined,
+            maxWidth: undefined,
+        });
+        expect(latest.overrideFor('last')).toEqual({ width: 120, minWidth: 120, maxWidth: 120 });
+    });
+
+    it('clears fill on pane and scope changes without clearing manual widths', async () => {
+        cache.byPath.set(
+            '[]',
+            new Map<string, ColumnWidth>([['middle', { type: 'resized', width: 400 }]]),
+        );
+        await render();
+        setGridMetrics(1000);
+        for (const key of columnKeys) {
+            addMeasuringCell(key);
+        }
+        report(
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'measured', width: 100 }],
+                ['middle', { type: 'resized', width: 400 }],
+                ['last', { type: 'measured', width: 100 }],
+            ]),
+        );
+        expect(latest.overrideFor('first').minWidth).toBe(300);
+
+        notifyResize(observers[0], 900);
+        notifyResize(observers[0], 1100);
+        expect(latest.overrideFor('first').minWidth).toBeUndefined();
+        expect(latest.columnWidths.get('middle')).toEqual({ type: 'resized', width: 400 });
+
+        setGridMetrics(1200);
+        report(
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'measured', width: 100 }],
+                ['middle', { type: 'resized', width: 400 }],
+                ['last', { type: 'measured', width: 100 }],
+            ]),
+        );
+        expect(latest.overrideFor('first')).toMatchObject({
+            minWidth: 400,
+            maxWidth: AUTO_COLUMN_MAX_WIDTH,
+        });
+        await render({ pathKey: '["details"]' });
+        expect(latest.overrideFor('first').minWidth).toBeUndefined();
     });
 
     it('disconnects and cancels release timers when unmounted', async () => {
