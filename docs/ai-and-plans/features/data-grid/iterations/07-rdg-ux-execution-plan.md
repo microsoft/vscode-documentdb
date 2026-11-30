@@ -31,7 +31,8 @@ progress records are coordination, not extra accepted implementation scope.
 | --- | --- | --- | --- | --- |
 | WI-1 / O1 | Usable Table sizing prototype | Settled sizing interfaces | `mai-code-2` / `mai-code-2` | Prototype committed; G-F5 pending |
 | WI-1a / O1 follow-up | Restore manual widths across paths and view switches | Settled panel cache interface | `mai-code-2` / `mai-code-2` | Prototype committed; combined F5 check pending |
-| WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / `mai-code-2` | Starting |
+| WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / `mai-code-2` | Prototype committed; combined F5 pending |
+| WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | Pending advisor model recommendation | Critical continuity failure |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Pending |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / pending | Queued |
 | WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / pending | Queued |
@@ -708,6 +709,117 @@ mandatory combined F5 handoff. Other UX items remain gated.
 Coding-agent cumulative 12:41 UTC: 74.4 AIU, 69 requests / 19m37s summed,
 20s tool spans. Tokens: input 8.8M, output 61k, cache-read 8.0M, cache-write 0;
 reasoning not reported. Totals: leader 353.3 AIU, subagents 2324.8 AIU, run 2678.2 AIU.
+
+**WI-1b review returned (2026-11-30):** the callback snapshots, current-key allocation,
+quotient/remainder, manual exemptions, exact held pins, scope/pane resets and no-op
+state identity match B at advisor confidence 85%. Approval is not yet complete:
+source reading suggests a fresh two-column table can accept its full first measurement
+before a DOM handle is known, skip fill, then receive no changed-width report to retry.
+That hypothesis is at 75%, below the advisor gate, and must be settled by first-paint
+geometry rather than speculative rework.
+
+Leader confirmed the existing `html-values` fixture has exactly two root columns
+(`collectionViewFixtures.ts:347-352`, `:633-642`) and informed the active checks agent.
+A two-column nested leaf in an already-mounted Table is not an equivalent first-mount
+test. If confirmed, the advisor recommends pending initial fill resolved in the existing
+layout effect once the element is known, with a focused before-element-known regression.
+No such fallback has been implemented yet.
+Advisor cumulative 12:47 UTC: 2464.0 AIU, 112 requests / 34m30s summed, 57s tool spans.
+Tokens: input 23.8M, output 206k, cache-read 20.5M, cache-write 3.3M;
+reasoning not reported. Totals: leader 376.4 AIU, subagents 2558.4 AIU, run 2934.8 AIU.
+
+**WI-1b checks returned (2026-11-30):** build passed and the focused invocation passed
+3 files / 33 tests. Fresh two-column `html-values` first paint: inner width 1235 px,
+headers 618/617 px, gap 0. Widened inner 1555 px: 778/777, gap 0; narrowed inner
+855 px: 394/461, gap 0; restored: 618/617, gap 0. Manual `_id` 540 px and a second
+column shrunk to 50 px remained stable. No fresh page/console errors; own helper and
+named outputs cleaned, user watcher/DevHost untouched.
+The suspected initial-fill gap was not reproduced, so the advisor's conditional
+first-paint concern is resolved for this fixture without a speculative pending-fill fix.
+Actual 7/100-column browser geometry and combined manual cache restoration were not
+reported as completed; preserve them as F5 limitations, not broad success claims.
+
+**Done (2026-11-30), commit `d1a41e85` - prototype, G-F5 pending:** add current-scope
+automatic fill, equal quotient/remainder surplus allocation, actual inner-width
+measurement, manual/gesture exemptions and pane/scope reset. Six focused regressions
+added; existing tests unchanged. Operator selected B (confidence 100% in that choice).
+Advisor (`claude-opus-5.5`) found the remaining algorithm correct at 85%; first-paint
+runtime evidence disproved its 75%-confidence gap hypothesis, so no fallback was added.
+Actual/recommended coding model `mai-code-2`, no substitution.
+
+Checks-agent cumulative 12:52 UTC: 22.3 AIU, 195 requests / 23m37s summed,
+21m57s tool spans. Tokens: input 32.4M, output 55k, cache-read 31.4M, cache-write 0;
+reasoning not reported. Totals: leader 394.3 AIU, subagents 2560.8 AIU, run 2955.1 AIU.
+
+**Mandatory implementation stop:** the combined sizing prototype is now usable.
+No WI-2 through WI-5 implementation starts before the operator's renewed F5 verdict
+and content-fit cap. Restart the Development Host to avoid stale HMR state, then test
+fresh few-column fill, manual root/nested/back restoration, view switches, different
+queries while Table is unmounted, pane changes and initially-offscreen/many columns.
+320 px remains the trial content-fit cap, not the final allocated-width maximum.
+Feature README/design and directly related user documentation are updated in a docs-only
+commit; Resize by Content and Resize... remain in the post-migration backlog.
+
+**Final continuity check returned (2026-11-30), critical failure:** a filled automatic
+`_id` was 618 px, collapsed to 320 px on mouse-down without movement, then became
+370 px after a +50 px drag. The following column's left edge moved from 632.667 to
+334.667 px on mouse-down. No console error occurred. Merely exceeding 320 px was not
+an adequate resize check: the correct result was 618 + 50, not 320 + 50.
+The fill prototype is therefore **not ready for its F5 handoff** until this correction.
+
+The same worker also observed a 595 px gap after a two-column view re-entry, but that
+view switch failed because the fixture had no `common.displayErrorMessage` mutation.
+Do not claim that failed fixture proves a normal product view-switch failure. The
+before-element-known fill path still needs a focused lifecycle check during correction.
+Helpers and outputs were cleaned; source and user desktop were untouched.
+
+WI-1b is explicitly split into its committed fill prototype and corrective WI-1b1:
+five parent items remain, now with eight implementation units. This is a bug caused
+by the prototype, not optional scope. Advisor must choose the smallest native-compatible
+fix and coding model before dispatch. Keep automatic allocation distinct from the
+content-fit basis, preserve manual typing metadata, and verify mouse-down plus actual
+pointer/keyboard deltas, not only an eventual width above the cap. No other UX work starts.
+Checks-agent cumulative 13:23 UTC: 25.6 AIU, 219 requests / 26m52s summed,
+23m51s tool spans. Tokens: input 38.7M, output 60k, cache-read 37.6M, cache-write 0;
+reasoning not reported. Totals: leader 564.4 AIU, subagents 2564.1 AIU, run 3128.6 AIU.
+
+**WI-1b1 advisor verdict returned (2026-11-30), advised (`claude-opus-5.5`),
+confidence 85%:** use the smallest fix, without mutating state maps. Store the active
+header's actual width in `ResizeHold.activeWidth`; while holding an automatic column,
+return a memoized derived width map with that key seeded to the actual header width.
+Seed only when the state's active entry is not `resized`. Once a 668 px resize report
+is accepted, return 668 immediately, even before the hold clears. Manual entries already
+display their state width and need no seed. RDG reads the header rectangle after our
+capture flush; its active template follows the resize after the first move.
+Listener dependencies are already structural (`attached`, column keys, grid ref);
+do not re-investigate or change their lifetime.
+
+Also extract private `innerInlineSize(element): number` and
+`computeFill(widths, columnKeys, innerWidth): ReadonlyMap<string, number> | undefined`.
+If a changed measurement arrives without a known element and outside a gesture, flag
+pending initial fill. The existing layout effect applies it once the element is known,
+with a current-scope guard; scope reset and detachment clear it. Reuse `computeFill` in
+the width-report handler. No new public API, settings, persisted data or policy.
+
+Recommended/actual coding model for dispatch: `mai-code-2`, bounded exact work, no
+genuinely difficult Sol escalation. Own only the hook and its test.
+Tests: 320 measured / 618 filled / 618 header yields 618 on pointer-down, then 668
+immediately after a resized report and after release; keyboard report 628; shrink
+below old fill; no-movement keeps the measured state and no manual cache entry;
+listener stability; measurement before an element exists fills after attachment;
+scope change discards pending fill. Preserve all existing behavior assertions.
+
+**Operator steering:** consume advisor verdicts without repeating their investigation,
+report returns immediately, delegate technical questions before extended analysis.
+The timing audit confirmed the coder's 111m34s span contained 20m01s active work.
+It also found an 11-second `port-owner` helper (`670c29d2-d3de-4932-b702-279c7f42363c`,
+`gpt-6-luna`, checks role) despite the worker's earlier "none" report. That model was
+outside the requested tool routing; record it in usage, and do not repeat nested
+delegation. The shared watcher and operator desktop remain untouched.
+
+Advisor cumulative 13:58 UTC: 2920.9 AIU, 115 requests / 35m34s summed, 58s tool spans.
+Tokens: input 25.1M, output 212k, cache-read 21.0M, cache-write 4.2M;
+reasoning not reported. Totals: leader 990.6 AIU, subagents 3021.0 AIU, run 4011.6 AIU.
 
 ## WI-2 / O2 - Table preview and Tree counts
 
