@@ -46,12 +46,7 @@ import { escapeJsString } from '../../../utils/escapeJsString';
 import { toFieldCompletionItems } from '../../../utils/json/data-api/autocomplete/toFieldCompletionItems';
 import { readOnlyJsonDocumentProvider } from '../../../utils/readOnlyJsonDocumentProvider';
 import { type BaseRouterContext } from '../../_integration/appRouter';
-import {
-    connectionRecoveryActions,
-    type ConnectionRecoveryRequest,
-    type ConnectionRecoveryResponse,
-    type ConnectionUnavailableResponse,
-} from '../../_integration/connectionUnavailable';
+import { type ConnectionUnavailableResponse } from '../../_integration/connectionUnavailable';
 import { queryInsightsRouter } from './queryInsights/queryInsightsRouter';
 
 export type RouterContext = BaseRouterContext & {
@@ -82,9 +77,7 @@ export type RouterContext = BaseRouterContext & {
     databaseName: string;
     collectionName: string;
     readonly describeUnavailable: (reason: ConnectionUnavailableReason) => ConnectionUnavailableResponse;
-    readonly recoverUnavailable: (
-        request: ConnectionRecoveryRequest,
-    ) => Promise<ConnectionUnavailableResponse | ConnectionRecoveryResponse>;
+    readonly closeView: () => void;
 };
 
 export async function runCollectionViewOperation<T>(
@@ -823,7 +816,7 @@ export const collectionsViewRouter = router({
                 sample.measurements[`cat_${input.category}_src_${CompletionSources.CollectionView}`] = 1;
             });
         }),
-    recoverUnavailable: publicProcedureWithTelemetry
-        .input(z.object({ action: z.enum(connectionRecoveryActions) }))
-        .mutation(({ input, ctx }) => (ctx as RouterContext).recoverUnavailable(input)),
+    closeView: publicProcedureWithTelemetry.mutation(({ ctx }) => {
+        (ctx as RouterContext).closeView();
+    }),
 });

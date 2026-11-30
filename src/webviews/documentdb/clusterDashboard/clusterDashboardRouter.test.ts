@@ -12,7 +12,10 @@ import { type Document, type MongoClient } from 'mongodb';
 import * as vscode from 'vscode';
 
 import { ClustersClient } from '../../../documentdb/ClustersClient';
-import { retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
+import {
+    getRetiredBindingReason,
+    retireConnectionBindings,
+} from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { API } from '../../../DocumentDBExperiences';
 
@@ -90,9 +93,9 @@ function createContext(
         clusterId: capturedBinding.clusterId,
         binding: capturedBinding,
         describeUnavailable: (reason) => ({
-            unavailable: { reason, title: 'Connection unavailable', detail: 'Close this view.', action: 'close' },
+            unavailable: { reason, title: 'Connection unavailable', detail: 'Close this view.' },
         }),
-        recoverUnavailable: vi.fn(),
+        closeView: vi.fn(),
         clusterDisplayName: 'Test cluster',
         viewId: 'connectionsView',
         dashboardSessionId: 'dashboard-session',
@@ -106,6 +109,18 @@ function createContext(
         } as unknown as WithTelemetry<RouterContext>['actionContext'],
     };
 }
+
+it('closes a retired dashboard without resolving a connection', async () => {
+    const retiredBinding = { ...binding, clusterId: 'dashboard-close-retired' };
+    const context = createContext(undefined, undefined, retiredBinding);
+    retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation, 'userDisconnected');
+
+    await createCallerFactory(clusterDashboardRouter)(context).closeView();
+
+    expect(context.closeView).toHaveBeenCalledOnce();
+    expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
+    expect(getRetiredBindingReason(retiredBinding)).toBe('userDisconnected');
+});
 
 describe('collectRawCommandReplies', () => {
     it('keeps each command invocation beside its raw response or error', async () => {
@@ -182,7 +197,6 @@ describe('clusterDashboardRouter create actions', () => {
                     reason: 'signInRequired',
                     title: 'Connection unavailable',
                     detail: 'Close this view.',
-                    action: 'close',
                 },
             });
         });
@@ -336,7 +350,6 @@ describe('clusterDashboardRouter create actions', () => {
                 reason: 'credentialsRejected',
                 title: 'Connection unavailable',
                 detail: 'Close this view.',
-                action: 'close',
             },
         });
         expect(ClustersClient.reportFailure).toHaveBeenCalledWith(binding, rejected);
@@ -399,7 +412,6 @@ describe('clusterDashboardRouter create actions', () => {
                 reason: 'identityChanged',
                 title: 'Connection unavailable',
                 detail: 'Close this view.',
-                action: 'close',
             },
         });
         expect(vscode.commands.executeCommand).not.toHaveBeenCalled();

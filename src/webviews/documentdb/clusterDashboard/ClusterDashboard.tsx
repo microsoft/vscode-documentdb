@@ -41,6 +41,7 @@ import { type ClusterHealthSample, type ClusterStorageStats } from '../../../doc
 import {
     isConnectionUnavailableMessage,
     isConnectionUnavailableResponse,
+    isTerminalUnavailable,
 } from '../../_integration/connectionUnavailable';
 import { type ViewFirstDataOutcome } from '../../_integration/observability/viewLoadTelemetry';
 import { useTrpcClient } from '../../_integration/useTrpcClient';
@@ -130,9 +131,9 @@ export const ClusterDashboard = (): JSX.Element => {
         recovering,
         showUnavailable,
         isOperationCurrent,
-        handleUnavailableAction,
+        closeView,
     } = useBoundViewRecovery({
-        close: trpcClient.clusterDashboard.recoverUnavailable,
+        close: trpcClient.clusterDashboard.closeView,
         common: trpcClient.common,
         onShowUnavailable,
     });
@@ -364,7 +365,7 @@ export const ClusterDashboard = (): JSX.Element => {
                         return;
                     }
                     if (isConnectionUnavailableResponse(sample)) {
-                        if (sample.unavailable.action === 'close') {
+                        if (isTerminalUnavailable(sample.unavailable)) {
                             showUnavailable(sample.unavailable);
                         } else {
                             setConsecutiveFailures((failures) => failures + 1);
@@ -747,7 +748,7 @@ export const ClusterDashboard = (): JSX.Element => {
         <DisconnectedOverlay
             unavailable={recoveryDialogDismissed ? undefined : unavailable}
             onDismiss={() => setRecoveryDialogDismissed(true)}
-            onAction={handleUnavailableAction}
+            onClose={() => void closeView()}
             recovering={recovering}
         >
             <div className="clusterDashboard">

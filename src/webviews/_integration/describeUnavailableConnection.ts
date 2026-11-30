@@ -15,7 +15,6 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                     reason,
                     title: l10n.t('Sign-in required'),
                     detail: l10n.t('Sign in from the connection tree.'),
-                    action: 'retry',
                 },
             };
         case 'credentialsRejected':
@@ -24,7 +23,6 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                     reason,
                     title: l10n.t('Authentication failed'),
                     detail: l10n.t('Repair the connection in the tree.'),
-                    action: 'retry',
                 },
             };
         case 'credentialsMissing':
@@ -33,7 +31,6 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                     reason,
                     title: l10n.t('Disconnected'),
                     detail: l10n.t('Connect from the connection tree.'),
-                    action: 'retry',
                 },
             };
         case 'credentialsUpdating':
@@ -42,7 +39,6 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                     reason,
                     title: l10n.t('Connection update in progress'),
                     detail: l10n.t('Wait for the update to finish.'),
-                    action: 'retry',
                 },
             };
         case 'userDisconnected':
@@ -56,7 +52,6 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                     detail: l10n.t(
                         'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
                     ),
-                    action: 'close',
                 },
             };
         case 'unreachable':
@@ -65,7 +60,6 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                     reason,
                     title: l10n.t('Connection lost'),
                     detail: l10n.t('Check the network or server.'),
-                    action: 'retry',
                 },
             };
     }

@@ -27,7 +27,7 @@ import { ext } from '../../../extensionVariables';
 import { type ConnectionUnavailableMessage } from '../../_integration/connectionUnavailable';
 import { describeUnavailableConnection } from '../../_integration/describeUnavailableConnection';
 import { openAppWebview, type AppWebviewController } from '../../_integration/openAppWebview';
-import { guardBoundViewOperation, recoverBoundView } from '../boundViewOperations';
+import { guardBoundViewOperation } from '../boundViewOperations';
 import {
     CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS,
     type ClusterDashboardContextMenuContext,
@@ -439,8 +439,7 @@ export function openClusterDashboardWebview(
         clusterId: initialData.clusterId,
         binding,
         describeUnavailable,
-        recoverUnavailable: (request) =>
-            recoverBoundView(binding, 'clusterDashboard', () => controller.dispose(), request),
+        closeView: () => controller.dispose(),
         clusterDisplayName: initialData.clusterDisplayName,
         viewId: initialData.viewId,
         dashboardSessionId: initialData.dashboardSessionId,

@@ -94,9 +94,9 @@ export const DocumentView = (): JSX.Element => {
         recovering,
         showUnavailable,
         isOperationCurrent: isCurrentOperation,
-        handleUnavailableAction,
+        closeView,
     } = useBoundViewRecovery({
-        close: trpcClient.mongoClusters.documentView.recoverUnavailable,
+        close: trpcClient.mongoClusters.documentView.closeView,
         common: trpcClient.common,
         onShowUnavailable,
     });
@@ -441,7 +441,7 @@ export const DocumentView = (): JSX.Element => {
             warnOnClose={isDirty}
             unavailable={unavailable}
             onDismiss={() => setUnavailable(undefined)}
-            onAction={handleUnavailableAction}
+            onClose={() => void closeView()}
             recovering={recovering}
         >
             <div className="documentView">

@@ -22,7 +22,7 @@ import './DisconnectedOverlay.scss';
 
 interface DisconnectedOverlayProps {
     readonly unavailable?: ConnectionUnavailableDetails;
-    readonly onAction: (action: 'close') => void;
+    readonly onClose: () => void;
     readonly onDismiss: () => void;
     readonly recovering?: boolean;
     readonly warnOnClose?: boolean;
@@ -31,7 +31,7 @@ interface DisconnectedOverlayProps {
 
 export function DisconnectedOverlay({
     unavailable,
-    onAction,
+    onClose,
     onDismiss,
     recovering,
     warnOnClose,
@@ -59,7 +59,7 @@ export function DisconnectedOverlay({
                 confirmLabel: l10n.t('Close view'),
             });
             if (confirmed) {
-                onAction('close');
+                onClose();
             }
         } catch {
             setConfirmationFailed(true);

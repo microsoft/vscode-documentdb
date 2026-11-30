@@ -107,7 +107,7 @@ it.each([
             databaseName: 'database',
             collectionName: 'records',
             describeUnavailable: vi.fn(),
-            recoverUnavailable: vi.fn(),
+            closeView: vi.fn(),
             actionContext,
         };
         const pending = callIndexes(context).openCreateInPlayground({ fields: [{ field: 'active', type: 'asc' }] });

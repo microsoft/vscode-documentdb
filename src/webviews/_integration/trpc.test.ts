@@ -77,7 +77,6 @@ const unavailableResponse = {
         reason: 'credentialsRejected',
         title: 'Reconnect',
         detail: 'The saved credentials were rejected.',
-        action: 'retry',
     },
 } as const;
 const ordinaryResponse = { value: 'loaded' } as const;
@@ -86,7 +85,6 @@ const malformedUnavailableResponse = {
         reason: 'tokenExpired',
         title: 'Reconnect',
         detail: 'The connection token expired.',
-        action: 'retry',
     },
 } as const;
 

@@ -23,7 +23,6 @@ const unavailable: ConnectionUnavailableDetails = {
     title: 'Disconnected',
     detail:
         'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
-    action: 'close',
 };
 
 beforeEach((): void => {
@@ -31,7 +30,7 @@ beforeEach((): void => {
 });
 
 it('dismisses only the notice and never enables terminal content actions', async (): Promise<void> => {
-    const onAction = vi.fn();
+    const onClose = vi.fn();
     const onDismiss = vi.fn();
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -41,7 +40,7 @@ it('dismisses only the notice and never enables terminal content actions', async
             root.render(
                 <DisconnectedOverlay
                     unavailable={failure}
-                    onAction={onAction}
+                    onClose={onClose}
                     onDismiss={onDismiss}
                     warnOnClose
                 >
@@ -67,7 +66,7 @@ it('dismisses only the notice and never enables terminal content actions', async
             dialog()?.querySelector<HTMLButtonElement>('button[aria-label="Dismiss notice"]')?.click(),
         );
         expect(onDismiss).toHaveBeenCalledOnce();
-        expect(onAction).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
 
         await render();
         expect(dialog()).toBeNull();
@@ -81,7 +80,7 @@ it('dismisses only the notice and never enables terminal content actions', async
 });
 
 it('closes only after dirty confirmation succeeds', async (): Promise<void> => {
-    const onAction = vi.fn();
+    const onClose = vi.fn();
     confirm.mockResolvedValueOnce({ confirmed: false }).mockResolvedValueOnce({ confirmed: true });
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -91,7 +90,7 @@ it('closes only after dirty confirmation succeeds', async (): Promise<void> => {
             root.render(
                 <DisconnectedOverlay
                     unavailable={unavailable}
-                    onAction={onAction}
+                    onClose={onClose}
                     onDismiss={() => undefined}
                     warnOnClose
                 >
@@ -111,10 +110,10 @@ it('closes only after dirty confirmation succeeds', async (): Promise<void> => {
                 confirmLabel: 'Close view',
             }),
         );
-        expect(onAction).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
 
         await act(async () => closeButton()?.click());
-        expect(onAction).toHaveBeenCalledExactlyOnceWith('close');
+        expect(onClose).toHaveBeenCalledOnce();
     } finally {
         await act(async () => root.unmount());
         host.remove();
@@ -136,7 +135,7 @@ it('does not submit a second close confirmation while one is pending', async ():
             root.render(
                 <DisconnectedOverlay
                     unavailable={unavailable}
-                    onAction={() => undefined}
+                    onClose={() => undefined}
                     onDismiss={() => undefined}
                 >
                     <div>Retained content</div>
@@ -168,7 +167,7 @@ it('keeps the notice and reports a failed close confirmation', async (): Promise
             root.render(
                 <DisconnectedOverlay
                     unavailable={unavailable}
-                    onAction={() => undefined}
+                    onClose={() => undefined}
                     onDismiss={() => undefined}
                 >
                     <div>Retained content</div>

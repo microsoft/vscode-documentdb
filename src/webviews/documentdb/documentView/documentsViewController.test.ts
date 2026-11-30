@@ -5,7 +5,6 @@
 
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
-import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { getConnectionSurfaces } from '../../../documentdb/connectionSurfaces';
 import {
     type AppWebviewController,
@@ -37,7 +36,6 @@ vi.mock('../../../extensionVariables', async () => {
 
 const clusterId = 'cluster';
 const originalBinding = { clusterId, fingerprint: 'identity-a', generation: 1 };
-const newerBinding = { clusterId, fingerprint: 'identity-b', generation: 2 };
 const opened: { readonly dispose: () => void; readonly context: RouterContext }[] = [];
 
 function openPanel(binding = originalBinding, mode: 'add' | 'edit' = 'edit'): RouterContext {
@@ -115,7 +113,6 @@ it('registers the panel, sends typed disable payloads and unregisters on dispose
             reason: 'userDisconnected',
             title: expect.any(String),
             detail: expect.any(String),
-            action: 'retry',
         },
     });
 
@@ -140,56 +137,13 @@ it('detaches a kept dirty Document snapshot without discarding its panel or the 
     expect(oldContext.binding).toBe(originalBinding);
 });
 
-it('resumes a same-identity binding without replaying document operations', async (): Promise<void> => {
-    const context = openPanel();
-    mocks.resolveBoundClient.mockResolvedValue({ binding: { ...originalBinding, generation: 2 } });
-
-    await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toEqual({
-        recovered: { text: 'Reconnected' },
-    });
-    expect(mocks.unlatch).not.toHaveBeenCalled();
-    expect(mocks.resolveBoundClient).toHaveBeenCalledExactlyOnceWith(originalBinding, {
-        trigger: 'documentView',
-    });
-    expect(context.binding).toBe(originalBinding);
-});
-
-it('keeps the original binding after an identity change', async (): Promise<void> => {
-    const context = openPanel();
-    mocks.getBinding.mockReturnValue(newerBinding);
-    mocks.resolveBoundClient.mockResolvedValue({ binding: newerBinding });
-    const described = context.describeUnavailable('identityChanged');
-    expect(described.unavailable.action).toBe('close');
-
-    await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toEqual(described);
-    expect(mocks.resolveBoundClient).toHaveBeenCalledExactlyOnceWith(originalBinding, { trigger: 'documentView' });
-    expect(context.binding).toBe(originalBinding);
-});
-
-it('does not prompt on Retry and closes only on Close view', async (): Promise<void> => {
-    const context = openPanel();
-    const described = context.describeUnavailable('signInRequired');
-    expect(described.unavailable.action).toBe('retry');
-    mocks.resolveBoundClient.mockRejectedValueOnce(new ConnectionUnavailableError('signInRequired'));
-
-    await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toEqual(described);
-    expect(mocks.executeCommand).not.toHaveBeenCalled();
-
-    expect(getConnectionSurfaces(clusterId)).toHaveLength(1);
-    context.describeUnavailable('connectionRemoved');
-    await context.recoverUnavailable({ action: 'close' });
-    expect(getConnectionSurfaces(clusterId)).toEqual([]);
-});
-
-it('keeps a removed connection unavailable when an old Retry action arrives', async (): Promise<void> => {
+it('closes a retained view without resolving its binding', (): void => {
     const context = openPanel();
     context.describeUnavailable('userDisconnected');
-    mocks.getLatchReason.mockReturnValue('connectionRemoved');
 
-    await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-        unavailable: { reason: 'connectionRemoved', action: 'close' },
-    });
-    expect(mocks.unlatch).not.toHaveBeenCalled();
+    context.closeView();
+
+    expect(getConnectionSurfaces(clusterId)).toEqual([]);
     expect(mocks.resolveBoundClient).not.toHaveBeenCalled();
-    expect(getConnectionSurfaces(clusterId)).toHaveLength(1);
+    expect(context.binding).toBe(originalBinding);
 });

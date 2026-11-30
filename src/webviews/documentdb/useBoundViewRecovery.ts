@@ -5,11 +5,14 @@
 
 import * as l10n from '@vscode/l10n';
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
-import { type ConnectionUnavailableDetails } from '../_integration/connectionUnavailable';
+import {
+    isTerminalUnavailable,
+    type ConnectionUnavailableDetails,
+} from '../_integration/connectionUnavailable';
 
 interface BoundViewRecoveryOptions {
     close: {
-        mutate(input: { action: 'close' }): Promise<unknown>;
+        mutate(): Promise<unknown>;
     };
     common: {
         explainOperationFailure: {
@@ -50,7 +53,7 @@ interface BoundViewRecovery {
     recovering: boolean;
     showUnavailable(failure: ConnectionUnavailableDetails): void;
     isOperationCurrent(revision: number): boolean;
-    handleUnavailableAction(action: 'close'): void;
+    closeView(): void;
 }
 
 export function useBoundViewRecovery({
@@ -74,7 +77,7 @@ export function useBoundViewRecovery({
         (failure: ConnectionUnavailableDetails): void => {
             revisionRef.current += 1;
             onShowUnavailable();
-            if (failure.action === 'close') {
+            if (isTerminalUnavailable(failure)) {
                 unavailableRef.current = failure;
                 setUnavailable(failure);
                 return;
@@ -101,10 +104,10 @@ export function useBoundViewRecovery({
         [],
     );
 
-    const handleUnavailableAction = useCallback(
-        (action: 'close'): void => {
+    const closeView = useCallback(
+        (): void => {
             const current = unavailableRef.current;
-            if (!current || current.action !== 'close' || closingRef.current) {
+            if (!current || !isTerminalUnavailable(current) || closingRef.current) {
                 return;
             }
 
@@ -112,7 +115,7 @@ export function useBoundViewRecovery({
             closingRef.current = true;
             setRecovering(true);
             void close
-                .mutate({ action })
+                .mutate()
                 .catch(async (error: unknown) => {
                     if (disposedRef.current || revision !== revisionRef.current) {
                         return;
@@ -148,6 +151,6 @@ export function useBoundViewRecovery({
         recovering,
         showUnavailable,
         isOperationCurrent,
-        handleUnavailableAction,
+        closeView,
     };
 }

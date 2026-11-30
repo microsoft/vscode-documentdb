@@ -12,12 +12,7 @@ import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavai
 import { recordSurveyActivity } from '../../../services/survey/SurveyService';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
 import { type BaseRouterContext } from '../../_integration/appRouter';
-import {
-    connectionRecoveryActions,
-    type ConnectionRecoveryRequest,
-    type ConnectionRecoveryResponse,
-    type ConnectionUnavailableResponse,
-} from '../../_integration/connectionUnavailable';
+import { type ConnectionUnavailableResponse } from '../../_integration/connectionUnavailable';
 import { publicProcedure, publicProcedureWithTelemetry, router, type WithTelemetry } from '../../_integration/trpc';
 import { guardBoundViewOperation, runBoundViewOperation } from '../boundViewOperations';
 
@@ -26,9 +21,7 @@ export type RouterContext = BaseRouterContext & {
     readonly binding: ConnectionBinding;
     readonly setDirty: (dirty: boolean) => void;
     readonly describeUnavailable: (reason: ConnectionUnavailableError['reason']) => ConnectionUnavailableResponse;
-    readonly recoverUnavailable: (
-        request: ConnectionRecoveryRequest,
-    ) => Promise<ConnectionUnavailableResponse | ConnectionRecoveryResponse>;
+    readonly closeView: () => void;
     /**
      * Identifies which tree view this cluster belongs to.
      *
@@ -143,9 +136,9 @@ export const documentsViewRouter = router({
                 return { documentStringified: newDocumentStringified, documentId: newDocumentId };
             });
         }),
-    recoverUnavailable: publicProcedureWithTelemetry
-        .input(z.object({ action: z.enum(connectionRecoveryActions) }))
-        .mutation(({ input, ctx }) => (ctx as RouterContext).recoverUnavailable(input)),
+    closeView: publicProcedureWithTelemetry.mutation(({ ctx }) => {
+        (ctx as RouterContext).closeView();
+    }),
 });
 
 // function extractIdFromJson(jsonString: string): string | null {

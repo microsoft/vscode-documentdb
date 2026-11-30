@@ -28,12 +28,7 @@ import { recordSurveyActivityWithInvitation } from '../../../services/survey/Sur
 import { settingsKeys } from '../../../settingsKeys';
 import { readOnlyJsonDocumentProvider } from '../../../utils/readOnlyJsonDocumentProvider';
 import { type BaseRouterContext } from '../../_integration/appRouter';
-import {
-    connectionRecoveryActions,
-    type ConnectionRecoveryRequest,
-    type ConnectionRecoveryResponse,
-    type ConnectionUnavailableResponse,
-} from '../../_integration/connectionUnavailable';
+import { type ConnectionUnavailableResponse } from '../../_integration/connectionUnavailable';
 import { publicProcedureWithTelemetry, router, type WithTelemetry } from '../../_integration/trpc';
 import {
     guardBoundViewOperation,
@@ -104,9 +99,7 @@ export type RouterContext = BaseRouterContext & {
     clusterId: string;
     readonly binding: ConnectionBinding;
     readonly describeUnavailable: (reason: ConnectionUnavailableError['reason']) => ConnectionUnavailableResponse;
-    readonly recoverUnavailable: (
-        request: ConnectionRecoveryRequest,
-    ) => Promise<ConnectionUnavailableResponse | ConnectionRecoveryResponse>;
+    readonly closeView: () => void;
     /** Human-readable cluster display name shown in the dashboard header. */
     clusterDisplayName: string;
     /**
@@ -634,7 +627,7 @@ export const clusterDashboardRouter = router({
             });
         },
     ),
-    recoverUnavailable: publicProcedureWithTelemetry
-        .input(z.object({ action: z.enum(connectionRecoveryActions) }))
-        .mutation(({ input, ctx }) => (ctx as RouterContext).recoverUnavailable(input)),
+    closeView: publicProcedureWithTelemetry.mutation(({ ctx }) => {
+        (ctx as RouterContext).closeView();
+    }),
 });

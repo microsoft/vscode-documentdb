@@ -64,7 +64,6 @@ import { openCollectionViewInternal } from '../../../commands/openCollectionView
 import { ClustersClient } from '../../../documentdb/ClustersClient';
 import { retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
 import { getConnectionSurfaces } from '../../../documentdb/connectionSurfaces';
-import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { CredentialCache } from '../../../documentdb/CredentialCache';
 import { openAppWebview } from '../../_integration/openAppWebview';
 import { CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS } from './clusterDashboardContextMenu';
@@ -241,7 +240,6 @@ describe('openClusterDashboardWebview panel lifecycle', () => {
                 reason: 'userDisconnected',
                 title: expect.any(String),
                 detail: expect.any(String),
-                action: 'close',
             },
         });
 
@@ -261,75 +259,15 @@ describe('cluster dashboard unavailable recovery', () => {
         return { controller, context: options?.context as RouterContext };
     }
 
-    it('resumes the same identity without reloading the dashboard', async () => {
+    it('closes a retained dashboard without resolving its retired binding', () => {
         const { controller, context } = openRecoveryContext();
-        vi.mocked(ClustersClient.resolveBoundClient).mockResolvedValue({
-            binding: { ...binding, generation: 2 },
-        } as never);
+        vi.mocked(ClustersClient.getLatchReason).mockReturnValue('connectionRemoved');
 
-        context.describeUnavailable('signInRequired');
-        await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toEqual({
-            recovered: { text: 'Reconnected' },
-        });
-        expect(context.binding).toEqual(binding);
-        expect(ClustersClient.unlatch).not.toHaveBeenCalled();
-        expect(ClustersClient.resolveBoundClient).toHaveBeenCalledExactlyOnceWith(binding, {
-            trigger: 'clusterDashboard',
-        });
-        expect(controller.panel.webview.postMessage).not.toHaveBeenCalled();
-        controller.dispose();
-    });
+        context.closeView();
 
-    it('does not clear a newer removal or credential rejection latch', async () => {
-        for (const latchReason of ['connectionRemoved', 'credentialsRejected'] as const) {
-            const { controller, context } = openRecoveryContext();
-            context.describeUnavailable('userDisconnected');
-            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(latchReason);
-
-            await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-                unavailable: { reason: latchReason, action: latchReason === 'connectionRemoved' ? 'close' : 'retry' },
-            });
-            expect(ClustersClient.unlatch).not.toHaveBeenCalled();
-            expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
-            controller.dispose();
-        }
-    });
-
-    it('keeps a latch that appears while Retry is resolving', async () => {
-        const { controller, context } = openRecoveryContext();
-        let latchReason: 'connectionRemoved' | undefined;
-        vi.mocked(ClustersClient.getLatchReason).mockImplementation(() => latchReason);
-        vi.mocked(ClustersClient.resolveBoundClient).mockImplementation(async () => {
-            latchReason = 'connectionRemoved';
-            return { binding } as never;
-        });
-        context.describeUnavailable('userDisconnected');
-
-        await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-            unavailable: { reason: 'connectionRemoved', action: 'close' },
-        });
-        expect(context.binding).toEqual(binding);
-        controller.dispose();
-    });
-
-    it('keeps the overlay if sign-in is needed or the connection identity changes', async () => {
-        const { controller, context } = openRecoveryContext();
-        vi.mocked(ClustersClient.resolveBoundClient).mockRejectedValueOnce(
-            new ConnectionUnavailableError('signInRequired'),
-        );
-
-        const described = context.describeUnavailable('signInRequired');
-        await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toEqual(described);
-
-        const replacement = { ...binding, fingerprint: 'identity-b', generation: 2 };
-        vi.mocked(ClustersClient.getBinding).mockReturnValue(replacement);
-        vi.mocked(ClustersClient.resolveBoundClient).mockResolvedValue({ binding: replacement } as never);
-        await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-            unavailable: { reason: 'identityChanged', action: 'close' },
-        });
-        expect(context.binding).toEqual(binding);
-        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
-        controller.dispose();
+        expect(controller.isDisposed).toBe(true);
+        expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
+        expect(getConnectionSurfaces(CLUSTER)).toEqual([]);
     });
 });
 
@@ -439,7 +377,6 @@ describe('cluster dashboard native context menu commands', () => {
                 reason: 'userDisconnected',
                 title: expect.any(String),
                 detail: expect.any(String),
-                action: 'close',
             },
         });
         controller.dispose();
@@ -487,12 +424,6 @@ describe('cluster dashboard native context menu commands', () => {
         expect(copyNamespaceReference).toHaveBeenCalledWith(expect.anything(), 'sales', 'orders');
         expect(resolveNamespaceNode).not.toHaveBeenCalled();
         expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(2);
-        await expect(dashboardContext.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-            unavailable: { reason: 'userDisconnected' },
-        });
-        expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
-        await exportRow?.(row);
-        expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(2);
 
         const other = open(clusterId, 'inventory', 2);
         vi.mocked(ClustersClient.getBinding).mockReturnValue({ ...binding, clusterId, generation: 2 });
@@ -502,7 +433,8 @@ describe('cluster dashboard native context menu commands', () => {
             clusterDashboardSessionId: getOpenClusterDashboardSessionId(clusterId, 'inventory'),
         });
         expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(3);
-        await dashboardContext.recoverUnavailable({ action: 'close' });
+        dashboardContext.closeView();
+        expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
         expect(controller.isDisposed).toBe(true);
         expect(other.isDisposed).toBe(false);
         other.dispose();
@@ -588,7 +520,7 @@ describe('cluster dashboard native context menu commands', () => {
 
         expect(controller.panel.webview.postMessage).toHaveBeenCalledWith({
             type: 'clusterDashboard.connectionUnavailable',
-            unavailable: expect.objectContaining({ reason: 'unreachable', action: 'retry' }),
+            unavailable: expect.objectContaining({ reason: 'unreachable' }),
         });
         expect(resolveNamespaceNode).not.toHaveBeenCalled();
         expect(vscode.commands.executeCommand).not.toHaveBeenCalled();

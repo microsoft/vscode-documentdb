@@ -2437,7 +2437,6 @@ const disconnectedDocument = {
     title: 'Disconnected',
     detail:
         'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
-    action: 'close',
 } as const;
 const documentEditorName = 'Document Editor: Edit the document in JSON format';
 const firstDocumentEdit = {
@@ -2491,7 +2490,7 @@ const documentViewScenarios = {
                 results: [{ documentId: '"stage0-1"', documentStringified: '{"name":"Old save reply"}' }],
             },
             'common.reportEvent': { type: 'mutation', results: [], undefinedResult: true },
-            'mongoClusters.documentView.recoverUnavailable': {
+            'mongoClusters.documentView.closeView': {
                 type: 'mutation',
                 results: [],
                 undefinedResult: true,
@@ -2542,8 +2541,8 @@ const documentViewScenarios = {
             },
             {
                 kind: 'calls',
-                name: 'the terminal tab never calls the obsolete recovery RPC',
-                path: 'mongoClusters.documentView.recoverUnavailable',
+                name: 'the terminal tab never calls the close RPC without confirmation',
+                path: 'mongoClusters.documentView.closeView',
                 count: 0,
                 checkInput: false,
                 steps: [],
@@ -2582,7 +2581,6 @@ const clusterDashboardScenarios = {
                                 reason: 'unreachable',
                                 title: 'Connection lost',
                                 detail: 'Check the network or server.',
-                                action: 'retry',
                             },
                         },
                     ],
@@ -2625,7 +2623,7 @@ const clusterDashboardScenarios = {
                 ...fixtures.clusterDashboard.rpc['clusterDashboard.measureRtt'],
                 holdReply: true,
             },
-            'clusterDashboard.recoverUnavailable': { type: 'mutation', results: [], undefinedResult: true },
+            'clusterDashboard.closeView': { type: 'mutation', results: [], undefinedResult: true },
         },
         assertions: [
             {
@@ -2681,8 +2679,8 @@ const clusterDashboardScenarios = {
             },
             {
                 kind: 'calls',
-                name: 'the retained Dashboard never calls recovery after reconnect',
-                path: 'clusterDashboard.recoverUnavailable',
+                name: 'the retained Dashboard never calls close after reconnect',
+                path: 'clusterDashboard.closeView',
                 count: 0,
                 checkInput: false,
                 steps: [],
@@ -2711,7 +2709,6 @@ const collectionSignInRequired = {
     reason: 'signInRequired',
     title: 'Sign-in required',
     detail: 'Sign in from the connection tree.',
-    action: 'retry',
 } as const;
 const collectionViewScenarios = {
     default: collectionViewBase,
@@ -2723,7 +2720,7 @@ const collectionViewScenarios = {
                 ...fixtures.collectionView.rpc[collectionQueryPath],
                 afterFirst: { results: [{ unavailable: collectionSignInRequired }] },
             },
-            'mongoClusters.collectionView.recoverUnavailable': {
+            'mongoClusters.collectionView.closeView': {
                 type: 'mutation',
                 results: [],
                 undefinedResult: true,
@@ -2798,8 +2795,8 @@ const collectionViewScenarios = {
             },
             {
                 kind: 'calls',
-                name: 'recoverable failures never call the obsolete recovery RPC',
-                path: 'mongoClusters.collectionView.recoverUnavailable',
+                name: 'recoverable failures never call the close RPC',
+                path: 'mongoClusters.collectionView.closeView',
                 count: 0,
                 checkInput: false,
                 steps: [],

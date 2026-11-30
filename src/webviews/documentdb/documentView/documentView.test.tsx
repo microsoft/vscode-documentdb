@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
     configuration: undefined as DocumentsViewWebviewConfigurationType | undefined,
     getDocumentById: vi.fn(),
     saveDocument: vi.fn<(request: { documentId: string }) => Promise<unknown>>(),
-    recoverUnavailable: vi.fn(),
+    closeView: vi.fn(),
     explainOperationFailure: vi.fn(),
     displayErrorMessage: vi.fn(),
     reportEvent: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('../../_integration/useTrpcClient', () => ({
             documentView: {
                 getDocumentById: { query: mocks.getDocumentById },
                 saveDocument: { mutate: mocks.saveDocument },
-                recoverUnavailable: { mutate: mocks.recoverUnavailable },
+                closeView: { mutate: mocks.closeView },
                 reportDirty: { mutate: mocks.reportDirty },
             },
         },
@@ -240,7 +240,6 @@ it('ignores a load reply after disable and leaves an edit-mode placeholder unsav
                         title: 'Disconnected',
                         detail:
                             'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
-                        action: 'close',
                     },
                 },
             }),
@@ -271,7 +270,6 @@ it('keeps the same tab usable for the next explicit save after a recoverable fai
                 reason: 'signInRequired',
                 title: 'Sign-in required',
                 detail: 'Sign in from the connection tree.',
-                action: 'retry',
             },
         })
         .mockResolvedValueOnce({
@@ -292,7 +290,7 @@ it('keeps the same tab usable for the next explicit save after a recoverable fai
 
     await save();
     expect(mocks.saveDocument).toHaveBeenCalledTimes(2);
-    expect(mocks.recoverUnavailable).not.toHaveBeenCalled();
+    expect(mocks.closeView).not.toHaveBeenCalled();
 });
 
 it('shows the Save fallback when explanation rejects and reports the bounded failure', async (): Promise<void> => {

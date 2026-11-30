@@ -6,7 +6,6 @@
 import * as vscode from 'vscode';
 import { type DeepLinkTelemetry } from '../../../deepLinks/deepLinkTelemetry';
 
-import { ClusterSession } from '../../../documentdb/ClusterSession';
 import { registerConnectionSurface } from '../../../documentdb/connectionSurfaces';
 import { type ConnectionUnavailableReason } from '../../../documentdb/ConnectionUnavailableError';
 import { type DocumentViewMode } from '../../../documentdb/DocumentViewMode';
@@ -18,7 +17,6 @@ import { settingsKeys } from '../../../settingsKeys';
 import { type ConnectionUnavailableMessage } from '../../_integration/connectionUnavailable';
 import { describeUnavailableConnection } from '../../_integration/describeUnavailableConnection';
 import { type AppWebviewController, openAppWebview } from '../../_integration/openAppWebview';
-import { recoverBoundView } from '../boundViewOperations';
 import { type RouterContext } from './collectionViewRouter';
 
 export type CollectionViewWebviewConfigurationType = {
@@ -80,8 +78,6 @@ export function openCollectionWebview(
         enableAIQueryGeneration,
     };
 
-    const binding = ClusterSession.getSession(initialData.sessionId).getBinding();
-
     const postUnavailable = (reason: ConnectionUnavailableReason): void => {
         registration.dispose();
         const message: ConnectionUnavailableMessage = {
@@ -104,8 +100,7 @@ export function openCollectionWebview(
         databaseName: initialData.databaseName,
         collectionName: initialData.collectionName,
         describeUnavailable: describeUnavailableConnection,
-        recoverUnavailable: (request) =>
-            recoverBoundView(binding, 'collectionView', () => controller.dispose(), request),
+        closeView: () => controller.dispose(),
     };
 
     const controller: AppWebviewController<CollectionViewWebviewConfigurationType> = openAppWebview({

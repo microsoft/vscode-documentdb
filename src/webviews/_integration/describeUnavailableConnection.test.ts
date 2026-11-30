@@ -10,7 +10,7 @@ it.each(['signInRequired', 'credentialsRejected', 'credentialsMissing', 'credent
     'directs repair without a Retry workflow for %s',
     (reason): void => {
         const { unavailable } = describeUnavailableConnection(reason);
-        expect(unavailable).toMatchObject({ reason, action: 'retry' });
+        expect(unavailable).toMatchObject({ reason });
         expect(unavailable.detail).not.toContain('then click Retry');
     },
 );
@@ -23,7 +23,6 @@ it.each(['userDisconnected', 'identityChanged', 'credentialsChanged', 'connectio
             title: 'Disconnected',
             detail:
                 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
-            action: 'close',
         });
     },
 );

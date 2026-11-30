@@ -20,7 +20,10 @@ import {
 import { AuthMethodId } from '../../../documentdb/auth/AuthMethodId';
 import { ClustersClient } from '../../../documentdb/ClustersClient';
 import { classifyConnectionFailure } from '../../../documentdb/connectionFailures';
-import { retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
+import {
+    getRetiredBindingReason,
+    retireConnectionBindings,
+} from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { DocumentViewMode } from '../../../documentdb/DocumentViewMode';
 import { API } from '../../../DocumentDBExperiences';
@@ -87,7 +90,7 @@ vi.mock('../../_integration/trpc', async () => {
 
 const binding = { clusterId: 'cluster', fingerprint: 'host-only-fingerprint', generation: 1 };
 const describeUnavailable = vi.fn((reason: ConnectionUnavailableError['reason']) => ({
-    unavailable: { reason, title: 'Connection unavailable', detail: 'Close this view.', action: 'close' as const },
+    unavailable: { reason, title: 'Connection unavailable', detail: 'Close this view.' },
 }));
 const callCollectionView = createCallerFactory(collectionsViewRouter);
 
@@ -102,7 +105,7 @@ function createCaller(sessionId = 'session', clusterId = binding.clusterId): Ret
         databaseName: 'database',
         collectionName: 'collection',
         describeUnavailable,
-        recoverUnavailable: vi.fn(),
+        closeView: vi.fn(),
     };
     return callCollectionView(context);
 }
@@ -110,7 +113,7 @@ function createCaller(sessionId = 'session', clusterId = binding.clusterId): Ret
 beforeEach((): void => {
     vi.resetAllMocks();
     describeUnavailable.mockImplementation((reason: ConnectionUnavailableError['reason']) => ({
-        unavailable: { reason, title: 'Connection unavailable', detail: 'Close this view.', action: 'close' as const },
+        unavailable: { reason, title: 'Connection unavailable', detail: 'Close this view.' },
     }));
     mocks.getBinding.mockReturnValue(binding);
     mocks.getEpoch.mockReturnValue(1);
@@ -142,7 +145,6 @@ it('returns structured unavailability from a Collection View query', async (): P
             reason: 'credentialsRejected',
             title: 'Connection unavailable',
             detail: 'Close this view.',
-            action: 'close',
         },
     });
     expect(mocks.runFindQueryWithCache).toHaveBeenCalledOnce();
@@ -153,6 +155,30 @@ it('persists the selected document view without resolving a connection', async (
 
     expect(mocks.updateGlobalState).toHaveBeenCalledWith(expect.any(String), DocumentViewMode.TREE);
     expect(mocks.getBinding).not.toHaveBeenCalled();
+});
+
+it('closes a retired view without resolving a connection', async (): Promise<void> => {
+    const closeView = vi.fn();
+    const retiredBinding = { ...binding, clusterId: 'collection-close-retired' };
+    const context: RouterContext = {
+        dbExperience: API.DocumentDB,
+        webviewName: 'collectionView',
+        sessionId: 'session',
+        clusterId: retiredBinding.clusterId,
+        clusterDisplayName: 'Cluster',
+        viewId: 'connectionsView',
+        databaseName: 'database',
+        collectionName: 'collection',
+        describeUnavailable,
+        closeView,
+    };
+    retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation, 'connectionRemoved');
+
+    await callCollectionView(context).closeView();
+
+    expect(closeView).toHaveBeenCalledOnce();
+    expect(mocks.getBinding).not.toHaveBeenCalled();
+    expect(getRetiredBindingReason(retiredBinding)).toBe('connectionRemoved');
 });
 
 it('captures the transfer binding before asynchronous collection lookup', async (): Promise<void> => {
@@ -236,7 +262,7 @@ async function generationFixture(signal?: AbortSignal): Promise<{
         databaseName: 'database',
         collectionName: 'collection',
         describeUnavailable,
-        recoverUnavailable: vi.fn(),
+        closeView: vi.fn(),
         signal,
     };
     return { caller: callCollectionView(context), origin, samples };
@@ -322,7 +348,6 @@ it('returns described authentication unavailability before the telemetry wrapper
             reason: 'credentialsRejected',
             title: 'Connection unavailable',
             detail: 'Close this view.',
-            action: 'close',
         },
     });
     expect(ClustersClient.reportFailure).toHaveBeenCalledWith(origin, expect.objectContaining({ cause }));
@@ -424,7 +449,7 @@ describe('Collection View Playground handoff effects', () => {
                 databaseName: 'database',
                 collectionName: 'collection',
                 describeUnavailable,
-                recoverUnavailable: vi.fn(),
+                closeView: vi.fn(),
                 actionContext,
             };
             const pending = callCollectionView(context).openQueryInPlayground({ filter: '{"draft":true}' });

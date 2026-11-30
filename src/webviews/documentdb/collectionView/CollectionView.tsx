@@ -185,9 +185,9 @@ export const CollectionView = (): JSX.Element => {
         recovering,
         showUnavailable,
         isOperationCurrent,
-        handleUnavailableAction,
+        closeView,
     } = useBoundViewRecovery({
-        close: trpcClient.mongoClusters.collectionView.recoverUnavailable,
+        close: trpcClient.mongoClusters.collectionView.closeView,
         common: trpcClient.common,
         onShowUnavailable,
     });
@@ -819,7 +819,7 @@ export const CollectionView = (): JSX.Element => {
         <DisconnectedOverlay
             unavailable={unavailable}
             onDismiss={() => setUnavailable(undefined)}
-            onAction={handleUnavailableAction}
+            onClose={() => void closeView()}
             recovering={recovering}
         >
             <CollectionViewContext.Provider
