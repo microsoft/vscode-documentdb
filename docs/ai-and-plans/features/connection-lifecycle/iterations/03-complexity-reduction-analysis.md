@@ -776,7 +776,7 @@ npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/playg
 | --- | --- | --- |
 | **R — host pass; integrated/live pending** | Token expiry/drop is not Disconnect. Same-account tree repair keeps the same tab usable. | In the client/auth and `signInAgain.test.ts` suites, drive silent success, no session and a rejected callback. Replace the client, then release an old client's failure: no extra replacement or eviction. Assert no background interactive request; wrong account cannot repair; next explicit operation on the repaired connection runs once. Commit/revision/command evidence is recorded under R below. |
 | **W — host pass; integrated/live pending** | Shell and Playground renew independently; explicit teardown stops the old worker, not the user's text. | Exercise both manager/evaluator suites, PTY and `executePlaygroundCode.test.ts`. Hold a token reply or evaluation across Disconnect, release it after reconnect: no delivery to the replacement worker, automatic command replay or silent rebinding; scrollback/file contents survive. Positive control: a valid pinned worker receives its reply and executes once. Commit/revision/command evidence is recorded under W below. |
-| **F — not run** | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard. | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. |
+| **F — F1 host pass; F2/integrated pending** | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard. | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. Commit/revision/command evidence is recorded under F1/F2 below. |
 | **E — not run** | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials. | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. |
 | **U — not run** | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it. | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. |
 | **H — not run** | Shared host checks stop delayed side effects without making ordinary reads carry identity policy. | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. |
@@ -836,7 +836,7 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   Evidence: runner `05e84afa-064f-49cb-95bb-5e07f6ac1441`, corrected-test rerun.
   The root build also passed on the stabilized R/W/F1 working candidate (43 s);
   no test type errors remained. Integrated candidate rerun is still required.
-- **F1 / `gpt-6.1-sol`, implementation running:** agent
+- **F1 / `gpt-6.1-sol`, committed and host-verified:** agent
   `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Reuse the existing binding-retirement cutoff as the one-way host
   lifetime end, with its reason and synchronous cancellation. Explicit teardown ends that
   lifetime before awaiting; same-account replacement does not. Detach retained surfaces from
@@ -873,6 +873,29 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   fixture expectations from a real newer-lifetime protection before approving a correction.
   Preserve the epoch-superseded case and retirement-range immutability; do not weaken the
   newer-lifetime contract to make the tests green.
+  **Gate resolved, advised (`claude-opus-5.5`), 85% confidence:** use the narrower helper
+  eligibility contract instead of the unconditional caller proposal. A matching latest
+  generation returns true even when its reason is already truthful; rewrite only
+  `connectionRemoved`, never existing `userDisconnected`/`credentialsChanged`. Missing or
+  later generations return false. The caller's existing epoch/latch/eligibility guards and
+  both superseded-test branches stay unchanged. Add repeated-failure and already-ended
+  reason cases; the operator's newer-lifetime contract is preserved without a new framework.
+  **Done (2026-11-30), commit `b7fd8bff5`:** explicit teardown now synchronously retires the
+  old host lifetime and detaches retained Collection/Document surfaces before async cleanup;
+  same-account client replacement stays live. Direct stale RPC/background-effect tests have
+  fresh-client positive controls. Failed storage removal restores truthful feedback without
+  reviving the lifetime or touching earlier/later ranges; repeated failures remain retryable.
+  Decisions: reuse the existing cutoff/cancellation boundary, advised (`claude-opus-5.5`);
+  final exact revision approved at 90% confidence. Correct the introduced failed-removal
+  feedback and idempotency defects within that boundary, advised at 85-88% confidence.
+  No user wording, persisted schema or `TDD:` contract changed.
+  **Final affected host pass:** at `dce388d99` plus final F1 changes,
+  `npx vitest run src/documentdb/connectionBindingRetirement.test.ts src/documentdb/connectionTeardown.test.ts`
+  passed 40/40 tests in two files (4 s, exit 0). Evidence: runner
+  `cb8fea69-b6fd-4ce2-95b1-b2d18f2a7bb2`; final advisor
+  `873c8316-29fd-47c1-aa2d-ff9dce2f1254`. The preceding root build and 302-test
+  R/F1 run passed before the final small helper/test delta. Rerun the integrated candidate
+  after F2/E/U/H; Dashboard native-menu coverage is still F2, not passed by F1.
 
   ```sh
   npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/documentdb/connectionBindingRetirement.test.ts src/commands/disconnect/disconnect.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts
@@ -887,6 +910,10 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   effect-level regressions. **H2/H3 / `gpt-6.1-sol`, after F2:** propagate the captured host
   lifetime/cancellation through schema/model and Playground handoffs; serialize H2/H3 because
   they share the Collection router. The Sol slices involve multiple async side-effect boundaries.
+  **H1 preparation returned:** agent `12d342e8-2c9c-42f2-b4d8-619c13473792` added nine
+  create-command race/control cases in the new namespace-helper test file. No production
+  code or existing tests changed and no tests were run. The shared source guard remains
+  gated on F1 approval; preparation alone is not H host evidence.
 - **U1 / `mai-code-2`, after F2:** terminal notice only, X/copy without writes, ordinary
   recoverable errors without freezing, and rendered-scenario updates. Exclude F2's Dashboard
   row/session wiring from parallel ownership. **U2 / `mai-code-2`, after H2/H3:** remove
