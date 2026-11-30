@@ -19,6 +19,7 @@ import {
 } from '../../../commands/playground/newPlayground';
 import { AuthMethodId } from '../../../documentdb/auth/AuthMethodId';
 import { ClustersClient } from '../../../documentdb/ClustersClient';
+import type * as ClusterSessionModule from '../../../documentdb/ClusterSession';
 import { getRetiredBindingReason, retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
 import { classifyConnectionFailure } from '../../../documentdb/connectionFailures';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
@@ -51,11 +52,11 @@ vi.mock('../../../services/promptTemplateService', () => ({
     PromptTemplateService: { getQueryGenerationPromptTemplate: mocks.generationTemplate },
 }));
 vi.mock('vscode', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('vscode')>()),
+    ...(await importOriginal<typeof vscode>()),
     LanguageModelChatMessage: { User: vi.fn((content: string) => ({ role: 1, content })) },
 }));
 vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('@microsoft/vscode-azext-utils')>()),
+    ...(await importOriginal<Record<string, unknown>>()),
     callWithTelemetryAndErrorHandling: vi.fn(async (): Promise<void> => {}),
 }));
 vi.mock('../../../documentdb/ClusterSession', () => ({
@@ -494,7 +495,7 @@ describe('Collection View Playground handoff effects', () => {
 it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged'] as const)(
     'preserves the old Collection query and blocks its RPC after %s; a fresh session queries once',
     async (reason): Promise<void> => {
-        const { ClusterSession } = await vi.importActual<typeof import('../../../documentdb/ClusterSession')>(
+        const { ClusterSession } = await vi.importActual<typeof ClusterSessionModule>(
             '../../../documentdb/ClusterSession',
         );
         const old = { ...binding, clusterId: `collection-ended-${reason}` };

@@ -6,6 +6,7 @@
 import { createTestActionContext, UserCancelledError, type IActionContext } from '@microsoft/vscode-azext-utils';
 import { type Document } from 'mongodb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type * as vscodeModule from 'vscode';
 import { ClustersClient, type ConnectionBinding } from '../../documentdb/ClustersClient';
 import { getBindingLifetimeSignal, retireConnectionBindings } from '../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../documentdb/ConnectionUnavailableError';
@@ -23,7 +24,7 @@ vi.mock('../../services/promptTemplateService', () => ({
     PromptTemplateService: { getQueryGenerationPromptTemplate: vi.fn() },
 }));
 vi.mock('vscode', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('vscode')>()),
+    ...(await importOriginal<typeof vscodeModule>()),
     LanguageModelChatMessage: { User: vi.fn((content: string) => ({ role: 1, content })) },
 }));
 

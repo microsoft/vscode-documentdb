@@ -32,7 +32,8 @@ import { ClusterItemBase, type EphemeralClusterCredentials } from './ClusterItem
 const mockTelemetryEvents: Array<{ eventName: string; properties: Record<string, string>; suppressDisplay?: boolean }> =
     [];
 
-vi.mock('@microsoft/vscode-azext-utils', () => ({
+vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
     UserCancelledError: class UserCancelledError extends Error {},
     callWithTelemetryAndErrorHandling: vi.fn(
         async (

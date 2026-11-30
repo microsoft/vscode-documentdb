@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { UserCancelledError, type AzureWizard, type IActionContext } from '@microsoft/vscode-azext-utils';
+import type * as mongoModule from 'mongodb';
 import { MongoClient, type MongoClientOptions } from 'mongodb';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -103,7 +104,7 @@ vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
     },
 }));
 vi.mock('mongodb', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('mongodb')>()),
+    ...(await importOriginal<typeof mongoModule>()),
     MongoClient: vi.fn(),
 }));
 vi.mock('../documentdb/LlmEnhancedFeatureApis', () => ({ llmEnhancedFeatureApis: vi.fn() }));
@@ -216,7 +217,7 @@ describe('disconnected connection edits', () => {
         vi.mocked(ConnectionStorageService.save)
             .mockReset()
             .mockImplementation(async (_zone, item): Promise<void> => {
-                stored = structuredClone(item) as ConnectionItem;
+                stored = structuredClone(item);
             });
         driverConnect.mockReset().mockResolvedValue(undefined);
         driverClose.mockResolvedValue(undefined);
@@ -300,7 +301,7 @@ describe('disconnected connection edits', () => {
         async (_name, update): Promise<void> => {
             const original = await ClustersClient.getClient(clusterId);
             vi.mocked(ConnectionStorageService.save).mockImplementationOnce(async (_zone, item): Promise<void> => {
-                stored = structuredClone(item) as ConnectionItem;
+                stored = structuredClone(item);
             });
 
             await update(makeContext(), node);
@@ -420,7 +421,7 @@ describe('disconnected connection edits', () => {
                 vi.mocked(ConnectionStorageService.save).mockRejectedValueOnce(new Error('Save failed'));
             } else if (outcome === 'connectionRemoved') {
                 vi.mocked(ConnectionStorageService.save).mockImplementationOnce(async (_zone, item): Promise<void> => {
-                    stored = structuredClone(item) as ConnectionItem;
+                    stored = structuredClone(item);
                     ClustersClient.latch(clusterId, 'connectionRemoved');
                 });
             }

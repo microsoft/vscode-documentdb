@@ -11,6 +11,7 @@ import { type initWebviewTrpc as InitWebviewTrpc } from '@microsoft/vscode-ext-w
 import { type Document, type MongoClient } from 'mongodb';
 import * as vscode from 'vscode';
 
+import type * as ClustersClientModule from '../../../documentdb/ClustersClient';
 import { ClustersClient } from '../../../documentdb/ClustersClient';
 import { getRetiredBindingReason, retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
@@ -248,9 +249,9 @@ describe('clusterDashboardRouter create actions', () => {
     });
 
     it('blocks frozen poll timers before acquisition, database calls or prompts and lets a fresh poll run once', async (): Promise<void> => {
-        const { ClustersClient: actualClient } = await vi.importActual<
-            typeof import('../../../documentdb/ClustersClient')
-        >('../../../documentdb/ClustersClient');
+        const { ClustersClient: actualClient } = await vi.importActual<typeof ClustersClientModule>(
+            '../../../documentdb/ClustersClient',
+        );
         const old = { ...binding, clusterId: 'frozen-dashboard-poll' };
         const fresh = { ...old, generation: 2 };
         const command = vi.fn(async (): Promise<Document> => ({ ok: 1, uptime: 42 }));

@@ -6,6 +6,7 @@
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
 import { EJSON, ObjectId } from 'bson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ClustersClientModule from '../../../documentdb/ClustersClient';
 import { type ClustersClient, type ConnectionBinding } from '../../../documentdb/ClustersClient';
 import {
     correctFailedRemovalRetirement,
@@ -229,9 +230,9 @@ describe('Document View bound operations', () => {
     it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged'] as const)(
         'blocks an old Document RPC after %s before acquisition or driver calls; a fresh panel saves once',
         async (reason): Promise<void> => {
-            const { ClustersClient: actualClient } = await vi.importActual<
-                typeof import('../../../documentdb/ClustersClient')
-            >('../../../documentdb/ClustersClient');
+            const { ClustersClient: actualClient } = await vi.importActual<typeof ClustersClientModule>(
+                '../../../documentdb/ClustersClient',
+            );
             const old: ConnectionBinding = { ...binding, clusterId: `document-ended-${reason}` };
             const fresh = { ...old, generation: 2 };
             const acquisition = vi
@@ -263,9 +264,9 @@ describe('Document View bound operations', () => {
     );
 
     it('reports a failed Remove as disconnected through an old RPC without acquiring or writing to the replacement', async (): Promise<void> => {
-        const { ClustersClient: actualClient } = await vi.importActual<
-            typeof import('../../../documentdb/ClustersClient')
-        >('../../../documentdb/ClustersClient');
+        const { ClustersClient: actualClient } = await vi.importActual<typeof ClustersClientModule>(
+            '../../../documentdb/ClustersClient',
+        );
         const old = { ...binding, clusterId: 'document-failed-removal' };
         const fresh = { ...old, generation: 2 };
         const acquisition = vi
