@@ -773,6 +773,51 @@ expiry/sleep-wake. Planning advisor: `claude-opus-5.5`; command runner: `mai-cod
 | **H — not run** | Shared host checks stop delayed side effects without making ordinary reads carry identity policy. | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. |
 | **P — not run** | Combined candidate and release evidence. | Rerun affected checks after integration. Walk a normal read and a delayed write/send in the diff: the read uses a shared path, the delayed side effect checks its captured origin. Record obsolete recovery handlers/tests removed and guards intentionally retained. Update user-facing docs/localization and affected telemetry contracts for the behavior actually shipped. Run the repository handoff gates and the live checks below on the identified candidate. |
 
+**Implementation mapping (2026-11-30, advised by `claude-opus-5.5`):** the seven
+accepted checkpoints remain the plan; the lettered slices below do not expand its scope.
+Coordination decision (leader, 99% confidence): run disjoint files in parallel, but serialize
+shared controllers/routers and teardown edits so every work-item commit has clear ownership.
+
+- **R / `mai-code-2`:** enforce the existing pinned-account tree sign-in contract and add
+  recovery/late-failure controls in the sign-in, client and auth tests. It is independent of W
+  and F, but must not edit F's client implementation. The advisor recommended this model for
+  the small source change and focused tests.
+- **W / `mai-code-2`:** characterize held worker-token replies and evaluations across
+  Disconnect/reconnect, including a valid-worker positive control and retained text. Own the
+  manager/evaluator, PTY and execution tests; preserve `TDD:` contracts. Existing production
+  guards should suffice; a discovered production lifecycle defect returns to the advisor.
+- **F1 / `gpt-6.1-sol`:** reuse the existing binding-retirement cutoff as the one-way host
+  lifetime end, with its reason and synchronous cancellation. Explicit teardown ends that
+  lifetime before awaiting; same-account replacement does not. Detach retained surfaces from
+  the active registry and cover absent/held clients and pending startup.
+- **F2 / `gpt-6.1-sol`, after F1:** route native Dashboard actions to the originating panel
+  session, never a replacement panel; remove frozen panels from the live-panel lookup.
+  F1/F2 are genuinely complex host lifecycle and cross-module work.
+- **E / `gpt-6.1-sol`, after F1/F2:** ordinary Disconnect completes before either edit
+  wizard. Preserve the epoch/latch across disconnected editing and both storage writes;
+  cancellation or supersession writes nothing and partial failures remain visible.
+- **H1 / `mai-code-2`, after F1:** fence the shared client-operation callback and add C01
+  effect-level regressions. **H2/H3 / `gpt-6.1-sol`, after F2:** propagate the captured host
+  lifetime/cancellation through schema/model and Playground handoffs; serialize H2/H3 because
+  they share the Collection router. The Sol slices involve multiple async side-effect boundaries.
+- **U1 / `mai-code-2`, after F2:** terminal notice only, X/copy without writes, ordinary
+  recoverable errors without freezing, and rendered-scenario updates. Exclude F2's Dashboard
+  row/session wiring from parallel ownership. **U2 / `mai-code-2`, after H2/H3:** remove
+  obsolete host Retry/unlock procedures and protocol; shared routers/controllers require serialization.
+- **P / `mai-code-2` documentation, `mai-code-2-flash` checks:** align only directly affected
+  docs/contracts, rerun the integrated effects, collect rendered and packaged evidence, and
+  preserve separate live gates. The authorized order is implementation push and stacked
+  draft PR, then Case 2, then readiness only if all required gates and pre-review pass.
+
+**F shared boundary:** `retireConnectionBindings(clusterId, generation, reason)` records
+an ended lifetime without lowering its cutoff; `getRetiredBindingReason(binding)` preserves
+the first end reason; `getBindingLifetimeSignal(binding)` aborts synchronously on teardown.
+`ClustersClient.assertBindingActive(binding)` rejects ended lifetimes or current holds at
+side-effect boundaries. `takeConnectionSurfaces(clusterId)` removes and returns the active
+surfaces, so an old frozen snapshot is not closed by the next session's Close all.
+Keep the existing internal physical generation and binding guards until replacement coverage
+exists; no second general-purpose lifetime framework or worker-pin removal is authorized.
+
 For each completed slice update **its row** with status, revision, exact command or test name,
 observed result and a short evidence pointer. Use `pass`, `fail`, or `blocked: <prerequisite>`;
 where layers differ, record them separately (e.g. `host pass; live blocked: test account`).
