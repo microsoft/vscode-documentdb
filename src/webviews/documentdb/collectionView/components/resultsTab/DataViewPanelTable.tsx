@@ -17,6 +17,7 @@ import {
     type ColumnWidthCache,
     useStableColumnWidths,
 } from './useStableColumnWidths';
+import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
 import './dataGridTheme.scss';
 import './dataViewPanelTable.scss';
 
@@ -37,6 +38,10 @@ export interface DataViewPanelTableFocusRequest {
 const defaultColumnOptions: DefaultColumnOptions<TableRow, unknown> = {
     resizable: true,
 };
+
+function tableCellText(row: TableRow, key: ColumnKey): string {
+    return getCell(row, key)?.display ?? '';
+}
 
 export function DataViewPanelTable({
     page,
@@ -182,6 +187,15 @@ export function DataViewPanelTable({
             ),
         [page?.columns, stableColumnWidths.overrideFor],
     );
+    const focusedCellText = React.useCallback(
+        (rowIdx: number, columnIdx: number): string | undefined => {
+            const row = page?.rows[rowIdx];
+            const key = page?.columns[columnIdx]?.key;
+            return row === undefined || key === undefined ? undefined : tableCellText(row, key);
+        },
+        [page],
+    );
+    useFocusedCellCopyFallback(gridRef, focusedCellText);
 
     if (currentContext.isFirstTimeLoad) {
         return <LoadingAnimationTable />;
@@ -225,7 +239,7 @@ export function DataViewPanelTable({
                     return;
                 }
                 event.preventDefault();
-                event.clipboardData.setData('text/plain', getCell(row, columnKey)?.display ?? '');
+                event.clipboardData.setData('text/plain', tableCellText(row, columnKey));
             }}
             renderers={{
                 renderCell: (key, props): React.JSX.Element => (

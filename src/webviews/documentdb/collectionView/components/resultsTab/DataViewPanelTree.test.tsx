@@ -27,15 +27,36 @@ vi.mock('react-data-grid', async () => {
     const DataGrid = React.forwardRef<DataGridHandle, DataGridProps<TreeNode>>(
         function MockDataGrid(props, ref): React.JSX.Element {
             rdg.onCellCopy = props.onCellCopy;
+            const elementRef = React.useRef<HTMLDivElement>(null);
             React.useImperativeHandle(
                 ref,
                 (): DataGridHandle => ({
-                    element: null,
+                    element: elementRef.current,
                     scrollToCell: vi.fn(),
                     setActivePosition: vi.fn(),
                 }),
             );
-            return <div role="treegrid" />;
+            return (
+                <div ref={elementRef} role="treegrid">
+                    {props.rows.map((row, rowIdx) => (
+                        <div key={row.key} role="row" aria-rowindex={rowIdx + 2}>
+                            {props.columns.map((column, columnIdx) => {
+                                if (!('key' in column)) {
+                                    throw new Error('Unexpected column group in DataViewPanelTree');
+                                }
+                                return (
+                                    <div
+                                        key={column.key}
+                                        role="gridcell"
+                                        aria-colindex={columnIdx + 1}
+                                        tabIndex={-1}
+                                    />
+                                );
+                            })}
+                        </div>
+                    ))}
+                </div>
+            );
         },
     );
     return {
@@ -87,6 +108,17 @@ function copyCell(
     return { preventDefault, setData };
 }
 
+function copyFromBody(): {
+    readonly event: Event;
+    readonly setData: ReturnType<typeof vi.fn>;
+} {
+    const setData = vi.fn();
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { setData } });
+    document.body.dispatchEvent(event);
+    return { event, setData };
+}
+
 beforeEach(() => {
     host = document.createElement('div');
     document.body.appendChild(host);
@@ -100,6 +132,43 @@ afterEach(async () => {
 });
 
 describe('DataViewPanelTree copy', (): void => {
+    it('copies the focused display cell when the host retargets Copy to the body', async (): Promise<void> => {
+        await render([nestedNode]);
+        const valueCell = host.querySelector<HTMLElement>(
+            '[role="row"][aria-rowindex="2"] [role="gridcell"][aria-colindex="2"]',
+        );
+        if (!valueCell) {
+            throw new Error('Missing Tree value grid cell');
+        }
+        valueCell.focus();
+
+        const { event, setData } = copyFromBody();
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(setData).toHaveBeenCalledWith('text/plain', '42');
+    });
+
+    it('uses the latest visible Tree node for body-targeted Copy', async (): Promise<void> => {
+        await render([nestedNode]);
+        const replacement: TreeNode = {
+            ...nestedNode,
+            key: '["id","answer","replacement"]',
+            value: { display: '99', type: 'int32' },
+        };
+        await render([replacement]);
+        const valueCell = host.querySelector<HTMLElement>(
+            '[role="row"][aria-rowindex="2"] [role="gridcell"][aria-colindex="2"]',
+        );
+        if (!valueCell) {
+            throw new Error('Missing Tree value grid cell');
+        }
+        valueCell.focus();
+
+        const { setData } = copyFromBody();
+
+        expect(setData).toHaveBeenCalledWith('text/plain', '99');
+    });
+
     it('copies the field without indentation or expander content', async (): Promise<void> => {
         await render([nestedNode]);
 

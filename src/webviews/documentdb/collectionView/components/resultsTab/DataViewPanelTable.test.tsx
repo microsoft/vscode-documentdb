@@ -45,11 +45,13 @@ vi.mock('react-data-grid', async () => {
     const Row = ({
         children,
         onKeyDown,
+        rowIdx,
     }: {
         readonly children: ReactNode;
         readonly onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
+        readonly rowIdx: number;
     }): React.JSX.Element => (
-        <div role="row" onKeyDown={onKeyDown} tabIndex={-1}>
+        <div role="row" aria-rowindex={rowIdx + 2} onKeyDown={onKeyDown} tabIndex={-1}>
             {children}
         </div>
     );
@@ -203,6 +205,17 @@ function copyCell(
     return { preventDefault, setData };
 }
 
+function copyFrom(target: Node): {
+    readonly event: Event;
+    readonly setData: ReturnType<typeof vi.fn>;
+} {
+    const setData = vi.fn();
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { setData } });
+    target.dispatchEvent(event);
+    return { event, setData };
+}
+
 beforeEach(() => {
     host = document.createElement('div');
     document.body.appendChild(host);
@@ -276,6 +289,82 @@ describe('TDD: DataViewPanelTable keyboard step-in focus', (): void => {
 });
 
 describe('DataViewPanelTable copy', (): void => {
+    it('copies the focused display cell when the host retargets Copy to the body', async (): Promise<void> => {
+        await render(page([firstRow]));
+        gridCell('{...}').focus();
+
+        const { event, setData } = copyFrom(document.body);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(setData).toHaveBeenCalledWith('text/plain', '{...}');
+    });
+
+    it('copies empty text for a missing focused field', async (): Promise<void> => {
+        await render(page([positionalRow]));
+        gridCell('').focus();
+
+        const { event, setData } = copyFrom(document.body);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(setData).toHaveBeenCalledWith('text/plain', '');
+    });
+
+    it('ignores prevented, grid-origin, header, editor and outside Copy targets', async (): Promise<void> => {
+        await render(page([firstRow]));
+        const cell = gridCell('{...}');
+        cell.focus();
+
+        const prevented = new Event('copy', { bubbles: true, cancelable: true });
+        const preventedSetData = vi.fn();
+        Object.defineProperty(prevented, 'clipboardData', { value: { setData: preventedSetData } });
+        prevented.preventDefault();
+        document.body.dispatchEvent(prevented);
+        expect(prevented.defaultPrevented).toBe(true);
+        expect(preventedSetData).not.toHaveBeenCalled();
+
+        const gridOrigin = copyFrom(cell);
+        expect(gridOrigin.event.defaultPrevented).toBe(false);
+        expect(gridOrigin.setData).not.toHaveBeenCalled();
+
+        const grid = host.querySelector<HTMLElement>('[role="grid"]');
+        if (!grid) {
+            throw new Error('Missing grid');
+        }
+        const header = document.createElement('div');
+        header.setAttribute('role', 'columnheader');
+        header.tabIndex = -1;
+        grid.append(header);
+        header.focus();
+        expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
+
+        const editor = document.createElement('input');
+        cell.append(editor);
+        editor.focus();
+        expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
+
+        const outside = document.createElement('button');
+        document.body.append(outside);
+        outside.focus();
+        expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
+    });
+
+    it('uses the latest rendered page for body-targeted Copy', async (): Promise<void> => {
+        await render(page([firstRow]));
+        const replacement: TableRow = {
+            rowKey: 'id:"second"',
+            cells: {
+                [ROOT_ID_COLUMN_KEY]: { display: 'second', type: 'string' },
+                [detailsColumn.key]: { display: '{ fresh: true }', type: 'object' },
+            },
+        };
+        await render(page([replacement]));
+        gridCell('{ fresh: true }').focus();
+
+        const { setData } = copyFrom(document.body);
+
+        expect(setData).toHaveBeenCalledWith('text/plain', '{ fresh: true }');
+    });
+
     it('copies the display string for a populated cell', async (): Promise<void> => {
         await render(page([firstRow]));
 
