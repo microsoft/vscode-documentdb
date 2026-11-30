@@ -249,6 +249,16 @@ Advisor cumulative 11:11 UTC: 1240.8 AIU, 94 model requests / 25m42s summed,
 50s tool spans. Tokens: input 16.9M, output 155k, cache-read 15.6M, cache-write 1.2M;
 reasoning not reported. F5 steering is recorded below; the gate is still pending.
 
+**Correction returned (2026-11-30):** same coding agent/model, rework round 2.
+Implemented the three advisor-approved corrections and added three regressions
+(12 hook tests total). Existing tests unchanged; no outside-item edits, deviations
+or technical questions reported. Leader's plan changes were preserved.
+Tests/build remain delegated to `mai-code-2-flash`; the corrected revision now needs
+advisor review and checks before the actual F5 attempt. No policy/cap decision changed.
+Coding-agent cumulative 11:14 UTC: 23.1 AIU, 28 requests / 8m43s summed, 10s tool spans.
+Tokens: input 2.4M, output 29k, cache-read 2.2M, cache-write 0; reasoning not reported.
+Helper elapsed remains initial-turn 6m40s.
+
 ### G-F5 - Required operator test
 
 In VS Code select **Default: Launch Extension (Vite)** and press F5.
@@ -275,6 +285,15 @@ automation. Do not replace it with a browser simulation or bypass native permiss
 Automated workbench observations are evidence; the operator still decides policy and cap.
 If F5, app approval or suitable existing collection data is unavailable, report the
 blocker and leave G-F5 pending.
+
+**Availability preparation returned (2026-11-30):** `mai-code-2-flash` discovered
+Computer Use and read its full documentation using the required inventory-only first
+call. The `vscode-documentdb` VS Code Insiders workspace is present; no Extension
+Development Host is open. Window discovery had no permission blocker. No F5 launch,
+binding, UI mutation or sizing approval occurred. The agent will request native
+approval and attempt the real checklist only after WI-1's corrected revision is usable.
+Checks-agent cumulative 11:13 UTC: 4.3 AIU, 57 requests / 5m14s summed, 5m38s tool spans.
+Tokens: input 4.2M, output 14k, cache-read 3.8M, cache-write 0; reasoning not reported.
 
 ## WI-2 / O2 - Table preview and Tree counts
 
