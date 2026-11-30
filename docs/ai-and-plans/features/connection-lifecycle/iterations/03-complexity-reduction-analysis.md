@@ -1119,6 +1119,25 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   terminal-reason predicate preserves the exact prior terminal/recoverable split. Keep
   frontend dirty confirmation and all F/E/H guards unchanged. The automatic RPC event
   becomes `...closeView`; `unavailableReason` enrichment is unchanged.
+  **Blocked (2026-11-30), CONTENT-POLICY:** U2 returned 27 changed files and three
+  added close-router tests, with no build or runtime validation. Its final inspection
+  reported organization content exclusions for `src/webviews/`,
+  `src/webviews/documentdb/`, `documentsViewRouter.test.ts` and
+  `src/documentdb/connectionBindingRetirement.ts`. No alternate access, reconstruction
+  or validation that would access excluded code is authorized. U2 remains uncommitted
+  and unverified; its worker's zero-symbol claim is not an integrated verdict.
+  Further inspection, integrated/rendered checks, final pre-review and publication are
+  blocked until the organization policy administrator reviews access. Do not mark the PR
+  ready or infer a pass from earlier candidate checks. The already committed work through
+  `c640d447d` and docs commit `1a1c6ceff` remains separate from this unfinished slice.
+  **Latest endpoint clarification (2026-11-30):** the organization administrator restored
+  source access before this runbook was written; that updates the access prerequisite, not the
+  historical fact that U2's earlier inspection was content-restricted. H3 source is committed
+  at `c640d447d`; U2 remains pending review and integrated validation. Source access is no longer
+  a blocker. Manual live gates and the missing dedicated environments do not block an
+  implementation commit, the authorized stacked draft PR, or execution of Case 2; they block
+  readiness. Do not infer that any such commit, PR, Case 2 run, or manual pass has occurred from
+  this documentation clarification.
 - **P / `mai-code-2` documentation, `mai-code-2-flash` checks:** align only directly affected
   docs/contracts, rerun the integrated effects, collect rendered and packaged evidence, and
   preserve separate live gates. The authorized order is implementation push and stacked
@@ -1140,6 +1159,18 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   the X11 display socket is reachable, but packaged activation is untested. Use the working
   integrated browser for U; attempt candidate packaged checks or matching candidate CI for P.
   Neither a blank-page check nor an old VSIX is candidate rendered/activation/live evidence.
+  **Delivery preflight (2026-11-30):** origin's feature branch is still
+  `1e362403b`; it lacks the two pre-existing baseline commits through `3d66aa937`.
+  The new implementation branch has not been pushed and has no PR yet. Publish the exact
+  baseline to the feature ref before opening the stacked PR, so its diff contains only this
+  work. Parent #1136 uses milestone 1.2.0. Live gates block readiness, not publication
+  of the authorized draft or Case 2 execution.
+  Cached Linux VS Code 1.109.0 cannot even report its version: exit 127, missing
+  `libatk-1.0.so.0`. No system installation was attempted on this shared host. Actual candidate
+  packaged activation must use a working isolated runtime or matching full CI; a draft's
+  default fast CI tier is not that evidence. The repository has an explicit full-tier CI
+  request workflow. Evidence: runner `bb424424-de74-4168-9f05-f12f723fe609`.
+  Final AI pre-review remains a separate gate; per-item approvals do not pass it.
   **E/H/U pre-edit baseline pass:** at `8c4854f0d` plus F1 working changes,
   the command below passed 167 tests in 14 files (12.82 s). The distinct browser-manifest
   command passed 47 tests in one file (1.28 s). No missing paths, failures or `TDD:`
@@ -1201,6 +1232,471 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
   traffic on the idle target. Capture elapsed time, sanitized callback evidence, prompt count,
   operation count and observed outcome per surface. Follow the existing telemetry gate for
   ingestion; local emission is not proof of ingestion.
+
+  ##### Manual OP-6 / CP-5 execution runbook — NOT RUN for the candidate
+
+  **Gate status and scope:** every group below is **NOT RUN** until a tester returns the evidence
+  requested in that group for the candidate identified in A. Pending manual evidence blocks
+  readiness only; it does not block publication of the authorized draft PR or the Case 2 checks.
+  Never copy a pass from another revision, package, profile, machine or account. Fake clocks,
+  mocked tokens, socket interruption or screenshots of a completed UI do not satisfy an expiry
+  gate; VM/simulated suspend does not satisfy the physical sleep/wake gate; local telemetry
+  emission does not satisfy ingestion.
+
+  **Common safety boundary:** use only an authorized, disposable, non-production Entra-backed
+  DocumentDB test database and collection. The authorized administrator supplies two harmless
+  test documents and the normal test connection; do not request or record passwords, tokens,
+  access-token contents, tenant secrets or a complete connection string. Keep screenshots,
+  notes and logs free of account details, host names, resource IDs and database contents beyond
+  synthetic manual-test markers. Use the test ID instead of a person's name or email address.
+  Stop on a wrong target before saving, creating or deleting anything.
+
+  Run A–H in the order below, but use a fresh session for each runtime group as stated. A is
+  common candidate preflight, B is continuous use, C is an independent first-write-after-idle
+  run, D is an independent physical sleep/wake run, E is an independent forced-repair run, F is
+  an independent teardown matrix, G is independent worker/workbench verification and H is
+  receipt/ingestion verification. A candidate may have mixed results; each group has its own
+  `pass`, `fail` or `blocked` result.
+
+  ###### A. Isolated candidate and safe baseline (NOT RUN)
+
+  **Prerequisites**
+
+  - The leader has supplied, for the candidate only: the candidate ID, exact commit SHA, VSIX
+    file name/version and expected SHA-256. Blank fields remain blocked; do not invent them.
+  - The operator is authorized to use a disposable Entra test database and collection containing
+    two synthetic documents. The account used to establish the connection is recorded under a
+    neutral alias such as `account-A`; use the same underlying account throughout A–G.
+  - A separate VS Code user-data directory or isolated VS Code Profile is available. It must not
+    inherit credentials, extensions, settings or synced state from the tester's normal profile.
+
+  **Ordered steps**
+
+  1. Assign `A-<candidate>-<UTC-date>-01` as the run's test ID. Record UTC start time, OS and
+     OS build, VS Code version, hardware class, and authentication path (`interactive Entra`,
+     `silent cached Entra`, or another candidate-supported path). Record `Entra account alias A`
+     only; do not record the sign-in address.
+  2. Calculate the VSIX SHA-256 with the operator's local hashing tool. Record the result, VSIX
+     file name/version, candidate ID and commit SHA. Mismatch against the supplied tuple means
+     `fail`; a missing expected value means `blocked`.
+  3. Install that VSIX into the isolated profile and enable only the extensions needed for the
+     test. Reload once and record the installed extension version. Do not continue if it differs
+     from the candidate tuple.
+  4. Establish the named, disposable connection with the approved account. In the collection,
+     verify that the two expected synthetic documents are present, then record their count
+     without copying document IDs or real field values.
+  5. Open a Collection View. Enter the synthetic filter for the two documents and select
+     **Find Query**. Open a Cluster Dashboard. Open one document, make a synthetic local-only
+     marker change and keep it dirty; capture the text without saving. Open an Interactive
+     Shell and run one read-only command, for example
+     `db.<collection>.findOne({ manualRun: "<test ID>" })`. Open a Query Playground, use the
+     same read-only shape in one block and select **Run** or press `Ctrl+Enter`.
+  6. Before saving anything, confirm that the Collection query, Dashboard, dirty Document draft,
+     Shell result and Playground result retain the expected state. Record one prompt counter
+     (zero is expected) and one database-operation counter for the baseline. Count only explicit
+     user operations plus any clearly attributable database callback observed in sanitized logs;
+     do not count UI redraws or keystrokes as database operations.
+
+  **Pass / fail / uncertain**
+
+  - **Pass:** one matching candidate is installed in an isolated profile; all five surfaces are
+    usable; the draft is still dirty and unchanged; the baseline has no background sign-in prompt;
+    records contain no secret or personal data.
+  - **Fail:** candidate mismatch, wrong target, unexpected prompt, lost dirty text, an operation
+    unexpectedly writes, or a surface cannot use the same account alias and target.
+  - **Uncertain:** any result depends on a blank profile check, unidentified server, missing
+    operation counter or sensitive value removal. Mark `blocked` and preserve only the safe
+    observation; do not turn uncertainty into `pass`.
+
+  **Evidence and independence:** return the candidate tuple; sanitized environment/profile record;
+  baseline prompt and operation counts; and one observation line per surface. Baseline A is not
+  evidence for B–E elapsed or environmental prerequisites.
+
+  ###### B. Continuous real-token-expiry use for about 90 minutes (NOT RUN)
+
+  **Prerequisites**
+
+  - Use a fresh isolated run after A. The authorized tenant/test administrator confirms that the
+    normal issued Entra token has a real expiry inside the roughly 90-minute window and supplies
+    a safe way to record the expiry and renewal callback timestamps. The confirmation must not
+    contain the token or reveal its claims. If expiry cannot be demonstrated, the result is
+    `blocked: real expiry timestamp unavailable`.
+  - Prepare one read-only Collection query, a dirty Document draft, one Interactive Shell and one
+    Playground block as in A. Keep all four open. This is active use, not the idle-first-write
+    session in C.
+
+  **Ordered steps**
+
+  1. At `T0`, record UTC time, expected real-token expiry time, account alias, extension candidate
+     and the marker count. Establish the periodic query cadence: at `T0` and every 10 minutes
+     thereafter, select **Find Query** for the same filter or **Refresh** to rerun the last query.
+     Do not use an invented command palette action, script or other client.
+  2. After each query, record the time, success/failure, result count, interactive prompt count and
+     explicit database-operation count. Keep the dirty Document draft open and do not save it;
+     record that its text remains unchanged.
+  3. Continue this cadence through the observed real expiry and for at least one full post-expiry
+     interval. Capture only a sanitized callback outcome and timestamp proving that expiry/renewal
+     handling was crossed; never capture the callback payload or token.
+  4. After confirmed expiry, issue a separate explicit read-only Interactive Shell command and
+     select **Run** once for the prepared Playground block. Record each command's visible result,
+     timestamp and prompt count. Do not type **Run All** or use more than the single prepared block.
+  5. End only after at least about 90 real minutes have elapsed and after all Collection,
+     Shell and Playground post-expiry operations have completed. Record UTC end time and exact
+     elapsed duration; then compare the collection count/markers with the initial server-side
+     baseline.
+
+  **Pass / fail / uncertain**
+
+  - **Pass:** elapsed time is about 90 minutes, real expiry is evidenced, post-expiry Collection,
+     Shell and Playground reads succeed, prompt count is zero, operation count equals the explicit
+     query/command attempts (no duplicate replay), server-side markers/counts did not change, and
+     the original query and dirty draft remain available.
+  - **Fail:** any interactive background prompt, wrong-account use, automatic command replay,
+     unexplained database write, lost query/draft, post-expiry operation failure, or duplicate
+     operation submission.
+  - **Uncertain:** no timestamped expiry proof, incomplete operation accounting or missing
+    server-side final count. Record `blocked`/`uncertain`, not a silent-renewal pass.
+
+  **Evidence and independence:** return the cadence log, start/end/expiry times, sanitized callback
+  summary, per-surface prompt/operation counts and before/after marker counts. B must not be
+  reused as C: B intentionally creates database traffic and is not an idle-first-write test.
+
+  ###### C. Independent idle first-write for at least two hours (NOT RUN)
+
+  **Prerequisites**
+
+  - Start a new, non-sleeping session after A. The named disposable connection must be configured
+    with `retryWrites=false`. To configure the existing connection without exposing its value:
+    first end any live session through **Update Connection String…** → **Disconnect and update**,
+    edit the connection-string input locally, add `retryWrites=false` to the URI option portion
+    (after `?` when it has no options, or after `&` when it already has options), then save through
+    the existing flow. Do not paste, print, quote, screenshot or copy the full string into the
+    evidence. Reconnect and sanitize any log that contains it. If the operator cannot prove this
+    named connection uses `retryWrites=false`, the group is `blocked`.
+  - Close the Dashboard. Close Shell and Playground surfaces. Stop copy/export/import tasks and
+    all other database clients. Do not leave another VS Code window, polling tab or tree refresh
+    targeting the same collection.
+  - Create a unique, local-only marker in an existing test document and leave the Document View
+    dirty. The marker identifies this run and changes exactly one harmless field.
+
+  **Ordered steps**
+
+  1. Record `idle-start` immediately after the last connection operation. From this point, do not
+     expand/collapse the tree, open another surface, refresh, query, connect, diagnose or perform
+     a server-side check. Keep the machine awake; do not suspend it.
+  2. Leave the one dirty Document View untouched for at least 7,200 real seconds. Record
+     `idle-end` and exact elapsed time. Keep the marker text visible; a screenshot is not required
+     and must exclude connection/account details.
+  3. Select **Save** once. This Save must be the first database operation after the idle start;
+     there is no warm-up read, Find Query, tree expansion or Shell command. Start capturing the
+     sanitized host/driver observation before clicking, and stop when Save reaches a definite
+     acknowledged or failed result. Count matching submissions sent to the driver/server.
+  4. Do not click Save again if the result is delayed, canceled or uncertain. Do not rely on a UI
+     spinner disappearing as an acknowledgement. Preserve the dirty draft text on an uncertain
+     result and record the visible outcome; never accept or initiate automatic replay.
+  5. Only after the submission capture is complete, perform a separate explicit server-side check
+     through the authorized test method. Verify one target document has the exact marker and that
+     no second document or duplicate field update appeared. Record the check's time, marker
+     equality and resulting count.
+
+  **Pass / fail / uncertain**
+
+  - **Pass:** real idle time is at least two hours; the first post-idle database operation is one
+    Save; exactly one driver/server submit is observed; the post-capture server result matches the
+    unique marker once; there was no automatic replay or warm-up; and the draft remained available
+    and its text was not replaced throughout any acknowledgement uncertainty. After a definite
+    acknowledgement the editor may show its normal saved state, but the exact draft text remains
+    captured until the post-ack server check; an uncertain result retains the dirty editor draft
+    and is not a zero-write pass.
+  - **Fail:** any pre-Save operation, more than one submit, duplicate write, wrong target, lost
+    draft, unexplained prompt, automatic retry, or a different server result.
+  - **Uncertain:** missing before-Save request capture, unavailable server-side result, inability
+    to distinguish acknowledgement from timeout, or inability to prove `retryWrites=false`.
+    Do not claim zero writes; retain the draft and report the exact unknown.
+
+  **Evidence and independence:** return start/end/elapsed, configuration proof without the
+  connection string, the marker identifier, first-operation observation, submit count, final
+  dirty/saved state and post-capture server result. C must be separate from B and D.
+
+  ###### D. Dedicated physical sleep/wake across real expiry (NOT RUN)
+
+  **Prerequisites**
+
+  - Use a dedicated physical machine assigned to this test. A shared host, remote/shared VM,
+    container, VM save state, fake clock or simulated sleep is not an allowed substitute. Record
+    the machine assignment and confirm it has no unrelated users or workloads.
+  - A is complete on the machine and the approved test path can provide a real token expiry
+    timestamp without exposing a token. Prepare Collection, dirty Document, Shell and Playground
+    surfaces while still connected.
+
+  **Ordered steps**
+
+  1. Record `suspend-start` UTC, token expiry UTC, system uptime/power state and account alias.
+    Put the physical machine into its actual suspend/sleep mode. Do not perform network or
+    database traffic after that point.
+  2. Leave it suspended until after the real token expiry. Record the physical `resume` UTC, power
+    event and elapsed suspended time. Do not inspect the token.
+  3. Do not refresh the tree or open a new client. Explicitly, in this order, record the first
+     post-resume action and outcome on each existing surface:
+     1. Collection View: select **Find Query** for the same read-only query.
+     2. Document View: select **Save** once for its one unique dirty marker.
+     3. Interactive Shell: press Enter for one prepared read-only command.
+     4. Query Playground: select **Run** once for the one prepared read-only block.
+  4. After each action, record prompts, operation count and visible result. A failed action must
+     remain failed unless the tester explicitly reruns it once for the tested account; no worker,
+     view or timer may replay it.
+  5. Verify the Document draft/text state and perform the server marker/count check only after all
+     four submissions have been captured. Record account alias again to prove it was unchanged.
+
+  **Pass / fail / uncertain**
+
+  - **Pass:** actual physical suspend/resume is evidenced, the resume follows real token expiry,
+    each first explicit action either succeeds silently or gives the documented explicit-repair
+    path, prompt count is zero for the silent path, no action is replayed, the Document text is
+    preserved, no duplicate write occurs and the account alias is unchanged.
+  - **Fail:** a shared/virtual/fake sleep substitute; unexplained interactive sign-in during
+    otherwise-silent renewal; lost text/query; automatic command replay; duplicate write; or
+    post-resume action binding to another account.
+  - **Uncertain:** missing physical power/resume evidence or proof that expiry occurred while
+    suspended. Record `blocked`; a resume before expiry is not the sleep gate.
+
+  **Evidence and independence:** return machine description, suspend/expiry/resume timestamps,
+  elapsed duration, first-action log per surface, prompt/replay counts, account alias check and
+  final server result. D is one physical run separate from B and C.
+
+  If manual sign-in is actually required on any D step, record `manual sign-in required` with the
+  timestamp and affected surface; do not label D a silent-recovery pass even if the operation
+  succeeds after signing in. Continue only as directed for E's explicit-repair gate.
+
+  ###### E. Approved real renewal failure and same-tab sign-in repair (NOT RUN)
+
+  **Prerequisites**
+
+  - An authorized tenant administrator has intentionally established a real test condition in
+    which silent renewal cannot complete and interactive sign-in is required. Obtain the
+    administrator's safe confirmation and test window, not instructions to revoke an arbitrary
+    account or token. If that condition is unavailable or not authorized, the result is
+    `blocked: real Sign-in condition unavailable`; do not fabricate it with mocks, a deleted
+    profile, a network break or token revocation instructions.
+  - Start with one live Collection View under account alias A and a prepared read-only query.
+    A Shell/Playground may be opened separately for their own explicit-repair observations.
+
+  **Ordered steps**
+
+  1. At the approved condition, run the read-only Collection query once. Capture its failure and
+     the Document/Collection state. Confirm no failed write or query result is replayed.
+  2. In the tree, select **Retry sign-in**. First have the operator choose a different, authorized
+     test account alias B. Expected result: the repair is rejected; alias A remains pinned;
+     the view stays on the same tab and no database write occurs.
+  3. Select **Retry sign-in** again and choose alias A, the account that established the
+     connection. Capture only the outcome, not the account address. Keep the same tab open; do
+     not use a separate unlock or reopen flow.
+  4. Return to the same Collection tab and rerun the failed query exactly once through **Find
+     Query**. Repeat the same one-explicit-rerun rule for a Shell **Sign in again** and a
+     Playground **Sign in again** in their separate surfaces; never let a held command or code
+     block replay by itself.
+  5. Verify server counts and markers did not change. Record prompt count and the number of
+     explicit repair/rerun operations. Close the approved condition only through the tenant
+     administrator's normal cleanup process.
+
+  **Pass / fail / uncertain**
+
+  - **Pass:** the real Sign-in condition is observed; alias B is rejected without changing the
+    pin; alias A repairs the same tab; the tester explicitly reruns once; failed operations are
+    not replayed; no duplicate/automatic write occurs; and Shell/Playground retain their local text.
+  - **Fail:** alias B repairs or rebinds the old tab, a failed write/command automatically runs,
+    the same tab is permanently disabled despite an unchanged-account repair, or a connection
+    operation changes server data.
+  - **Uncertain:** setup is synthetic, callback/failure reason is unavailable, the same account
+    cannot be demonstrated under the alias record, or outcome cannot be separated from a manual
+    reopen. Mark `blocked` or `fail` according to the missing evidence; never infer repair.
+
+  **Evidence and independence:** return the approved condition window/confirmation reference,
+  account-alias rejection and acceptance results, same-tab rerun counts, per-surface prompt counts
+  and unchanged marker/count check. E is separate from the silent paths in B and D.
+
+  ###### F. Explicit end, edit, retained-view and fresh-view matrix (NOT RUN)
+
+  **Prerequisites**
+
+  - The target is a disposable named connection. Prepare unique markers for: one dirty document,
+    one harmless document to create, one harmless document to delete, and one small copy/export or
+    import task. Keep all within the authorized collection and record baseline counts.
+  - Open Collection View, Document View and Cluster Dashboard. Set
+    `documentDB.connections.openTabsOnDisconnect` to `ask` for the choice matrix so the dialog
+    labels from the user manual are visible.
+  - Use distinct runs for **Disconnect**, **Remove**, and **Disconnect and update** so deletion
+    of the saved connection and edits do not contaminate later observations.
+
+  **Ordered steps**
+
+  1. For **Disconnect**, exercise:
+     1. **Cancel** by closing the **Disconnect?** modal: connection and all views remain live,
+        and no database write or removal occurs.
+     2. **Close all** with a dirty Document: at the unsaved confirmation choose the refusal/cancel
+        path, proving teardown does not continue. Repeat, choose **Discard changes**, and prove
+        the old views close only after teardown.
+     3. **Keep open** with a fresh dirty local marker: old Collection/Document/Dashboard contents
+        remain copyable snapshots; dismiss the notice with **X**, copy loaded text and continue
+        with the negative/positive test below.
+  2. Repeat the three choice paths for **Remove** in a disposable saved-connection run. A refused
+     dirty close or Cancel must leave the saved connection and cached account path intact; Close
+     all or Keep open removes only after ordinary teardown succeeds.
+  3. Repeat the choice/cancel paths for **Disconnect and update**:
+     Cancel, a dirty-close refusal or teardown failure writes no connection-string/credential
+     change. A successful teardown alone opens the edit wizard. Cancel that wizard after teardown
+     and verify the connection remains disconnected and no partial setting was saved.
+  4. Hold a small, safe copy/export/import long enough to invoke Disconnect. The extension must
+     report the active-transfer conflict and leave both task and live connection running.
+     Never kill the extension/host to create a race. After the task ends normally, perform a
+     new explicit Disconnect to complete the test.
+  5. For a retained old session, complete this precise negative/positive sequence:
+     1. Choose **Keep open**, reconnect the named connection and open fresh Collection,
+        Document and Dashboard views. Record the server baseline and the unique markers.
+     2. In the old snapshot after X, attempt the enabled old Document **Save**, Collection create,
+        Collection delete and the Dashboard's existing native safe delete action. Use only
+        visible product controls. If a control is unavailable/disabled, record that the manual
+        run did not reach the host boundary; do not use DevTools, crafted requests or a claimed
+        manual RPC pass.
+     3. Check actual database state: the old marker must not be saved, old create marker must
+        not appear, delete target must still exist, and Dashboard target/count must be unchanged.
+        A disabled appearance by itself is not evidence of zero database writes.
+     4. In the newly opened fresh views, perform equivalent disposable Save/create/delete actions
+        with fresh unique markers and verify positive server-side changes. This positive control
+        proves the server and test permissions can observe writes.
+  6. Start another old-session/fresh-session sequence, retain the old snapshot, then Disconnect
+     the replacement connection and choose **Close all**. The replacement session's views close;
+     the older retained snapshot and its dirty/copyable contents must remain open and read-only.
+
+  **Pass / fail / uncertain**
+
+  - **Pass:** every selected choice follows the user-manual labels; Cancel/dirty refusal makes no
+    change; active transfer blocks teardown safely; edits start only after successful teardown;
+    kept tabs cannot change the database after replacement; fresh views prove positive writes;
+    old snapshots survive the second Close all; and no old view adopts the new settings.
+  - **Fail:** any zero-write claim lacks a server check; an old action changes data or binds to
+    the replacement client; a fresh action cannot make its positive control; Cancel/refusal
+    partially edits/removes; or the second Close all closes an older snapshot.
+  - **Uncertain:** manual controls cannot exercise an old host boundary. Record the UI limitation
+    and pair it with the deterministic host-race evidence; manual workbench evidence alone must
+    not be described as old-RPC coverage.
+
+  **Evidence and independence:** return one matrix row per entry action/choice, transfer outcome,
+  the four-step old/fresh server checks, prompt/operation counts, and a second-Disconnect tab
+  inventory. Each entry action is a new connection/session; do not combine F with B/C/D timing.
+
+  ###### G. Shell, Playground and retained-link workbench (NOT RUN)
+
+  **Prerequisites**
+
+  - Start a fresh, independent real-expiry session after A; do not reuse B or D's operation counts
+    as G evidence. Keep terminal scrollback and the Playground file text. The deterministic host
+    race gate (holding a token reply or evaluation across Disconnect and releasing it after
+    reconnect) belongs to automated tests; the manual operator must not kill, pause or inject it
+    and must not rerun that suite.
+
+  **Ordered steps**
+
+  1. After real expiry, run one visible, read-only Shell command and one Playground **Run** in a
+     normal, non-held flow. Record result, prompt count, explicit operation count and retained
+     terminal/file text. Do not claim coverage from the command merely appearing in the editor.
+  2. Explicitly Disconnect the connection. The Shell worker and Playground worker must stop; the
+     terminal scrollback and file text remain. Record that the interrupted command/evaluation is
+     not replayed after Disconnect or a later Reconnect.
+  3. From a retained Shell result produced **before** the explicit end, click its Shell result/link
+     while the same-account recoverable connection is still live: it may recover/use that same
+     pinned account. After explicit end and reconnect, repeat with a retained old link: it opens
+     an unbound Shell, does not silently adopt the replacement worker, and requests an explicit
+     selection when a database operation is attempted.
+  4. Use a retained Playground file after explicit end. Choosing a database/connection again must
+     be explicit; an allowed repick may open a fresh worker, but no old evaluation automatically
+     runs and no new account is adopted.
+
+  **Pass / fail / uncertain**
+
+  - **Pass:** both normal post-expiry paths work once; text survives teardown; no command/evaluation
+    replays; pre-end same-account recovery remains usable; post-end links/files remain unbound
+    until explicit repick.
+  - **Fail:** a worker rebinds silently, a stopped command/evaluation replays, text disappears, a
+    post-end link uses the new connection without a user choice, or a different account is used.
+  - **Uncertain:** a held token/evaluation race was attempted manually or no worker identity/state
+    can be observed. Report automated host-race coverage separately and do not call the manual
+    run a race pass.
+
+  **Evidence and independence:** return per-surface explicit operation/replay counts, preserved
+  text observations, pre-end versus post-end link behavior and repick choice. G is a workbench
+  complement to, not a replacement for, the automated worker-race tests.
+
+  ###### H. Packaged candidate receipt and telemetry ingestion (NOT RUN)
+
+  **Prerequisites**
+
+  - The leader supplies a candidate-matched package/activation receipt tying the candidate ID,
+    commit, VSIX version and SHA-256 to packaged contents and successful activation. A generic
+    fast-CI receipt or baseline VSIX is insufficient. The operator does not rerun automated checks
+    already performed by the implementation/handoff process.
+  - An authorized workspace viewer can query the extension's Application Insights workspace for
+    the exact UTC windows from A–G. If workspace/ingestion access is absent, record
+    `blocked: telemetry workspace access unavailable`.
+
+  **Ordered steps**
+
+  1. Verify and transcribe the supplied receipt fields into the H result; do not rebuild,
+     repackage or claim a successful Case 2 from local activation. A missing or mismatched receipt
+     is `blocked` until the leader supplies the matching one.
+  2. Ask the authorized viewer for aggregate counts only, using the candidate version (including
+     prerelease suffix), each test's start/end UTC window and the existing queries in
+     [`telemetry.md`](../telemetry.md). Request `connection.tokenRenewal` by surface/outcome,
+     operations by family/result/failure class, and the other candidate-relevant lifecycle event
+     classes represented in that document. Do not request user IDs, event rows, raw properties,
+     host names, tenant/account IDs, tokens or connection values.
+  3. Return one count table per run window showing event class, surface, outcome/result and count,
+     plus explicit `0`, `missing` or `not queryable` where applicable. Compare B–G observed
+     operations with the ingested aggregates. Local log emission alone is not ingestion proof.
+  4. Reconcile any expected event count mismatch with the receipt/candidate version/time window.
+     If the candidate, window or identity of the event class cannot be established, mark the
+     telemetry gate `uncertain`/`blocked` rather than passing on a nonzero total.
+
+  **Pass / fail / uncertain**
+
+  - **Pass:** the packaged receipt matches the candidate tuple and aggregate ingestion covers the
+    relevant test windows/classes for the matching extension version.
+  - **Fail:** package/hash/commit/version mismatch, activation receipt failure or an ingested
+    count/class proving a prohibited failure path that the manual report did not explain.
+  - **Uncertain:** no authorized ingestion query, wrong/missing candidate version/window, local
+    emission only, or counts that cannot be tied safely to this test.
+
+  **Evidence and independence:** return the matched receipt reference, candidate tuple, UTC query
+  windows and aggregate-only class counts. H is not a substitute for B–G observations.
+
+  ###### Copyable manual result template
+
+  Return one block per group/run; never combine unrelated runs to hide a failure or missing
+  prerequisite.
+
+  ```text
+  Candidate ID:
+  Commit SHA:
+  VSIX version/file:
+  SHA-256:
+  Group (A-H):
+  Test ID / independent run ID:
+  Start UTC:
+  End UTC:
+  Elapsed:
+  Environment (OS/build, VS Code, profile, physical/shared):
+  Auth path / account alias:
+  Token expiry, suspend/resume or idle timestamps (if applicable):
+  Preconditions completed (including target and retryWrites=false where applicable):
+  Ordered observations (timestamp | surface | explicit action | outcome | prompt count):
+  Operation counts (expected / submitted / replayed / writes / duplicates):
+  Database marker/count check and when it was performed:
+  Draft/query/terminal/file retention:
+  Sanitized evidence references (no tokens, secrets, personal IDs or connection strings):
+  Result: PASS | FAIL | BLOCKED | UNCERTAIN
+  Failure/uncertainty and exact remaining prerequisite:
+  ```
+
 - **Operator exception, not the default:** the agent sets up, drives and records everything its
   authorized environment permits. Request only the missing input/action (e.g. MFA, a disposable
   live target, genuine suspend/resume on a dedicated machine, or access to ingested telemetry).
