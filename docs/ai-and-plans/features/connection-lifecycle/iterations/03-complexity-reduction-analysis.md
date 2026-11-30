@@ -774,8 +774,8 @@ npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/playg
 
 | ID / status | Deliverable | How the agent demonstrates it |
 | --- | --- | --- |
-| **R — not run** | Token expiry/drop is not Disconnect. Same-account tree repair keeps the same tab usable. | In the client/auth and `signInAgain.test.ts` suites, drive silent success, no session and a rejected callback. Replace the client, then release an old client's failure: no extra replacement or eviction. Assert no background interactive request; wrong account cannot repair; next explicit operation on the repaired connection runs once. |
-| **W — not run** | Shell and Playground renew independently; explicit teardown stops the old worker, not the user's text. | Exercise both manager/evaluator suites, PTY and `executePlaygroundCode.test.ts`. Hold a token reply or evaluation across Disconnect, release it after reconnect: no delivery to the replacement worker, automatic command replay or silent rebinding; scrollback/file contents survive. Positive control: a valid pinned worker receives its reply and executes once. |
+| **R — host pass; integrated/live pending** | Token expiry/drop is not Disconnect. Same-account tree repair keeps the same tab usable. | In the client/auth and `signInAgain.test.ts` suites, drive silent success, no session and a rejected callback. Replace the client, then release an old client's failure: no extra replacement or eviction. Assert no background interactive request; wrong account cannot repair; next explicit operation on the repaired connection runs once. Commit/revision/command evidence is recorded under R below. |
+| **W — host pass; integrated/live pending** | Shell and Playground renew independently; explicit teardown stops the old worker, not the user's text. | Exercise both manager/evaluator suites, PTY and `executePlaygroundCode.test.ts`. Hold a token reply or evaluation across Disconnect, release it after reconnect: no delivery to the replacement worker, automatic command replay or silent rebinding; scrollback/file contents survive. Positive control: a valid pinned worker receives its reply and executes once. Commit/revision/command evidence is recorded under W below. |
 | **F — not run** | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard. | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. |
 | **E — not run** | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials. | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. |
 | **U — not run** | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it. | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. |
@@ -806,6 +806,11 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   `af8ace13b` plus the working changes; the combined command failed in W, not R.
   Build and affected suites are being rerun on the stabilized R/F1 candidate before
   claiming the integrated gate.
+  **Stabilized host pass:** at `8c4854f0d` plus F1 working changes, `npm run build`
+  passed (exit 0, 43 s), and the combined R/F1 command recorded below passed all
+  302 tests in 11 files (5 s). Evidence: runner
+  `cb8fea69-b6fd-4ce2-95b1-b2d18f2a7bb2`, corrected F1 rerun. R's same-account
+  repair and late-failure tests are green; this still does not pass the live gates.
 - **W / `mai-code-2`, host pass; integrated rerun pending:** agent
   `6b87164b-c07d-4fb5-a918-488b29840278`. Characterize held worker-token replies and evaluations across
   Disconnect/reconnect, including a valid-worker positive control and retained text. Own the
@@ -829,6 +834,8 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   `npx vitest run src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts`
   passed all 391 tests in five files (14.58 s), no failures/unhandled errors/TDD failures.
   Evidence: runner `05e84afa-064f-49cb-95bb-5e07f6ac1441`, corrected-test rerun.
+  The root build also passed on the stabilized R/W/F1 working candidate (43 s);
+  no test type errors remained. Integrated candidate rerun is still required.
 - **F1 / `gpt-6.1-sol`, implementation running:** agent
   `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Reuse the existing binding-retirement cutoff as the one-way host
   lifetime end, with its reason and synchronous cancellation. Explicit teardown ends that
@@ -852,6 +859,24 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   guard. Captured detached surfaces receive the truthful notice; their signals stay aborted
   and earlier/later lifetimes are untouched. Fix the shell fixture with complete proper types
   and move the surface test to top level. Worker rework is running; review and checks must rerun.
+  **Rerun pass, review still pending:** at `8c4854f0d` plus F1 working changes,
+  `npm run build` passed (43 s), and the exact command below passed 302/302 tests
+  in 11/11 files (5 s). Evidence: runner `cb8fea69-b6fd-4ce2-95b1-b2d18f2a7bb2`.
+  Advisor review then found a repeated-failed-Remove regression: a no-op retirement
+  correction must not prevent the epoch/latch-guarded restoration of `userDisconnected`.
+  Decision: advisor, 88% confidence, restore that latch unconditionally inside the existing
+  guard and add two regressions; keep the exact-range correction and all supersession guards.
+  This corrective slice must be checked and reviewed before F1 is committed.
+  **Technical gate, no edits made:** the worker found that the new `laterGeneration`
+  superseded-delete fixture keeps the epoch unchanged, so the unconditional restoration
+  would change its latch/redisable expectations. The advisor must distinguish incidental
+  fixture expectations from a real newer-lifetime protection before approving a correction.
+  Preserve the epoch-superseded case and retirement-range immutability; do not weaken the
+  newer-lifetime contract to make the tests green.
+
+  ```sh
+  npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/documentdb/connectionBindingRetirement.test.ts src/commands/disconnect/disconnect.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts
+  ```
 - **F2 / `gpt-6.1-sol`, after F1:** route native Dashboard actions to the originating panel
   session, never a replacement panel; remove frozen panels from the live-panel lookup.
   F1/F2 are genuinely complex host lifecycle and cross-module work.
@@ -880,6 +905,16 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   the X11 display socket is reachable, but packaged activation is untested. Use the working
   integrated browser for U; attempt candidate packaged checks or matching candidate CI for P.
   Neither a blank-page check nor an old VSIX is candidate rendered/activation/live evidence.
+  **E/H/U pre-edit baseline pass:** at `8c4854f0d` plus F1 working changes,
+  the command below passed 167 tests in 14 files (12.82 s). The distinct browser-manifest
+  command passed 47 tests in one file (1.28 s). No missing paths, failures or `TDD:`
+  failures. Evidence: runner `83db6668-3669-435b-b1a0-76a8ed2c89d0`.
+  These are host/fixture baselines, not rendered U or candidate P gates.
+
+  ```sh
+  npx vitest run src/commands/updateCredentials src/commands/updateConnectionString src/services/copilotService.test.ts src/commands/playground/newPlayground.test.ts src/documentdb/playground/PlaygroundService.test.ts src/documentdb/shell/ShellTerminalLinkProvider.test.ts src/webviews/documentdb/useBoundViewRecovery.test.tsx src/webviews/components/DisconnectedOverlay.test.tsx src/webviews/documentdb/documentView/documentView.test.tsx src/webviews/_integration/describeUnavailableConnection.test.ts
+  npx vitest run --config build/verification/browser/vitest.config.ts build/verification/browser/scenarios.test.ts
+  ```
 
 **F shared boundary:** `retireConnectionBindings(clusterId, generation, reason)` records
 an ended lifetime without lowering its cutoff; `getRetiredBindingReason(binding)` preserves
