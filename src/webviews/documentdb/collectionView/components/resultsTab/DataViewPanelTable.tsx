@@ -12,6 +12,7 @@ import { getCell, type ColumnKey, type TablePage, type TableRow } from '../../..
 import { CollectionViewContext } from '../../collectionViewContext';
 import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
+import { useStableColumnWidths } from './useStableColumnWidths';
 import './dataGridTheme.scss';
 import './dataViewPanelTable.scss';
 
@@ -47,6 +48,31 @@ export function DataViewPanelTable({
         query: currentContext.activeQuery,
         path: page?.path,
     });
+    const widthScopeRef = React.useRef<{ readonly page: TablePage | undefined; readonly key: string }>(
+        undefined,
+    );
+    let widthScope = widthScopeRef.current;
+    if (widthScope === undefined || widthScope.page !== page) {
+        widthScope = {
+            page,
+            key: JSON.stringify([
+                currentContext.activeQuery.filter,
+                currentContext.activeQuery.project,
+                currentContext.activeQuery.sort,
+                currentContext.activeQuery.skip,
+                currentContext.activeQuery.limit,
+                page?.path,
+            ]),
+        };
+        widthScopeRef.current = widthScope;
+    }
+    const columnKeys = React.useMemo(() => (page?.columns ?? []).map((column) => column.key), [page?.columns]);
+    const stableColumnWidths = useStableColumnWidths(
+        gridRef,
+        columnKeys,
+        widthScope.key,
+        !currentContext.isFirstTimeLoad,
+    );
     const selectedRows = React.useMemo(() => new Set(selectedRowKeys), [selectedRowKeys]);
     React.useEffect(() => (): void => onSelectedRowKeysChange([]), [onSelectedRowKeysChange]);
     React.useLayoutEffect(() => {
@@ -147,9 +173,10 @@ export function DataViewPanelTable({
                     key: column.key,
                     name: column.label,
                     renderCell: ({ row }): React.ReactNode => <TypedValueCell value={getCell(row, column.key)} />,
+                    ...stableColumnWidths.overrideFor(column.key),
                 }),
             ),
-        [page?.columns],
+        [page?.columns, stableColumnWidths.overrideFor],
     );
 
     if (currentContext.isFirstTimeLoad) {
@@ -162,6 +189,8 @@ export function DataViewPanelTable({
             aria-label={l10n.t('Table View')}
             className="documentDataGrid dataViewPanelTable"
             columns={columns}
+            columnWidths={stableColumnWidths.columnWidths}
+            onColumnWidthsChange={stableColumnWidths.onColumnWidthsChange}
             defaultColumnOptions={defaultColumnOptions}
             getRowKey={(row): string => row.rowKey}
             rows={page?.rows ?? []}
