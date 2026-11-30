@@ -107,11 +107,17 @@ mocked, not live:
 - WI-G3-5: 154/154 focused/harness tests, build, and 15 source journeys with 177/177 assertions.
 
 This is source evidence, with mocked save-path coverage; no live collection was exercised.
-The 2026-11-30 UX continuation also passed its Case 1 build, 106 focused extension tests
-and 80 scenario-harness tests. Current browser evidence and remaining actual-workbench
-copy, reduced-motion and spoken-hint checks are recorded in iteration 07. Full Case 2
-has not been rerun for these UX changes; localization generation and formatting remain
-deferred. An advisor's unrequested read-only formatting check flagged the WI-5 files.
+Final verification on 2026-11-30 passed Case 1 (build and 112 focused tests) and the
+full Case 2 list: localization generation/checking, formatting, lint, build, the exact
+`npm run typecheck:tests`, full runtime tests and packaging. The runtime result was
+**10,116 passed, 8 skipped, zero failed** across 430 files. A render-purity lint correction
+preserved the accepted page-identity width scope, with 52 focused grid tests passing.
+See iteration 07 for the correction, earlier source/browser evidence and remaining
+unreported manual gates.
+
+The final Case 2 VSIX SHA-256 is
+`3b8701f7ec18a59362f5c60821643c7fac89b1bdfd16f380857833169e27859f`.
+This is packaging evidence, not a new packaged/native G3b acceptance run.
 
 Operator workbench feedback on 2026-11-30 accepted the hover checks and NVDA entry
 hints. Narrator was not reported. Actual-host Ctrl+C initially retained the previous

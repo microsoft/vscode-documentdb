@@ -16,7 +16,9 @@ The operator explicitly requested this plan and its execution. The sizing policy
 initially unapproved; G-F5 is now released with the 320 px content-fit cap (see the
 final acceptance below). The initial working tree was clean on `feature/rdg-migration`,
 at `8182e886`; no uncommitted review/decision edits were present to preserve.
-Do not push, change PR state, or modify unrelated work.
+The original implementation authorization prohibited pushing or changing PR state.
+The operator's final verification/publication instruction below now authorizes a
+checked feature-branch push, not a PR-state transition or unrelated changes.
 
 Leader: `gpt-6.1-sol`. Advisor explicitly chosen for this run: `claude-opus-5.5`.
 Coding: `mai-code-2` for medium and simpler Sol work. Tools, builds, focused tests and
@@ -28,17 +30,17 @@ progress records are coordination, not extra accepted implementation scope.
 
 ## Schedule and stop
 
-| Item | Goal | Dependencies | Recommended / actual model | Status |
-| --- | --- | --- | --- | --- |
-| WI-1 / O1 | Usable Table sizing prototype | Settled sizing interfaces | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
-| WI-1a / O1 follow-up | Restore manual widths across paths and view switches | Settled panel cache interface | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
-| WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
-| WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
-| G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Released; 320 px content-fit cap |
-| WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / `mai-code-2` | Done |
-| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Done; WI-3-F1 actual-host retest passed |
-| WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / `mai-code-2` | Done; operator workbench test passed |
-| WI-5 / Escape | Polite entry hint, selection-first Escape | WI-4; shared Collection View file | `mai-code-2` / `mai-code-2` | Done; operator NVDA test passed, Narrator unreported |
+| Item                   | Goal                                                 | Dependencies                                  | Recommended / actual model               | Status                                               |
+| ---------------------- | ---------------------------------------------------- | --------------------------------------------- | ---------------------------------------- | ---------------------------------------------------- |
+| WI-1 / O1              | Usable Table sizing prototype                        | Settled sizing interfaces                     | `mai-code-2` / `mai-code-2`              | Done; F5 accepted                                    |
+| WI-1a / O1 follow-up   | Restore manual widths across paths and view switches | Settled panel cache interface                 | `mai-code-2` / `mai-code-2`              | Done; F5 accepted                                    |
+| WI-1b / O1 follow-up   | Capped content sizing plus equal-extra fill          | WI-1a; settled fill design                    | `mai-code-2` / `mai-code-2`              | Done; F5 accepted                                    |
+| WI-1b1 / O1 correction | Preserve allocated widths when resizing starts       | WI-1b; advisor correction design              | `mai-code-2` / `mai-code-2`              | Done; F5 accepted                                    |
+| G-F5                   | Operator sizing policy and cap verdict               | Usable WI-1, supporting checks                | Operator; preparation `mai-code-2-flash` | Released; 320 px content-fit cap                     |
+| WI-2 / O2              | Two-field Table preview and Tree direct counts       | G-F5 released                                 | `mai-code-2` / `mai-code-2`              | Done                                                 |
+| WI-3 / O3              | No substring selection; display-text copy            | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2`              | Done; WI-3-F1 actual-host retest passed              |
+| WI-4 / Hover           | General hover opt-out plus reduced-motion override   | WI-3; shared theme file                       | `mai-code-2` / `mai-code-2`              | Done; operator workbench test passed                 |
+| WI-5 / Escape          | Polite entry hint, selection-first Escape            | WI-4; shared Collection View file             | `mai-code-2` / `mai-code-2`              | Done; operator NVDA test passed, Narrator unreported |
 
 WI-2 may run alongside a later item only when their searched file ownership is disjoint.
 Shared scenario/fixture pins count as overlap. All code changes go through coding workers,
@@ -53,11 +55,12 @@ headless evidence is not approval.
 
 **Current continuation state:** the operator released G-F5 after the corrected combined
 F5 checks and selected 320 px. The requested fresh-session continuation has implemented
-WI-2 through WI-5 with separate code commits and reviews. The batched Case 1 build,
-106 focused extension tests and 80 scenario-harness tests passed. Corrected browser
-copy and three-theme hover checks passed; actual-workbench checks remain explicit.
-Earlier pending/failed sizing notes below are historical evidence, not current gate
-status. No push or PR-state change is authorized.
+WI-2 through WI-5 with separate code commits and reviews. Actual-host Copy, hover and
+NVDA checks passed. Final Case 1 and full Case 2 checks passed after the render-purity
+correction in `600ad9840`; full runtime tests reported 10,116 passed and 8 skipped,
+with zero failures. The operator authorized publication of the checked feature branch;
+no PR-state change or broader manual-gate release is authorized. Earlier failed/pending
+notes below are historical evidence, not current gate status.
 
 **Latest operator acceptance (2026-11-30, 21:10 UTC):** all listed actual-host
 Copy checks passed after WI-3-F1. WI-4's workbench test and WI-5's NVDA test
@@ -417,11 +420,11 @@ The advisor found no public full-width switch in pinned RDG
 The current measuring-cell maximum (`:237-245`) can clamp a wide content measurement
 without redistributing the space it consumed, leaving unused pane space.
 
-| Option | Presentation | Trade-off |
-| --- | --- | --- |
-| A - retain cap | Keep current automatic maximum and whitespace | Compact columns, but sparse results leave gaps |
+| Option                     | Presentation                                                                     | Trade-off                                                           |
+| -------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| A - retain cap             | Keep current automatic maximum and whitespace                                    | Compact columns, but sparse results leave gaps                      |
 | B - cap content, then fill | Bound content-fit sizing; divide remaining space equally among automatic columns | Recommended; two columns can become wide, many columns still scroll |
-| C - native uncapped | Remove the automatic cap, retain stable drag handling | Long strings/composites can dominate the table |
+| C - native uncapped        | Remove the automatic cap, retain stable drag handling                            | Long strings/composites can dominate the table                      |
 
 For B, the content-fit cap is **not** a final allocated-width maximum. Automatic
 columns may exceed it when consuming otherwise unused space. Manual widths are never
@@ -912,24 +915,24 @@ Check/CI-only elapsed time was not classified by the helper; explicit command ou
 are recorded above. No CI or Case 2 run occurred. This snapshot excludes the final
 handoff response and later calls.
 
-| Model | Role | Requests | Summed model time | AIU | Share |
-| --- | --- | ---: | ---: | ---: | ---: |
-| claude-opus-5.5 | advisor | 119 | 36m10s | 3175.0 | 70.3% |
-| gpt-6-luna | checks | 3 | 8s | 0.1 | 0.0% |
-| gpt-6.1-sol | leader | 154 | 126m33s | 1221.4 | 27.0% |
-| mai-code-2 | coding | 83 | 23m05s | 87.9 | 1.9% |
-| mai-code-2-flash | checks | 236 | 29m34s | 31.6 | 0.7% |
+| Model            | Role    | Requests | Summed model time |    AIU | Share |
+| ---------------- | ------- | -------: | ----------------: | -----: | ----: |
+| claude-opus-5.5  | advisor |      119 |            36m10s | 3175.0 | 70.3% |
+| gpt-6-luna       | checks  |        3 |                8s |    0.1 |  0.0% |
+| gpt-6.1-sol      | leader  |      154 |           126m33s | 1221.4 | 27.0% |
+| mai-code-2       | coding  |       83 |            23m05s |   87.9 |  1.9% |
+| mai-code-2-flash | checks  |      236 |            29m34s |   31.6 |  0.7% |
 
 Role totals: leading 1221.4 AIU; coding 87.9; advising 3175.0; checks 31.7.
 Leader 1221.4, subagents 3294.7, run 4516.0 AIU. AIU are not dollars.
 
-| Model / role | Input | Output | Cache read | Cache write | Reasoning |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| claude-opus-5.5 / advisor | 26,898,069 | 215,078 | 22,300,316 | 4,597,483 | 168,107 |
-| gpt-6-luna / checks | 13,284 | 362 | 8,669 | 4,606 | 150 |
-| gpt-6.1-sol / leader | 32,453,052 | 320,013 | 31,570,577 | 882,013 | 242,417 |
-| mai-code-2 / coding | 11,537,562 | 69,349 | 10,658,816 | 0 | 34,534 |
-| mai-code-2-flash / checks | 43,235,465 | 63,637 | 41,359,872 | 0 | 24,862 |
+| Model / role              |      Input |  Output | Cache read | Cache write | Reasoning |
+| ------------------------- | ---------: | ------: | ---------: | ----------: | --------: |
+| claude-opus-5.5 / advisor | 26,898,069 | 215,078 | 22,300,316 |   4,597,483 |   168,107 |
+| gpt-6-luna / checks       |     13,284 |     362 |      8,669 |       4,606 |       150 |
+| gpt-6.1-sol / leader      | 32,453,052 | 320,013 | 31,570,577 |     882,013 |   242,417 |
+| mai-code-2 / coding       | 11,537,562 |  69,349 | 10,658,816 |           0 |    34,534 |
+| mai-code-2-flash / checks | 43,235,465 |  63,637 | 41,359,872 |           0 |    24,862 |
 
 Cache/reasoning may overlap input/output; do not sum them into a token total.
 Earlier per-agent checkpoint displays did not print reasoning counts; this full
@@ -1240,6 +1243,177 @@ No new localized strings or Case 2 commands were introduced.
 > WI-4 and NVDA acceptance remain earned; Narrator and broader migration gates
 > are not silently released. No push or PR-state change was performed.
 
+#### Final verification and publication authorization
+
+**Operator instruction (2026-11-30, 21:50 UTC):** "run case 1 and case 2 checks,
+fix until green, then have everything commited and push." This explicitly supersedes
+the earlier Case 1-only/no-push limits for this final verification and feature-branch
+publication. It does not authorize a PR-state change, merge, or release of unreported
+manual gates. The five parent implementation items remain accepted; checks and any
+necessary verification corrections are coordination/follow-up, not silently added scope.
+
+Starting point: clean `feature/rdg-migration` at `ab3d1e52c`, 41 commits ahead of its
+tracking branch. PR #1142 is open/non-draft, targets `main`, milestone `1.2.0`.
+Committed pre-review `03-rdg-migration-review.md` and its inline author decisions
+were confirmed, alongside the UX review/decision/implementation records.
+Case 1 build and combined focused tests are running through checks agent
+`69ea554a-7f24-473c-9e60-7283d84967b8` (`mai-code-2-flash`).
+Case 2 will include localization generation (seven new UX strings), formatting,
+localization check, lint, build, the exact strict package-test typecheck, full runtime
+suite and packaging. Generated/formatting changes will be committed separately from
+any code correction. No PR metadata/state write or push has happened in this phase yet.
+Verification/publication usage window starts `2026-11-30T21:50:01.762Z`.
+
+**Case 1 passed:** build and combined focused tests, 11 files / 112 tests.
+Case 2 localization generation, formatting and localization checking passed;
+lint then reported 16 errors in four grid files. Later Case 2 steps had not run.
+Generated localization (the seven expected keys) and mechanical formatting were
+separated into commit `56d300f31`; these progress notes remain a later docs-only commit.
+
+**Case2-L1 correction design, advised (`claude-opus-5.5`):**
+fresh advisor `d09d919f-8fe3-4e72-9829-0bc03fc288a1` approved the production
+pattern at 82% and test-only fixes at 92%. Replace Table's render-time ref
+read/write with a page-identity conditional state adjustment. Exact private shape:
+`ColumnWidthScope { readonly page: TablePage | undefined; readonly queryKey: string; readonly pathKey: string }`.
+Initialize it lazily from the current page/query; when and only when page identity
+changes, derive a new scope, use it for the current render and store it. Query edits
+while the old page remains visible must not reset its manual widths. No hook/public
+interface or sizing policy changes.
+
+Own only `DataViewPanelTable.tsx`, its test, `DataViewPanelTree.test.tsx`, and
+`useStableColumnWidths.test.tsx`. Move mock handler capture and the width test's
+`latest` capture into layout effects; preserve the existing `act` timing. The seven
+floating-return complaints come from callbacks returning `vi`/booleans: block bodies
+restore the synchronous void overload without fire-and-forget or extra microtask flushing.
+Add one preservation test for manual-width retention on same-page query edits and reset
+on the changed-query page response. Do not weaken existing assertions or lint rules.
+If conditional state adjustment is rejected by lint, or the preservation test fails,
+return to the advisor rather than substitute a ref, effect delay or omitted dependencies.
+Recommended coding model: `mai-code-2`; no genuinely difficult Sol work identified.
+
+**Case2-L1 review/follow-up:** coding `74d54340-be4d-429c-81d9-42e275747932`
+changed only the four owned files and added one preservation test; no original
+assertions were weakened. The advisor approved that revision at 90%. Targeted lint
+no longer reported the original violations, but React Compiler then exposed the
+columns memo's member-function dependency as `preserve-manual-memoization` /
+`exhaustive-deps`; focused tests had not run yet.
+At 92%, the advisor approved binding `overrideFor` locally and using that same function
+in the memo callback and dependency list. The hook result object is fresh each render
+and must not become a dependency (the earlier paging-loop constraint is retained).
+This changes no recompute trigger or public behavior. No lint-rule suppression,
+effect-delayed scope, or additional sizing-policy decision was introduced.
+
+> **Done (2026-11-30), commit `600ad9840`, Case2-L1:** render-pure page-identity
+> scope state, layout-effect test captures, synchronous void `act` callbacks and a
+> stable `overrideFor` binding resolve the lint failures without altering accepted
+> width/copy behavior. One preservation test was added; existing assertions and
+> lint rules remain. Actual/recommended coding model `mai-code-2`; checks
+> `mai-code-2-flash`, no substitutions. Advisor design confidence 82% production /
+> 92% test mechanics; implementation review 90%; exact memo correction 92%.
+> Conditional state and memo binding were verified by full lint and runtime tests,
+> not accepted solely on forecast confidence. Generated localization and initial
+> formatting remain separate in `56d300f31`.
+
+**Final verification results (2026-11-30, before authorized publication):**
+
+| Case / command                         | Result                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| Case 1 `npm run build`                 | Passed                                                                    |
+| Case 1 combined focused Vitest         | 11 files / 112 tests passed, 6.95 s                                       |
+| Case 2 `npm run l10n`                  | Passed; seven expected UX keys generated                                  |
+| Case 2 `npm run prettier-fix`          | Passed after the lint correction                                          |
+| Case 2 `npm run l10n:check`            | Passed                                                                    |
+| Case 2 `npm run lint`                  | Passed; no disabled rules                                                 |
+| Updated grid focused Vitest            | 5 files / 52 tests passed, 6.77 s                                         |
+| Case 2 `npm run build`                 | Passed                                                                    |
+| Case 2 `npm run typecheck:tests`       | Passed across all workspaces using the exact script                       |
+| Case 2 `npx vitest run --maxWorkers=2` | 430 files passed; 10,116 tests passed / 8 skipped / zero failed; 324.50 s |
+| Case 2 `npm run package`               | Passed                                                                    |
+
+The full runtime command used the previously successful shared-host setup:
+`C:\Program Files\Git\usr\bin\openssl.exe` was made available through a PATH addition
+in that process only, and the complete suite ran with two workers. No global
+environment change, dependency install, test exclusion or newly introduced skip
+was used to obtain green.
+
+VSIX: `D:\github\ms\vscode-documentdb\vscode-documentdb-1.1.1-alpha.0.vsix`,
+9,221,670 bytes, SHA-256
+`3b8701f7ec18a59362f5c60821643c7fac89b1bdfd16f380857833169e27859f`.
+It remains an ignored packaging output, not a force-added source artifact.
+This records successful packaging, not native packaged accessibility acceptance.
+The committed pre-review and inline author decisions were confirmed; no additional
+review workflow or PR-state transition was requested. Narrator and the broader
+G3a/G3b gates remain unreported/unreleased as previously recorded.
+
+This verification record is committed before the authorized normal branch push.
+The final remote-head equality check is reported in the operator handoff. No
+force-push, merge, automation or PR metadata/state write is authorized by this phase.
+
+##### Final verification/publication usage snapshot
+
+Window: `2026-11-30T21:50:01.762Z` to `2026-11-30T22:28:59Z`,
+38m58s wall-clock; model-request spans sum to 25m43s. Snapshot excludes the final
+response and subsequent documentation/push closure. Case 1 and Case 2 checks-agent
+command spans sum to 18m42s, including failed lint attempts and full-suite execution;
+the successful full runtime suite took 324.50s. Overlapping spans are not additive.
+AIU are not dollars. No remote CI result is implied by these local checks.
+
+| Model            | Role    | Requests | Model time |   AIU | AIU share |
+| ---------------- | ------- | -------: | ---------: | ----: | --------: |
+| claude-opus-5.5  | advisor |       15 |      1m42s |  76.0 |     10.6% |
+| gpt-6.1-sol      | leader  |       40 |     19m57s | 633.8 |     88.4% |
+| mai-code-2       | coding  |        9 |      1m38s |   5.7 |      0.8% |
+| mai-code-2-flash | checks  |       22 |      2m26s |   1.1 |      0.2% |
+
+| Role    | Requests | Model time |   AIU | AIU share |
+| ------- | -------: | ---------: | ----: | --------: |
+| leader  |       40 |     19m57s | 633.8 |     88.4% |
+| coding  |        9 |      1m38s |   5.7 |      0.8% |
+| advisor |       15 |      1m42s |  76.0 |     10.6% |
+| checks  |       22 |      2m26s |   1.1 |      0.2% |
+
+| Model            | Role    |      Input | Output | Cache read | Cache write | Reasoning |
+| ---------------- | ------- | ---------: | -----: | ---------: | ----------: | --------: |
+| claude-opus-5.5  | advisor |    954,299 |  9,904 |    877,006 |      77,255 |     3,692 |
+| gpt-6.1-sol      | leader  | 12,562,902 | 48,235 | 11,916,735 |     646,047 |    34,741 |
+| mai-code-2       | coding  |    469,791 |  5,936 |    404,992 |           0 |     2,568 |
+| mai-code-2-flash | checks  |    705,592 |  5,744 |    572,416 |           0 |     1,673 |
+
+Phase totals: leader 633.8 AIU, subagents 82.8 AIU, run 716.6 AIU. Four advisor
+consultations covered the initial correction design, numeric confidence clarification,
+implementation review and exact stable-function memo follow-up. All implementation
+verdicts were followed; actual model assignments matched recommendations. The failed
+lint attempts did not weaken rules, test assertions, or accepted UX.
+
+**Cumulative `/lead` window, separately:** `2026-11-30T14:56:11.7607254Z`
+to `22:28:59Z`, 7h32m48s wall-clock including earlier operator-response waits;
+about 125m43s summed model-request spans.
+
+| Model            | Role    | Requests | Model time |     AIU | AIU share |
+| ---------------- | ------- | -------: | ---------: | ------: | --------: |
+| claude-opus-5.5  | advisor |      128 |     18m58s | 1,121.5 |     46.4% |
+| gpt-6.1-sol      | leader  |      199 |     63m42s | 1,203.9 |     49.8% |
+| mai-code-2       | coding  |       84 |     19m23s |    78.6 |      3.3% |
+| mai-code-2-flash | checks  |      144 |     23m40s |    12.1 |      0.5% |
+
+Cumulative role totals: leader 1,203.9, coding 78.6, advisor 1,121.5,
+checks 12.1 AIU. Leader 1,203.9 AIU, subagents 1,212.2 AIU, run 2,416.1 AIU.
+
+| Model            | Role    |      Input |  Output | Cache read | Cache write | Reasoning |
+| ---------------- | ------- | ---------: | ------: | ---------: | ----------: | --------: |
+| claude-opus-5.5  | advisor | 10,669,123 | 111,791 |  9,242,911 |   1,425,916 |    63,103 |
+| gpt-6.1-sol      | leader  | 38,508,856 | 161,635 | 37,085,359 |   1,422,900 |    86,703 |
+| mai-code-2       | coding  |  5,454,789 |  65,150 |  4,430,336 |           0 |    28,377 |
+| mai-code-2-flash | checks  |  8,915,214 |  87,927 |  7,695,360 |           0 |    40,212 |
+
+Cache and reasoning fields may overlap input/output; no total is inferred. Rounded
+row sums may differ slightly from reported totals. Leading dominated this phase
+(88.4%); late React-compiler lint discovery added review/check coordination overhead.
+A future fresh verification-only handoff and compiler-compatible mocks/state patterns
+would reduce long-context coordination and rework without changing the model plan
+or violating the earlier Case 1 prohibition on running lint. This is not a model-quality
+ranking from unlike tasks.
+
 #### WI-3 host follow-up usage snapshot
 
 Follow-up window: `2026-11-30T19:43:53.807Z` to `2026-11-30T21:12:04Z`,
@@ -1249,26 +1423,26 @@ The checks agent's 7m47s tool spans include version/source probes, builds, tests
 dependency setup and the incomplete browser probe, not just test runtime; final
 focused Vitest runtime was 7.16s. No CI ran. Overlapping spans are not additive.
 
-| Model | Role | Requests | Model time | AIU | AIU share |
-| --- | --- | ---: | ---: | ---: | ---: |
-| claude-opus-5.5 | advisor | 10 | 2m36s | 257.5 | 45.7% |
-| gpt-6.1-sol | leader | 51 | 20m24s | 276.2 | 49.0% |
-| mai-code-2 | coding | 20 | 4m48s | 28.0 | 5.0% |
-| mai-code-2-flash | checks | 32 | 5m06s | 2.3 | 0.4% |
+| Model            | Role    | Requests | Model time |   AIU | AIU share |
+| ---------------- | ------- | -------: | ---------: | ----: | --------: |
+| claude-opus-5.5  | advisor |       10 |      2m36s | 257.5 |     45.7% |
+| gpt-6.1-sol      | leader  |       51 |     20m24s | 276.2 |     49.0% |
+| mai-code-2       | coding  |       20 |      4m48s |  28.0 |      5.0% |
+| mai-code-2-flash | checks  |       32 |      5m06s |   2.3 |      0.4% |
 
-| Role | Requests | Model time | AIU | AIU share |
-| --- | ---: | ---: | ---: | ---: |
-| leader | 51 | 20m24s | 276.2 | 49.0% |
-| coding | 20 | 4m48s | 28.0 | 5.0% |
-| advisor | 10 | 2m36s | 257.5 | 45.7% |
-| checks | 32 | 5m06s | 2.3 | 0.4% |
+| Role    | Requests | Model time |   AIU | AIU share |
+| ------- | -------: | ---------: | ----: | --------: |
+| leader  |       51 |     20m24s | 276.2 |     49.0% |
+| coding  |       20 |      4m48s |  28.0 |      5.0% |
+| advisor |       10 |      2m36s | 257.5 |     45.7% |
+| checks  |       32 |      5m06s |   2.3 |      0.4% |
 
-| Model | Role | Input | Output | Cache read | Cache write | Reasoning |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| claude-opus-5.5 | advisor | 1,373,115 | 15,584 | 958,790 | 414,297 | 9,979 |
-| gpt-6.1-sol | leader | 11,716,614 | 49,815 | 11,261,628 | 454,833 | 30,978 |
-| mai-code-2 | coding | 1,795,243 | 16,486 | 1,386,496 | 0 | 5,203 |
-| mai-code-2-flash | checks | 1,491,543 | 17,406 | 1,253,888 | 0 | 7,074 |
+| Model            | Role    |      Input | Output | Cache read | Cache write | Reasoning |
+| ---------------- | ------- | ---------: | -----: | ---------: | ----------: | --------: |
+| claude-opus-5.5  | advisor |  1,373,115 | 15,584 |    958,790 |     414,297 |     9,979 |
+| gpt-6.1-sol      | leader  | 11,716,614 | 49,815 | 11,261,628 |     454,833 |    30,978 |
+| mai-code-2       | coding  |  1,795,243 | 16,486 |  1,386,496 |           0 |     5,203 |
+| mai-code-2-flash | checks  |  1,491,543 | 17,406 |  1,253,888 |           0 |     7,074 |
 
 Follow-up totals: leader 276.2 AIU, subagents 287.8 AIU, run 563.9 AIU.
 Four same-item advisor consultations covered diagnosis, diagnostic safety, exact
@@ -1281,22 +1455,22 @@ reviewed; no out-of-scope lint run was made in this follow-up.
 to the same `21:12:04Z` snapshot, 6h15m53s wall-clock including operator waits;
 about 97m32s summed model-request spans.
 
-| Model | Role | Requests | Model time | AIU | AIU share |
-| --- | --- | ---: | ---: | ---: | ---: |
-| claude-opus-5.5 | advisor | 113 | 17m16s | 1,045.5 | 62.9% |
-| gpt-6.1-sol | leader | 153 | 41m17s | 533.3 | 32.1% |
-| mai-code-2 | coding | 75 | 17m45s | 72.8 | 4.4% |
-| mai-code-2-flash | checks | 122 | 21m14s | 11.0 | 0.7% |
+| Model            | Role    | Requests | Model time |     AIU | AIU share |
+| ---------------- | ------- | -------: | ---------: | ------: | --------: |
+| claude-opus-5.5  | advisor |      113 |     17m16s | 1,045.5 |     62.9% |
+| gpt-6.1-sol      | leader  |      153 |     41m17s |   533.3 |     32.1% |
+| mai-code-2       | coding  |       75 |     17m45s |    72.8 |      4.4% |
+| mai-code-2-flash | checks  |      122 |     21m14s |    11.0 |      0.7% |
 
 Cumulative role totals: leader 533.3, coding 72.8, advisor 1,045.5,
 checks 11.0 AIU. Leader 533.3 AIU, subagents 1,129.4 AIU, run 1,662.8 AIU.
 
-| Model | Role | Input | Output | Cache read | Cache write | Reasoning |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| claude-opus-5.5 | advisor | 9,714,824 | 101,887 | 8,365,905 | 1,348,661 | 59,411 |
-| gpt-6.1-sol | leader | 24,315,964 | 105,822 | 23,547,757 | 767,748 | 47,969 |
-| mai-code-2 | coding | 4,984,998 | 59,214 | 4,025,344 | 0 | 25,809 |
-| mai-code-2-flash | checks | 8,209,622 | 82,183 | 7,122,944 | 0 | 38,539 |
+| Model            | Role    |      Input |  Output | Cache read | Cache write | Reasoning |
+| ---------------- | ------- | ---------: | ------: | ---------: | ----------: | --------: |
+| claude-opus-5.5  | advisor |  9,714,824 | 101,887 |  8,365,905 |   1,348,661 |    59,411 |
+| gpt-6.1-sol      | leader  | 24,315,964 | 105,822 | 23,547,757 |     767,748 |    47,969 |
+| mai-code-2       | coding  |  4,984,998 |  59,214 |  4,025,344 |           0 |    25,809 |
+| mai-code-2-flash | checks  |  8,209,622 |  82,183 |  7,122,944 |           0 |    38,539 |
 
 Cache and reasoning fields may overlap input/output; no token total is inferred.
 AIU are not dollars; reported totals may differ slightly from sums of rounded rows.
@@ -1478,14 +1652,15 @@ Narrator remains unreported. The accepted hint policy is unchanged.
 
 ## Verification and documentation
 
-Operator requested **Case 1** only: `npm run build` and focused Vitest tests.
-Run after larger items/batches, not after every commit. Supporting browser harness
+The original implementation phase requested **Case 1** only: `npm run build` and
+focused Vitest tests, after larger items/batches rather than every commit. Those
+Case 1-only limits were superseded for the final verification/publication phase above.
+Supporting browser harness
 requires `--config build/verification/browser/vitest.config.ts`; L2-dev uses
 `npm run watch:views` and `/scenarios/`, no query-string routes.
-Do not run compile, lint, prettier, l10n generation or package here.
-PR #1142 is currently non-draft; this is an implementation/evaluation stop, not
-ready-for-review handover. Full Case 2 has not been requested or satisfied.
-Record new localized strings so later Case 2 includes generation.
+Never use `compile` for a build. Final Case 2 now includes the previously deferred
+lint, formatting, localization generation/checking and packaging. PR #1142 remains
+non-draft; the operator authorized a checked branch push, not a PR-state transition.
 
 Before final delivery, update directly misleading feature README/design/parity and
 user documentation in docs-only commits. Keep "Resize by Content" and "Resize..." in
@@ -1523,7 +1698,8 @@ recorded passes do not imply unreported Narrator evidence or broader gate releas
 User documentation, feature README/design, parity disposition and decision 0006 were
 updated to match the changed behavior; historical baseline tables were not rewritten.
 
-**Case 1 verification:** `npm run build` passed. The combined extension command
+**Initial 16:00 UTC verification snapshot (superseded by final results above):**
+`npm run build` passed. The combined extension command
 `npx vitest run --project extension src/utils/documentGrid/ src/webviews/documentdb/collectionView/components/resultsTab/ src/webviews/documentdb/collectionView/CollectionView.test.tsx src/settingsContributions.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts`
 passed 11 files / 106 tests in 16.44 s.
 `npx vitest run --config build/verification/browser/vitest.config.ts build/verification/browser/scenarios.test.ts`
@@ -1533,7 +1709,8 @@ measurements recorded under WI-3/WI-4. Final checks agent wall time was 2m16s wi
 localization generation/checking, lint, strict package-test typecheck and packaging,
 was deferred by the operator's explicit instruction. The advisor's accidental
 read-only formatting check is disclosed under WI-5, not represented as a Case 2 pass.
-Seven new localized strings require later generation (four counts, three hints).
+At that snapshot, seven new localized strings still required generation (four counts,
+three hints); final Case 2 above has generated and checked them.
 
 **Advisor consultations:** four fresh item contexts, twelve consultations total:
 WI-2 design/review; WI-3 design/review plus virtualization and header-probe follow-ups;
@@ -1553,26 +1730,26 @@ Model-request spans sum to 61m27s; they overlap and are not additive with tool/c
 or wall-clock times. AIU are not dollars. The helper's check auto-classification said
 "none run"; actual command evidence above comes from the explicit checks reports.
 
-| Model | Role | Requests | Model time | AIU | AIU share |
-| --- | --- | ---: | ---: | ---: | ---: |
-| claude-opus-5.5 | advisor | 103 | 14m41s | 788.0 | 76.7% |
-| gpt-6.1-sol | leader | 93 | 17m41s | 185.3 | 18.0% |
-| mai-code-2 | coding | 55 | 12m57s | 44.8 | 4.4% |
-| mai-code-2-flash | checks | 90 | 16m08s | 8.8 | 0.9% |
+| Model            | Role    | Requests | Model time |   AIU | AIU share |
+| ---------------- | ------- | -------: | ---------: | ----: | --------: |
+| claude-opus-5.5  | advisor |      103 |     14m41s | 788.0 |     76.7% |
+| gpt-6.1-sol      | leader  |       93 |     17m41s | 185.3 |     18.0% |
+| mai-code-2       | coding  |       55 |     12m57s |  44.8 |      4.4% |
+| mai-code-2-flash | checks  |       90 |     16m08s |   8.8 |      0.9% |
 
-| Role | Requests | Model time | AIU | AIU share |
-| --- | ---: | ---: | ---: | ---: |
-| leader | 93 | 17m41s | 185.3 | 18.0% |
-| coding | 55 | 12m57s | 44.8 | 4.4% |
-| advisor | 103 | 14m41s | 788.0 | 76.7% |
-| checks | 90 | 16m08s | 8.8 | 0.9% |
+| Role    | Requests | Model time |   AIU | AIU share |
+| ------- | -------: | ---------: | ----: | --------: |
+| leader  |       93 |     17m41s | 185.3 |     18.0% |
+| coding  |       55 |     12m57s |  44.8 |      4.4% |
+| advisor |      103 |     14m41s | 788.0 |     76.7% |
+| checks  |       90 |     16m08s |   8.8 |      0.9% |
 
-| Model | Role | Input | Output | Cache read | Cache write | Reasoning |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| claude-opus-5.5 | advisor | 8,341,709 | 86,303 | 7,407,115 | 934,364 | 49,432 |
-| gpt-6.1-sol | leader | 11,014,986 | 46,625 | 10,896,062 | 118,645 | 13,731 |
-| mai-code-2 | coding | 3,189,755 | 42,728 | 2,638,848 | 0 | 20,606 |
-| mai-code-2-flash | checks | 6,718,079 | 64,777 | 5,869,056 | 0 | 31,465 |
+| Model            | Role    |      Input | Output | Cache read | Cache write | Reasoning |
+| ---------------- | ------- | ---------: | -----: | ---------: | ----------: | --------: |
+| claude-opus-5.5  | advisor |  8,341,709 | 86,303 |  7,407,115 |     934,364 |    49,432 |
+| gpt-6.1-sol      | leader  | 11,014,986 | 46,625 | 10,896,062 |     118,645 |    13,731 |
+| mai-code-2       | coding  |  3,189,755 | 42,728 |  2,638,848 |           0 |    20,606 |
+| mai-code-2-flash | checks  |  6,718,079 | 64,777 |  5,869,056 |           0 |    31,465 |
 
 Cache and reasoning fields may overlap input/output; do not sum them into a token total.
 Role assignments include every check attempt and follow-up. Leader 185.3 AIU,
