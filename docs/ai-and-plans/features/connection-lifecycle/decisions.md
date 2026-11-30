@@ -14,7 +14,7 @@ created: 2026-11-19
 | ---- | ---------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------ | ---------- | ---------------------------------------------------------------- |
 | 0001 | Entra tokens are renewed silently in every OIDC callback; the callback never prompts                       | Accepted                    | Operator accepted the explanation (2026-11-19)                                       | 2026-11-19 | —                                                                |
 | 0002 | Keep one cached client per cluster; surfaces resolve it per operation with identity + generation           | Accepted (modified by 0010) | Operator position: per-operation clients cost too much                               | 2026-11-19 | —                                                                |
-| 0003 | An open surface never moves to a different identity; it becomes disconnected, keeps its state and says why | Accepted                    | Operator requirement                                                                 | 2026-11-19 | —                                                                |
+| 0003 | An open surface never moves to a different identity; it becomes disconnected, keeps its state and says why | Accepted (modified by 0026) | Operator requirement                                                                 | 2026-11-19 | —                                                                |
 | 0004 | Disconnect lets the user choose: close all affected tabs, or keep them open and disabled                   | Accepted                    | Operator position; the default is still open (Q2)                                    | 2026-11-19 | —                                                                |
 | 0005 | Fix stale ARM credentials by upgrading azureauth to v6 (#990), not with a local shim                       | Accepted                    | Operator: open to updating dependencies                                              | 2026-11-19 | —                                                                |
 | 0006 | Deliver through `feature/connection-lifecycle` with stacked sub-PRs, ship once                             | Accepted (amended)          | Operator removed the intermediate merge wait                                         | 2026-11-19 | —                                                                |
@@ -29,7 +29,7 @@ created: 2026-11-19
 | 0015 | Use the existing latch to block startup after authentication rejection                                     | Accepted (modified by 0022) | Operator selected A; keep the approach simple and pragmatic                          | 2026-11-23 | Yes; expands the existing latch rather than adding a second hold |
 | 0016 | Keep disconnected webviews open under a full-view overlay                                                  | Accepted (modified by 0017) | Operator chose a simple disabled state with explicit actions                         | 2026-11-24 | Yes; replaces the inline banner and single-action layout         |
 | 0017 | Limit unavailable webview recovery to Retry and Close view                                                 | Accepted (modified by 0018) | Operator wants credential repair in the tree and no extra recovery workflow in a tab | 2026-11-24 | Yes; removes in-view credential repair                           |
-| 0018 | Saved connection edits permanently lock existing views                                                     | Accepted (modified by 0023) | Operator prefers simple reconnect for unchanged settings over recovery after edits   | 2026-11-24 | Yes; removes same-identity recovery after a saved edit           |
+| 0018 | Saved connection edits permanently lock existing views                                                     | Superseded by 0026, 0027    | Operator prefers simple reconnect for unchanged settings over recovery after edits   | 2026-11-24 | Yes; removes same-identity recovery after a saved edit           |
 | 0019 | Require a fresh Dashboard delete after Disconnect and keep Paste Collection in the tree                    | Accepted                    | Operator: a lifecycle change cancels the pending delete and never replays it         | 2026-11-24 | —                                                                |
 | 0020 | Defer the cross-release comparison of late failures                                                        | Accepted                    | Operator: keep descriptive telemetry and defer the comparison                        | 2026-11-26 | Yes; removes the WI-9 before/after comparison for 1.2.0          |
 | 0021 | Key the in-memory connection fingerprint per extension host                                                | Accepted                    | Operator: use HMAC and verify CodeQL without dismissing a remaining alert            | 2026-11-26 | Yes; replaces unkeyed SHA-256 without changing identity rules    |
@@ -37,6 +37,12 @@ created: 2026-11-19
 | 0023 | Keep retained-view Retry failure feedback inside the unavailable dialog                                    | Accepted                    | Operator selected F4 option B and bounded failure copy                               | 2026-11-27 | No host modal or operation replay                                |
 | 0024 | Classify explicit stale recovery clicks and explain only failed actions                                    | Accepted                    | Operator selected F5 option C                                                        | 2026-11-27 | Cancellation, disposed work and obsolete replies remain quiet    |
 | 0025 | Tree-origin failures use modals; webview-origin command feedback stays unchanged                           | Accepted                    | Operator confirmed F3 scope                                                          | 2026-11-27 | Shared command registrations must preserve origin                |
+| 0026 | Update Credentials and Update Connection String require a closed connection; Sign in again keeps the pin   | Accepted (modified by 0030) | Operator initially chose A1; 0030 replaces it with A2                                | 2026-11-29 | Yes; removes the edit-while-connected path                       |
+| 0027 | Views kept open after Disconnect are permanently disabled; Disconnect still asks Close or Keep open       | Accepted                    | Operator chose B2 over B1 (always close): "still ask the user"                       | 2026-11-29 | Yes; no rebinding or revival of retained views                   |
+| 0028 | Surfaces hold only the cluster ID; remove the fingerprint, generation and binding carry-through            | Rejected by 0031            | Operator chose C-balanced; preserve internal client generation and lifetime guards | 2026-11-29 | Broad removal weakens same-client failure and async lifetime checks |
+| 0029 | Land the simplification inside #1136 before 1.2.0                                                          | Accepted                    | Operator: before 1.2.0, as part of the feature PR                                    | 2026-11-29 | —                                                                |
+| 0030 | Offer Disconnect and update, performing the ordinary Disconnect flow before editing                       | Accepted                    | Operator reconsidered A1 and explicitly approved A2                                 | 2026-11-30 | Modifies 0026; pinned-account rule and pre-release timing remain |
+| 0031 | Choose package P: A2, B2, C-balanced, D2 and guarded handoffs                                               | Accepted                    | Operator chose the revised proposals in iteration 3                                 | 2026-11-30 | Simplifies recovery without dropping lifetime or worker guards   |
 
 > Entries below are **semantically** immutable: append new entries rather than rewriting old ones,
 > and record reversals as a new entry plus a status change above. Heading text is frozen once
@@ -630,3 +636,177 @@ noise and host coordination. The own-view origin/event-order contract still need
 the operator selected **Ship tree-command alignment now; defer descendant expansion to #1143
 until foreground attribution is supported**. This supersedes the earlier own-view-only
 expansion scope for this iteration. No descendant-expansion modal change is authorized here.
+
+## 0026. Update Credentials and Update Connection String require a closed connection
+
+**Accepted** by the operator on 2026-11-29: option **A1** (refuse) of
+[iteration 3](./iterations/03-complexity-reduction-analysis.md) proposal A. Source: operator
+input after the PR 1136 Copilot review showed that C01 to C03 were all missed identity fences.
+
+> why not say that to update credntials one needs to disconnect first. disconnect disables all
+> surfaces. then a new connectin is a clear state.
+
+> updating credentials whiel haveing a query tab oben is a true edge case and a user can work
+> around limitaitons we inmpose.
+
+> even 10 exra lines of code for a specific scenario is something ta has to maintained in the
+> future and tested. this is a hidden cost that will stay with us.
+
+- **Update Credentials** and **Update Connection String** on a connection that has a client or a
+  pending startup are refused with a short message that says to Disconnect first. The refusal
+  changes nothing: no latch, no teardown, no wizard. A disconnected connection (0011 keeps its
+  cached credentials) can be edited.
+- After Disconnect, the edit runs as on `main`: it saves, clears the cached credentials and the
+  verified identity, and the next connect is a new connection with a clear state. This replaces the
+  edit path of 0013 (latch before save, restore `previous`) and the `credentialsUpdating` and
+  `credentialsChanged` reasons. 0018's edit lock is superseded, because no edit can be saved while
+  a surface is bound to a live client.
+- **Sign in again** accepts only the account and tenant the connection is pinned to. Switching
+  accounts means Disconnect, Update Credentials, and connect. This removes the account label
+  heuristic in `signInAgain.ts`.
+- 0003 is restated: it stays a requirement, but it is met by a precondition that holds in one
+  place (identity changes only while disconnected) instead of a fence at every call site.
+  Disconnect, Remove, sign-out of the bound account and a rejected credential still disable
+  surfaces; the trigger "Update Credentials when the fingerprint changes" is gone.
+
+**Rejected:** A2, asking once and then running the Disconnect teardown before the wizard. It is
+friendlier but adds a flow that every later change must keep working. No additional rationale was
+supplied for choosing A1 beyond the quoted position.
+
+**Accepted risks** (analysis, section 7): one extra manual step to switch credentials on an open
+connection, and a wizard that starts before Disconnect can finish after an edit and Reconnect, so
+it would run as the new identity. Another window can still edit stored settings; the existing
+identity guard (0018) stays until 0028 is decided.
+
+## 0027. Views kept open after Disconnect are permanently disabled; Disconnect still asks
+
+**Accepted** by the operator on 2026-11-29: option **B2** of
+[iteration 3](./iterations/03-complexity-reduction-analysis.md) proposal B, with the qualification
+**"but still ask the user"**.
+
+- Disconnect and Remove Connection keep the Close or Keep open choice, the dirty Document View
+  discard prompt, and the `documentDB.connections.openTabsOnDisconnect` default (0004, 0007).
+- A view that was kept open becomes **permanently disabled**. It keeps its contents for copying
+  and offers **Close** only. It is never rebound, retried or revived: not after Reconnect, not
+  after a sign-in, not for the same identity. After reconnecting, open new views from the tree.
+  This replaces Retry on views retained across a Disconnect (0016, 0017) and the Reconnect that
+  retries the Dashboard.
+- The state is a boolean "disabled", not a comparison of identity, fingerprint or generation.
+  A view cannot return from it, so the retirement map and the Reconnect resuming the Dashboard
+  are not needed.
+
+**Rejected:** B1, always closing the views and removing Keep open and its setting. The analysis
+recommended B1 because Keep open is the one feature that forces permanent retired-view state, but
+the operator chose to keep the user's ability to copy results out after Disconnect.
+
+**Not decided here:** whether the in-view recovery overlay for failures on a live connection
+(sign-in required, unreachable; **Retry** in 0016, 0017, 0023, 0024) stays. That is proposal D of
+the analysis. Those decisions remain in force until the operator decides it.
+
+## 0028. Surfaces hold only the cluster ID; remove the fingerprint, generation and binding carry-through
+
+**Proposed** on 2026-11-29. Not yet accepted by the operator.
+
+Once 0026 and 0027 hold, a live surface can no longer be bound to an identity that changed under
+it. The analysis proposes to remove what only existed to detect that: the connection fingerprint
+and its HMAC key (0021), the generation counter, `ConnectionBinding`, `resolveBoundClient`,
+`connectionBindingRetirement`, `runBoundNamespaceCommand`, `boundViewOperations` and the Dashboard
+delete epoch (0019). Views would carry a `clusterId`. Staleness would use one per-cluster epoch,
+for startup races only, and a comparison of the failed client instance with the current one.
+
+This would modify 0002 and 0013 and supersede 0019 and 0021. It dissolves C01 to C03 of the
+[PR 1136 Copilot review](./iterations/02-pr1136-copilot-review.md). It is **Proposed**, not
+Accepted, because the analysis did not audit the Shell, Playground and router footprint line by
+line, and the operator has not confirmed proposals C and E. Next step: that audit, then a
+decision.
+
+## 0029. Land the simplification inside #1136 before 1.2.0
+
+**Accepted** by the operator on 2026-11-29: "Before 1.2.0, as part of PR #1136".
+
+0026 and 0027 change behavior that would become a compatibility obligation once 1.2.0 ships (the
+edit-while-connected flow, retained views that revive, the documented "Keep your place"
+behavior). The work lands on `feature/connection-lifecycle` under 0006, in policy-first order:
+refuse edits while connected, make retained views permanently disabled, then delete the
+machinery that stops being reachable. No additional rationale was supplied.
+
+## 0030. Offer Disconnect and update, performing the ordinary Disconnect flow before editing
+
+**Accepted** by the operator on 2026-11-30:
+
+> I reconsidered 5A, and approve the option A2 (the user recieving the otiin to disconect and having that happen for them).
+
+This changes 0026's **A1 refusal** to **A2 assistance**. Update Credentials and Update Connection
+String still require a disconnected connection, but the extension offers to perform Disconnect
+instead of requiring the user to find and invoke it separately. Reuse the ordinary Disconnect
+flow, including its Close/Keep choice, task-conflict guard and dirty-document confirmation.
+Do not begin editing if that flow is cancelled, blocked or fails. A connection already safely
+disconnected does not need a redundant Disconnect.
+
+The operator's stated distinction is that the user receives the option and has Disconnect
+performed for them. No additional rationale is inferred. The pinned-account restriction on
+Sign in again and 0029's pre-1.2.0 timing are unchanged.
+
+**Implementation implications, not implementation completed:** the deeper
+[analysis, section 5A](./iterations/03-complexity-reduction-analysis.md#a-identity-changes-only-while-disconnected-s7-s9)
+finds that the current Disconnect command can return without teardown when the client is absent
+or held. A2 must also account for pending startup and surviving surfaces/workers, and distinguish
+successful teardown from those early returns. Disconnected editing still needs exclusion against
+concurrent reconnect/storage writes and explicit partial-save failure reporting. Reusing teardown
+does not mean deleting every latch or checking only whether a cached client exists.
+
+**Scope clarification:** the previous analysis overstated what A/B policy choices establish.
+Neither 0026/0027 nor this approval authorizes a pending write, AI request or Playground handoff
+to adopt a replacement identity. Closing or freezing a view does not cancel already-running host
+work automatically. The "accepted risks" wording in 0026 was not a separate operator approval of
+unguarded handoffs. Broad deletion in 0028 remains unaccepted; the revised analysis recommends
+keeping internal client generation, startup guards, source cancellation and worker identity pins.
+
+## 0031. Choose package P: A2, B2, C-balanced, D2 and guarded handoffs
+
+**Accepted** by the operator on 2026-11-30:
+
+> please record the proposals as choosen options.
+
+This selects **package P** in
+[iteration 3, section 6](./iterations/03-complexity-reduction-analysis.md#6-packages-regenerated-2026-11-30).
+It confirms B2 and chooses the recommended C-balanced and D2 proposals. This is a decision about
+the target behavior and architecture; **no implementation is implied**.
+
+- **A2 (0030):** Offer Disconnect and update, and perform the ordinary Disconnect flow before
+  editing. Do not edit if Disconnect is cancelled, blocked or fails.
+- **B2 (0027, reaffirmed):** Preserve the Close/Keep choice. Kept tabs retain copyable contents
+  but enter a permanent read-only state on explicit Disconnect/Remove; they never reconnect,
+  retry or resume. New operations use newly opened views. Ensure old Dashboard actions cannot
+  route to a newer live Dashboard.
+- **C-balanced:** Keep the physical-client generation inside `ClustersClient` for attributing
+  late failures to the client that produced them; same-identity replacement remains supported.
+  Keep startup cancellation/epochs and a one-way host-side surface lifetime. Propagate that
+  lifetime/cancellation across async handoffs and check immediately before external side effects.
+  Do not add a second, general-purpose ID/lease framework alongside equivalent guards. Do not
+  remove the fingerprint or identity checks until their remaining callers are covered by an
+  equivalent host-side lifetime contract. Worker Entra pins remain.
+- **D2:** Remove the separate Retry-to-unlock workflow for recoverable webview failures. Surface
+  translated, actionable operation errors; after the user repairs the cause, they explicitly
+  run the operation again. Do not automatically replay writes or prompt from background polling.
+  B2's permanent read-only notice still applies after an explicit Disconnect/Remove. Retain
+  authentication holds, cancellation, background restraint and stale-result protection.
+- **Guarded handoffs:** Do not allow a wizard, schema/model request, command or Playground opened
+  from an old view to silently adopt a later connection. Preserve same-identity client recovery,
+  task-conflict checks, partial-save reporting and stale Dashboard-delete cancellation.
+
+**Rejected:** the broader 0028 proposal to reduce surfaces to `clusterId` alone and remove
+fingerprint, generation and binding checks wholesale. A physical client generation and a logical
+connection lifetime answer different questions; collapsing them would either invalidate ordinary
+same-identity recovery or fail to stop async work across Disconnect. The chosen design keeps the
+small internal generation and narrows its spread rather than adding a second universal generation
+parameter to every caller.
+
+**Rationale:** package P keeps the user-valued ability to copy from retained tabs while dropping
+their harder-to-maintain promise of revival. It removes an extra Retry/unlock step after the
+connection has already been repaired, without mistaking UI simplification for cancellation of
+work already running on the host. A2 improves the edit flow without restoring live credential
+migration.
+
+**Implementation remains pending** on `feature/connection-lifecycle`, before 1.2.0 as required
+by 0029. Follow the ordered work and required verification scenarios in iteration 3, section 6.

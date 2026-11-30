@@ -1,0 +1,852 @@
+---
+feature: connection-lifecycle
+kind: analysis
+status: active
+prs: [1136]
+created: 2026-11-29
+verified: 2026-11-30
+code:
+    - src/commands/saveConnectionEdit.ts
+    - src/documentdb/ClustersClient.ts
+    - src/documentdb/ClusterSession.ts
+    - src/documentdb/connectionTeardown.ts
+    - src/documentdb/connectionBindingRetirement.ts
+    - src/documentdb/connectionFingerprint.ts
+    - src/documentdb/connectionSurfaces.ts
+    - src/documentdb/ConnectionUnavailableError.ts
+    - src/commands/runBoundNamespaceCommand.ts
+    - src/commands/signInAgain/signInAgain.ts
+    - src/webviews/documentdb/boundViewOperations.ts
+    - src/webviews/documentdb/useBoundViewRecovery.ts
+    - src/webviews/components/DisconnectedOverlay.tsx
+---
+
+# PR #1136: can the connection lifecycle be much simpler?
+
+## Verdict
+
+**Yes, but keeping tabs is not the expensive promise. Reviving them is.**
+
+**Revised on 2026-11-30:** the operator approved **A2** instead of A1 and selected the examined
+options B2, C-balanced and D2. The chosen package is **P, practical simplification**
+(section 6): A2 + permanently read-only retained views (B2) + smaller host-side lifetime guards
+(C-balanced) + ordinary actionable errors for recoverable failures (D2).
+
+Keep the original goals: silent Entra renewal and recovery after a drop. Require an explicit
+Disconnect before identity-changing edits, offering to perform it. A disconnected tab can remain
+as a copyable snapshot without ever using a later connection. Keep the client cache, rejection
+hold, pinned authentication and stale-operation cancellation. Remove the recovery workflow that
+tries to revive a retained tab, not every mechanism that happens to mention a generation.
+
+The deeper read corrects four claims in the first version:
+
+1. **A closed or disabled panel can still have host work in flight.** A picker, schema lookup or
+   model-selection await can outlive it. A2/B2 simplify identity policy, but do not make
+   [C01-C03](./02-pr1136-copilot-review.md) disappear without replacement cancellation guards.
+2. **B2 needs host enforcement, not just a React boolean.** It is still substantially simpler
+   than recoverable retained tabs. Closing all tabs is not required to get that saving.
+3. **Same-identity client replacement is part of today's token recovery**, not a speculative
+   edge case. The small internal generation counter is not the main maintenance cost.
+4. **The earlier 70% and 2,000-3,000-line savings are not verified deletion budgets.** Keyword
+   counts measure footprint, not removable code; some guards and tests must survive.
+
+The useful new precondition is: **before changing connection settings, end the old connection's
+ability to start work, including its retained surfaces and pending handoffs**. This is narrower
+than continuous fingerprint comparison, but needs enforcement at asynchronous side-effect
+boundaries. No software or GitHub discussions are changed by this document.
+
+## 1. How the complexity grew
+
+[Decision 0012](../decisions.md) approved a minimal design on 2026-11-19: no state machine, one
+epoch, no prompts in `getClient`, one-step teardown, "I don't want too many managers, controllers,
+and reconcile tools." The same day, 0013 added back latch-before-save, epoch checks on replies,
+bindings through handoffs and the `runWithClient` wrapper. Each addition answered a real omission
+found in review. The pattern since then is that every review of an invariant finds another place
+where it is not enforced.
+
+| Date       | Decision  | What it added                                                                            |
+| ---------- | --------- | ---------------------------------------------------------------------------------------- |
+| 2026-11-19 | 0003      | The invariant: an open surface never moves to a different identity                       |
+| 2026-11-19 | 0004/0007 | Disconnect asks Close all / Keep open; a setting stores the default                      |
+| 2026-11-19 | 0012      | **Minimal design approved**                                                              |
+| 2026-11-19 | 0013      | Latch before save, epoch on replies, bindings through handoffs, `runWithClient`          |
+| 2026-11-23 | 0014/0015 | Keep settings after rejection; reuse the latch to block startup                          |
+| 2026-11-24 | 0016/0017 | Full-view overlay; Retry and Close view only                                             |
+| 2026-11-24 | 0018      | Saved edits lock views permanently (a simplification that still needs a retirement map) |
+| 2026-11-24 | 0019      | Dashboard delete confirmation does not survive Disconnect                                |
+| 2026-11-26 | 0021      | HMAC-keyed fingerprint, plus a CodeQL exception                                          |
+| 2026-11-27 | 0022–0025 | Anonymous Shell entry, in-dialog retry feedback, stale-click classification, tree modals |
+
+The cost shows up as review findings, not only as lines:
+
+- **PR 5 review** ([bound surfaces](./01-pr5-bound-surfaces-review.md)): all six validated findings
+  (F1–F4, N1, N2) are about operations that continue, or are interrupted, across a binding change.
+- **Iteration 2 review** ([02-pr1146](./02-pr1146-copilot-review.md)): by title, five of twelve
+  findings are "stale action after a lifecycle change" (C03, C04, C05, C06, C12).
+- **This PR's Copilot review**: C01, C02 and C03 are call sites that forgot the fence.
+
+The checks are costly to propagate consistently. They also expose real asynchronous hazards:
+removing the checks does not remove those hazards. The simplification should reduce the number of
+policies and representations while keeping a small shared cancellation contract.
+
+## 2. Measured footprint
+
+Merge base `60e17e46` with `origin/main`, head `1e362403`.
+
+| Measure                                     | Value                                                                                          |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Files changed                               | 281                                                                                            |
+| Production code (src + packages)            | +10,008 / −2,807                                                                               |
+| Tests                                       | +13,417 / −427                                                                                 |
+| Docs                                        | +8,517                                                                                         |
+| `ClustersClient.ts`                         | 1,477 → 2,096 lines                                                                            |
+| Added production lines that use the binding vocabulary (`binding`, `fingerprint`, `epoch`, `latch`, `assertCurrent`, `unavailable`, `retire`, the nine reason names) | **1,428 of 9,587 (15%)**; 645 of 3,325 (19%) in `src/webviews` |
+
+The keyword share measures the spread of the vocabulary, **not a lower bound on deletable code**.
+Neighbouring lines also participate, but many matching guards remain useful after simplification.
+
+Concept spread in production code (grep hits / files):
+
+| Concept                                            | Hits / files |
+| -------------------------------------------------- | ------------ |
+| epoch, `assertCurrent`, `beginOperation`           | 344 / 51     |
+| `ConnectionUnavailableError`                       | 118 / 33     |
+| `entraIdentity`, `lastVerifiedIdentity`            | 112 / 24     |
+| `ConnectionBinding`, `getBinding`, `resolveBoundClient` | 80 / 24 |
+| latch (`latch`, `getLatchReason`, `unlatch`)       | 77 / 21      |
+| `fingerprint`                                      | 64 / 10      |
+| `describeUnavailable`, `ConnectionUnavailableReason` | 58 / 18    |
+
+Latches are set only by the rejection paths (`credentialsRejected`), teardown (`userDisconnected`,
+`connectionRemoved`, and `credentialsChanged` as a teardown reason) and the edit path
+(`credentialsUpdating`, plus restoring `previous`). `identityChanged` is never latched: it comes from
+binding mismatches and failure classification, and appears in about 20 production sites.
+These other reasons are not merely presentation: typed failures stop operations and the classifier
+can evict or hold a client. Reducing UI reasons does not justify deleting authentication policy.
+
+## 3. Scenario map
+
+"Wanted" means it belongs to the original ask (renewal, reconnect) or is a safety need.
+
+| #   | Scenario                                                   | Wanted?   | Cost today                                                                 | Proposal                                       |
+| --- | ---------------------------------------------------------- | --------- | -------------------------------------------------------------------------- | ---------------------------------------------- |
+| S1  | Token expires, silent renewal                              | Original  | Core callback; small                                                       | **Keep**                                       |
+| S2  | Sleep or network drop, reconnect                           | Original  | Closed-client replacement; moderate                                        | **Keep**                                       |
+| S3  | Silent renewal impossible, sign-in needed                  | Original  | Tree action plus overlay, Retry, binding re-check                          | **Keep tree sign-in; D2 removes the recovery dialog** |
+| S4  | Server rejects credentials                                 | Safety    | Latch prevents retry storms and lockout                                    | **Keep** (one latch reason)                    |
+| S5  | Disconnect                                                 | Added     | Close/Keep modal, setting, retained disabled views, Reconnect, Retry       | **Keep the choice; B2 retained views never revive** |
+| S6  | Remove connection or folder                                | Added     | Batch latching, epoch and latch recovery, retained views                   | **Limit: same teardown as Disconnect**         |
+| S7  | Update credentials or connection string while connected    | Added     | `saveConnectionEdit`, retirement map, pin diffing, shell modal             | **Limit: disconnect first**                    |
+| S8  | Update credentials while not connected                     | Main      | Was a few lines on `main`                                                  | **Keep editing; serialize save against reconnect** |
+| S9  | Sign in again as a different account                       | Added     | Account-label heuristic, `identityChanged` for open views                  | **Limit: pinned account only**                 |
+| S10 | Retained disabled view: Keep open, Retry, Reconnect resumes | Added    | Binding, generation, overlay, hook, revision guards in three views         | **Keep copyable contents; drop revival** |
+| S11 | Handoffs from a bound view (create, delete, import, export, indexes, playground, Copilot) | Added | `runBoundNamespaceCommand`, `boundViewOperations`, binding carry-through | **Simpler host lifetime/cancellation; not unguarded clusterId** |
+| S12 | Dashboard delete confirmation across Disconnect (0019)     | Added     | Epoch snapshot per pending delete                                          | **Keep cancellation; share the lifetime guard** |
+| S13 | Shell and Playground after a lifecycle change              | Partly    | Per-worker pins, anonymous Shell entry (0022)                              | **Keep pins; worker simplification needs an explicit rebind policy** |
+| S14 | Worker token renewal (`WorkerTokenRelay`)                  | Original  | 307 lines                                                                  | **Keep**                                       |
+| S15 | Running transfer blocks teardown                           | Safety    | Task guard                                                                 | **Keep**                                       |
+| S16 | Another window edits the same connection                   | None      | No cross-window watcher; equality guards can reject observed changes       | **Do not confuse no watcher with no protection** |
+
+### S1. Token expires (same before and after)
+
+```mermaid
+flowchart LR
+    A["User connected, working"] --> B["Token expires"]
+    B --> C["Driver calls the OIDC callback"]
+    C --> D{"VS Code refreshes the session silently?"}
+    D -- yes --> E(["Operation continues, user sees nothing"])
+    D -- no --> F["Typed sign-in-required error"]
+    F --> G["Tree: Sign in again"]
+    G --> H(["Same account signs in, next operation works"])
+```
+
+### S2. Sleep or network drop (same before and after, except the last node)
+
+```mermaid
+flowchart LR
+    A["Machine sleeps or network drops"] --> B["Next operation"]
+    B --> C{"Connection usable?"}
+    C -- "driver reconnects" --> D(["Callback renews token, operation succeeds"])
+    C -- "client was closed" --> E["Closed client replaced on next use"]
+    E --> D
+    C -- "network still down" --> F(["Ordinary error: connection lost, try again"])
+```
+
+Today's behavior varies by path: Collection View already adds "Run the query again" to some
+closed-client failures; the bound namespace helper converts transient failures to `unreachable`,
+which can produce an overlay. D2 removes that recovery-dialog distinction, not driver recovery.
+An operation that already failed is not automatically replayed, especially a write.
+
+### S3. Sign-in needed while a view is open
+
+Today:
+
+```mermaid
+flowchart TD
+    A["Operation fails: sign-in required"] --> B["Whole view blocked by overlay, blocking ref set"]
+    B --> C["User signs in from the tree"]
+    C --> D["User clicks Retry in the overlay"]
+    D --> E{"Binding, retirement, latch, epoch checks"}
+    E -- ok --> F(["Announces Reconnected; the failed operation is not replayed"])
+    E -- failed --> B
+```
+
+Proposed B2:
+
+```mermaid
+flowchart TD
+    A["Operation fails: sign-in required"] --> B["Ordinary error with 'Sign in again from the tree'"]
+    B --> C["User signs in from the tree"]
+    C --> D(["User runs the operation again; it works"])
+```
+
+### S5. Disconnect
+
+Today:
+
+```mermaid
+flowchart TD
+    D["Disconnect"] --> T{"Transfer running?"}
+    T -- yes --> B(["Blocked, modal lists tasks"])
+    T -- no --> Q{"Views open? Modal or setting: Close all, Keep open, Cancel"}
+    Q -- Cancel --> X(["No change"])
+    Q -- "Close all" --> DIRTY{"Dirty Document View, discard?"}
+    DIRTY -- no --> X
+    DIRTY -- yes --> C
+    Q -- "Keep open" --> C["Commit: latch, epoch, disable views, stop workers, close client"]
+    C --> R["Reconnect row"]
+    R --> N["Reconnect: unlatch, new client"]
+    N --> V["Each kept view: Retry with binding check; Dashboard may auto-retry"]
+```
+
+Proposed:
+
+```mermaid
+flowchart TD
+    D["Disconnect"] --> T{"Transfer running?"}
+    T -- yes --> B(["Blocked, modal lists tasks"])
+    T -- no --> Q{"Close tabs, keep read-only, or cancel?"}
+    Q -- cancel --> X(["No change"])
+    Q -- close --> DIRTY{"Unsaved edits: discard confirmed?"}
+    DIRTY -- no --> X
+    DIRTY -- yes --> C["End host lifetimes; close selected views"]
+    Q -- keep --> K["End host lifetimes; keep contents permanently read-only"]
+    C --> R["Stop workers and close client; tree offers Reconnect"]
+    K --> R
+    R --> N(["Reconnect; open fresh views; old snapshots stay read-only"])
+```
+
+The existing setting can supply the tab choice; its default is the asking path. This does not
+authorize a new remembered-choice mechanism. If "still ask" means ignoring an explicitly configured
+Close/Keep setting, that would be a separate change. None is proposed here.
+
+### S7. Update credentials or connection string while connected
+
+Today (credential prompts precede the save latch):
+
+```mermaid
+flowchart TD
+    U["Update credentials / connection string"] --> WIZ["Prompt for new settings"]
+    WIZ --> M["confirmTeardown before save"]
+    M --> L["Latch credentialsUpdating"]
+    L --> W["Execute save: secrets, then metadata (not atomic)"]
+    W --> R{"Re-read storage: changed?"}
+    R -- no --> UL["Restore or clear the latch, case by case"]
+    R -- yes --> RT["Retire views by generation, disable surfaces, stop playground, delete client and credentials"]
+    RT --> P{"Auth method or tenant changed?"}
+    P -- yes --> PC["Clear or discard the Entra pin"]
+    P -- no --> UL
+    PC --> UL
+    UL --> SH["Shell modal: disconnect workers?"]
+    SH --> E(["Old views permanently dead; reopen from the tree"])
+```
+
+Approved A2 (reuses Disconnect, including its tab choice and task/dirty checks):
+
+```mermaid
+flowchart TD
+    U["Update credentials / connection string"] --> K{"Connection open?"}
+    K -- no --> W
+    K -- yes --> Q{"Offer Disconnect and update"}
+    Q -- Cancel --> X(["No change"])
+    Q -- Confirm --> D{"Disconnect completed?"}
+    D -- "cancelled, blocked, failed" --> X
+    D -- yes --> W["Edit while reconnect is excluded; save"]
+    W --> C["Clear stale cached credentials and pin before any later connect"]
+    C --> R(["Reconnect row; the new connection starts clean"])
+```
+
+A1 was accepted on 2026-11-29 and replaced by A2 on 2026-11-30. A2 need not be one dialog total:
+the tab choice and dirty-document confirmation still apply. Cancelling the edit after a completed
+Disconnect leaves the connection disconnected; do not add automatic rollback/reconnect.
+
+This removes the need to preserve a live identity during an edit. It does **not** remove the need
+to serialize saving against reconnect or to report a partially failed storage write (section 5A).
+
+### S6. Remove connection or folder
+
+Today: confirmation, then a batch latch of every descendant, the Close/Keep choice, a conflict
+re-check, a commit, and recovery of epochs and latches if the removal is refused midway.
+
+Proposed:
+
+```mermaid
+flowchart TD
+    A["Delete connection or folder"] --> B["Confirm destructive action"]
+    B --> C{"Any transfer running on a descendant?"}
+    C -- yes --> D(["Blocked, modal lists tasks"])
+    C -- no --> E["For each connected descendant: same teardown as Disconnect"]
+    E --> F(["Delete from storage, drop credentials and pin, refresh tree"])
+```
+
+Keep the existing commit-time task recheck and batch invalidation. The preflight alone is not a
+replacement for them; partial storage removal and cancellation still need a truthful outcome.
+
+### S9. Sign in again as a different account
+
+Today the tree command lets the user choose another account when VS Code reports a different
+account label, which changes the identity under open views and is why `identityChanged` exists.
+
+Proposed:
+
+```mermaid
+flowchart TD
+    A["Tree: Sign in again"] --> B["Sign in; session must be the pinned account"]
+    B --> C{"Same account?"}
+    C -- yes --> D(["Connection restored"])
+    C -- no --> E(["Refused: use Update credentials to switch accounts"])
+```
+
+This removes account switching from Sign in again and permits deleting its label heuristic
+(about 15 lines). It does not eliminate identity mismatch errors from authentication: the provider
+can still return an unexpected account or change environment. Worker identity pinning stays.
+
+### S11. Handoffs from a view
+
+```mermaid
+flowchart LR
+    V["View action"] --> H["Capture host lifetime and cancellation"]
+    H --> W["Await picker, client, or model selection"]
+    W --> G{"Origin still active at side-effect boundary?"}
+    G -- yes --> O(["Perform operation once"])
+    G -- no --> X(["Cancel; do not adopt a replacement connection"])
+```
+
+Today's coverage is incomplete, as C01-C03 show. Ending a panel does not unwind already-running
+JavaScript. Preserve cancellation before database writes, sampling, model sends and binding a
+new Playground. The original document incorrectly treated the wizard-spanning-reconnect risk as
+accepted; the operator has not approved dropping these guards.
+
+## 4. Measured components, not a deletion budget
+
+Line counts rechecked at `1e362403` on 2026-11-30 (including comments and blank lines):
+
+| Component | Lines | Revised disposition |
+| --- | ---: | --- |
+| `connectionSurfaces` | 39 | Keep registration; B2 needs host lifetime invalidation as well as notification |
+| `connectionTeardown` | 337 | Keep Close/Keep, dirty checks, task guard and removal cleanup; shrink edit-specific policy |
+| `saveConnectionEdit` | 152 | Replace live-edit reconciliation with disconnected editing; save exclusion and failure reporting remain |
+| `useBoundViewRecovery` | 192 | D2 replaces its recovery workflow; retain simpler frozen-state and stale-reply checks |
+| `DisconnectedOverlay` + stylesheet | 145 + 3 | B2 keeps or simplifies the copy/Close presentation; not wholly removable |
+| `describeUnavailableConnection` + `connectionUnavailable` | 83 + 83 | Narrow/rework under D2; actionable error translation and frozen notification remain |
+| `boundViewOperations` | 127 | Recovery part shrinks; side-effect and late-reply guards survive in a smaller form |
+| `runBoundNamespaceCommand` | 49 | May consolidate, but do not remove cancellation before create/delete |
+| Fingerprint + retirement modules | 39 + 17 | Retirement can be replaced by permanent surface lifetime; fingerprint removal needs C's coverage gate |
+| `useBoundViewRecovery.test.tsx` | 436 | Some episode/Retry tests disappear; frozen state, cancellation and dirty-close contracts still need tests |
+
+The four recovery/presentation TypeScript files total **503 lines**; including the stylesheet,
+**506**. They are a concrete simplification target, not 506 deletable lines. The old "about 1,095
+measured removals" combined measurements with assumed replacement sizes and was mislabeled.
+
+## 5. Proposals
+
+The 2026-11-30 follow-up distinguishes product choices from correctness mechanisms. References
+below point to code read at `1e362403`; proposed APIs and states are not implemented.
+
+### A. Identity changes only while disconnected (S7, S9)
+
+**Approved: A2.** Offer **Disconnect and update** instead of sending the user to find Disconnect.
+Perform the ordinary Disconnect flow, then edit only after it completes. Keep the tab choice and
+task/dirty guards. A2 is orchestration around one teardown, not a second teardown implementation.
+
+**What becomes simpler:** no live client has to coexist with partially changed credentials; no
+password-versus-tenant diff is needed to decide whether an old tab can survive the save. After a
+write attempt, stale authentication state must not be reused. Cancel before writing leaves stored
+credentials unchanged; cancel after Disconnect does not silently reconnect.
+
+**What the earlier estimate missed:**
+
+- `exists(clusterId)` is not "there is nothing left to disconnect." Authentication rejection can
+  evict the host client while panels or workers remain. There can also be pending startup.
+  [Disconnect](../../../../../src/commands/disconnect/disconnect.ts) currently returns early when
+  there is no client or a latch, and `commitTeardown` can return `superseded`. A2 must cover these
+  cases and distinguish completion from cancellation; blindly calling the command is insufficient.
+- During a wizard, another command can reconnect. Keep a small **host-side exclusion spanning
+  editing/saving**, recognized by both edit and connect paths. At minimum, revalidate after prompts
+  and exclude reconnect for the full asynchronous storage write. A check before the first `await`
+  is not a transaction. Reuse existing latch/epoch machinery where suitable rather than promise
+  that all editing state disappears.
+- [saveConnectionEdit](../../../../../src/commands/saveConnectionEdit.ts) handles non-atomic
+  secrets/metadata writes. Ending the old lifetime removes the need to reconcile *live views* on
+  partial failure, not the obligation to report an incomplete save and clear stale cached auth.
+
+**Trade-off:** A1 is marginally smaller, but A2 removes a navigation dead end without adding
+live credential migration. This is a good UX/maintenance trade. The accepted account restriction
+remains: Sign in again is for the pinned account; switching accounts uses this edit flow.
+
+### B. Keep tabs without keeping their connection alive
+
+**Chosen: B2 (decision 0031, reaffirming 0027).** Preserve the user's Close/Keep choice, but make Keep mean
+**keep the contents read-only, not keep a connection that can be resumed**.
+
+| Choice | User experience | Maintenance cost |
+| --- | --- | --- |
+| B1: close | Copy first; all result tabs disappear at Disconnect | Smallest UI, but still needs cancellation of host work |
+| B2: keep a frozen view | Copy loaded results, queries or unsaved text; reconnect opens new live views | One-way host lifetime + presentation; no recovery negotiation |
+| Current recoverable retention | Reconnect/sign in, then Retry may revive the tab | Identity comparison, retirement exceptions, recovery RPC and UI episodes |
+
+The useful boundary is **one-way versus reversible**, not open versus closed. B2 has only
+`active -> frozen -> closed`; no `frozen -> active` transition. An ordinary temporary network
+failure does **not** freeze the tab permanently; that is D's separate choice.
+
+#### Actual work B2 requires
+
+1. **Retain what is already loaded.** No new persistence, serialization, or duplicate snapshot
+   model. A kept tab consumes memory until closed; it does not promise restoration after VS Code
+   restarts. Copying existing text is supported, not fetching the next page or server-side export.
+2. **Make the host state terminal before closing the client.** Collection and Document controllers
+   currently implement `disable` by posting a message:
+   [collection controller](../../../../../src/webviews/documentdb/collectionView/collectionViewController.ts),
+   [document controller](../../../../../src/webviews/documentdb/documentView/documentsViewController.ts).
+   Their host routers rely on bindings/latches, not a permanent disabled flag. Once those guards
+   shrink, a delayed message or direct RPC must still be unable to start database work.
+3. **Use a shared host lifetime reference, not a copied boolean in an RPC context.**
+   [attachTrpc](../../../../../packages/vscode-ext-webview/src/host/attachTrpc.ts) shallow-clones
+   the context per request (lines 351 and 235). A shared state object, closure or cancellation
+   signal stays observable across awaits; a primitive copied at dispatch does not.
+   Gate database/handoff routes and native context-menu commands, while keeping local Copy and
+   Close available. Do not duplicate credential fingerprints in React.
+4. **Cancel pending work, not only future clicks.** Close aborts the transport; Keep does not.
+   A B2 host lifetime must invalidate active requests too. Both B1 and B2 still need cooperative
+   checks at external side-effect boundaries: JavaScript promises do not stop just because the
+   transport discards their replies.
+5. **Keep a small, copy-friendly notice.** The existing dismissible dialog can be simplified to
+   Close only. A nonblocking read-only notice would avoid the dismiss/reopen dance, but changing
+   that presentation is optional. Dismissing a notice must never remove the host's frozen state.
+   Keep dirty-document confirmation on an actual close; Keep must not discard edits.
+6. **Fix Dashboard reuse for old and new panels.**
+   [openClusterDashboardWebview](../../../../../src/webviews/documentdb/clusterDashboard/clusterDashboardController.ts)
+   currently reveals any matching panel, and may auto-retry it. A frozen panel must not block
+   opening a fresh live Dashboard. Its native menu context currently identifies only
+   cluster/database, not the originating panel
+   ([contract](../../../../../src/webviews/documentdb/clusterDashboard/clusterDashboardContextMenu.ts)).
+   A command from an old snapshot must not look up the new live panel and run there. Use an
+   originating panel/session handle for host validation, or remove operational menus from frozen
+   snapshots with equivalent host rejection. Merely replacing the `openPanels` entry is unsafe.
+
+**Cost assessment:** more than "one React boolean", but bounded. Registration, dirty tracking,
+the Close/Keep prompt, loaded content and much of the presentation already exist. The incremental
+cost over B1 is frozen-state enforcement, copy/Close presentation and panel routing; host
+cancellation is needed under **both** choices. The 337-line teardown is not B2's incremental
+cost: much of it is removal, telemetry, task exclusion and cleanup.
+
+**Why choose B2:** it retains a concrete benefit without promising revival. The earlier 70%
+estimate had no defensible denominator; withdraw it. Evaluate this choice by the small number of
+states and required boundary tests, not a speculative deletion percentage.
+
+#### Workers are not ordinary retained webviews
+
+- [Shell disconnect](../../../../../src/documentdb/shell/DocumentDBShellPty.ts) (line 289) kills
+  the worker but leaves the prompt enabled. `ShellSessionManager` retains a fingerprint and Entra
+  pin when restarting. Scrollback also contains active Playground links. B2 for webviews does not
+  automatically authorize removing those worker checks.
+- [PlaygroundService](../../../../../src/documentdb/playground/PlaygroundService.ts) retains a
+  document connection separately from its evaluator. Stopping the evaluator does not make the
+  file unbound. `PlaygroundEvaluator` checks both worker replacement and document identity.
+- **Recommended scope:** keep worker authentication/pins in this package. A later simplification
+  can make old Shells copy-only and require an explicit Playground connection re-pick after
+  Disconnect, but that is another user-visible restriction, not a free consequence of B2.
+
+### C. What a generation protects, and whether one ID is enough
+
+**Short answer:** yes, a client-generated ID supplied by the caller is a generation/token.
+Its name is not important. **When it changes and who must retain it are important.**
+
+There are three different questions in the current code:
+
+| Question | Current mechanism | Necessary after A2/B2? |
+| --- | --- | --- |
+| Did this error come from the client still in the cache? | Physical client `generation` in `reportFailure` | Yes; generation or object identity is sufficient |
+| Did Disconnect/recovery supersede an unfinished startup or operation? | `_epochs`, latches and cancellation | Yes; a generation assigned only after successful startup cannot cover this |
+| May an old surface use a different physical client? | Fingerprint equality plus retirement-generation cutoff | Simpler with immutable live settings and one-way frozen surfaces; still needs host lifetime enforcement |
+
+#### Same identity, failed client: this is existing recovery, not future speculation
+
+Most ordinary network drops can be handled by the driver's own pool; they do not require a new
+`MongoClient`. But an explicitly closed topology or a failed OIDC callback can require replacement.
+In the installed driver, `CallbackWorkflow.withLock` awaits the prior lock **before** assigning the
+promise that could recover it. Once the callback rejects, later calls hit that rejected lock.
+The same account signing in successfully does not repair that old workflow object.
+
+This is reflected in
+[failure classification](../../../../../src/documentdb/connectionFailures.ts) (closed-client,
+callback-failed and sign-in-required policies) and
+[replacement tests](../../../../../src/documentdb/ClustersClient.test.ts) (lines 832-863).
+It belongs to the original request to recover without restarting VS Code. No production frequency
+was measured here, so this is a verified mechanism, not a claim that it happens often.
+
+Example:
+
+```text
+Query A uses client 7
+    -> callback fails
+    -> explicit recovery / next foreground operation publishes client 8, same account
+    -> Query A reports a late error from client 7
+    -> ignore that error for cache mutation; do not evict healthy client 8
+```
+
+The generation check is enough for this question. A reference comparison with the actual failed
+client is equivalent within one host. Keep the existing generation if changing it saves little:
+it already supports connection diagnostics and `clientGeneration` telemetry
+([ClustersClient](../../../../../src/documentdb/ClustersClient.ts), lines 90-110, 1174-1209, 2095).
+It need not be exposed to React or copied into every command's inputs.
+
+#### Why the existing generation is not a lifetime ID for the tab
+
+Every successful physical-client publication increments it (line 1137). In contrast,
+`resolveBoundClient` deliberately permits a newer generation with the same fingerprint
+(lines 889-908). Thus `oldTab.generation === currentClient.generation` would change behavior:
+**a same-account repair would invalidate the tab**.
+
+You can choose that restriction, but it makes token recovery less transparent. Updating every
+tab's generation after a successful repair recreates the rebinding coordination we want to remove.
+Checking only the current latch also fails: Disconnect and Reconnect may both finish while a
+request is awaiting a picker, so the latch is clear by the time it resumes.
+
+#### Your ID idea: viable if it represents a logical connection lifetime
+
+```text
+Connection lifetime L1
+    -> driver 7 replaced by driver 8 for the same account: still L1
+    -> explicit Disconnect: L1 ends permanently
+    -> reconnect (even same account): L2
+    -> old caller supplies L1: reject; new caller supplies L2: allow
+```
+
+Capture the token in a **host** session/controller once and let a shared operation boundary ask
+`ClustersClient` to validate it. It can be an opaque object/cancellation signal in this host; a
+monotonic ID is useful when crossing a process boundary. It is not a credential and need not be
+persisted. A request must not recapture the current token after an await, because that silently
+adopts L2.
+
+This removes identity inference from most surface code, but not all propagation: commands that
+outlive their source still need the source lifetime/signal, and non-database side effects such as
+`sendRequest` need a check at their actual boundary. A guard only inside `getClient` is too early.
+The existing `_epoch` cannot simply become this permanent lifetime token: it also advances on
+unlatch, sign-in recovery and client deletion (lines 342-359, 920-937, 1197, 1257).
+
+**Chosen: C-balanced (decision 0031):**
+
+- Keep the small physical-client generation **inside client acquisition/failure accounting**.
+  Swapping it for object identity is optional cleanup, not the architectural prize.
+- Keep startup epoch/cancellation. For B2, use a one-way host surface lifetime and carry that
+  through pending handoffs. Reuse the current wrappers and transport signals; do not introduce a
+  general lease manager, state machine, or public caller-ID framework.
+- A centrally issued logical lifetime ID is a reasonable alternative if it genuinely replaces
+  scattered surface guards. Do not add it alongside every old mechanism and call that simpler.
+- Retire fingerprint/retirement plumbing only after all settings mutations and worker/surface
+  entry paths either preserve the live lifetime's authentication or end it. Keep exact Entra
+  account/tenant/provider checks at authentication. A lifetime ID cannot detect an identity
+  change that bypassed its issuer.
+
+#### Potential future uses
+
+A logical lifetime is useful for more asynchronous commands, cursors and background work that
+must stop at Disconnect. The existing internal generation remains useful for stale failures and
+diagnostics. Neither requires storing credential-derived equality data on every view.
+
+A fingerprint can be useful if a future requirement allows tabs to follow changed settings,
+revalidates independently started workers, or coordinates changes observed from another source.
+Those are precisely the policies to decide explicitly, not speculative reasons to preserve all
+current plumbing. A host-keyed HMAC is not itself a cross-window coordination protocol.
+
+**Bottom line:** keep a small generation; reduce how far lifecycle policy leaks. "Cluster ID
+only, no cancellation" and "one generation does every job" are both misleading simplifications.
+
+### D. Separate permanent disconnection from a failed operation
+
+D originally bundled two different UI responsibilities:
+
+1. **B2's permanent state:** this tab can never run again. Its contents and a read-only explanation
+   must remain, with a Close action.
+2. **Recoverable failure:** this connection can work again after the network returns or the same
+   account signs in. Today the UI can put the whole tab behind a recovery dialog.
+
+Removing responsibility 2 does **not** require removing responsibility 1.
+
+#### What happens today
+
+[useBoundViewRecovery](../../../../../src/webviews/documentdb/useBoundViewRecovery.ts) has:
+
+- rendered dialog state plus a separate blocking ref that survives dismissal;
+- a revision/disposed guard, recovering flag, latest recovery failure and announcement;
+- an episode-level `retryOffered` flag: once visible, Retry stays even if the reason changes;
+- a recovery RPC and different reset/advance options for the three views.
+
+[recoverBoundView](../../../../../src/webviews/documentdb/boundViewOperations.ts) checks the
+binding, retirement and latch and obtains a client. **It does not rerun the failed query/save.**
+Success says "Reconnected"; the user then performs the operation again. The
+[overlay](../../../../../src/webviews/components/DisconnectedOverlay.tsx) adds Close confirmation,
+dismissal, inert content and retry-failure feedback.
+
+Ordinary errors already coexist with this mechanism. For example,
+[ClusterSession](../../../../../src/documentdb/ClusterSession.ts) (lines 351-374) can say to run
+the query again, and Dashboard has inline failure reporting and background failure counts. D
+does not mean replacing every current error with a new notification system.
+
+#### Choices
+
+| Choice | Behavior | Pros | Cons |
+| --- | --- | --- | --- |
+| D1: keep recoverable overlay | Failure blocks the tab; tree repair, then Retry to unlock | Most explicit global connection status; closest to current UX | Keeps recovery RPC, episode rules and duplicate host/UI recovery state |
+| **D2: frozen notice + ordinary recoverable errors** | Only explicit Disconnect/Remove freezes; otherwise report failure and let the next explicit operation use the repaired client | Removes a recovery step and most episode machinery; preserves B2 | A user can repeat an operation while still offline and receive another error |
+| D3: permanently freeze on every connection failure | Error means reopen a fresh view | One-way state everywhere | Punishes transient failures and same-account sign-in; undermines the original goal |
+
+**Chosen: D2 (decision 0031).** Concrete flows:
+
+```text
+Query -> silent token refresh succeeds -> query succeeds; no new UI
+
+Query -> sign-in required -> actionable operation error
+      -> Sign in again in tree, same account -> Run query again
+
+Query -> network still down -> operation error, keep query/results
+      -> network restored -> Run query again
+
+Save -> uncertain connection failure -> explain failure; keep edited text
+     -> user checks/retries deliberately; never automatically replay the write
+
+Disconnect -> Keep open -> permanently read-only notice
+           -> Reconnect -> open a NEW tab; old tab never offers Retry
+```
+
+Retain translated, actionable errors and authentication holds. Removing `describeUnavailableConnection`
+as a recovery-dialog mapper is not permission to display raw driver exceptions or erase error
+causes. In particular, no automatic prompts from token callbacks and no repeated attempts after
+credential rejection.
+
+**Background work needs its own restraint:** frozen tabs stop polling. A live Dashboard can keep
+its existing failure counts/inline status for transient reads, but background requests must not
+start a replacement client, prompt for auth, or raise repeated dialogs. Preserve
+`background: true` acquisition policy and quiet failure handling; if a timer still checks a held
+connection, it must not repeatedly hit the database. Removing the overlay alone does not prove
+these properties.
+
+**What D2 can remove:** the retry/unlock mutation and success response, Retry-episode bookkeeping,
+recovery-failed-versus-original-reason state, and auto-retry-after-reconnect. Frozen notification,
+Close/dirty handling, ordinary errors, cancellation and latest-result guards remain. In particular,
+Document View's editor revision prevents overwriting a user's edits with a late read; it is not
+disposable "recovery complexity".
+
+This changes 0016/0017/0023 for recoverable webview failures. It does not automatically supersede
+0024's tree/worker stale-click behavior or 0025's origin-specific feedback. D2 is selected by 0031;
+its implementation remains pending.
+
+### E. Simplify handoff guards; do not delete their contract (S11, S12)
+
+Fold repeated identity comparisons into C's host lifetime boundary. Keep source cancellation
+through create/delete confirmations, query generation and Playground opening. In C02, stopping a
+late UI update cannot stop the host from sending a prompt; in C03, closing the originating view
+cannot undo a later capture of the replacement identity.
+
+**Recommendation:** consolidate existing helpers where their contracts align. Do not promise to
+delete both helpers in section 4 or cancel only at RPC entry. Keep decision 0019's no-stale-delete
+behavior, implemented through the common lifetime rather than a separate Dashboard policy where
+possible. C01-C03 require boundary fixes or an explicit product limitation; they are not resolved
+by a documentation decision.
+
+### F. Keep the core
+
+Silent Entra renewal pinned to account and tenant (0001, 0010), failure classification and
+closed-client replacement (`reportFailure`, `connectionFailures`), single-flight startup,
+`WorkerTokenRelay`, tree **Sign in again** and Retry, the credential-rejection latch, the transfer
+guard on Disconnect, and the azureauth upgrade (0005). These carry the feature the operator asked for.
+
+No map-count target or unrelated anonymous-Shell redesign is part of this simplification.
+
+## 6. Packages (regenerated 2026-11-30)
+
+**Chosen package: P (decision 0031).** A2, B2, C-balanced and D2 are selected, with guarded
+handoffs. All packages retain F: renewal, pinned sign-in,
+same-account client replacement, startup single-flight, rejection holds, worker token relay and
+the transfer guard.
+
+| Package | Contents | What becomes simpler | What remains / trade-off |
+| --- | --- | --- | --- |
+| **P: practical simplification (chosen)** | A2 + B2 + C-balanced + D2 + guarded handoffs | No live credential migration, no revival of retained tabs, no separate recoverable-view Retry workflow; consolidate host guards | Keep copyable snapshots, internal client generation, startup epochs, cancellation and worker pins |
+| U: preserve recovery UI | A2 + B2 + C-balanced + D1 | Removes live edits and post-Disconnect revival only | Lower UX change, but retains most recovery hook/mapper/episode machinery; smaller architectural saving |
+| X: close-only | A2 + B1 + C-balanced + D2 | P plus no frozen-tab UI or old/new Dashboard snapshot coexistence | Smallest surface policy, but loses the user benefit explicitly valued here; host guards are still needed |
+
+**Why P:** it limits the hard-to-maintain promise (resume a retained view), rather than the useful
+one (read/copy its contents). It also removes a redundant recovery step: repairing the connection
+in the tree and then unlocking the view through Retry. It does not spend engineering effort
+removing a cheap, useful generation counter.
+
+#### How much simplification is actually supported by the evidence?
+
+- **High confidence, structural:** one-way frozen lifetime replaces recovery after explicit
+  Disconnect; one shared disconnected-edit flow replaces live-edit reconciliation; D2 removes
+  the separate recoverable-view episode/unlock workflow.
+- **Measured work area:** 506 lines of recovery presentation/protocol, 152 of live-edit handling,
+  and the 17-line retirement module: **675 current lines to rework**, plus integrations in the
+  three views/controllers. Some of those 675 lines must remain or be replaced. This is **not**
+  675 net deletions, nor an exhaustive total.
+- **Conditional:** broad fingerprint and bound-command deletion needs the lifecycle coverage gate
+  in C, especially Shell/Playground and alternative settings sources. Do not count it in P's
+  guaranteed saving. Worker pins stay in the bounded package.
+- **Tests:** shrink tests for removed retry episodes and live-edit permutations, but preserve
+  stale-request, save-failure, dirty-content, worker renewal and same-identity replacement tests.
+  The 436-line hook suite measures current test footprint, not deletable test lines.
+
+Withdraw the original R/M estimates (2,000-3,000 production lines and "70%") as decision criteria.
+A defensible net deletion count requires an implementation diff; this analysis verifies the
+mechanisms and boundaries, not that hypothetical diff.
+
+#### Implementation order and stop conditions for chosen package P
+
+1. Implement the selected D2 and C/E contract; A2 is already recorded in 0030.
+2. Make Disconnect end host lifetimes before allowing an edit; preserve Cancel, transfer and
+   dirty-content behavior. Handle held/evicted clients and pending startup, not just cached clients.
+3. Introduce B2's irreversible frozen state through existing controllers/sessions. Ensure a new
+   Dashboard can coexist with its frozen predecessor without native commands routing to it.
+4. Rework edit orchestration with reconnect/save exclusion and explicit partial-failure reporting.
+5. Remove the recoverable-view unlock workflow (D2), retaining ordinary translated errors,
+   frozen notices and background restraint.
+6. Consolidate handoff guards. Only delete fingerprint paths once replacements cover their callers;
+   do not weaken the contract just to meet a line-count target.
+
+Required verification scenarios (not executed in this documentation-only task):
+
+| Boundary | Required outcome |
+| --- | --- |
+| A2 cancelled, transfer-blocked, dirty-close refused, or teardown failed | No edit begins; no success-shaped fallthrough |
+| Cancel edit after Disconnect | Stay disconnected; credentials unchanged if no write started |
+| Reconnect races edit/save, including partial storage failure | No client starts with mixed settings; report failure explicitly |
+| Keep an unsaved Document View, then reconnect | Text still copyable; no Save or stale reply changes it; a fresh view works |
+| Delayed RPC / native menu from a frozen Dashboard | No operation on the new live Dashboard/client |
+| Disconnect during picker, schema sampling, model selection, Playground opening | No new side effect or binding under the replacement lifetime |
+| Same-account client replacement, followed by old client's late error | Existing active tab can continue; healthy replacement is not evicted |
+| Token renewal and sign-in failure | Silent callback stays noninteractive; explicit same-account repair works; no write replay |
+| Frozen/background Dashboard | No polling from frozen views; no background redial or auth/modal loop |
+
+This is a smaller product contract, not a promise of no asynchronous checks.
+
+## 7. What is not reduced
+
+- **Reliability work in `ClustersClient`:** the F1 fix (a failed callback must not leave a dead
+  client cached) and F2 (the unverified first write after expiry) are not about identity.
+- **Shell and Playground token renewal:** `WorkerTokenRelay` still pins the account so a worker
+  never refreshes as a different VS Code account.
+- **Telemetry:** most events survive. The reason-based ones need a pass in `telemetry.md`.
+
+## 8. Trade-offs and risks, not blanket operator acceptance
+
+The previous version labeled risks "accepted" without a corresponding decision. That was too
+strong. A2 approval and B2 acceptance do not authorize stale writes or unintended data disclosure.
+
+- **Accepted direction:** A2 adds a Disconnect flow before editing. Under B2, old tabs remain
+  useful for copying but never resume. Reopening views costs user effort, and old snapshots retain
+  memory until closed.
+- **Chosen D2:** recoverable failures use ordinary actionable errors; repeating an operation
+  before repair may produce another error. Preserve background restraint.
+- **Not accepted:** an old wizard, AI request or Playground handoff silently adopting a replacement
+  connection. Server authorization is not enough: an authorized operation on the wrong target,
+  or sending the wrong schema to a model, can still be harmful.
+- **Not accepted:** interpreting absence of a cross-window watcher as absence of all protection.
+  Current equality checks may still reject an observed mismatch.
+- **Not included:** making old Shell prompts freely adopt new settings, deleting worker Entra
+  pins, dropping removal/task rechecks, or suppressing partial-save errors.
+
+## 9. Decisions this would change
+
+| Decision | Revised effect |
+| --- | --- |
+| 0002 | C-balanced keeps internal generation; surface lifetime representation may change |
+| 0003 | Keep no implicit identity switch; enforce through edit preconditions **and** lifetime cancellation |
+| 0004/0007 | Keep Close/Keep and the existing setting under B2 |
+| 0011 | Keep credentials/pin on Disconnect; avoid stale cached auth after an edit write |
+| 0012/0013 | Simplify representations, but retain startup, save exclusion and handoff guards |
+| 0016/0017 | B2 ends revival after explicit Disconnect; D2 removes recoverable-view Retry as well |
+| 0018 | Live-edit policy superseded by disconnected editing; its risks still require coverage |
+| 0019 | Keep no stale Dashboard delete; consolidate its guard if equivalent |
+| 0021 | Remains relevant until fingerprint callers are actually removed |
+| 0022 | Worker/anonymous Shell policy unchanged in this package |
+| 0023 | D2 removes recoverable-view Retry episodes; B2 is Close-only after explicit Disconnect |
+| 0024/0025 | Retain tree/worker stale-click and origin-specific feedback contracts |
+| 0026 | A1 selection modified by 0030; pinned-account requirement retained |
+| 0027 | B2 reaffirmed by 0031 |
+| 0028 | Broad deletion rejected by 0031; section 5C's C-balanced replacement chosen |
+| 0029 | Before 1.2.0, inside #1136, unchanged |
+| 0030 | A2 approved on 2026-11-30 |
+
+Decisions are immutable: record each reversal as a new entry plus a status change in the index.
+
+Documents that would need implementation-aligned updates if adopted: the feature README,
+`telemetry.md`, the user manual's Disconnect/Reconnect section and the unpublished 1.2 release
+notes. Keep `documentDB.connections.openTabsOnDisconnect`; change its text only if the semantics
+require clarification. Update `.github/codeql-exceptions.md` only if the corresponding fingerprint
+code actually disappears. Existing code, manual and release drafts still describe the older runtime;
+this task updates analysis and approved intent, not shipped behavior.
+
+## 10. Open questions and verification limits
+
+Package P, pinned-only Sign in again and pre-1.2.0 timing are approved. Implementation is pending.
+
+Limits of this analysis:
+
+- No application code was changed or run for this follow-up. Measurements refer to head
+  `1e362403`; the original diff comparison used base `60e17e46`.
+- The deeper read covered client acquisition/replacement/failure accounting, teardown, live edit,
+  all three webview controllers, representative router/React operations, RPC cancellation and
+  context cloning, Dashboard native routing, and Shell/Playground restart/binding paths.
+- It is not an exhaustive audit of every worker, router or credential-cache mutation. This is why
+  package P does not claim a repository-wide fingerprint deletion or a verified net line saving.
+- The installed driver's lock and relevant tests were read; the application tests were not rerun.
+  The original eleven Mermaid diagrams were parser-checked on 2026-11-29; diagrams revised in this
+  follow-up have not been rerun through that parser.
+- On `main` an edit deleted the client, replaced the cached credentials, stopped the Playground
+  worker and showed an informational modal for open shells. Views obtained the client by
+  `clusterId` per operation (confirmed in `documentsViewRouter.ts`; the Collection View router
+  follows the same documented pattern but I did not re-check every call).
+
+## 11. Operator responses
+
+### 2026-11-29 (historical selection)
+
+The operator answered the questions of section 10 and asked to record the direction. Recorded in
+[decisions.md](../decisions.md) as 0026 to 0029.
+
+| Question                       | Answer                                                        | Differs from the recommendation? |
+| ------------------------------ | ------------------------------------------------------------- | -------------------------------- |
+| 1. A1 or A2                    | **A1**: refuse and tell the user to Disconnect first (0026)   | Yes (recommended A2)             |
+| 2. B1 or B2                    | **B2**, "but still ask the user": the Close or Keep open modal stays; kept views are permanently disabled (0027) | Yes (recommended B1) |
+| 3. Overlay (D)                 | Not answered. The in-view Retry overlay (0016, 0017, 0023, 0024) stays in force until decided | Open |
+| 4. Sign in again, pinned only  | **Yes** (0026)                                                | No                               |
+| 5. Before or after 1.2.0       | **Before 1.2.0, inside #1136** (0029)                         | No                               |
+
+The original package shorthand was "M with A1". It is historical; section 6 above is the revised
+recommendation, and the earlier broad deletion estimate is withdrawn.
+
+### 2026-11-30
+
+- **A2 approved instead of A1:** the user receives an option to disconnect and the extension
+  performs it. Recorded as decision 0030, modifying 0026 without rewriting its historical entry.
+- **B:** the operator values keeping tabs and asked for a closer cost assessment of B2. Section
+  5B now recommends B2 and identifies host enforcement, Dashboard reuse and worker boundaries.
+- **C:** the operator asked whether a generation or caller-supplied client ID is sufficient.
+  Section 5C separates physical client identity, startup cancellation and logical lifetime.
+- **D:** the operator requested explanation, not approval. Section 5D separates frozen tabs from
+  recoverable errors and recommends D2.
+- **Section 6 regenerated.** At the time of this response, C-balanced and D2 were only
+  recommendations. The operator's subsequent choice of both is recorded in decision 0031 below.
+  No code changes or PR thread resolution were implied.

@@ -19,7 +19,9 @@ code:
 # Connection lifecycle
 
 **Status:** implemented in the feature branch; documentation draft ready; release and final
-integration pending · **Issues:**
+integration pending. Package P (A2, B2, C-balanced and D2; decisions 0026, 0027, 0029–0031) is
+approved but not implemented. Code still has the older edit-while-connected and recoverable-view
+Retry behavior · **Issues:**
 
 - [#1102](https://github.com/microsoft/vscode-documentdb/issues/1102)
 - [#1059](https://github.com/microsoft/vscode-documentdb/issues/1059)
@@ -78,22 +80,23 @@ entries are unpublished drafts and do not represent a shipped release.
   successful results and records a sanitized diagnostic if an account or tenant cannot be listed.
   A partial listing shows one warning with a **Show Output** action, and telemetry counts
   skipped accounts and tenants without identifying them.
-- **Keep one client per cluster.** Surfaces resolve it per operation and check its identity
-  fingerprint and generation. The fingerprint is keyed for equality within one extension host;
-  neither the fingerprint nor its key is persisted.
-- **Never change identity under an open surface.** It stays open, keeps its state, and shows a
-  shaded, disabled view with a dialog that names the problem in a short title and gives the next
-  step separately. Offer **Close view**, with **Retry** beside it when the view can safely reuse
-  the available credentials. Credential repair stays in the tree. Dismissing the dialog with
-  its **X** exposes the existing contents for copying without resuming database operations.
-  Trying another operation shows the dialog again. **Close view** asks for confirmation.
-- **Do not remove Retry during an unavailable episode once it has been offered.** A failed attempt
-  or a runtime reason change keeps the control, while the reason remains truthful and host guards
-  still reject unsafe recovery. Dismissing the dialog does not reset this choice. Successful
-  recovery ends the episode; a later initially Close-only episode does not inherit Retry.
-- After an explicit Disconnect, the tree offers **Reconnect**. If reconnecting automatically
-  opens the existing Dashboard for the same identity, it retries that view without replaying
-  an operation. Other retained views still require **Retry**.
+- **Keep one client per cluster.** Preserve same-identity physical-client replacement and its
+  internal generation check for late failures. A one-way host lifetime ends on Disconnect;
+  pending work from the old lifetime must not adopt a later connection. The implementation
+  currently carries more fingerprint/binding plumbing than the chosen C-balanced design needs.
+- **Change identity only while disconnected** (0003, 0026, 0027, 0030). **Update Credentials** and
+  **Update Connection String** offer **Disconnect and update**, perform the ordinary Disconnect
+  flow, and proceed only after successful teardown. Cancel, a task conflict or teardown failure
+  must not fall through to editing. Disconnect and Remove Connection still offer Close or Keep
+  open. A kept view stays open and copyable under a shaded, disabled dialog, but it is permanently
+  disabled and offers **Close** only; it is never rebound, even for the same identity. Open new
+  views from the tree.
+  **Sign in again** accepts only the pinned account and tenant. Credential repair stays in the tree.
+  **Close view** asks for confirmation. On an ordinary recoverable operation failure, show a
+  translated actionable error; after repairing the cause, the user reruns the operation. Do not
+  require a separate view-level Retry to unlock it, and never replay a write automatically.
+- After an explicit Disconnect, the tree offers **Reconnect**. Views kept open across the
+  Disconnect do not resume; Reconnect opens nothing in them (0027).
 - A pending Dashboard delete confirmation does not survive Disconnect, even when the
   user reconnects as the same identity. Dashboard **Copy Collection** keeps a tree reference;
   **Paste Collection** stays in the tree and uses the current connection.
@@ -105,9 +108,10 @@ entries are unpublished drafts and do not represent a shipped release.
   promise that anonymous commands are authorized. Normal context-menu Shell startup is unchanged.
   Pre-terminal failures use a tree modal; later failures stay in the terminal.
 - **Disconnect and Remove Connection** share a teardown and a tab choice. Saving a change to
-  connection details (including a password-only change) in this window keeps old tabs open and
-  copyable, but they cannot recover. Open new tabs from the tree. Unchanged settings still
-  support Retry and silent token renewal.
+  connection details is possible only while the connection is closed (0026, 0030). Enforce this
+  across asynchronous saves/reconnects; host work already in flight still needs cancellation at
+  side-effect boundaries. Silent token renewal and a network reconnect for the unchanged identity
+  remain supported. Worker pinning is not removed by the retained-webview decision.
 - Disconnect uses the existing task-conflict guard: if a copy or export is using the cluster,
   leave the task and connection running. The user can retry after the task finishes or is stopped.
 
@@ -121,6 +125,8 @@ entries are unpublished drafts and do not represent a shipped release.
 | [iterations/01-dev-plan.md](./iterations/01-dev-plan.md)                             | plan      |
 | [iterations/02-ux-implementation-plan.md](./iterations/02-ux-implementation-plan.md) | plan      |
 | [iterations/02-pr1146-copilot-review.md](./iterations/02-pr1146-copilot-review.md)   | review    |
+| [iterations/02-pr1136-copilot-review.md](./iterations/02-pr1136-copilot-review.md)   | review    |
+| [iterations/03-complexity-reduction-analysis.md](./iterations/03-complexity-reduction-analysis.md) | analysis  |
 | [iterations/01-pr1136-final-review.md](./iterations/01-pr1136-final-review.md)       | review    |
 | [iterations/01-pr1136-ux-review.md](./iterations/01-pr1136-ux-review.md)             | ux-review |
 
@@ -130,7 +136,7 @@ See [decisions.md](./decisions.md):
 
 - 0001 silent renewal, never prompt from the callback;
 - 0002 a cached client with identity and generation;
-- 0003 no silent identity change;
+- 0003 no silent identity change; restated by 0026 as a precondition (identity changes only while disconnected);
 - 0004 the Disconnect tab choice;
 - 0005 azureauth v6;
 - 0006 delivery through a feature branch with stacked sub-PRs, shipped once;
@@ -145,7 +151,7 @@ See [decisions.md](./decisions.md):
 - 0015 use the existing latch to block startup after authentication rejection until explicit recovery.
 - 0016 keep disconnected webviews open under a full-view overlay with explicit actions.
 - 0017 limit unavailable webview recovery to Retry and Close view.
-- 0018 saved connection edits permanently lock existing views.
+- 0018 saved connection edits permanently lock existing views (superseded by 0026 and 0027).
 - 0019 require a fresh Dashboard delete after Disconnect and retain tree-only Paste.
 - 0020 defer the late-failure comparison across releases and retain descriptive telemetry.
 - 0021 key the in-memory connection fingerprint per extension host.
@@ -154,6 +160,12 @@ See [decisions.md](./decisions.md):
 - 0024 classify explicit stale recovery clicks without disturbing quiet background paths.
 - 0025 use modal feedback for tree-origin commands, leaving webview feedback unchanged;
   descendant expansion is deferred to #1143 until foreground attribution is supported.
+- 0026 Update Credentials and Update Connection String require a closed connection; Sign in again keeps the pin; A1 refusal replaced by A2 in 0030.
+- 0027 views kept open after Disconnect are permanently disabled; Disconnect still asks Close or Keep open.
+- 0028 broad binding removal rejected by 0031; keep internal generation and guarded host lifetimes.
+- 0029 land the simplification inside #1136 before 1.2.0.
+- 0030 offer Disconnect and update and perform the ordinary teardown before editing (A2).
+- 0031 choose package P: A2, B2, C-balanced, D2 and guarded handoffs.
 
 ## Timeline
 
@@ -167,3 +179,5 @@ See [decisions.md](./decisions.md):
 | 2026-11-25 | WI-2 review fixes and WI-9 lifecycle measurements                           |
 | 2026-11-26 | WI-10 documentation draft, skill updates and unpublished 1.2.0 notes        |
 | 2026-11-27 | UX review findings organized into a draft implementation plan               |
+| 2026-11-29 | Complexity analysis (iteration 3); decisions 0026, 0027 and 0029; 0028 proposed |
+| 2026-11-30 | A2 approved (0030); package P chosen (0031); implementation pending             |
