@@ -49,6 +49,21 @@ export async function showConnectionInfo(context: IActionContext): Promise<void>
     }
 
     const switchAction = l10n.t('Connect to a different database…');
+    if (service.isUserDisconnected(editor.document.uri)) {
+        const choice = await vscode.window.showWarningMessage(
+            l10n.t('This connection is disconnected. Reconnect from the tree, then run the script again.'),
+            { modal: true },
+            switchAction,
+        );
+
+        context.telemetry.properties.reconnectChoice = choice === switchAction ? 'switch' : 'dismissed';
+
+        if (choice === switchAction) {
+            await promptAndConnectPlayground(context, editor.document.uri, 'playground.connect');
+        }
+        return;
+    }
+
     const choice = await vscode.window.showInformationMessage(
         l10n.t('This playground is connected to {0} / {1}.', connection.clusterDisplayName, connection.databaseName),
         {

@@ -94,6 +94,12 @@ export class PlaygroundService implements vscode.Disposable {
             }),
         );
 
+        this._disposables.push(
+            ClustersClient.onDidChangeLatch(() => {
+                this._onDidChangeState.fire();
+            }),
+        );
+
         // Clean up connection when a playground document is closed.
         this._disposables.push(
             vscode.workspace.onDidCloseTextDocument((doc) => {
@@ -311,6 +317,11 @@ export class PlaygroundService implements vscode.Disposable {
         return this._connections.get(uri.toString());
     }
 
+    isUserDisconnected(uri: vscode.Uri): boolean {
+        const connection = this.getConnection(uri);
+        return connection !== undefined && ClustersClient.getLatchReason(connection.clusterId) === 'userDisconnected';
+    }
+
     /**
      * Attempt a silent, in-session restore of a previously remembered binding for
      * a reopened playground. No-ops unless: the document is currently unbound,
@@ -416,7 +427,13 @@ export class PlaygroundService implements vscode.Disposable {
         }
 
         const displayName = this.getDisplayName(editor.document.uri);
-        if (displayName) {
+        if (this.isUserDisconnected(editor.document.uri)) {
+            this._statusBarItem.command = PlaygroundCommandIds.showConnectionInfo;
+            this._statusBarItem.text = `$(warning) ${l10n.t('Disconnected')}`;
+            this._statusBarItem.tooltip = l10n.t(
+                'This connection is disconnected. Reconnect from the tree, then run the script again.',
+            );
+        } else if (displayName) {
             this._statusBarItem.command = PlaygroundCommandIds.showConnectionInfo;
             this._statusBarItem.text = `$(plug) ${displayName}`;
             this._statusBarItem.tooltip = l10n.t('Query Playground connected to {0}', displayName);

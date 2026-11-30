@@ -13,6 +13,7 @@ import * as vscode from 'vscode';
 
 import { ClustersClient } from '../ClustersClient';
 import { CredentialCache } from '../CredentialCache';
+import { PLAYGROUND_LANGUAGE_ID, PlaygroundCommandIds } from './constants';
 
 vi.mock('../CredentialCache', () => ({
     CredentialCache: { hasCredentials: vi.fn() },
@@ -22,8 +23,19 @@ const hasCredentialsMock = CredentialCache.hasCredentials as Mock;
 
 describe('PlaygroundService', () => {
     let service: PlaygroundService;
+    let latchTestSequence = 0;
+    const latchedClusterIds = new Set<string>();
 
     const mockUri = { toString: () => 'untitled:playground-1.documentdb.js' } as vscode.Uri;
+
+    function latch(clusterId: string, reason: Parameters<typeof ClustersClient.latch>[1]): void {
+        latchedClusterIds.add(clusterId);
+        ClustersClient.latch(clusterId, reason);
+    }
+
+    function uniqueLatchClusterId(prefix: string): string {
+        return `${prefix}-${++latchTestSequence}`;
+    }
 
     function getCloseDocHandler(): (doc: Partial<vscode.TextDocument>) => void {
         const calls = vi.mocked(vscode.workspace.onDidCloseTextDocument).mock.calls;
@@ -41,7 +53,12 @@ describe('PlaygroundService', () => {
     });
 
     afterEach(() => {
+        for (const clusterId of latchedClusterIds) {
+            ClustersClient.unlatch(clusterId);
+        }
+        latchedClusterIds.clear();
         service.dispose();
+        Object.assign(vscode.window, { activeTextEditor: undefined });
         vi.restoreAllMocks();
     });
 
@@ -260,6 +277,73 @@ describe('PlaygroundService', () => {
             // The StatusBarItem is created in the constructor; verify it was configured
             expect(vscode.window.createStatusBarItem).toHaveBeenCalledWith(vscode.StatusBarAlignment.Left, 100);
         });
+
+        it('immediately presents an explicit disconnect and restores the normal display on unlatch', () => {
+            const clusterId = uniqueLatchClusterId('playground-status-disconnect');
+            const connection: PlaygroundConnection = {
+                clusterId,
+                clusterDisplayName: 'MyCluster',
+                databaseName: 'orders',
+            };
+            const doc = {
+                uri: mockUri,
+                languageId: PLAYGROUND_LANGUAGE_ID,
+                getText: () => 'db.orders.find({})',
+            } as vscode.TextDocument;
+            Object.assign(vscode.window, { activeTextEditor: { document: doc } as vscode.TextEditor });
+            const statusBar = vi.mocked(vscode.window.createStatusBarItem).mock.results.at(-1)
+                ?.value as vscode.StatusBarItem;
+            service.setConnection(mockUri, connection);
+            const stateChanged = vi.fn();
+            service.onDidChangeState(stateChanged);
+
+            latch(clusterId, 'userDisconnected');
+
+            expect(stateChanged).toHaveBeenCalledTimes(1);
+            expect(statusBar.text).toBe('$(warning) Disconnected');
+            expect(statusBar.tooltip).toBe(
+                'This connection is disconnected. Reconnect from the tree, then run the script again.',
+            );
+            expect(statusBar.command).toBe(PlaygroundCommandIds.showConnectionInfo);
+            expect(service.getConnection(mockUri)).toBe(connection);
+            expect(service.isConnected(mockUri)).toBe(true);
+            expect(service.isExecuting()).toBe(false);
+            expect(doc.getText()).toBe('db.orders.find({})');
+
+            ClustersClient.unlatch(clusterId);
+
+            expect(stateChanged).toHaveBeenCalledTimes(2);
+            expect(statusBar.text).toBe('$(plug) MyCluster / orders');
+            expect(statusBar.tooltip).toBe('Query Playground connected to MyCluster / orders');
+            expect(service.getConnection(mockUri)).toBe(connection);
+            expect(service.isExecuting()).toBe(false);
+        });
+
+        it.each(['signInRequired', 'unreachable', 'identityChanged'] as const)(
+            'does not label the %s hold as an explicit disconnect',
+            (reason) => {
+                const clusterId = uniqueLatchClusterId(`playground-status-${reason}`);
+                const connection: PlaygroundConnection = {
+                    clusterId,
+                    clusterDisplayName: 'MyCluster',
+                    databaseName: 'orders',
+                };
+                Object.assign(vscode.window, {
+                    activeTextEditor: {
+                        document: { uri: mockUri, languageId: PLAYGROUND_LANGUAGE_ID },
+                    } as vscode.TextEditor,
+                });
+                const statusBar = vi.mocked(vscode.window.createStatusBarItem).mock.results.at(-1)
+                    ?.value as vscode.StatusBarItem;
+                service.setConnection(mockUri, connection);
+
+                latch(clusterId, reason);
+
+                expect(service.isUserDisconnected(mockUri)).toBe(false);
+                expect(statusBar.text).toBe('$(plug) MyCluster / orders');
+                expect(statusBar.tooltip).toBe('Query Playground connected to MyCluster / orders');
+            },
+        );
     });
 
     describe('onDidCloseTextDocument cleanup', () => {
