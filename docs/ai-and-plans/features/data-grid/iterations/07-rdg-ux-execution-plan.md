@@ -29,7 +29,7 @@ progress records are coordination, not extra accepted implementation scope.
 
 | Item | Goal | Dependencies | Recommended / actual model | Status |
 | --- | --- | --- | --- | --- |
-| WI-1 / O1 | Usable Table sizing prototype | Settled sizing interfaces | `mai-code-2` / pending | Design refinement |
+| WI-1 / O1 | Usable Table sizing prototype | Settled sizing interfaces | `mai-code-2` / `mai-code-2` | Prototype committed; G-F5 pending |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Pending |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / pending | Queued |
 | WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / pending | Queued |
@@ -258,6 +258,54 @@ advisor review and checks before the actual F5 attempt. No policy/cap decision c
 Coding-agent cumulative 11:14 UTC: 23.1 AIU, 28 requests / 8m43s summed, 10s tool spans.
 Tokens: input 2.4M, output 29k, cache-read 2.2M, cache-write 0; reasoning not reported.
 Helper elapsed remains initial-turn 6m40s.
+
+**Corrected revision review returned (2026-11-30), advised (`claude-opus-5.5`),
+confidence 88%:** approved with no blocker. The cached element survives the transient
+handle clear, callback-time measuring-cell snapshots accept just-measured keys,
+first mount accepts reports, and known-element offscreen filtering remains intact.
+The memo and hold-cleanup corrections and all three new regression cases were reviewed.
+The advisor notes a future remount could stale the cache; current same-hook loading
+lifecycle does not remount RDG, so no speculative guard was added.
+Actual paging/browser checks still need to corroborate the diagnosis; F5 owns policy.
+Advisor cumulative 11:16 UTC: 1278.5 AIU, 98 requests / 26m10s summed, 52s tool spans.
+Tokens: input 18.3M, output 158k, cache-read 17.0M, cache-write 1.2M; reasoning not reported.
+
+**Corrected checks returned (2026-11-30):** `npm run build` passed and focused
+resultsTab Vitest passed 4 files / 24 tests. Direct next/previous paging is ready with
+no update-depth or console errors. Actual RDG manual `count` grew from 58.510 to
+458.510 px and stayed there after release; preceding columns and left edge had 0 px
+unwanted drift. The manual width survived reported pane widths 872/1252/1572 px.
+Same-query paging preserved a manual `quantity` width of 260.646 px and header focus.
+
+**Verification limits:** sampled automatic widths stayed unchanged, so those samples
+do not prove positive automatic-column reflow. Combined post-correction manual-resize
+then keyboard step-in was not completed. The reported browser still used `127.0.0.1`,
+not the required documented `localhost` origin. Prior step-in passed 13 assertions.
+The prototype is usable for evaluation, not an approved policy: implementation now
+stops at G-F5, and actual workbench checks will attempt the remaining behaviors.
+No later UX item is authorized until the operator verdict.
+
+Helper/server stopped. An untracked `.playwright-mcp/` output directory appeared;
+the checks worker must identify and remove only its named generated outputs, preserving
+unrelated files. Checks-agent cumulative 11:18 UTC: 5.2 AIU, 70 requests / 6m30s summed,
+7m48s tool spans. Tokens: input 5.7M, output 17k, cache-read 5.3M, cache-write 0;
+reasoning not reported. Test/build classification remains unavailable in helper output.
+
+**Done (2026-11-30), commit `cf26da52d` - prototype only:** introduced controlled
+automatic/manual widths, numeric neighboring columns during resize gestures, pane
+inline-size invalidation of automatic measurements, query/path-scoped manual widths,
+and a stable Table scrollbar gutter. Added 12 focused hook tests, including three
+null-handle/first-mount/cleanup regressions after actual paging exposed a measurement
+loop. Existing tests unchanged. Case 1 passed; automatic reflow and combined step-in
+limits above remain for the actual F5 checklist.
+
+Decisions: advisor (`claude-opus-5.5`) chose the revised controlled-map/gesture/
+border-box design at 85% and approved the corrected revision at 88%; operator
+explicitly authorized keyboard hold/cap exemption (confidence 100% in that instruction);
+leader kept code and progress commits separate (confidence 100% in the required
+commit rule). Actual/recommended coding model `mai-code-2`, two implementation turns,
+no substitution or difficult-Sol escalation. The policy and 320 px cap are undecided.
+Implementation is now paused at G-F5; no WI-2 through WI-5 code has started.
 
 ### G-F5 - Required operator test
 
