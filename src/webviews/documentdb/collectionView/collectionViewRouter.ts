@@ -11,6 +11,7 @@ import {
 } from '@microsoft/vscode-azext-utils';
 import * as vscode from 'vscode';
 import { z } from 'zod';
+import { ClustersClient } from '../../../documentdb/ClustersClient';
 import { ClusterSession } from '../../../documentdb/ClusterSession';
 import { ShellCommandIds } from '../../../documentdb/shell/constants';
 import { getConfirmationAsInSettings } from '../../../utils/dialogs/getConfirmation';
@@ -671,6 +672,8 @@ export const collectionsViewRouter = router({
                 myCtx.actionContext.telemetry.properties.hasFilter =
                     input.filter && input.filter.replace(/\s/g, '') !== '{}' ? 'true' : 'false';
 
+                const binding = session.getBinding();
+                const identity = ClustersClient.getLastVerifiedIdentity(myCtx.clusterId);
                 const query = buildFindExpression(
                     myCtx.collectionName,
                     input.filter,
@@ -686,6 +689,12 @@ export const collectionsViewRouter = router({
                     databaseName: myCtx.databaseName,
                     content: query,
                     viewId: myCtx.viewId,
+                    origin: {
+                        kind: 'binding',
+                        binding,
+                        entraIdentity: identity?.kind === 'entra' ? identity : undefined,
+                        signal: getBindingLifetimeSignal(binding),
+                    },
                 });
             });
         }),

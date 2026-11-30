@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     callWithTelemetryAndErrorHandling,
     createTestActionContext,
@@ -11,7 +11,12 @@ import {
     type IActionContext,
 } from '@microsoft/vscode-azext-utils';
 import { MongoServerError } from 'mongodb';
+import { createTextDocument } from 'jest-mock-vscode';
 import * as vscode from 'vscode';
+import {
+    newPlaygroundWithContent,
+    type NewPlaygroundWithContentParams,
+} from '../../../commands/playground/newPlayground';
 import { AuthMethodId } from '../../../documentdb/auth/AuthMethodId';
 import { ClustersClient } from '../../../documentdb/ClustersClient';
 import { classifyConnectionFailure } from '../../../documentdb/connectionFailures';
@@ -19,6 +24,8 @@ import { retireConnectionBindings } from '../../../documentdb/connectionBindingR
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { DocumentViewMode } from '../../../documentdb/DocumentViewMode';
 import { API } from '../../../DocumentDBExperiences';
+import { PlaygroundService } from '../../../documentdb/playground/PlaygroundService';
+import { PLAYGROUND_LANGUAGE_ID } from '../../../documentdb/playground/constants';
 import { CopilotService } from '../../../services/copilotService';
 import { createCallerFactory } from '../../_integration/trpc';
 import { collectionsViewRouter, type RouterContext } from './collectionViewRouter';
@@ -339,6 +346,116 @@ it('passes both host retirement and request cancellation to the model service', 
     expect(nextOptions?.signal?.aborted).toBe(false);
     controller.abort();
     expect(nextOptions?.signal?.aborted).toBe(true);
+});
+
+describe('Collection View Playground handoff effects', () => {
+    let sequence = 0;
+    let service: PlaygroundService;
+    let document: vscode.TextDocument;
+    let origin: typeof binding;
+    let actionContext: IActionContext;
+    const identity = {
+        kind: 'entra',
+        providerId: 'microsoft',
+        accountId: 'original-account',
+        accountLabel: 'Original account',
+        tenantId: 'tenant',
+    } as const;
+
+    beforeEach(async (): Promise<void> => {
+        actionContext = await createTestActionContext();
+        origin = { ...binding, clusterId: `collection-playground-${++sequence}` };
+        const uri = vscode.Uri.parse(`untitled:collection-handoff-${sequence}.documentdb.js`);
+        document = createTextDocument(uri, "db.getCollection('collection').find({})", PLAYGROUND_LANGUAGE_ID);
+        vi.spyOn(vscode.Uri, 'file').mockReturnValue(uri);
+        vi.spyOn(vscode.workspace, 'applyEdit').mockClear().mockResolvedValue(true);
+        vi.spyOn(vscode.workspace, 'openTextDocument').mockClear().mockResolvedValue(document);
+        vi.spyOn(vscode.window, 'showTextDocument').mockClear().mockResolvedValue({ document } as vscode.TextEditor);
+        vi.spyOn(vscode.window, 'showWarningMessage').mockClear().mockResolvedValue(undefined);
+        vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(origin);
+        vi.spyOn(ClustersClient, 'getLastVerifiedIdentity').mockReturnValue(identity);
+        mocks.getBinding.mockReturnValue(origin);
+        mocks.getSession.mockReturnValue({
+            getBinding: mocks.getBinding,
+            getEpoch: mocks.getEpoch,
+            assertCurrent: mocks.assertCurrent,
+            getClient: vi.fn().mockResolvedValue(undefined),
+        });
+        service = PlaygroundService.getInstance();
+        vi.spyOn(service, 'setConnectionFromHost');
+        vi.mocked(vscode.commands.executeCommand).mockClear().mockImplementation(async (_command, ...args) => {
+            await newPlaygroundWithContent(actionContext, args[0] as NewPlaygroundWithContentParams);
+            return undefined;
+        });
+    });
+
+    afterEach((): void => {
+        service.dispose();
+    });
+
+    it.each([
+        ['open', 'different'],
+        ['show', 'same'],
+        ['show', 'disconnect'],
+        ['show', 'live'],
+    ] as const)(
+        'fences the actual Playground binding when %s pauses across %s replacement',
+        async (boundary, replacement): Promise<void> => {
+            let release!: () => void;
+            const pause = new Promise<void>((resolve): void => { release = resolve; });
+            if (boundary === 'open') {
+                vi.mocked(vscode.workspace.openTextDocument).mockImplementationOnce(async () => {
+                    await pause;
+                    return document;
+                });
+            } else {
+                vi.mocked(vscode.window.showTextDocument).mockImplementationOnce(async () => {
+                    await pause;
+                    return { document } as vscode.TextEditor;
+                });
+            }
+            const context: RouterContext & { actionContext: IActionContext } = {
+                dbExperience: API.DocumentDB,
+                webviewName: 'collectionView',
+                sessionId: 'handoff-session',
+                clusterId: origin.clusterId,
+                clusterDisplayName: 'Cluster',
+                viewId: 'connectionsView',
+                databaseName: 'database',
+                collectionName: 'collection',
+                describeUnavailable,
+                recoverUnavailable: vi.fn(),
+                actionContext,
+            };
+            const pending = callCollectionView(context).openQueryInPlayground({ filter: '{"draft":true}' });
+            await vi.waitFor(() => expect(
+                boundary === 'open' ? vscode.workspace.openTextDocument : vscode.window.showTextDocument,
+            ).toHaveBeenCalledOnce());
+            if (replacement !== 'live') {
+                retireConnectionBindings(origin.clusterId, origin.generation, 'userDisconnected');
+            }
+            vi.mocked(ClustersClient.getBinding).mockReturnValue(replacement === 'disconnect' ? undefined : {
+                ...origin,
+                fingerprint: replacement === 'different' ? 'replacement' : origin.fingerprint,
+                generation: 2,
+            });
+            release();
+            await pending;
+
+            if (replacement === 'live') {
+                expect(service.setConnectionFromHost).toHaveBeenCalledOnce();
+                expect(service.getConnection(document.uri)).toMatchObject({
+                    fingerprint: origin.fingerprint,
+                    entraIdentity: identity,
+                });
+            } else {
+                expect(service.setConnectionFromHost).not.toHaveBeenCalled();
+                expect(service.getConnection(document.uri)).toBeUndefined();
+            }
+            expect(vscode.window.showTextDocument).toHaveBeenCalledWith(document, { preview: true });
+            expect(vscode.commands.executeCommand).toHaveBeenCalledOnce();
+        },
+    );
 });
 
 it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged'] as const)(

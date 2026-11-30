@@ -5,6 +5,7 @@
 
 import { callWithTelemetryAndErrorHandling, type IActionContext } from '@microsoft/vscode-azext-utils';
 import * as vscode from 'vscode';
+import { type PlaygroundHandoffOrigin } from '../../commands/playground/newPlayground';
 import { settingsKeys } from '../../settingsKeys';
 import { escapeJsString } from '../../utils/escapeJsString';
 import { PlaygroundCommandIds } from '../playground/constants';
@@ -15,6 +16,7 @@ import { Views } from '../Views';
  * for the link provider and debug stats command.
  */
 export interface ShellTerminalInfo {
+    readonly getPlaygroundOrigin?: () => PlaygroundHandoffOrigin;
     /** Stable cluster ID for CredentialCache and session lookups. */
     readonly clusterId: string;
     /** Human-readable cluster display name. */
@@ -184,6 +186,7 @@ interface CollectionViewTerminalLink extends vscode.TerminalLink {
  * Terminal link that opens a Query Playground.
  */
 interface PlaygroundTerminalLink extends vscode.TerminalLink {
+    readonly terminal?: vscode.Terminal;
     readonly linkType: 'playground';
     /** Cluster ID for the playground connection. */
     readonly clusterId: string;
@@ -256,6 +259,7 @@ export class ShellTerminalLinkProvider implements vscode.TerminalLinkProvider<Sh
             const info = infoProvider();
             links.push({
                 linkType: 'playground',
+                terminal: context.terminal,
                 startIndex: playgroundMatch.index,
                 length: playgroundMatch[0].length,
                 tooltip: vscode.l10n.t('Open "{0}.{1}" in Query Playground', playgroundMatch[1], playgroundMatch[2]),
@@ -306,6 +310,8 @@ export class ShellTerminalLinkProvider implements vscode.TerminalLinkProvider<Sh
         }
 
         if (link.linkType === 'playground') {
+            const origin: PlaygroundHandoffOrigin = (link.terminal &&
+                shellTerminalRegistry.get(link.terminal)?.infoProvider().getPlaygroundOrigin?.()) ?? { kind: 'none' };
             void callWithTelemetryAndErrorHandling(
                 'vscode-documentdb.shell.terminalLink.openQueryInPlayground',
                 async (context: IActionContext) => {
@@ -320,6 +326,7 @@ export class ShellTerminalLinkProvider implements vscode.TerminalLinkProvider<Sh
                         clusterDisplayName: link.clusterDisplayName,
                         databaseName: link.databaseName,
                         content,
+                        origin,
                     });
                 },
             );

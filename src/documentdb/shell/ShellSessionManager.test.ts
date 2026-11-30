@@ -513,6 +513,29 @@ describe('ShellSessionManager', () => {
         manager.dispose();
     });
 
+    it('retains the worker-learned fingerprint and Entra pin across a worker restart', async (): Promise<void> => {
+        const manager = new ShellSessionManager({ clusterId, clusterDisplayName: 'Cluster', databaseName: 'test' });
+        requestTokenOnInit = true;
+        mockGetSessionFromVSCode.mockResolvedValue({
+            accessToken: 'private-token',
+            account: { id: 'account-a', label: 'Account A' },
+        });
+        try {
+            await manager.initialize();
+            const fingerprint = manager.fingerprint;
+            const pin = manager.pinnedEntraIdentity;
+            expect(fingerprint).toEqual(expect.any(String));
+            expect(pin).toMatchObject({ accountId: 'account-a' });
+            manager.killWorker();
+            ClustersClient.invalidate(clusterId);
+            await manager.initialize();
+            expect(manager.fingerprint).toBe(fingerprint);
+            expect(manager.pinnedEntraIdentity).toEqual(pin);
+        } finally {
+            manager.dispose();
+        }
+    });
+
     async function initializeSession(
         manager: ShellSessionManager | PlaygroundEvaluator,
         source?: 'vscode' | 'managedIdentity',
