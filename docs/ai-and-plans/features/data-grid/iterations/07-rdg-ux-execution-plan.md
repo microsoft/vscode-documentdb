@@ -343,6 +343,28 @@ approval and attempt the real checklist only after WI-1's corrected revision is 
 Checks-agent cumulative 11:13 UTC: 4.3 AIU, 57 requests / 5m14s summed, 5m38s tool spans.
 Tokens: input 4.2M, output 14k, cache-read 3.8M, cache-write 0; reasoning not reported.
 
+**Actual F5 attempt returned (2026-11-30):** the checks agent launched the Extension
+Development Host with `noExtensionsProfile` through Computer Use. Demo Cluster connected
+and read-only collections were visible. Opening `restaurants` was interrupted by user
+input, so no grid checklist checks ran: drag, pane/split/restore, manual width above
+320 px, paging, step-in, all-manual and offscreen behavior are all unverified in F5.
+The host was left available for the operator. Exact generated `.playwright-mcp`
+artifacts and the empty directory were removed; no source/config/test changes reported.
+This is launch evidence only, not sizing approval.
+
+**Operator handoff (2026-11-30):** "tell me what to do, I'll run the checks manually".
+Stop desktop automation and use the G-F5 checklist above in the already-open host.
+Await the operator's accept / adjust and retest / defer verdict, chosen automatic cap
+and any failing step. G-F5 remains pending; WI-2 through WI-5 must not start.
+
+The operator also observed that the agent may have acted too quickly. The evidence
+establishes user-input interruptions, not their cause; do not infer a timing diagnosis.
+Manual control remains with the operator; no automatic retry is authorized.
+Checks-agent cumulative 11:24 UTC: 7.9 AIU, 97 model requests / 9m29s summed,
+8m35s tool spans. Tokens: input 10.0M, output 22k, cache-read 9.5M, cache-write 0;
+reasoning not reported. The helper's elapsed still describes its first 7m55s turn.
+Run totals at that snapshot: leader 152.1 AIU, subagents 1309.5 AIU, run 1461.7 AIU.
+
 ## WI-2 / O2 - Table preview and Tree counts
 
 **Goal:** compare small embedded documents in Table without formatting the whole subtree.
