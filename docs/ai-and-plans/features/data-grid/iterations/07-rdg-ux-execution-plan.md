@@ -628,6 +628,23 @@ Checks-agent cumulative 12:15 UTC: 13.8 AIU, 143 requests / 15m44s summed,
 12m47s tool spans. Tokens: input 19.8M, output 38k, cache-read 19.2M, cache-write 0;
 reasoning not reported. Totals: leader 272.0 AIU, subagents 2294.9 AIU, run 2567.0 AIU.
 
+**Targeted runner returned (2026-11-30):** the fresh localhost runner reached readiness
+and passed all 13 step-in assertions with zero console errors. Root, nested, leaf and
+root table RPCs completed; keyboard focus/navigation passed. No product rework was
+needed to resolve the previous readiness-only report.
+The numerical cache probe stopped at an exact display-text cell locator after runner
+navigation. Use the Field header's actual `aria-colindex` and the first data row,
+or a non-exact accessible name, because the accessible cell name includes type text.
+This is a probe-selection issue, not evidence of a product failure.
+The worker reports no nested helper agent; the earlier task span was direct tool
+execution. Own helper and named outputs were cleaned; source and DevHost untouched.
+
+Checks-agent cumulative 12:22 UTC: 15.7 AIU, 157 requests / 17m48s summed,
+14m32s tool spans. Tokens: input 23.1M, output 44k, cache-read 22.4M, cache-write 0;
+reasoning not reported. Totals: leader 296.1 AIU, subagents 2296.7 AIU, run 2592.9 AIU.
+Remaining before WI-1a commit: direct numerical root/manual/nested/back restoration
+and first-drag neighbor stability, using robust grid coordinates.
+
 ## WI-2 / O2 - Table preview and Tree counts
 
 **Goal:** compare small embedded documents in Table without formatting the whole subtree.
