@@ -229,6 +229,26 @@ Checks-agent cumulative 11:09 UTC: 3.7 AIU, 54 model requests / 4m57s summed,
 5m36s tool spans. Tokens: input 3.9M, output 13k, cache-read 3.6M, cache-write 0;
 reasoning not reported. Helper elapsed remains the initial 7m55s turn.
 
+**Paging root-cause verdict returned (2026-11-30), advised (`claude-opus-5.5`),
+confidence 85%:** RDG clears its imperative handle on each commit (`lib/index.js:3628`);
+its earlier measurement layout effect (`:3587`, `:1147-1174`) reports widths before
+the handle is restored. Reading only `gridRef.current?.element` can therefore reject
+every measured entry, leaving RDG to remeasure indefinitely. The memo dependency and
+scope reset are not the diagnosed loop cause.
+
+Approved minimal rework: retain the last known mounted grid element and use it when
+the imperative handle is temporarily null; collect measuring-cell keys at callback
+time, outside the state updater; before any element is known, accept measured reports
+because there cannot yet be stale dropped measurements. Preserve filtering once the
+element is known. Add regressions for a temporarily null handle with an existing
+measuring cell, and for measurement before any element is known. Also make the
+previously approved memo-dependency and stranded-hold cleanup corrections.
+No public interface, policy or scope change is authorized.
+
+Advisor cumulative 11:11 UTC: 1240.8 AIU, 94 model requests / 25m42s summed,
+50s tool spans. Tokens: input 16.9M, output 155k, cache-read 15.6M, cache-write 1.2M;
+reasoning not reported. F5 steering is recorded below; the gate is still pending.
+
 ### G-F5 - Required operator test
 
 In VS Code select **Default: Launch Extension (Vite)** and press F5.
@@ -247,6 +267,14 @@ enough fields to include initially-offscreen columns.
 **Reply required:** accept / adjust and retest / defer, plus the automatic cap.
 On adjustment, use a separately reviewed follow-up commit and repeat the gate.
 On deferral, revert the prototype commit; do not silently choose a different policy.
+
+**Operator steering (2026-11-30, 11:09 UTC):** "if you can perform the 'f5' list of checks
+for me, do this as well." Once the prototype is usable, attempt the actual VS Code
+F5/Extension Development Host checklist using `mai-code-2-flash` and approved desktop
+automation. Do not replace it with a browser simulation or bypass native permissions.
+Automated workbench observations are evidence; the operator still decides policy and cap.
+If F5, app approval or suitable existing collection data is unavailable, report the
+blocker and leave G-F5 pending.
 
 ## WI-2 / O2 - Table preview and Tree counts
 
