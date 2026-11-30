@@ -113,6 +113,11 @@ copy, reduced-motion and spoken-hint checks are recorded in iteration 07. Full C
 has not been rerun for these UX changes; localization generation and formatting remain
 deferred. An advisor's unrequested read-only formatting check flagged the WI-5 files.
 
+Operator workbench feedback on 2026-11-30 accepted the hover checks and NVDA entry
+hints. Narrator was not reported. Actual-host Ctrl+C retained the previous clipboard
+contents, so display-text Copy acceptance is reopened for diagnosis; the successful
+Chromium checks do not establish installed VS Code clipboard behavior.
+
 R3's packaged checks are now earned from
 `vscode-documentdb-1.1.1-alpha.0.vsix` at `3429b30f` (SHA-256
 `b8599529968b826f965f8fc1dbbd0bbc7b977f62a64a90e8c2b6e5c8ee66faa1`): the fresh normal

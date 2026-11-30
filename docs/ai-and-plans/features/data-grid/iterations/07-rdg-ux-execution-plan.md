@@ -36,9 +36,9 @@ progress records are coordination, not extra accepted implementation scope.
 | WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Released; 320 px content-fit cap |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / `mai-code-2` | Done |
-| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Done; host clipboard route remains manual |
-| WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / `mai-code-2` | Done; workbench live-class propagation remains manual |
-| WI-5 / Escape | Polite entry hint, selection-first Escape | WI-4; shared Collection View file | `mai-code-2` / `mai-code-2` | Done; spoken delivery remains manual |
+| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Reopened: actual-host Ctrl+C retains previous clipboard |
+| WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / `mai-code-2` | Done; operator workbench test passed |
+| WI-5 / Escape | Polite entry hint, selection-first Escape | WI-4; shared Collection View file | `mai-code-2` / `mai-code-2` | Done; operator NVDA test passed, Narrator unreported |
 
 WI-2 may run alongside a later item only when their searched file ownership is disjoint.
 Shared scenario/fixture pins count as overlap. All code changes go through coding workers,
@@ -58,6 +58,11 @@ WI-2 through WI-5 with separate code commits and reviews. The batched Case 1 bui
 copy and three-theme hover checks passed; actual-workbench checks remain explicit.
 Earlier pending/failed sizing notes below are historical evidence, not current gate
 status. No push or PR-state change is authorized.
+
+**Latest operator feedback (2026-11-30, 19:43 UTC):** WI-3 is reopened after
+actual-host Ctrl+C retained previous clipboard contents. WI-4's workbench test
+passed, and WI-5 passed with NVDA; Narrator was not reported. The diagnostic
+follow-up below supersedes the earlier outstanding-manual-evidence status.
 
 ## Planning and interface gate
 
@@ -1123,6 +1128,23 @@ service discovery and require blockers to return only to the leader.
 > The fixture preview is a navigation label; host-preview text is covered
 > by shaper tests, not misrepresented as a browser host-shaping test.
 
+### Actual-host Copy failure follow-up
+
+**Operator feedback (2026-11-30, 19:43 UTC):** "copy with ctrl c does not seem
+to work as expected, the clipboard retains its own content from previous
+operations". The operator requested investigation and permitted temporary
+debug output that must not be committed. This reopens actual-host acceptance
+of WI-3; browser native-Copy successes above remain browser evidence only.
+
+The same-item advisor `b8f81a47-72a0-4f55-a575-a7fed082e5b4`
+(`claude-opus-5.5`) is tracing the actual webview-host path and proposing the
+smallest metadata-only diagnostic. No new clipboard route, host operation,
+permission or public API is implicitly authorized by the failed test.
+Temporary diagnostics must not log cell values, field names, document IDs,
+clipboard contents, connection information or query text, and must remain
+outside commits. Follow-up usage window starts `2026-11-30T19:43:53.807Z`;
+the earlier continuation snapshot remains a separate historical window.
+
 **Acceptance:** keyboard-only active cell copies exact visible text under Ctrl and Cmd;
 Alt/Shift variants do not copy; headers are excluded; missing-field behavior is explicit;
 no substring selection/I-beam; expander remains usable. Test through existing
@@ -1221,6 +1243,10 @@ These failures do not establish an application defect or a complete browser pass
 > user watcher/Development Host were left untouched. Actual VS Code propagation
 > of the reduced-motion body class still needs the operator workbench check.
 
+**Operator workbench result (2026-11-30, 19:43 UTC): passed.** The operator
+answered "2. pass." to the reported WI-4 manual-test checklist. No remaining
+WI-4 workbench failure was reported.
+
 ## WI-5 / Escape - Polite entry hint
 
 **Goal:** keep a brief polite hint once per entry to Table or Tree, rearming after exit,
@@ -1283,6 +1309,10 @@ Final build and combined focused tests are running through
 > 11 files (including Collection View), scenario-harness tests 80/80.
 > The three approved Escape strings require later localization generation.
 > Actual NVDA/Narrator delivery is unverified, not a feature-policy gate.
+
+**Operator screen-reader result (2026-11-30, 19:43 UTC): NVDA passed.**
+The operator answered "3. nvda, passed". This earns NVDA evidence only;
+Narrator remains unreported. The accepted hint policy is unchanged.
 
 ## Verification and documentation
 
