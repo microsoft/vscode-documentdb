@@ -1145,6 +1145,27 @@ clipboard contents, connection information or query text, and must remain
 outside commits. Follow-up usage window starts `2026-11-30T19:43:53.807Z`;
 the earlier continuation snapshot remains a separate historical window.
 
+**Diagnostic preparation (19:55 UTC):** temporary `[wi3-copy-diag:v1]` traces
+are present only in `DataViewPanelTable.tsx` and `DataViewPanelTree.tsx`,
+uncommitted as requested. Coding `mai-code-2`; same-item advisor approved
+metadata privacy, unchanged behavior and listener cleanup at 90%.
+`mai-code-2-flash` checks passed `npm run build` and the focused resultsTab
+suite (five files, 45 tests). No formatting/localization/lint/package step ran.
+The installed Insiders version is `1.149.0-insider`, commit
+`d7885d3da4a36d9ce6e51a1ee2d4710883450396`. Its exact public source confirms
+the Electron Ctrl+C interception and `contentDocument.execCommand(data)` route
+(`src/vs/workbench/contrib/webview/browser/pre/index.html`, lines 616-618 and
+1350-1374); the installed packaged HTML path was absent.
+
+**Operator test needed, WI3-COPY-TRACE:** enable Verbose in Webview Developer
+Tools, reopen Table and collect only the diagnostic prefix while reproducing
+Ctrl+C and, if possible, menu Copy. Confirm the mounted marker is present.
+The event target, active-cell metadata and handler-arrival marker distinguish
+a Copy event missing RDG from no host event or another failure. The leading
+event-routing explanation remains a hypothesis, not a confirmed root cause.
+No independent coding or behavior fix is authorized before this evidence.
+Do not include copied cell values or clipboard contents in the trace report.
+
 **Acceptance:** keyboard-only active cell copies exact visible text under Ctrl and Cmd;
 Alt/Shift variants do not copy; headers are excluded; missing-field behavior is explicit;
 no substring selection/I-beam; expander remains usable. Test through existing
