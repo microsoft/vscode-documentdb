@@ -900,12 +900,22 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   ```sh
   npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/documentdb/connectionBindingRetirement.test.ts src/commands/disconnect/disconnect.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts
   ```
-- **F2 / `gpt-6.1-sol`, after F1:** route native Dashboard actions to the originating panel
+- **F2 / `gpt-6.1-sol`, running after F1:** agent
+  `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Route native Dashboard actions to the originating panel
   session, never a replacement panel; remove frozen panels from the live-panel lookup.
   F1/F2 are genuinely complex host lifecycle and cross-module work.
-- **E / `gpt-6.1-sol`, after F1/F2:** ordinary Disconnect completes before either edit
+- **E / `gpt-6.1-sol`, running after F1 in parallel with F2:** agent
+  `dfd29c24-8a4e-4f14-990e-6ad883077a38`. Ordinary Disconnect completes before either edit
   wizard. Preserve the epoch/latch across disconnected editing and both storage writes;
   cancellation or supersession writes nothing and partial failures remain visible.
+  The settled internal interface is
+  `ensureDisconnectedForEdit(clusterId: string, refreshTree: () => void): Promise<number>`.
+  Capture its returned epoch after ordinary teardown, before wizard/storage reads; pass the
+  epoch guard to the existing save path. Reuse `Disconnect?` and the approved
+  `Disconnect and update` button, remove the obsolete post-save Shell notice, and retain
+  the existing partial-save warning. No new persisted schema or general source parameter.
+  Coordination decision: E's owned teardown/save/update files do not overlap F2's Dashboard
+  files, so F1 approval is the actual prerequisite; F2 is not an edit dependency.
 - **H1 / `mai-code-2`, after F1:** fence the shared client-operation callback and add C01
   effect-level regressions. **H2/H3 / `gpt-6.1-sol`, after F2:** propagate the captured host
   lifetime/cancellation through schema/model and Playground handoffs; serialize H2/H3 because
@@ -914,6 +924,9 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   create-command race/control cases in the new namespace-helper test file. No production
   code or existing tests changed and no tests were run. The shared source guard remains
   gated on F1 approval; preparation alone is not H host evidence.
+  **H1 source implementation running after F1 approval:** the same `mai-code-2` worker
+  now owns the shared last-synchronous operation check and the prepared namespace-helper
+  tests. E/F2 use disjoint files. Review and focused runtime evidence remain pending.
 - **U1 / `mai-code-2`, after F2:** terminal notice only, X/copy without writes, ordinary
   recoverable errors without freezing, and rendered-scenario updates. Exclude F2's Dashboard
   row/session wiring from parallel ownership. **U2 / `mai-code-2`, after H2/H3:** remove
