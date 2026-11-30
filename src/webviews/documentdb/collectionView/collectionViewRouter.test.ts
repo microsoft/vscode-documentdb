@@ -3,15 +3,15 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     callWithTelemetryAndErrorHandling,
     createTestActionContext,
     UserCancelledError,
     type IActionContext,
 } from '@microsoft/vscode-azext-utils';
-import { MongoServerError } from 'mongodb';
 import { createTextDocument } from 'jest-mock-vscode';
+import { MongoServerError } from 'mongodb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import {
     newPlaygroundWithContent,
@@ -19,16 +19,13 @@ import {
 } from '../../../commands/playground/newPlayground';
 import { AuthMethodId } from '../../../documentdb/auth/AuthMethodId';
 import { ClustersClient } from '../../../documentdb/ClustersClient';
+import { getRetiredBindingReason, retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
 import { classifyConnectionFailure } from '../../../documentdb/connectionFailures';
-import {
-    getRetiredBindingReason,
-    retireConnectionBindings,
-} from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { DocumentViewMode } from '../../../documentdb/DocumentViewMode';
-import { API } from '../../../DocumentDBExperiences';
-import { PlaygroundService } from '../../../documentdb/playground/PlaygroundService';
 import { PLAYGROUND_LANGUAGE_ID } from '../../../documentdb/playground/constants';
+import { PlaygroundService } from '../../../documentdb/playground/PlaygroundService';
+import { API } from '../../../DocumentDBExperiences';
 import { CopilotService } from '../../../services/copilotService';
 import { createCallerFactory } from '../../_integration/trpc';
 import { collectionsViewRouter, type RouterContext } from './collectionViewRouter';
@@ -219,19 +216,18 @@ async function generationFixture(signal?: AbortSignal): Promise<{
     readonly samples: ReturnType<typeof vi.fn<ClustersClient['getSampleDocuments']>>;
 }> {
     const actionContext = await createTestActionContext();
-    vi.mocked(callWithTelemetryAndErrorHandling).mockImplementation(async <T>(
-        _id: string,
-        callback: (context: IActionContext) => T | PromiseLike<T>,
-    ): Promise<T | undefined> => {
-        try {
-            return await callback(actionContext);
-        } catch (error) {
-            if (!(error instanceof UserCancelledError)) {
-                mocks.generationErrorNotice(error);
+    vi.mocked(callWithTelemetryAndErrorHandling).mockImplementation(
+        async <T>(_id: string, callback: (context: IActionContext) => T | PromiseLike<T>): Promise<T | undefined> => {
+            try {
+                return await callback(actionContext);
+            } catch (error) {
+                if (!(error instanceof UserCancelledError)) {
+                    mocks.generationErrorNotice(error);
+                }
+                return undefined;
             }
-            return undefined;
-        }
-    });
+        },
+    );
     const origin = { ...binding, clusterId: `collection-generation-${++generationSequence}` };
     const samples = vi.fn<ClustersClient['getSampleDocuments']>().mockResolvedValue([{ active: true }]);
     const client = { binding: origin, getSampleDocuments: samples } as unknown as ClustersClient;
@@ -239,8 +235,8 @@ async function generationFixture(signal?: AbortSignal): Promise<{
     vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(origin);
     vi.spyOn(ClustersClient, 'getEpoch').mockReturnValue(1);
     vi.spyOn(ClustersClient, 'resolveBoundClient').mockResolvedValue(client);
-    vi.spyOn(ClustersClient, 'reportFailure').mockImplementation((_binding, error) =>
-        classifyConnectionFailure(error, AuthMethodId.NativeAuth).kind,
+    vi.spyOn(ClustersClient, 'reportFailure').mockImplementation(
+        (_binding, error) => classifyConnectionFailure(error, AuthMethodId.NativeAuth).kind,
     );
     mocks.generationAvailable.mockResolvedValue(true);
     mocks.generationTemplate.mockResolvedValue('Fake prompt');
@@ -395,7 +391,9 @@ describe('Collection View Playground handoff effects', () => {
         vi.spyOn(vscode.Uri, 'file').mockReturnValue(uri);
         vi.spyOn(vscode.workspace, 'applyEdit').mockClear().mockResolvedValue(true);
         vi.spyOn(vscode.workspace, 'openTextDocument').mockClear().mockResolvedValue(document);
-        vi.spyOn(vscode.window, 'showTextDocument').mockClear().mockResolvedValue({ document } as vscode.TextEditor);
+        vi.spyOn(vscode.window, 'showTextDocument')
+            .mockClear()
+            .mockResolvedValue({ document } as vscode.TextEditor);
         vi.spyOn(vscode.window, 'showWarningMessage').mockClear().mockResolvedValue(undefined);
         vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(origin);
         vi.spyOn(ClustersClient, 'getLastVerifiedIdentity').mockReturnValue(identity);
@@ -408,10 +406,12 @@ describe('Collection View Playground handoff effects', () => {
         });
         service = PlaygroundService.getInstance();
         vi.spyOn(service, 'setConnectionFromHost');
-        vi.mocked(vscode.commands.executeCommand).mockClear().mockImplementation(async (_command, ...args) => {
-            await newPlaygroundWithContent(actionContext, args[0] as NewPlaygroundWithContentParams);
-            return undefined;
-        });
+        vi.mocked(vscode.commands.executeCommand)
+            .mockClear()
+            .mockImplementation(async (_command, ...args) => {
+                await newPlaygroundWithContent(actionContext, args[0] as NewPlaygroundWithContentParams);
+                return undefined;
+            });
     });
 
     afterEach((): void => {
@@ -427,7 +427,9 @@ describe('Collection View Playground handoff effects', () => {
         'fences the actual Playground binding when %s pauses across %s replacement',
         async (boundary, replacement): Promise<void> => {
             let release!: () => void;
-            const pause = new Promise<void>((resolve): void => { release = resolve; });
+            const pause = new Promise<void>((resolve): void => {
+                release = resolve;
+            });
             if (boundary === 'open') {
                 vi.mocked(vscode.workspace.openTextDocument).mockImplementationOnce(async () => {
                     await pause;
@@ -453,17 +455,23 @@ describe('Collection View Playground handoff effects', () => {
                 actionContext,
             };
             const pending = callCollectionView(context).openQueryInPlayground({ filter: '{"draft":true}' });
-            await vi.waitFor(() => expect(
-                boundary === 'open' ? vscode.workspace.openTextDocument : vscode.window.showTextDocument,
-            ).toHaveBeenCalledOnce());
+            await vi.waitFor(() =>
+                expect(
+                    boundary === 'open' ? vscode.workspace.openTextDocument : vscode.window.showTextDocument,
+                ).toHaveBeenCalledOnce(),
+            );
             if (replacement !== 'live') {
                 retireConnectionBindings(origin.clusterId, origin.generation, 'userDisconnected');
             }
-            vi.mocked(ClustersClient.getBinding).mockReturnValue(replacement === 'disconnect' ? undefined : {
-                ...origin,
-                fingerprint: replacement === 'different' ? 'replacement' : origin.fingerprint,
-                generation: 2,
-            });
+            vi.mocked(ClustersClient.getBinding).mockReturnValue(
+                replacement === 'disconnect'
+                    ? undefined
+                    : {
+                          ...origin,
+                          fingerprint: replacement === 'different' ? 'replacement' : origin.fingerprint,
+                          generation: 2,
+                      },
+            );
             release();
             await pending;
 
@@ -495,10 +503,9 @@ it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged'] as const
         const client = { binding: old, runFindQuery: database } as unknown as ClustersClient;
         const replacement = { binding: fresh, runFindQuery: database } as unknown as ClustersClient;
         const getClient = vi.spyOn(ClustersClient, 'getClient').mockResolvedValue(client);
-        const acquisition = vi.spyOn(
-            ClustersClient as unknown as { acquireClient: () => Promise<ClustersClient> },
-            'acquireClient',
-        ).mockResolvedValue(client);
+        const acquisition = vi
+            .spyOn(ClustersClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
+            .mockResolvedValue(client);
         const getBinding = vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(old);
         mocks.getSession.mockImplementation((sessionId: string) => ClusterSession.getSession(sessionId));
         const oldId = await ClusterSession.initNewSession(old.clusterId);

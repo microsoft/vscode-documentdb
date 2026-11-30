@@ -234,10 +234,9 @@ describe('Document View bound operations', () => {
             >('../../../documentdb/ClustersClient');
             const old: ConnectionBinding = { ...binding, clusterId: `document-ended-${reason}` };
             const fresh = { ...old, generation: 2 };
-            const acquisition = vi.spyOn(
-                actualClient as unknown as { acquireClient: () => Promise<ClustersClient> },
-                'acquireClient',
-            ).mockResolvedValue({ binding: fresh, pointRead, upsertDocument } as unknown as ClustersClient);
+            const acquisition = vi
+                .spyOn(actualClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
+                .mockResolvedValue({ binding: fresh, pointRead, upsertDocument } as unknown as ClustersClient);
             mocks.resolveBoundClient.mockImplementation(actualClient.resolveBoundClient);
             mocks.getBinding.mockReturnValue(fresh);
             const snapshot = createCaller(undefined, old);
@@ -269,10 +268,9 @@ describe('Document View bound operations', () => {
         >('../../../documentdb/ClustersClient');
         const old = { ...binding, clusterId: 'document-failed-removal' };
         const fresh = { ...old, generation: 2 };
-        const acquisition = vi.spyOn(
-            actualClient as unknown as { acquireClient: () => Promise<ClustersClient> },
-            'acquireClient',
-        ).mockResolvedValue({ binding: fresh, pointRead, upsertDocument } as unknown as ClustersClient);
+        const acquisition = vi
+            .spyOn(actualClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
+            .mockResolvedValue({ binding: fresh, pointRead, upsertDocument } as unknown as ClustersClient);
         mocks.resolveBoundClient.mockImplementation(actualClient.resolveBoundClient);
         mocks.getBinding.mockReturnValue(fresh);
         const snapshot = createCaller(undefined, old);

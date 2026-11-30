@@ -31,14 +31,14 @@ common path first. [Decisions 0031–0032](../decisions.md) define the following
 [section 6](#6-packages-regenerated-2026-11-30) compares packages. **Implementers:** read this
 table, then use the [implementation handoff](#implementation-handoff).
 
-| What the user does or sees | What must happen |
-| --- | --- |
-| Work continues across Entra token expiry or the machine wakes after sleep | Renew silently or recover the connection for the same account. Keep the tab, query and draft. If an operation failed, report it; don't silently replay it. |
-| Silent renewal needs help | Offer **Sign in again** in the tree for the pinned account. Once repaired, the user can run the next operation **in the same tab**. No separate Retry to unlock it. |
-| Explicit **Disconnect** or **Remove** | Honor Close/Keep/Cancel and protect unsaved edits. A **kept** tab is permanently read-only, even after reconnecting to the same account. New work belongs in a fresh tab. |
-| Look at a kept tab | Show a notice such as **“This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.”** **X** dismisses the notice for copying; **Close view** closes the tab. Neither enables database access. |
-| Change credentials or the connection string | Offer **Disconnect and update**. Edit only once the old session has ended. This is a new session, not same-account repair. |
-| Use Shell or Playground | Renew and recover for the pinned account without a background prompt. Keep scrollback or file text on Disconnect, stop the worker, and never replay a command or silently bind old work to another identity. |
+| What the user does or sees                                                | What must happen                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Work continues across Entra token expiry or the machine wakes after sleep | Renew silently or recover the connection for the same account. Keep the tab, query and draft. If an operation failed, report it; don't silently replay it.                                                                             |
+| Silent renewal needs help                                                 | Offer **Sign in again** in the tree for the pinned account. Once repaired, the user can run the next operation **in the same tab**. No separate Retry to unlock it.                                                                    |
+| Explicit **Disconnect** or **Remove**                                     | Honor Close/Keep/Cancel and protect unsaved edits. A **kept** tab is permanently read-only, even after reconnecting to the same account. New work belongs in a fresh tab.                                                              |
+| Look at a kept tab                                                        | Show a notice such as **“This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.”** **X** dismisses the notice for copying; **Close view** closes the tab. Neither enables database access. |
+| Change credentials or the connection string                               | Offer **Disconnect and update**. Edit only once the old session has ended. This is a new session, not same-account repair.                                                                                                             |
+| Use Shell or Playground                                                   | Renew and recover for the pinned account without a background prompt. Keep scrollback or file text on Disconnect, stop the worker, and never replay a command or silently bind old work to another identity.                           |
 
 **Scope cutoff.** The things missing from that user-facing list are safeguards, not new flows:
 keep unsaved text, block teardown during an active transfer, and prevent old work from acting on
@@ -80,7 +80,7 @@ where it is not enforced.
 | 2026-11-19 | 0013      | Latch before save, epoch on replies, bindings through handoffs, `runWithClient`          |
 | 2026-11-23 | 0014/0015 | Keep settings after rejection; reuse the latch to block startup                          |
 | 2026-11-24 | 0016/0017 | Full-view overlay; Retry and Close view only                                             |
-| 2026-11-24 | 0018      | Saved edits lock views permanently (a simplification that still needs a retirement map) |
+| 2026-11-24 | 0018      | Saved edits lock views permanently (a simplification that still needs a retirement map)  |
 | 2026-11-24 | 0019      | Dashboard delete confirmation does not survive Disconnect                                |
 | 2026-11-26 | 0021      | HMAC-keyed fingerprint, plus a CodeQL exception                                          |
 | 2026-11-27 | 0022–0025 | Anonymous Shell entry, in-dialog retry feedback, stale-click classification, tree modals |
@@ -101,13 +101,13 @@ policies and representations while keeping a small shared cancellation contract.
 
 Merge base `60e17e46` with `origin/main`, head `1e362403`.
 
-| Measure                                     | Value                                                                                          |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Files changed                               | 281                                                                                            |
-| Production code (src + packages)            | +10,008 / −2,807                                                                               |
-| Tests                                       | +13,417 / −427                                                                                 |
-| Docs                                        | +8,517                                                                                         |
-| `ClustersClient.ts`                         | 1,477 → 2,096 lines                                                                            |
+| Measure                                                                                                                                                              | Value                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Files changed                                                                                                                                                        | 281                                                            |
+| Production code (src + packages)                                                                                                                                     | +10,008 / −2,807                                               |
+| Tests                                                                                                                                                                | +13,417 / −427                                                 |
+| Docs                                                                                                                                                                 | +8,517                                                         |
+| `ClustersClient.ts`                                                                                                                                                  | 1,477 → 2,096 lines                                            |
 | Added production lines that use the binding vocabulary (`binding`, `fingerprint`, `epoch`, `latch`, `assertCurrent`, `unavailable`, `retire`, the nine reason names) | **1,428 of 9,587 (15%)**; 645 of 3,325 (19%) in `src/webviews` |
 
 The keyword share measures the spread of the vocabulary, **not a lower bound on deletable code**.
@@ -115,15 +115,15 @@ Neighbouring lines also participate, but many matching guards remain useful afte
 
 Concept spread in production code (grep hits / files):
 
-| Concept                                            | Hits / files |
-| -------------------------------------------------- | ------------ |
-| epoch, `assertCurrent`, `beginOperation`           | 344 / 51     |
-| `ConnectionUnavailableError`                       | 118 / 33     |
-| `entraIdentity`, `lastVerifiedIdentity`            | 112 / 24     |
-| `ConnectionBinding`, `getBinding`, `resolveBoundClient` | 80 / 24 |
-| latch (`latch`, `getLatchReason`, `unlatch`)       | 77 / 21      |
-| `fingerprint`                                      | 64 / 10      |
-| `describeUnavailable`, `ConnectionUnavailableReason` | 58 / 18    |
+| Concept                                                 | Hits / files |
+| ------------------------------------------------------- | ------------ |
+| epoch, `assertCurrent`, `beginOperation`                | 344 / 51     |
+| `ConnectionUnavailableError`                            | 118 / 33     |
+| `entraIdentity`, `lastVerifiedIdentity`                 | 112 / 24     |
+| `ConnectionBinding`, `getBinding`, `resolveBoundClient` | 80 / 24      |
+| latch (`latch`, `getLatchReason`, `unlatch`)            | 77 / 21      |
+| `fingerprint`                                           | 64 / 10      |
+| `describeUnavailable`, `ConnectionUnavailableReason`    | 58 / 18      |
 
 Latches are set only by the rejection paths (`credentialsRejected`), teardown (`userDisconnected`,
 `connectionRemoved`, and `credentialsChanged` as a teardown reason) and the edit path
@@ -136,24 +136,24 @@ can evict or hold a client. Reducing UI reasons does not justify deleting authen
 
 "Wanted" means it belongs to the original ask (renewal, reconnect) or is a safety need.
 
-| #   | Scenario                                                   | Wanted?   | Cost today                                                                 | Proposal                                       |
-| --- | ---------------------------------------------------------- | --------- | -------------------------------------------------------------------------- | ---------------------------------------------- |
-| S1  | Token expires, silent renewal                              | Original  | Core callback; small                                                       | **Keep**                                       |
-| S2  | Sleep or network drop, reconnect                           | Original  | Closed-client replacement; moderate                                        | **Keep**                                       |
-| S3  | Silent renewal impossible, sign-in needed                  | Original  | Tree action plus overlay, Retry, binding re-check                          | **Keep tree sign-in; D2 removes the recovery dialog** |
-| S4  | Server rejects credentials                                 | Safety    | Latch prevents retry storms and lockout                                    | **Keep** (one latch reason)                    |
-| S5  | Disconnect                                                 | Added     | Close/Keep modal, setting, retained disabled views, Reconnect, Retry       | **Keep the choice; B2 retained views never revive** |
-| S6  | Remove connection or folder                                | Added     | Batch latching, epoch and latch recovery, retained views                   | **Limit: same teardown as Disconnect**         |
-| S7  | Update credentials or connection string while connected    | Added     | `saveConnectionEdit`, retirement map, pin diffing, shell modal             | **Limit: disconnect first**                    |
-| S8  | Update credentials while not connected                     | Main      | Was a few lines on `main`                                                  | **Keep editing; serialize save against reconnect** |
-| S9  | Sign in again as a different account                       | Added     | Account-label heuristic, `identityChanged` for open views                  | **Limit: pinned account only**                 |
-| S10 | Retained disabled view: Keep open, Retry, Reconnect resumes | Added    | Binding, generation, overlay, hook, revision guards in three views         | **Keep copyable contents; drop revival** |
-| S11 | Handoffs from a bound view (create, delete, import, export, indexes, playground, Copilot) | Added | `runBoundNamespaceCommand`, `boundViewOperations`, binding carry-through | **Simpler host lifetime/cancellation; not unguarded clusterId** |
-| S12 | Dashboard delete confirmation across Disconnect (0019)     | Added     | Epoch snapshot per pending delete                                          | **Keep cancellation; share the lifetime guard** |
-| S13 | Shell and Playground after a lifecycle change              | Partly    | Per-worker pins, anonymous Shell entry (0022)                              | **Keep pins; worker simplification needs an explicit rebind policy** |
-| S14 | Worker token renewal (`WorkerTokenRelay`)                  | Original  | 307 lines                                                                  | **Keep**                                       |
-| S15 | Running transfer blocks teardown                           | Safety    | Task guard                                                                 | **Keep**                                       |
-| S16 | Another window edits the same connection                   | None      | No cross-window watcher; equality guards can reject observed changes       | **Do not confuse no watcher with no protection** |
+| #   | Scenario                                                                                  | Wanted?  | Cost today                                                               | Proposal                                                             |
+| --- | ----------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| S1  | Token expires, silent renewal                                                             | Original | Core callback; small                                                     | **Keep**                                                             |
+| S2  | Sleep or network drop, reconnect                                                          | Original | Closed-client replacement; moderate                                      | **Keep**                                                             |
+| S3  | Silent renewal impossible, sign-in needed                                                 | Original | Tree action plus overlay, Retry, binding re-check                        | **Keep tree sign-in; D2 removes the recovery dialog**                |
+| S4  | Server rejects credentials                                                                | Safety   | Latch prevents retry storms and lockout                                  | **Keep** (one latch reason)                                          |
+| S5  | Disconnect                                                                                | Added    | Close/Keep modal, setting, retained disabled views, Reconnect, Retry     | **Keep the choice; B2 retained views never revive**                  |
+| S6  | Remove connection or folder                                                               | Added    | Batch latching, epoch and latch recovery, retained views                 | **Limit: same teardown as Disconnect**                               |
+| S7  | Update credentials or connection string while connected                                   | Added    | `saveConnectionEdit`, retirement map, pin diffing, shell modal           | **Limit: disconnect first**                                          |
+| S8  | Update credentials while not connected                                                    | Main     | Was a few lines on `main`                                                | **Keep editing; serialize save against reconnect**                   |
+| S9  | Sign in again as a different account                                                      | Added    | Account-label heuristic, `identityChanged` for open views                | **Limit: pinned account only**                                       |
+| S10 | Retained disabled view: Keep open, Retry, Reconnect resumes                               | Added    | Binding, generation, overlay, hook, revision guards in three views       | **Keep copyable contents; drop revival**                             |
+| S11 | Handoffs from a bound view (create, delete, import, export, indexes, playground, Copilot) | Added    | `runBoundNamespaceCommand`, `boundViewOperations`, binding carry-through | **Simpler host lifetime/cancellation; not unguarded clusterId**      |
+| S12 | Dashboard delete confirmation across Disconnect (0019)                                    | Added    | Epoch snapshot per pending delete                                        | **Keep cancellation; share the lifetime guard**                      |
+| S13 | Shell and Playground after a lifecycle change                                             | Partly   | Per-worker pins, anonymous Shell entry (0022)                            | **Keep pins; worker simplification needs an explicit rebind policy** |
+| S14 | Worker token renewal (`WorkerTokenRelay`)                                                 | Original | 307 lines                                                                | **Keep**                                                             |
+| S15 | Running transfer blocks teardown                                                          | Safety   | Task guard                                                               | **Keep**                                                             |
+| S16 | Another window edits the same connection                                                  | None     | No cross-window watcher; equality guards can reject observed changes     | **Do not confuse no watcher with no protection**                     |
 
 ### S1. Token expires (same before and after)
 
@@ -349,18 +349,18 @@ accepted; the operator has not approved dropping these guards.
 
 Line counts rechecked at `1e362403` on 2026-11-30 (including comments and blank lines):
 
-| Component | Lines | Revised disposition |
-| --- | ---: | --- |
-| `connectionSurfaces` | 39 | Keep registration; B2 needs host lifetime invalidation as well as notification |
-| `connectionTeardown` | 337 | Keep Close/Keep, dirty checks, task guard and removal cleanup; shrink edit-specific policy |
-| `saveConnectionEdit` | 152 | Replace live-edit reconciliation with disconnected editing; save exclusion and failure reporting remain |
-| `useBoundViewRecovery` | 192 | D2 replaces its recovery workflow; retain simpler frozen-state and stale-reply checks |
-| `DisconnectedOverlay` + stylesheet | 145 + 3 | B2 keeps or simplifies the copy/Close presentation; not wholly removable |
-| `describeUnavailableConnection` + `connectionUnavailable` | 83 + 83 | Narrow/rework under D2; actionable error translation and frozen notification remain |
-| `boundViewOperations` | 127 | Recovery part shrinks; side-effect and late-reply guards survive in a smaller form |
-| `runBoundNamespaceCommand` | 49 | May consolidate, but do not remove cancellation before create/delete |
-| Fingerprint + retirement modules | 39 + 17 | Retirement can be replaced by permanent surface lifetime; fingerprint removal needs C's coverage gate |
-| `useBoundViewRecovery.test.tsx` | 436 | Some episode/Retry tests disappear; frozen state, cancellation and dirty-close contracts still need tests |
+| Component                                                 |   Lines | Revised disposition                                                                                       |
+| --------------------------------------------------------- | ------: | --------------------------------------------------------------------------------------------------------- |
+| `connectionSurfaces`                                      |      39 | Keep registration; B2 needs host lifetime invalidation as well as notification                            |
+| `connectionTeardown`                                      |     337 | Keep Close/Keep, dirty checks, task guard and removal cleanup; shrink edit-specific policy                |
+| `saveConnectionEdit`                                      |     152 | Replace live-edit reconciliation with disconnected editing; save exclusion and failure reporting remain   |
+| `useBoundViewRecovery`                                    |     192 | D2 replaces its recovery workflow; retain simpler frozen-state and stale-reply checks                     |
+| `DisconnectedOverlay` + stylesheet                        | 145 + 3 | B2 keeps or simplifies the copy/Close presentation; not wholly removable                                  |
+| `describeUnavailableConnection` + `connectionUnavailable` | 83 + 83 | Narrow/rework under D2; actionable error translation and frozen notification remain                       |
+| `boundViewOperations`                                     |     127 | Recovery part shrinks; side-effect and late-reply guards survive in a smaller form                        |
+| `runBoundNamespaceCommand`                                |      49 | May consolidate, but do not remove cancellation before create/delete                                      |
+| Fingerprint + retirement modules                          | 39 + 17 | Retirement can be replaced by permanent surface lifetime; fingerprint removal needs C's coverage gate     |
+| `useBoundViewRecovery.test.tsx`                           |     436 | Some episode/Retry tests disappear; frozen state, cancellation and dirty-close contracts still need tests |
 
 The four recovery/presentation TypeScript files total **503 lines**; including the stylesheet,
 **506**. They are a concrete simplification target, not 506 deletable lines. The old "about 1,095
@@ -395,7 +395,7 @@ credentials unchanged; cancel after Disconnect does not silently reconnect.
   reconnect until the storage writes finish. Prefer the existing latch/epoch; do not queue
   reconnects, resume stale wizards, or try to roll back Disconnect.
 - [saveConnectionEdit](../../../../../src/commands/saveConnectionEdit.ts) handles non-atomic
-  secrets/metadata writes. Ending the old lifetime removes the need to reconcile *live views* on
+  secrets/metadata writes. Ending the old lifetime removes the need to reconcile _live views_ on
   partial failure, not the obligation to report an incomplete save and clear stale cached auth.
 
 **Trade-off:** A1 is marginally smaller, but A2 removes a navigation dead end without adding
@@ -407,11 +407,11 @@ remains: Sign in again is for the pinned account; switching accounts uses this e
 **Chosen: B2 (decision 0031, reaffirming 0027).** Preserve the user's Close/Keep choice, but make Keep mean
 **keep the contents read-only, not keep a connection that can be resumed**.
 
-| Choice | User experience | Maintenance cost |
-| --- | --- | --- |
-| B1: close | Copy first; all result tabs disappear at Disconnect | Smallest UI, but still needs cancellation of host work |
-| B2: keep a frozen view | Copy loaded results, queries or unsaved text; reconnect opens new live views | One-way host lifetime + presentation; no recovery negotiation |
-| Current recoverable retention | Reconnect/sign in, then Retry may revive the tab | Identity comparison, retirement exceptions, recovery RPC and UI episodes |
+| Choice                        | User experience                                                              | Maintenance cost                                                         |
+| ----------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| B1: close                     | Copy first; all result tabs disappear at Disconnect                          | Smallest UI, but still needs cancellation of host work                   |
+| B2: keep a frozen view        | Copy loaded results, queries or unsaved text; reconnect opens new live views | One-way host lifetime + presentation; no recovery negotiation            |
+| Current recoverable retention | Reconnect/sign in, then Retry may revive the tab                             | Identity comparison, retirement exceptions, recovery RPC and UI episodes |
 
 The useful boundary is **one-way versus reversible**, not open versus closed. B2 has only
 `active -> frozen -> closed`; no `frozen -> active` transition. An ordinary temporary network
@@ -482,11 +482,11 @@ Its name is not important. **When it changes and who must retain it are importan
 
 There are three different questions in the current code:
 
-| Question | Current mechanism | Necessary after A2/B2? |
-| --- | --- | --- |
-| Did this error come from the client still in the cache? | Physical client `generation` in `reportFailure` | Yes; generation or object identity is sufficient |
-| Did Disconnect/recovery supersede an unfinished startup or operation? | `_epochs`, latches and cancellation | Yes; a generation assigned only after successful startup cannot cover this |
-| May an old surface use a different physical client? | Fingerprint equality plus retirement-generation cutoff | Simpler with immutable live settings and one-way frozen surfaces; still needs host lifetime enforcement |
+| Question                                                              | Current mechanism                                      | Necessary after A2/B2?                                                                                  |
+| --------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Did this error come from the client still in the cache?               | Physical client `generation` in `reportFailure`        | Yes; generation or object identity is sufficient                                                        |
+| Did Disconnect/recovery supersede an unfinished startup or operation? | `_epochs`, latches and cancellation                    | Yes; a generation assigned only after successful startup cannot cover this                              |
+| May an old surface use a different physical client?                   | Fingerprint equality plus retirement-generation cutoff | Simpler with immutable live settings and one-way frozen surfaces; still needs host lifetime enforcement |
 
 #### Same identity, failed client: this is existing recovery, not future speculation
 
@@ -614,11 +614,11 @@ does not mean replacing every current error with a new notification system.
 
 #### Choices
 
-| Choice | Behavior | Pros | Cons |
-| --- | --- | --- | --- |
-| D1: keep recoverable overlay | Failure blocks the tab; tree repair, then Retry to unlock | Most explicit global connection status; closest to current UX | Keeps recovery RPC, episode rules and duplicate host/UI recovery state |
-| **D2: frozen notice + ordinary recoverable errors** | Only explicit Disconnect/Remove freezes; otherwise report failure and let the next explicit operation use the repaired client | Removes a recovery step and most episode machinery; preserves B2 | A user can repeat an operation while still offline and receive another error |
-| D3: permanently freeze on every connection failure | Error means reopen a fresh view | One-way state everywhere | Punishes transient failures and same-account sign-in; undermines the original goal |
+| Choice                                              | Behavior                                                                                                                      | Pros                                                             | Cons                                                                               |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| D1: keep recoverable overlay                        | Failure blocks the tab; tree repair, then Retry to unlock                                                                     | Most explicit global connection status; closest to current UX    | Keeps recovery RPC, episode rules and duplicate host/UI recovery state             |
+| **D2: frozen notice + ordinary recoverable errors** | Only explicit Disconnect/Remove freezes; otherwise report failure and let the next explicit operation use the repaired client | Removes a recovery step and most episode machinery; preserves B2 | A user can repeat an operation while still offline and receive another error       |
+| D3: permanently freeze on every connection failure  | Error means reopen a fresh view                                                                                               | One-way state everywhere                                         | Punishes transient failures and same-account sign-in; undermines the original goal |
 
 **Chosen: D2 (decision 0031).** Concrete flows:
 
@@ -692,11 +692,11 @@ handoffs. All packages retain F: renewal, pinned sign-in,
 same-account client replacement, startup single-flight, rejection holds, worker token relay and
 the transfer guard.
 
-| Package | Contents | What becomes simpler | What remains / trade-off |
-| --- | --- | --- | --- |
-| **P: practical simplification (chosen)** | A2 + B2 + C-balanced + D2 + guarded handoffs | No live credential migration, no revival of retained tabs, no separate recoverable-view Retry workflow; consolidate host guards | Keep copyable snapshots, internal client generation, startup epochs, cancellation and worker pins |
-| U: preserve recovery UI | A2 + B2 + C-balanced + D1 | Removes live edits and post-Disconnect revival only | Lower UX change, but retains most recovery hook/mapper/episode machinery; smaller architectural saving |
-| X: close-only | A2 + B1 + C-balanced + D2 | P plus no frozen-tab UI or old/new Dashboard snapshot coexistence | Smallest surface policy, but loses the user benefit explicitly valued here; host guards are still needed |
+| Package                                  | Contents                                     | What becomes simpler                                                                                                            | What remains / trade-off                                                                                 |
+| ---------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **P: practical simplification (chosen)** | A2 + B2 + C-balanced + D2 + guarded handoffs | No live credential migration, no revival of retained tabs, no separate recoverable-view Retry workflow; consolidate host guards | Keep copyable snapshots, internal client generation, startup epochs, cancellation and worker pins        |
+| U: preserve recovery UI                  | A2 + B2 + C-balanced + D1                    | Removes live edits and post-Disconnect revival only                                                                             | Lower UX change, but retains most recovery hook/mapper/episode machinery; smaller architectural saving   |
+| X: close-only                            | A2 + B1 + C-balanced + D2                    | P plus no frozen-tab UI or old/new Dashboard snapshot coexistence                                                               | Smallest surface policy, but loses the user benefit explicitly valued here; host guards are still needed |
 
 **Why P:** it limits the hard-to-maintain promise (resume a retained view), rather than the useful
 one (read/copy its contents). It also removes a redundant recovery step: repairing the connection
@@ -726,7 +726,7 @@ mechanisms and boundaries, not that hypothetical diff.
 #### Implementation handoff
 
 **Deliverable:** implement P on the feature line for #1136. The table at the top and decisions
-0030–0032 are the target; old tests which revive a *deliberately disconnected* view describe the
+0030–0032 are the target; old tests which revive a _deliberately disconnected_ view describe the
 previous target. Preserve their protections for dirty text and late replies, not the revival. Do
 not add a recovery framework, redesign unrelated worker features, or pursue a line-count target.
 
@@ -772,15 +772,15 @@ report; the original build and four initial suites were not rerun for docs-only 
 npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/commands/disconnect/disconnect.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts src/webviews/documentdb/clusterDashboard/clusterDashboardController.test.ts src/webviews/documentdb/clusterDashboard/clusterDashboardRouter.test.ts
 ```
 
-| ID / status | Deliverable | How the agent demonstrates it |
-| --- | --- | --- |
-| **R — host pass; integrated/live pending** | Token expiry/drop is not Disconnect. Same-account tree repair keeps the same tab usable. | In the client/auth and `signInAgain.test.ts` suites, drive silent success, no session and a rejected callback. Replace the client, then release an old client's failure: no extra replacement or eviction. Assert no background interactive request; wrong account cannot repair; next explicit operation on the repaired connection runs once. Commit/revision/command evidence is recorded under R below. |
-| **W — host pass; integrated/live pending** | Shell and Playground renew independently; explicit teardown stops the old worker, not the user's text. | Exercise both manager/evaluator suites, PTY and `executePlaygroundCode.test.ts`. Hold a token reply or evaluation across Disconnect, release it after reconnect: no delivery to the replacement worker, automatic command replay or silent rebinding; scrollback/file contents survive. Positive control: a valid pinned worker receives its reply and executes once. Commit/revision/command evidence is recorded under W below. |
-| **F — host pass; integrated pending** | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard. | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. Commit/revision/command evidence is recorded under F1/F2 below. |
-| **E — host pass; integrated pending** | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials. | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. Commit/revision/command evidence is recorded under E below. |
-| **U — host/unit pass; rendered pending** | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it. | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. Commit/revision/command evidence is recorded under U1/U2 below. |
-| **H — host pass; integrated pending** | Shared host checks stop delayed side effects without making ordinary reads carry identity policy. | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. Commit/revision/command evidence is recorded under H1/H2/H3 below. |
-| **P — not run** | Combined candidate and release evidence. | Rerun affected checks after integration. Walk a normal read and a delayed write/send in the diff: the read uses a shared path, the delayed side effect checks its captured origin. Record obsolete recovery handlers/tests removed and guards intentionally retained. Update user-facing docs/localization and affected telemetry contracts for the behavior actually shipped. Run the repository handoff gates and the live checks below on the identified candidate. |
+| ID / status                                | Deliverable                                                                                            | How the agent demonstrates it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **R — host pass; integrated/live pending** | Token expiry/drop is not Disconnect. Same-account tree repair keeps the same tab usable.               | In the client/auth and `signInAgain.test.ts` suites, drive silent success, no session and a rejected callback. Replace the client, then release an old client's failure: no extra replacement or eviction. Assert no background interactive request; wrong account cannot repair; next explicit operation on the repaired connection runs once. Commit/revision/command evidence is recorded under R below.                                                                                                                                                                                                                                          |
+| **W — host pass; integrated/live pending** | Shell and Playground renew independently; explicit teardown stops the old worker, not the user's text. | Exercise both manager/evaluator suites, PTY and `executePlaygroundCode.test.ts`. Hold a token reply or evaluation across Disconnect, release it after reconnect: no delivery to the replacement worker, automatic command replay or silent rebinding; scrollback/file contents survive. Positive control: a valid pinned worker receives its reply and executes once. Commit/revision/command evidence is recorded under W below.                                                                                                                                                                                                                    |
+| **F — host pass; integrated pending**      | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard.       | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. Commit/revision/command evidence is recorded under F1/F2 below.                                                                                           |
+| **E — host pass; integrated pending**      | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials.               | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. Commit/revision/command evidence is recorded under E below.  |
+| **U — host/unit pass; rendered pending**   | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it.     | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. Commit/revision/command evidence is recorded under U1/U2 below.                                                                                                                        |
+| **H — host pass; integrated pending**      | Shared host checks stop delayed side effects without making ordinary reads carry identity policy.      | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. Commit/revision/command evidence is recorded under H1/H2/H3 below. |
+| **P — not run**                            | Combined candidate and release evidence.                                                               | Rerun affected checks after integration. Walk a normal read and a delayed write/send in the diff: the read uses a shared path, the delayed side effect checks its captured origin. Record obsolete recovery handlers/tests removed and guards intentionally retained. Update user-facing docs/localization and affected telemetry contracts for the behavior actually shipped. Run the repository handoff gates and the live checks below on the identified candidate.                                                                                                                                                                               |
 
 **Implementation mapping (2026-11-30, advised by `claude-opus-5.5`):** the seven
 accepted checkpoints remain the plan; the lettered slices below do not expand its scope.
@@ -900,6 +900,7 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   ```sh
   npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/documentdb/connectionBindingRetirement.test.ts src/commands/disconnect/disconnect.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts
   ```
+
 - **F2 / `gpt-6.1-sol`, running after F1:** agent
   `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Route native Dashboard actions to the originating panel
   session, never a replacement panel; remove frozen panels from the live-panel lookup.
@@ -1007,6 +1008,7 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   ```sh
   npx vitest run src/commands/runBoundNamespaceCommand.test.ts src/commands/dashboardBoundCommands.test.ts src/commands/importDocuments/importDocuments.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts src/documentdb/ClustersClient.test.ts
   ```
+
 - **H2 / `gpt-6.1-sol`, implementation running:** agent
   `b07a97fc-1db9-4155-9be9-3983e34df17c`; planned by advisor
   `77bcdc61-58c3-480b-8775-0fee9bcbe27b` at 88% confidence. The sole producer is
@@ -1067,6 +1069,7 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   ```sh
   npx vitest run src/commands/playground/newPlayground.test.ts src/documentdb/playground/PlaygroundService.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/shell/ShellTerminalLinkProvider.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/openInteractiveShell/openInteractiveShell.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/collectionView/indexesTab/indexViewRouter.test.ts
   ```
+
 - **U1 / `mai-code-2`, running after F1 in parallel with F2:** agent
   `559eab2f-1c5b-4190-9c53-0e959a8c756e`. Terminal notice only, X/copy without writes, ordinary
   recoverable errors without freezing, and rendered-scenario updates. Exclude F2's Dashboard
@@ -1166,6 +1169,7 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   npx vitest run src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/commands/signInAgain/signInAgain.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/documentdb/connectionBindingRetirement.test.ts src/commands/disconnect/disconnect.test.ts src/commands/updateCredentials src/commands/updateConnectionString src/commands/saveConnectionEdit.test.ts src/commands/runBoundNamespaceCommand.test.ts src/commands/dashboardBoundCommands.test.ts src/commands/importDocuments/importDocuments.test.ts src/commands/llmEnhancedCommands/queryGenerationCommands.test.ts src/services/copilotService.test.ts src/commands/playground/newPlayground.test.ts src/documentdb/playground/PlaygroundService.test.ts src/documentdb/shell/ShellTerminalLinkProvider.test.ts src/commands/openInteractiveShell/openInteractiveShell.test.ts src/webviews/_integration src/webviews/components/DisconnectedOverlay.test.tsx src/webviews/documentdb/useBoundViewRecovery.test.tsx src/webviews/documentdb/documentView src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/collectionView/indexesTab/indexViewRouter.test.ts src/webviews/documentdb/clusterDashboard
   npx vitest run --config build/verification/browser/vitest.config.ts build/verification/browser/scenarios.test.ts
   ```
+
   **Documentation slice Done (2026-11-30), commit `1a1c6ceff`:** aligned the feature
   intent/index, user manual, existing unpublished 1.2 draft and shared cluster skill with
   one-way teardown and live same-account repair. Removed Retry-unlock/revival and post-save
@@ -1227,7 +1231,7 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
 #### Evidence the agent collects directly
 
 - **Host/race evidence:** run the affected suites with `npx vitest run <paths>`. Use deferred
-  promises at real production boundaries, fake timers only for timers, and spies at the *effect*
+  promises at real production boundaries, fake timers only for timers, and spies at the _effect_
   (driver write, prompt, worker reply, model send). Don't infer “nothing happened” from an empty
   screen or a cancelled return value. Never try to undo an operation already sent.
 - **Rendered UI evidence:** adapt the checked-in [`disconnected-dirty`, `stale-save-after-reconnect`
@@ -1285,7 +1289,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
   ###### A. Isolated candidate and safe baseline (NOT RUN)
 
   **Prerequisites**
-
   - The leader has supplied, for the candidate only: the candidate ID, exact commit SHA, VSIX
     file name/version and expected SHA-256. Blank fields remain blocked; do not invent them.
   - The operator is authorized to use a disposable Entra test database and collection containing
@@ -1295,7 +1298,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
     inherit credentials, extensions, settings or synced state from the tester's normal profile.
 
   **Ordered steps**
-
   1. Assign `A-<candidate>-<UTC-date>-01` as the run's test ID. Record UTC start time, OS and
      OS build, VS Code version, hardware class, and authentication path (`interactive Entra`,
      `silent cached Entra`, or another candidate-supported path). Record `Entra account alias A`
@@ -1322,7 +1324,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
      do not count UI redraws or keystrokes as database operations.
 
   **Pass / fail / uncertain**
-
   - **Pass:** one matching candidate is installed in an isolated profile; all five surfaces are
     usable; the draft is still dirty and unchanged; the baseline has no background sign-in prompt;
     records contain no secret or personal data.
@@ -1339,7 +1340,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
   ###### B. Continuous real-token-expiry use for about 90 minutes (NOT RUN)
 
   **Prerequisites**
-
   - Use a fresh isolated run after A. The authorized tenant/test administrator confirms that the
     normal issued Entra token has a real expiry inside the roughly 90-minute window and supplies
     a safe way to record the expiry and renewal callback timestamps. The confirmation must not
@@ -1350,7 +1350,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
     session in C.
 
   **Ordered steps**
-
   1. At `T0`, record UTC time, expected real-token expiry time, account alias, extension candidate
      and the marker count. Establish the periodic query cadence: at `T0` and every 10 minutes
      thereafter, select **Find Query** for the same filter or **Refresh** to rerun the last query.
@@ -1370,14 +1369,13 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
      baseline.
 
   **Pass / fail / uncertain**
-
   - **Pass:** elapsed time is about 90 minutes, real expiry is evidenced, post-expiry Collection,
-     Shell and Playground reads succeed, prompt count is zero, operation count equals the explicit
-     query/command attempts (no duplicate replay), server-side markers/counts did not change, and
-     the original query and dirty draft remain available.
+    Shell and Playground reads succeed, prompt count is zero, operation count equals the explicit
+    query/command attempts (no duplicate replay), server-side markers/counts did not change, and
+    the original query and dirty draft remain available.
   - **Fail:** any interactive background prompt, wrong-account use, automatic command replay,
-     unexplained database write, lost query/draft, post-expiry operation failure, or duplicate
-     operation submission.
+    unexplained database write, lost query/draft, post-expiry operation failure, or duplicate
+    operation submission.
   - **Uncertain:** no timestamped expiry proof, incomplete operation accounting or missing
     server-side final count. Record `blocked`/`uncertain`, not a silent-renewal pass.
 
@@ -1388,7 +1386,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
   ###### C. Independent idle first-write for at least two hours (NOT RUN)
 
   **Prerequisites**
-
   - Start a new, non-sleeping session after A. The named disposable connection must be configured
     with `retryWrites=false`. To configure the existing connection without exposing its value:
     first end any live session through **Update Connection String…** → **Disconnect and update**,
@@ -1404,7 +1401,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
     dirty. The marker identifies this run and changes exactly one harmless field.
 
   **Ordered steps**
-
   1. Record `idle-start` immediately after the last connection operation. From this point, do not
      expand/collapse the tree, open another surface, refresh, query, connect, diagnose or perform
      a server-side check. Keep the machine awake; do not suspend it.
@@ -1424,7 +1420,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
      equality and resulting count.
 
   **Pass / fail / uncertain**
-
   - **Pass:** real idle time is at least two hours; the first post-idle database operation is one
     Save; exactly one driver/server submit is observed; the post-capture server result matches the
     unique marker once; there was no automatic replay or warm-up; and the draft remained available
@@ -1445,7 +1440,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
   ###### D. Dedicated physical sleep/wake across real expiry (NOT RUN)
 
   **Prerequisites**
-
   - Use a dedicated physical machine assigned to this test. A shared host, remote/shared VM,
     container, VM save state, fake clock or simulated sleep is not an allowed substitute. Record
     the machine assignment and confirm it has no unrelated users or workloads.
@@ -1454,12 +1448,11 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
     surfaces while still connected.
 
   **Ordered steps**
-
   1. Record `suspend-start` UTC, token expiry UTC, system uptime/power state and account alias.
-    Put the physical machine into its actual suspend/sleep mode. Do not perform network or
-    database traffic after that point.
+     Put the physical machine into its actual suspend/sleep mode. Do not perform network or
+     database traffic after that point.
   2. Leave it suspended until after the real token expiry. Record the physical `resume` UTC, power
-    event and elapsed suspended time. Do not inspect the token.
+     event and elapsed suspended time. Do not inspect the token.
   3. Do not refresh the tree or open a new client. Explicitly, in this order, record the first
      post-resume action and outcome on each existing surface:
      1. Collection View: select **Find Query** for the same read-only query.
@@ -1473,7 +1466,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
      four submissions have been captured. Record account alias again to prove it was unchanged.
 
   **Pass / fail / uncertain**
-
   - **Pass:** actual physical suspend/resume is evidenced, the resume follows real token expiry,
     each first explicit action either succeeds silently or gives the documented explicit-repair
     path, prompt count is zero for the silent path, no action is replayed, the Document text is
@@ -1495,7 +1487,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
   ###### E. Approved real renewal failure and same-tab sign-in repair (NOT RUN)
 
   **Prerequisites**
-
   - An authorized tenant administrator has intentionally established a real test condition in
     which silent renewal cannot complete and interactive sign-in is required. Obtain the
     administrator's safe confirmation and test window, not instructions to revoke an arbitrary
@@ -1506,7 +1497,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
     A Shell/Playground may be opened separately for their own explicit-repair observations.
 
   **Ordered steps**
-
   1. At the approved condition, run the read-only Collection query once. Capture its failure and
      the Document/Collection state. Confirm no failed write or query result is replayed.
   2. In the tree, select **Retry sign-in**. First have the operator choose a different, authorized
@@ -1524,7 +1514,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
      administrator's normal cleanup process.
 
   **Pass / fail / uncertain**
-
   - **Pass:** the real Sign-in condition is observed; alias B is rejected without changing the
     pin; alias A repairs the same tab; the tester explicitly reruns once; failed operations are
     not replayed; no duplicate/automatic write occurs; and Shell/Playground retain their local text.
@@ -1542,7 +1531,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
   ###### F. Explicit end, edit, retained-view and fresh-view matrix (NOT RUN)
 
   **Prerequisites**
-
   - The target is a disposable named connection. Prepare unique markers for: one dirty document,
     one harmless document to create, one harmless document to delete, and one small copy/export or
     import task. Keep all within the authorized collection and record baseline counts.
@@ -1553,7 +1541,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
     of the saved connection and edits do not contaminate later observations.
 
   **Ordered steps**
-
   1. For **Disconnect**, exercise:
      1. **Cancel** by closing the **Disconnect?** modal: connection and all views remain live,
         and no database write or removal occurs.
@@ -1593,7 +1580,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
      the older retained snapshot and its dirty/copyable contents must remain open and read-only.
 
   **Pass / fail / uncertain**
-
   - **Pass:** every selected choice follows the user-manual labels; Cancel/dirty refusal makes no
     change; active transfer blocks teardown safely; edits start only after successful teardown;
     kept tabs cannot change the database after replacement; fresh views prove positive writes;
@@ -1612,7 +1598,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
   ###### G. Shell, Playground and retained-link workbench (NOT RUN)
 
   **Prerequisites**
-
   - Start a fresh, independent real-expiry session after A; do not reuse B or D's operation counts
     as G evidence. Keep terminal scrollback and the Playground file text. The deterministic host
     race gate (holding a token reply or evaluation across Disconnect and releasing it after
@@ -1620,7 +1605,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
     and must not rerun that suite.
 
   **Ordered steps**
-
   1. After real expiry, run one visible, read-only Shell command and one Playground **Run** in a
      normal, non-held flow. Record result, prompt count, explicit operation count and retained
      terminal/file text. Do not claim coverage from the command merely appearing in the editor.
@@ -1637,7 +1621,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
      runs and no new account is adopted.
 
   **Pass / fail / uncertain**
-
   - **Pass:** both normal post-expiry paths work once; text survives teardown; no command/evaluation
     replays; pre-end same-account recovery remains usable; post-end links/files remain unbound
     until explicit repick.
@@ -1654,7 +1637,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
   ###### H. Packaged candidate receipt and telemetry ingestion (NOT RUN)
 
   **Prerequisites**
-
   - The leader supplies a candidate-matched package/activation receipt tying the candidate ID,
     commit, VSIX version and SHA-256 to packaged contents and successful activation. A generic
     fast-CI receipt or baseline VSIX is insufficient. The operator does not rerun automated checks
@@ -1664,7 +1646,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
     `blocked: telemetry workspace access unavailable`.
 
   **Ordered steps**
-
   1. Verify and transcribe the supplied receipt fields into the H result; do not rebuild,
      repackage or claim a successful Case 2 from local activation. A missing or mismatched receipt
      is `blocked` until the leader supplies the matching one.
@@ -1682,7 +1663,6 @@ integrated verdict; a worker's “done” or a green suite from the pre-change b
      telemetry gate `uncertain`/`blocked` rather than passing on a nonzero total.
 
   **Pass / fail / uncertain**
-
   - **Pass:** the packaged receipt matches the candidate tuple and aggregate ingestion covers the
     relevant test windows/classes for the matching extension version.
   - **Fail:** package/hash/commit/version mismatch, activation receipt failure or an ingested
@@ -1762,25 +1742,25 @@ strong. A2 approval and B2 acceptance do not authorize stale writes or unintende
 
 ## 9. Decisions this would change
 
-| Decision | Revised effect |
-| --- | --- |
-| 0002 | C-balanced keeps internal generation; surface lifetime representation may change |
-| 0003 | Keep no implicit identity switch; enforce through edit preconditions **and** lifetime cancellation |
-| 0004/0007 | Keep Close/Keep and the existing setting under B2 |
-| 0011 | Keep credentials/pin on Disconnect; avoid stale cached auth after an edit write |
-| 0012/0013 | Simplify representations, but retain startup, save exclusion and handoff guards |
-| 0016/0017 | B2 ends revival after explicit Disconnect; D2 removes recoverable-view Retry as well |
-| 0018 | Live-edit policy superseded by disconnected editing; its risks still require coverage |
-| 0019 | Keep no stale Dashboard delete; consolidate its guard if equivalent |
-| 0021 | Remains relevant until fingerprint callers are actually removed |
-| 0022 | Worker/anonymous Shell policy unchanged in this package |
-| 0023 | D2 removes recoverable-view Retry episodes; B2 is Close-only after explicit Disconnect |
-| 0024/0025 | Retain tree/worker stale-click and origin-specific feedback contracts |
-| 0026 | A1 selection modified by 0030; pinned-account requirement retained |
-| 0027 | B2 reaffirmed by 0031 |
-| 0028 | Broad deletion rejected by 0031; section 5C's C-balanced replacement chosen |
-| 0029 | Before 1.2.0, inside #1136, unchanged |
-| 0030 | A2 approved on 2026-11-30 |
+| Decision  | Revised effect                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 0002      | C-balanced keeps internal generation; surface lifetime representation may change                                               |
+| 0003      | Keep no implicit identity switch; enforce through edit preconditions **and** lifetime cancellation                             |
+| 0004/0007 | Keep Close/Keep and the existing setting under B2                                                                              |
+| 0011      | Keep credentials/pin on Disconnect; avoid stale cached auth after an edit write                                                |
+| 0012/0013 | Simplify representations, but retain startup, save exclusion and handoff guards                                                |
+| 0016/0017 | B2 ends revival after explicit Disconnect; D2 removes recoverable-view Retry as well                                           |
+| 0018      | Live-edit policy superseded by disconnected editing; its risks still require coverage                                          |
+| 0019      | Keep no stale Dashboard delete; consolidate its guard if equivalent                                                            |
+| 0021      | Remains relevant until fingerprint callers are actually removed                                                                |
+| 0022      | Worker/anonymous Shell policy unchanged in this package                                                                        |
+| 0023      | D2 removes recoverable-view Retry episodes; B2 is Close-only after explicit Disconnect                                         |
+| 0024/0025 | Retain tree/worker stale-click and origin-specific feedback contracts                                                          |
+| 0026      | A1 selection modified by 0030; pinned-account requirement retained                                                             |
+| 0027      | B2 reaffirmed by 0031                                                                                                          |
+| 0028      | Broad deletion rejected by 0031; section 5C's C-balanced replacement chosen                                                    |
+| 0029      | Before 1.2.0, inside #1136, unchanged                                                                                          |
+| 0030      | A2 approved on 2026-11-30                                                                                                      |
 | 0031/0032 | Package P chosen; same-account repair keeps tabs live, explicit session end freezes kept tabs, and X only dismisses the notice |
 
 Decisions are immutable: record each reversal as a new entry plus a status change in the index.
@@ -1820,13 +1800,13 @@ Limits of this analysis:
 The operator answered the questions of section 10 and asked to record the direction. Recorded in
 [decisions.md](../decisions.md) as 0026 to 0029.
 
-| Question                       | Answer                                                        | Differs from the recommendation? |
-| ------------------------------ | ------------------------------------------------------------- | -------------------------------- |
-| 1. A1 or A2                    | **A1**: refuse and tell the user to Disconnect first (0026)   | Yes (recommended A2)             |
-| 2. B1 or B2                    | **B2**, "but still ask the user": the Close or Keep open modal stays; kept views are permanently disabled (0027) | Yes (recommended B1) |
-| 3. Overlay (D)                 | Not answered. The in-view Retry overlay (0016, 0017, 0023, 0024) stays in force until decided | Open |
-| 4. Sign in again, pinned only  | **Yes** (0026)                                                | No                               |
-| 5. Before or after 1.2.0       | **Before 1.2.0, inside #1136** (0029)                         | No                               |
+| Question                      | Answer                                                                                                           | Differs from the recommendation? |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| 1. A1 or A2                   | **A1**: refuse and tell the user to Disconnect first (0026)                                                      | Yes (recommended A2)             |
+| 2. B1 or B2                   | **B2**, "but still ask the user": the Close or Keep open modal stays; kept views are permanently disabled (0027) | Yes (recommended B1)             |
+| 3. Overlay (D)                | Not answered. The in-view Retry overlay (0016, 0017, 0023, 0024) stays in force until decided                    | Open                             |
+| 4. Sign in again, pinned only | **Yes** (0026)                                                                                                   | No                               |
+| 5. Before or after 1.2.0      | **Before 1.2.0, inside #1136** (0029)                                                                            | No                               |
 
 The original package shorthand was "M with A1". It is historical; section 6 above is the revised
 recommendation, and the earlier broad deletion estimate is withdrawn.

@@ -122,18 +122,18 @@ entries are unpublished drafts and do not represent a shipped release.
 
 ## Documents
 
-| Document                                                                             | Kind      |
-| ------------------------------------------------------------------------------------ | --------- |
-| [research-findings.md](./research-findings.md)                                       | research  |
-| [decisions.md](./decisions.md)                                                       | decisions |
-| [iterations/01-implementation-plan.md](./iterations/01-implementation-plan.md)       | plan      |
-| [iterations/01-dev-plan.md](./iterations/01-dev-plan.md)                             | plan      |
-| [iterations/02-ux-implementation-plan.md](./iterations/02-ux-implementation-plan.md) | plan      |
-| [iterations/02-pr1146-copilot-review.md](./iterations/02-pr1146-copilot-review.md)   | review    |
-| [iterations/02-pr1136-copilot-review.md](./iterations/02-pr1136-copilot-review.md)   | review    |
+| Document                                                                                           | Kind      |
+| -------------------------------------------------------------------------------------------------- | --------- |
+| [research-findings.md](./research-findings.md)                                                     | research  |
+| [decisions.md](./decisions.md)                                                                     | decisions |
+| [iterations/01-implementation-plan.md](./iterations/01-implementation-plan.md)                     | plan      |
+| [iterations/01-dev-plan.md](./iterations/01-dev-plan.md)                                           | plan      |
+| [iterations/02-ux-implementation-plan.md](./iterations/02-ux-implementation-plan.md)               | plan      |
+| [iterations/02-pr1146-copilot-review.md](./iterations/02-pr1146-copilot-review.md)                 | review    |
+| [iterations/02-pr1136-copilot-review.md](./iterations/02-pr1136-copilot-review.md)                 | review    |
 | [iterations/03-complexity-reduction-analysis.md](./iterations/03-complexity-reduction-analysis.md) | analysis  |
-| [iterations/01-pr1136-final-review.md](./iterations/01-pr1136-final-review.md)       | review    |
-| [iterations/01-pr1136-ux-review.md](./iterations/01-pr1136-ux-review.md)             | ux-review |
+| [iterations/01-pr1136-final-review.md](./iterations/01-pr1136-final-review.md)                     | review    |
+| [iterations/01-pr1136-ux-review.md](./iterations/01-pr1136-ux-review.md)                           | ux-review |
 
 ## Decisions index
 
@@ -176,15 +176,15 @@ See [decisions.md](./decisions.md):
 
 ## Timeline
 
-| Date       | Event                                                                       |
-| ---------- | --------------------------------------------------------------------------- |
-| 2026-11-18 | Investigation: code read, telemetry attribution, vscode-cosmosdb comparison |
-| 2026-11-19 | Operator decisions 0001–0005; implementation plan (iteration 1)             |
-| 2026-11-19 | Decision 0006: delivery model (feature branch, sub-PRs, one release)        |
-| 2026-11-23 | WI-1 through WI-5 implement renewal, Azure auth, bindings and recovery      |
-| 2026-11-24 | WI-6 through WI-8 implement bound views, teardown and Dashboard behavior    |
-| 2026-11-25 | WI-2 review fixes and WI-9 lifecycle measurements                           |
-| 2026-11-26 | WI-10 documentation draft, skill updates and unpublished 1.2.0 notes        |
-| 2026-11-27 | UX review findings organized into a draft implementation plan               |
-| 2026-11-29 | Complexity analysis (iteration 3); decisions 0026, 0027 and 0029; 0028 proposed |
+| Date       | Event                                                                                |
+| ---------- | ------------------------------------------------------------------------------------ |
+| 2026-11-18 | Investigation: code read, telemetry attribution, vscode-cosmosdb comparison          |
+| 2026-11-19 | Operator decisions 0001–0005; implementation plan (iteration 1)                      |
+| 2026-11-19 | Decision 0006: delivery model (feature branch, sub-PRs, one release)                 |
+| 2026-11-23 | WI-1 through WI-5 implement renewal, Azure auth, bindings and recovery               |
+| 2026-11-24 | WI-6 through WI-8 implement bound views, teardown and Dashboard behavior             |
+| 2026-11-25 | WI-2 review fixes and WI-9 lifecycle measurements                                    |
+| 2026-11-26 | WI-10 documentation draft, skill updates and unpublished 1.2.0 notes                 |
+| 2026-11-27 | UX review findings organized into a draft implementation plan                        |
+| 2026-11-29 | Complexity analysis (iteration 3); decisions 0026, 0027 and 0029; 0028 proposed      |
 | 2026-11-30 | A2 approved (0030); package P chosen (0031–0032); implementation partially committed |

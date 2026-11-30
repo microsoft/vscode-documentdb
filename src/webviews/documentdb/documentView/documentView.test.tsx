@@ -238,8 +238,7 @@ it('ignores a load reply after disable and leaves an edit-mode placeholder unsav
                     unavailable: {
                         reason: 'userDisconnected',
                         title: 'Disconnected',
-                        detail:
-                            'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+                        detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
                     },
                 },
             }),

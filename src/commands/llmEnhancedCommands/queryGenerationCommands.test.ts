@@ -61,7 +61,9 @@ beforeEach(async (): Promise<void> => {
         generationType: QueryGenerationType.SingleCollection,
     };
     sampleDocuments = vi.fn<ClustersClient['getSampleDocuments']>().mockResolvedValue([{ active: true }]);
-    listCollections = vi.fn<ClustersClient['listCollections']>().mockResolvedValue([{ name: 'first' }, { name: 'second' }]);
+    listCollections = vi
+        .fn<ClustersClient['listCollections']>()
+        .mockResolvedValue([{ name: 'first' }, { name: 'second' }]);
     client = { binding, getSampleDocuments: sampleDocuments, listCollections } as unknown as ClustersClient;
     vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(binding);
     vi.spyOn(ClustersClient, 'getEpoch').mockReturnValue(1);
@@ -238,15 +240,15 @@ it('preserves a schema sampling failure as the cause', async (): Promise<void> =
     expect(CopilotService.sendMessage).not.toHaveBeenCalled();
 });
 
-it.each([
-    new UserCancelledError('Synthetic cancellation'),
-    new ConnectionUnavailableError('credentialsUpdating'),
-])('rethrows terminal sampling errors unchanged: $name', async (error): Promise<void> => {
-    sampleDocuments.mockRejectedValueOnce(error);
+it.each([new UserCancelledError('Synthetic cancellation'), new ConnectionUnavailableError('credentialsUpdating')])(
+    'rethrows terminal sampling errors unchanged: $name',
+    async (error): Promise<void> => {
+        sampleDocuments.mockRejectedValueOnce(error);
 
-    await expect(generateQuery(context, queryContext)).rejects.toBe(error);
-    expect(CopilotService.sendMessage).not.toHaveBeenCalled();
-});
+        await expect(generateQuery(context, queryContext)).rejects.toBe(error);
+        expect(CopilotService.sendMessage).not.toHaveBeenCalled();
+    },
+);
 
 it('samples both collections and sends one request in normal cross-collection generation', async (): Promise<void> => {
     await expect(

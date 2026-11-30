@@ -14,7 +14,6 @@ import {
     type EndedLifetimeReason,
 } from './connectionBindingRetirement';
 import { getConnectionSurfaces, registerConnectionSurface, type ConnectionSurface } from './connectionSurfaces';
-import { type ConnectionUnavailableReason } from './ConnectionUnavailableError';
 import {
     commitTeardown,
     confirmTeardown,
@@ -23,6 +22,7 @@ import {
     teardownConnection,
     withConnectionRemoval,
 } from './connectionTeardown';
+import { type ConnectionUnavailableReason } from './ConnectionUnavailableError';
 
 const mocks = vi.hoisted(() => ({
     getSetting: vi.fn(),

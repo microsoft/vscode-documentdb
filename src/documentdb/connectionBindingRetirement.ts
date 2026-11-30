@@ -15,11 +15,7 @@ interface BindingLifetime {
 const lifetimes = new Map<string, BindingLifetime>();
 const endedSignal = AbortSignal.abort();
 
-export function retireConnectionBindings(
-    clusterId: string,
-    generation: number,
-    reason: EndedLifetimeReason,
-): void {
+export function retireConnectionBindings(clusterId: string, generation: number, reason: EndedLifetimeReason): void {
     const lifetime: BindingLifetime = lifetimes.get(clusterId) ?? { ended: [], controller: new AbortController() };
     if (generation <= (lifetime.ended.at(-1)?.generation ?? -1)) {
         return;
@@ -31,10 +27,7 @@ export function retireConnectionBindings(
     controller.abort();
 }
 
-export function getRetiredBindingReason({
-    clusterId,
-    generation,
-}: ConnectionBinding): EndedLifetimeReason | undefined {
+export function getRetiredBindingReason({ clusterId, generation }: ConnectionBinding): EndedLifetimeReason | undefined {
     return lifetimes.get(clusterId)?.ended.find((range) => generation <= range.generation)?.reason;
 }
 

@@ -571,7 +571,9 @@ export const collectionsViewRouter = router({
                                 error instanceof Error ? error.message : String(error);
 
                             throw new Error(
-                                l10n.t('Failed to parse generated query. Query generation provided an invalid response.'),
+                                l10n.t(
+                                    'Failed to parse generated query. Query generation provided an invalid response.',
+                                ),
                             );
                         }
 

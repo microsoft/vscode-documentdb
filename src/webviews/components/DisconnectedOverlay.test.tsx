@@ -21,8 +21,7 @@ vi.mock('../_integration/useTrpcClient', () => ({
 const unavailable: ConnectionUnavailableDetails = {
     reason: 'userDisconnected',
     title: 'Disconnected',
-    detail:
-        'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+    detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
 };
 
 beforeEach((): void => {
@@ -38,12 +37,7 @@ it('dismisses only the notice and never enables terminal content actions', async
     const render = async (failure?: ConnectionUnavailableDetails): Promise<void> => {
         await act(async () =>
             root.render(
-                <DisconnectedOverlay
-                    unavailable={failure}
-                    onClose={onClose}
-                    onDismiss={onDismiss}
-                    warnOnClose
-                >
+                <DisconnectedOverlay unavailable={failure} onClose={onClose} onDismiss={onDismiss} warnOnClose>
                     <textarea aria-label="Document" defaultValue="unsaved edit" readOnly />
                 </DisconnectedOverlay>,
             ),
@@ -133,11 +127,7 @@ it('does not submit a second close confirmation while one is pending', async ():
     try {
         await act(async () =>
             root.render(
-                <DisconnectedOverlay
-                    unavailable={unavailable}
-                    onClose={() => undefined}
-                    onDismiss={() => undefined}
-                >
+                <DisconnectedOverlay unavailable={unavailable} onClose={() => undefined} onDismiss={() => undefined}>
                     <div>Retained content</div>
                 </DisconnectedOverlay>,
             ),
@@ -165,11 +155,7 @@ it('keeps the notice and reports a failed close confirmation', async (): Promise
     try {
         await act(async () =>
             root.render(
-                <DisconnectedOverlay
-                    unavailable={unavailable}
-                    onClose={() => undefined}
-                    onDismiss={() => undefined}
-                >
+                <DisconnectedOverlay unavailable={unavailable} onClose={() => undefined} onDismiss={() => undefined}>
                     <div>Retained content</div>
                 </DisconnectedOverlay>,
             ),

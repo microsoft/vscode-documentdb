@@ -12,8 +12,8 @@ import { modifierKey } from '../../constants';
 import { type VerifiedEntraIdentity } from '../../documentdb/auth/AuthHandler';
 import { ClustersClient, type ConnectionBinding } from '../../documentdb/ClustersClient';
 import { isRetiredConnectionBinding } from '../../documentdb/connectionBindingRetirement';
-import { PlaygroundService } from '../../documentdb/playground/PlaygroundService';
 import { PLAYGROUND_FILE_EXTENSION } from '../../documentdb/playground/constants';
+import { PlaygroundService } from '../../documentdb/playground/PlaygroundService';
 import { type PlaygroundConnection } from '../../documentdb/playground/types';
 import { type CollectionItem } from '../../tree/documentdb/CollectionItem';
 import { type DatabaseItem } from '../../tree/documentdb/DatabaseItem';
@@ -182,7 +182,8 @@ async function createPlaygroundWithContent(
         case 'shell':
             current =
                 origin.isCurrent() &&
-                ClustersClient.getExpectedFingerprint(connection.clusterId, origin.entraIdentity) === origin.fingerprint;
+                ClustersClient.getExpectedFingerprint(connection.clusterId, origin.entraIdentity) ===
+                    origin.fingerprint;
             connection = { ...connection, fingerprint: origin.fingerprint, entraIdentity: origin.entraIdentity };
             break;
         case 'saved':

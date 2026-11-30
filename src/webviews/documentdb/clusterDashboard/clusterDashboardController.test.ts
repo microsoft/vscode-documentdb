@@ -68,8 +68,8 @@ import { CredentialCache } from '../../../documentdb/CredentialCache';
 import { openAppWebview } from '../../_integration/openAppWebview';
 import { CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS } from './clusterDashboardContextMenu';
 import {
-    openClusterDashboardWebview,
     getOpenClusterDashboardSessionId,
+    openClusterDashboardWebview,
     registerClusterDashboardContextMenuCommands,
     type ClusterDashboardWebviewConfigurationType,
 } from './clusterDashboardController';

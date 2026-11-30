@@ -12,10 +12,7 @@ import { type Document, type MongoClient } from 'mongodb';
 import * as vscode from 'vscode';
 
 import { ClustersClient } from '../../../documentdb/ClustersClient';
-import {
-    getRetiredBindingReason,
-    retireConnectionBindings,
-} from '../../../documentdb/connectionBindingRetirement';
+import { getRetiredBindingReason, retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { API } from '../../../DocumentDBExperiences';
 
@@ -257,13 +254,12 @@ describe('clusterDashboardRouter create actions', () => {
         const old = { ...binding, clusterId: 'frozen-dashboard-poll' };
         const fresh = { ...old, generation: 2 };
         const command = vi.fn(async (): Promise<Document> => ({ ok: 1, uptime: 42 }));
-        const acquisition = vi.spyOn(
-            actualClient as unknown as { acquireClient: () => Promise<ClustersClient> },
-            'acquireClient',
-        ).mockResolvedValue({
-            binding: fresh,
-            getMongoClient: () => ({ db: () => ({ admin: () => ({ command }) }) }),
-        } as unknown as ClustersClient);
+        const acquisition = vi
+            .spyOn(actualClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
+            .mockResolvedValue({
+                binding: fresh,
+                getMongoClient: () => ({ db: () => ({ admin: () => ({ command }) }) }),
+            } as unknown as ClustersClient);
         vi.mocked(ClustersClient.resolveBoundClient).mockImplementation(actualClient.resolveBoundClient);
         vi.mocked(ClustersClient.getBinding).mockReturnValue(fresh);
         retireConnectionBindings(old.clusterId, old.generation, 'userDisconnected');

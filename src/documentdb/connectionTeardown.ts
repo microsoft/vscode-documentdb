@@ -316,10 +316,7 @@ async function removeConnections(
             }
             if (target.started) {
                 // A failed storage delete must not leave the surviving connection locked as removed.
-                if (
-                    target.generation !== undefined &&
-                    correctFailedRemovalRetirement(id, target.generation)
-                ) {
+                if (target.generation !== undefined && correctFailedRemovalRetirement(id, target.generation)) {
                     ClustersClient.latch(id, 'userDisconnected');
                     if (confirmed.choice === 'keepOpenDisabled') {
                         for (const surface of target.surfaces) {

@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { UserCancelledError, type AzureWizard, type IActionContext } from '@microsoft/vscode-azext-utils';
-import { EventEmitter } from 'node:events';
 import { MongoClient, type MongoClientOptions } from 'mongodb';
+import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { AuthMethodId } from '../documentdb/auth/AuthMethod';
@@ -226,8 +226,8 @@ describe('disconnected connection edits', () => {
                 close: driverClose,
             }) as unknown as MongoClient;
         });
-        showWarning.mockImplementation(async (_message, _options, ...items) =>
-            items.find((item) => item === 'Keep open') ?? items[0],
+        showWarning.mockImplementation(
+            async (_message, _options, ...items) => items.find((item) => item === 'Keep open') ?? items[0],
         );
         vi.spyOn(vscode.l10n, 't').mockImplementation((message) =>
             typeof message === 'string' ? message : message.message,
@@ -381,9 +381,7 @@ describe('disconnected connection edits', () => {
 
             expect(ConnectionStorageService.save).toHaveBeenCalledOnce();
             expect(unlatch).toHaveBeenCalledExactlyOnceWith(clusterId);
-            expect(unlatch).toHaveBeenCalledBefore(
-                vi.mocked(ext.connectionsBranchDataProvider.resetNodeErrorState),
-            );
+            expect(unlatch).toHaveBeenCalledBefore(vi.mocked(ext.connectionsBranchDataProvider.resetNodeErrorState));
             expect(ext.connectionsBranchDataProvider.resetNodeErrorState).toHaveBeenCalledBefore(
                 vi.mocked(refreshView),
             );

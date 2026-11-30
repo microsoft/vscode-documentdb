@@ -126,10 +126,9 @@ it('rejects a client resolved across retirement before it can reach a driver ope
     const pending = new Promise<ClustersClient>((resolve) => {
         release = resolve;
     });
-    const acquisition = vi.spyOn(
-        ClustersClient as unknown as { acquireClient: () => Promise<ClustersClient> },
-        'acquireClient',
-    ).mockReturnValue(pending);
+    const acquisition = vi
+        .spyOn(ClustersClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
+        .mockReturnValue(pending);
     const effect = vi.fn();
     const operation = runWithClient(binding, effect);
     expect(acquisition).toHaveBeenCalledOnce();
@@ -147,10 +146,9 @@ it('never acquires, polls the database or prompts for an ended binding; a fresh 
         generation: 1,
     };
     const replacement = { binding: { ...binding, generation: 2 } } as ClustersClient;
-    const acquisition = vi.spyOn(
-        ClustersClient as unknown as { acquireClient: () => Promise<ClustersClient> },
-        'acquireClient',
-    ).mockResolvedValue(replacement);
+    const acquisition = vi
+        .spyOn(ClustersClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
+        .mockResolvedValue(replacement);
     const database = vi.fn(async (): Promise<void> => {});
     retireConnectionBindings(binding.clusterId, 1, 'userDisconnected');
     const poll = vi.fn(async (): Promise<void> => {

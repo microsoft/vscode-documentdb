@@ -68,7 +68,9 @@ describe('Playground origin handoffs', () => {
         vi.spyOn(vscode.Uri, 'file').mockReturnValue(uri);
         vi.spyOn(vscode.workspace, 'applyEdit').mockClear().mockResolvedValue(true);
         vi.spyOn(vscode.workspace, 'openTextDocument').mockClear().mockResolvedValue(doc);
-        vi.spyOn(vscode.window, 'showTextDocument').mockClear().mockResolvedValue({ document: doc } as vscode.TextEditor);
+        vi.spyOn(vscode.window, 'showTextDocument')
+            .mockClear()
+            .mockResolvedValue({ document: doc } as vscode.TextEditor);
         vi.spyOn(vscode.window, 'showWarningMessage').mockClear().mockResolvedValue(undefined);
         vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(binding);
         vi.spyOn(ClustersClient, 'getLastVerifiedIdentity').mockReturnValue(identity);
@@ -192,7 +194,12 @@ describe('Playground origin handoffs', () => {
             const pending = open(
                 source === 'binding'
                     ? { kind: 'binding', binding, entraIdentity: identity }
-                    : { kind: 'shell', fingerprint: binding.fingerprint, entraIdentity: identity, isCurrent: () => true },
+                    : {
+                          kind: 'shell',
+                          fingerprint: binding.fingerprint,
+                          entraIdentity: identity,
+                          isCurrent: () => true,
+                      },
             );
             await vi.waitFor(() => expect(vscode.window.showTextDocument).toHaveBeenCalledOnce());
             vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);

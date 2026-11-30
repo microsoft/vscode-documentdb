@@ -13,10 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { API, DocumentDBExperience } from '../../DocumentDBExperiences';
 import { ClustersClient } from '../../documentdb/ClustersClient';
-import { registerConnectionSurface } from '../../documentdb/connectionSurfaces';
 import { CredentialCache } from '../../documentdb/CredentialCache';
 import { AuthMethodId } from '../../documentdb/auth/AuthMethod';
 import { EntraDestinationRejectedError } from '../../documentdb/auth/oidcAllowedHosts';
+import { registerConnectionSurface } from '../../documentdb/connectionSurfaces';
 import { type AuthenticateWizardContext } from '../../documentdb/wizards/authenticate/AuthenticateWizardContext';
 import { ChooseAuthMethodStep } from '../../documentdb/wizards/authenticate/ChooseAuthMethodStep';
 import { ext } from '../../extensionVariables';
@@ -209,8 +209,8 @@ describe('updateConnectionString rejected-destination recovery', () => {
         getConflictingTasks.mockReturnValue([]);
         getPlaygroundEvaluators.mockReturnValue(new Map());
         getRegisteredShellTerminals.mockReturnValue([]);
-        showWarning.mockImplementation(async (_message, _options, ...items) =>
-            items.find((item) => item === 'Keep open') ?? items[0],
+        showWarning.mockImplementation(
+            async (_message, _options, ...items) => items.find((item) => item === 'Keep open') ?? items[0],
         );
         vi.spyOn(vscode.l10n, 't').mockImplementation((message) =>
             typeof message === 'string' ? message : message.message,

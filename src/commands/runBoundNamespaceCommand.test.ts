@@ -142,19 +142,22 @@ it.each(createEffects)('does not revive a retired $name binding when its teardow
     ClustersClient._clients.delete(binding.clusterId);
 });
 
-it.each(createEffects)('creates a $name once when the resolved client is a live same-identity replacement', async (effect) => {
-    const binding = createBinding();
-    const replacement = createClient({ ...binding, generation: binding.generation + 1 });
-    const resolution = deferred<ClustersClient>();
-    vi.spyOn(ClustersClient, 'resolveBoundClient').mockReturnValue(resolution.promise);
+it.each(createEffects)(
+    'creates a $name once when the resolved client is a live same-identity replacement',
+    async (effect) => {
+        const binding = createBinding();
+        const replacement = createClient({ ...binding, generation: binding.generation + 1 });
+        const resolution = deferred<ClustersClient>();
+        vi.spyOn(ClustersClient, 'resolveBoundClient').mockReturnValue(resolution.promise);
 
-    const pending = runBoundNamespaceCommand(binding.clusterId, binding, effect.run);
-    resolution.resolve(replacement.client);
-    await pending;
+        const pending = runBoundNamespaceCommand(binding.clusterId, binding, effect.run);
+        resolution.resolve(replacement.client);
+        await pending;
 
-    expect(ClustersClient.resolveBoundClient).toHaveBeenCalledOnce();
-    expect(replacement[effect.method]).toHaveBeenCalledOnce();
-});
+        expect(ClustersClient.resolveBoundClient).toHaveBeenCalledOnce();
+        expect(replacement[effect.method]).toHaveBeenCalledOnce();
+    },
+);
 
 it('preserves stale delete-confirmation cancellation while resolution is pending', async (): Promise<void> => {
     const binding = createBinding();

@@ -2435,8 +2435,7 @@ const saveDocumentPath = 'mongoClusters.documentView.saveDocument';
 const disconnectedDocument = {
     reason: 'userDisconnected',
     title: 'Disconnected',
-    detail:
-        'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+    detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
 } as const;
 const documentEditorName = 'Document Editor: Edit the document in JSON format';
 const firstDocumentEdit = {

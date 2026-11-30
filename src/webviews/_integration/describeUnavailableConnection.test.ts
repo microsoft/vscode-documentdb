@@ -21,8 +21,7 @@ it.each(['userDisconnected', 'identityChanged', 'credentialsChanged', 'connectio
         expect(describeUnavailableConnection(reason).unavailable).toEqual({
             reason,
             title: 'Disconnected',
-            detail:
-                'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+            detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
         });
     },
 );

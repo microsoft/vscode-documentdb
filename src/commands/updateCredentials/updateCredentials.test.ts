@@ -140,8 +140,8 @@ beforeEach(() => {
     mockGetPlaygroundEvaluators.mockReturnValue(new Map());
     vi.mocked(ext.connectionsBranchDataProvider.hasNodeErrorState).mockReturnValue(false);
     mockGetRegisteredShellTerminals.mockReturnValue([]);
-    showWarning.mockImplementation(async (_message, _options, ...items) =>
-        items.find((item) => item === 'Keep open') ?? items[0],
+    showWarning.mockImplementation(
+        async (_message, _options, ...items) => items.find((item) => item === 'Keep open') ?? items[0],
     );
     vi.spyOn(vscode.l10n, 't').mockImplementation((message) =>
         typeof message === 'string' ? message : message.message,

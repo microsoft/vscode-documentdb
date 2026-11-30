@@ -32,9 +32,7 @@ function deferred(): Deferred {
 const close = vi.fn<() => Promise<unknown>>();
 const explainOperationFailure = vi.fn<(input: { message: string }) => Promise<string | null>>();
 const reportEvent = vi.fn<(input: { eventName: string }) => Promise<unknown>>();
-const displayErrorMessage = vi.fn<
-    (input: { message: string; modal: false; cause: string }) => Promise<unknown>
->();
+const displayErrorMessage = vi.fn<(input: { message: string; modal: false; cause: string }) => Promise<unknown>>();
 const onShowUnavailable = vi.fn<() => void>();
 const recoverable: ConnectionUnavailableDetails = {
     reason: 'signInRequired',
@@ -44,8 +42,7 @@ const recoverable: ConnectionUnavailableDetails = {
 const terminal: ConnectionUnavailableDetails = {
     reason: 'userDisconnected',
     title: 'Disconnected',
-    detail:
-        'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+    detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
 };
 const newerTerminal: ConnectionUnavailableDetails = {
     ...terminal,

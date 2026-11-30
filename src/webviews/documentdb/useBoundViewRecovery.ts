@@ -4,11 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as l10n from '@vscode/l10n';
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
-import {
-    isTerminalUnavailable,
-    type ConnectionUnavailableDetails,
-} from '../_integration/connectionUnavailable';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { isTerminalUnavailable, type ConnectionUnavailableDetails } from '../_integration/connectionUnavailable';
 
 interface BoundViewRecoveryOptions {
     close: {
@@ -104,43 +101,40 @@ export function useBoundViewRecovery({
         [],
     );
 
-    const closeView = useCallback(
-        (): void => {
-            const current = unavailableRef.current;
-            if (!current || !isTerminalUnavailable(current) || closingRef.current) {
-                return;
-            }
+    const closeView = useCallback((): void => {
+        const current = unavailableRef.current;
+        if (!current || !isTerminalUnavailable(current) || closingRef.current) {
+            return;
+        }
 
-            const revision = ++revisionRef.current;
-            closingRef.current = true;
-            setRecovering(true);
-            void close
-                .mutate()
-                .catch(async (error: unknown) => {
-                    if (disposedRef.current || revision !== revisionRef.current) {
-                        return;
-                    }
-                    const cause = error instanceof Error ? error.message : String(error);
-                    const explained = await explainRecoveryFailure(common, cause);
-                    if (!disposedRef.current && revision === revisionRef.current) {
-                        void common.displayErrorMessage.mutate({
-                            message: explained ?? l10n.t('Unable to close the view. Try again.'),
-                            modal: false,
-                            cause,
-                        });
-                    }
-                })
-                .finally(() => {
-                    if (closingRef.current) {
-                        closingRef.current = false;
-                    }
-                    if (!disposedRef.current) {
-                        setRecovering(false);
-                    }
-                });
-        },
-        [close, common],
-    );
+        const revision = ++revisionRef.current;
+        closingRef.current = true;
+        setRecovering(true);
+        void close
+            .mutate()
+            .catch(async (error: unknown) => {
+                if (disposedRef.current || revision !== revisionRef.current) {
+                    return;
+                }
+                const cause = error instanceof Error ? error.message : String(error);
+                const explained = await explainRecoveryFailure(common, cause);
+                if (!disposedRef.current && revision === revisionRef.current) {
+                    void common.displayErrorMessage.mutate({
+                        message: explained ?? l10n.t('Unable to close the view. Try again.'),
+                        modal: false,
+                        cause,
+                    });
+                }
+            })
+            .finally(() => {
+                if (closingRef.current) {
+                    closingRef.current = false;
+                }
+                if (!disposedRef.current) {
+                    setRecovering(false);
+                }
+            });
+    }, [close, common]);
 
     return {
         unavailable,
