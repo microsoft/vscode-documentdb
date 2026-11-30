@@ -32,7 +32,7 @@ progress records are coordination, not extra accepted implementation scope.
 | WI-1 / O1 | Usable Table sizing prototype | Settled sizing interfaces | `mai-code-2` / `mai-code-2` | Prototype committed; G-F5 pending |
 | WI-1a / O1 follow-up | Restore manual widths across paths and view switches | Settled panel cache interface | `mai-code-2` / `mai-code-2` | Prototype committed; combined F5 check pending |
 | WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / `mai-code-2` | Prototype committed; combined F5 pending |
-| WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | Pending advisor model recommendation | Critical continuity failure |
+| WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | `mai-code-2` / `mai-code-2` | Corrected prototype committed; G-F5 pending |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Pending |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / pending | Queued |
 | WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / pending | Queued |
@@ -820,6 +820,120 @@ delegation. The shared watcher and operator desktop remain untouched.
 Advisor cumulative 13:58 UTC: 2920.9 AIU, 115 requests / 35m34s summed, 58s tool spans.
 Tokens: input 25.1M, output 212k, cache-read 21.0M, cache-write 4.2M;
 reasoning not reported. Totals: leader 990.6 AIU, subagents 3021.0 AIU, run 4011.6 AIU.
+
+**WI-1b1 implementation returned (2026-11-30):** same coding agent/model, fifth
+same-agent turn. Two owned files changed; five regressions added. Existing tests
+received only valid active-header/release preconditions. No deviations, outside-item
+edits or technical questions reported; leader documentation was preserved.
+Advisor review and checks were dispatched immediately, without repeating investigation.
+The returned implementation follows the automatic-only derived start-width predicate,
+immediate acknowledged resize width and scoped pending-initial-fill contract.
+Build/tests are delegated to `mai-code-2-flash`.
+
+Coding-agent cumulative 14:04 UTC: 85.8 AIU, 80 requests / 22m45s summed, 29s tool spans.
+Tokens: input 10.9M, output 69k, cache-read 10.1M, cache-write 0;
+reasoning not reported. Totals: leader 1048.8 AIU, subagents 3032.4 AIU, run 4081.2 AIU.
+Next: consume review/check results, commit if passed, then mandatory F5 pause.
+
+**WI-1b1 review returned (2026-11-30), advised (`claude-opus-5.5`), confidence 85%:**
+the implementation matches the contract, with no behavioral blocker. Manual state is
+not mutated or cached early; acknowledged resize widths return immediately; pending
+initial fill is scope-guarded and cannot loop. Queue the advisor's behavior-neutral
+memo correction (`const active = hold`, not a render-time `holdRef.current` read) after
+the active checks finish, avoiding a source/browser race. No repeated investigation.
+Possible effect-lint concerns remain unproven; lint is outside the requested Case 1,
+so do not claim it passed or redesign effects speculatively.
+
+Advisor cumulative 14:09 UTC: 3175.0 AIU, 119 requests / 36m10s summed, 1m00s tool spans.
+Tokens: input 26.9M, output 215k, cache-read 22.3M, cache-write 4.6M;
+reasoning not reported. Totals: leader 1100.4 AIU, subagents 3289.9 AIU, run 4390.3 AIU.
+
+**WI-1b1 checks returned (2026-11-30):** build passed; focused tests passed 3 files /
+38 tests. Actual fresh two-column geometry: 618/617 px in 1235 px, gap 0. Mouse-down
+kept `_id` at 618; +50 produced 668, stable after mouse-up. No-movement release kept
+the width. Ctrl+Right on the other still-automatic column changed 617 to 627.
+No fresh errors. Own helper/outputs cleaned; user watcher and DevHost untouched.
+The original continuity failure is corrected in this revision.
+
+Dispatch the advisor's exact one-line `active = hold` memo correction to the same
+worker after these checks; no behavior or design change. Then run only build and
+the focused hook tests before the corrective commit. No new browser investigation.
+Checks-agent cumulative 14:11 UTC: 30.2 AIU, 234 requests / 29m17s summed,
+25m46s tool spans. Tokens: input 42.7M, output 63k, cache-read 41.1M, cache-write 0;
+reasoning not reported. Totals: leader 1135.3 AIU, subagents 3291.1 AIU, run 4426.3 AIU.
+
+**Mechanical follow-up returned (2026-11-30):** the same worker changed only
+`const active = hold` in the memo. Leader spot-checked that exact line and the
+automatic-only seeding predicate; no behavior, test, interface or scope change.
+No repeat advisor investigation. Final build and focused hook tests dispatched.
+Coding-agent cumulative 14:13 UTC: 87.9 AIU, 83 requests / 23m05s summed, 31s tool spans.
+Tokens: input 11.5M, output 69k, cache-read 10.7M, cache-write 0;
+reasoning not reported. Totals: leader 1176.5 AIU, subagents 3293.2 AIU, run 4469.7 AIU.
+
+**Final checks returned (2026-11-30):** `npm run build` passed and the focused hook
+suite passed 1 file / 25 tests after the behavior-neutral memo correction.
+No new browser pass was needed; the prior corrected geometry and 38-test invocation
+remain the runtime evidence for the behavioral change.
+
+**Done (2026-11-30), commit `c3a1461d`:** seed the active automatic column from its
+rendered width in a derived map, immediately return acknowledged manual resize widths,
+and finish pending initial fill once the element is known. The source state map remains
+immutable and the manual cache is unchanged. Five regression cases were added; prior
+tests changed only for valid header/release preconditions. The advisor's one-line
+state-read correction was applied. Actual/recommended model `mai-code-2`; advisor
+(`claude-opus-5.5`) confidence 85%; no Sol escalation, public API or settings change.
+
+**Implementation is paused at G-F5.** The corrected sizing/cache/fill prototype is
+ready for a fresh Extension Development Host retest. Combined manual root/nested/back
+restoration, Tree/JSON cache preservation, query-reset behavior while Table is unmounted,
+and 7/100-column UI presentation are still unverified in the workbench. Do not call
+those checks passed. The final content-fit cap is still undecided; 320 px remains trial.
+No previews, copy, hover or Escape-hint implementation starts until this gate is released.
+
+### Checkpoint usage - 2026-11-30 14:16 UTC
+
+Window: 2026-11-30 10:22:06.240 UTC through the 14:16 UTC snapshot, about 3h54 wall
+clock. Summed model-request spans are not wall time; model/tool work overlaps.
+Check/CI-only elapsed time was not classified by the helper; explicit command outcomes
+are recorded above. No CI or Case 2 run occurred. This snapshot excludes the final
+handoff response and later calls.
+
+| Model | Role | Requests | Summed model time | AIU | Share |
+| --- | --- | ---: | ---: | ---: | ---: |
+| claude-opus-5.5 | advisor | 119 | 36m10s | 3175.0 | 70.3% |
+| gpt-6-luna | checks | 3 | 8s | 0.1 | 0.0% |
+| gpt-6.1-sol | leader | 154 | 126m33s | 1221.4 | 27.0% |
+| mai-code-2 | coding | 83 | 23m05s | 87.9 | 1.9% |
+| mai-code-2-flash | checks | 236 | 29m34s | 31.6 | 0.7% |
+
+Role totals: leading 1221.4 AIU; coding 87.9; advising 3175.0; checks 31.7.
+Leader 1221.4, subagents 3294.7, run 4516.0 AIU. AIU are not dollars.
+
+| Model / role | Input | Output | Cache read | Cache write | Reasoning |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| claude-opus-5.5 / advisor | 26,898,069 | 215,078 | 22,300,316 | 4,597,483 | 168,107 |
+| gpt-6-luna / checks | 13,284 | 362 | 8,669 | 4,606 | 150 |
+| gpt-6.1-sol / leader | 32,453,052 | 320,013 | 31,570,577 | 882,013 | 242,417 |
+| mai-code-2 / coding | 11,537,562 | 69,349 | 10,658,816 | 0 | 34,534 |
+| mai-code-2-flash / checks | 43,235,465 | 63,637 | 41,359,872 | 0 | 24,862 |
+
+Cache/reasoning may overlap input/output; do not sum them into a token total.
+Earlier per-agent checkpoint displays did not print reasoning counts; this full
+host summary does report them, superseding those earlier missing-field descriptions.
+All failed/inconclusive probe attempts and the unexpected port-owner helper are included.
+
+Advisor consultations: 14 returned turns covering planning, width interfaces,
+implementation/rework, cache/fill alternatives and the continuity correction.
+The first native-only/re-mount proposal was revised rather than accepted, and the
+initial-gap hypothesis was not treated as a proven runtime failure. The continuity
+bug was confirmed and corrected. No other advisor verdict was bypassed.
+
+Optimization: advising was the largest measured AIU category; leading contributed
+the most model-request time. Repeated probe setup/locator attempts and extended
+leader analysis delayed the round. Consume verdicts directly, use the canonical runner
+first, and use bounded fresh contexts for the remaining independent items.
+The committed plan is a handoff for continuing in a fresh `/lead` session if the
+operator chooses; the remaining parent task is not complete.
 
 ## WI-2 / O2 - Table preview and Tree counts
 

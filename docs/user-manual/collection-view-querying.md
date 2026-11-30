@@ -259,6 +259,18 @@ data cell to select only that row if desired. With no selected rows, **Escape** 
 view picker immediately; in Tree View it exits immediately as well. A popup that handles
 **Escape** takes precedence.
 
+### Table Column Widths
+
+Drag a column header edge to choose its width. Neighboring columns stay still during the drag;
+automatic columns can reflow when the pane changes width, while manually resized columns stay
+fixed. Spare space is shared among automatic columns when they fit. An all-manual layout may
+leave unused space.
+
+Manual widths are remembered for each inspected Table path while Collection View stays open,
+including across pages and Tree/JSON view switches. Returning to a path restores its manual
+widths. Running a different query or closing the panel clears them; automatic widths are
+measured again for the available pane.
+
 ## Navigating to Other Features
 
 From the Collection View, you can move your query to other surfaces:
