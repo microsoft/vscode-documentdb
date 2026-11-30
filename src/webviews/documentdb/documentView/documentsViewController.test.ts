@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     getEpoch: vi.fn(() => 1),
     getLatchReason: vi.fn(),
     resolveBoundClient: vi.fn(),
+    assertBindingActive: vi.fn(),
     unlatch: vi.fn(),
     getCredentials: vi.fn(),
     executeCommand: vi.fn(),

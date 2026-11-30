@@ -20,6 +20,7 @@ import { documentsViewRouter, type RouterContext } from './documentsViewRouter';
 
 const mocks = vi.hoisted(() => ({
     resolveBoundClient: vi.fn(),
+    assertBindingActive: vi.fn(),
     getBinding: vi.fn(),
     getEpoch: vi.fn(),
     getLatchReason: vi.fn(),
