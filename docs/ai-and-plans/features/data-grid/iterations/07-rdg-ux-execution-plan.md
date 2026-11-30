@@ -567,6 +567,39 @@ reasoning not reported. Totals: leader 226.2 AIU, subagents 1845.4 AIU, run 2071
 Next: advisor lifecycle/merge review and focused Case 1 checks, then a separate
 WI-1a commit before WI-1b. No fill or other UX item has started.
 
+**Review returned (2026-11-30), advised (`claude-opus-5.5`), confidence 85%,
+conditional approval:** cache lifetime, executed-query invalidation, guarded
+manual-only save/restore, neighbor pins and stale-report filtering match the design.
+Approval requires the active browser check to demonstrate that the dragged width
+survives release: its resized report must arrive before the delayed hold cleanup.
+The checks agent was told to measure this explicitly; source remains unchanged.
+If it fails, the advisor recommends a separately approved last-gesture key reference,
+not weakening the stale-report filter. No fallback is implemented speculatively.
+
+Advisor cumulative 12:05 UTC: 2011.2 AIU, 108 requests / 33m10s summed, 56s tool spans.
+Tokens: input 22.1M, output 199k, cache-read 19.7M, cache-write 2.4M;
+reasoning not reported. Totals: leader 239.7 AIU, subagents 2069.7 AIU, run 2309.3 AIU.
+Next remains checks, then cache commit if the approval condition is met.
+
+**Checks returned (2026-11-30), incomplete browser evidence:** build passed and
+the combined focused run passed 3 files / 27 tests. Dragged `quantity` measured
+184.646 -> 404.646 px and stayed 404.646 after release; preceding `_id`/`name` widths
+and left edges had 0 px drift. This meets the advisor's release-persistence condition.
+Direct paging completed Page 1/2/1 without newly captured app errors.
+
+However, the step-in route remained pending with no grid. The report includes
+`scopeKey is undefined`, a `restoredWidths(...).queryKey` error and an earlier update-depth
+stack. It reused existing user-owned Vite PID 45560 and left it running. Those errors
+have not been attributed to current source versus stale HMR/browser state, so cache
+restoration/view-switch/new-query checks are not marked passed. Preserve that process;
+isolate fresh modules/browser state on a separate localhost port before changing code.
+No source or desktop changes; named generated browser outputs were cleaned.
+
+Checks-agent cumulative 12:08 UTC: 11.0 AIU, 120 requests / 12m54s summed,
+10m54s tool spans. Tokens: input 14.7M, output 31k, cache-read 14.1M, cache-write 0;
+reasoning not reported. Totals: leader 249.2 AIU, subagents 2071.6 AIU, run 2320.8 AIU.
+WI-1a commit and WI-1b remain blocked on this evidence, not on a failed unit contract.
+
 ## WI-2 / O2 - Table preview and Tree counts
 
 **Goal:** compare small embedded documents in Table without formatting the whole subtree.
