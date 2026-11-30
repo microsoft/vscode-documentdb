@@ -762,6 +762,15 @@ files (5.44 s wall time). Evidence: command-runner agent
 `6fe1d510-b864-4fc4-81f1-2667393cb664`, completed baseline report. This establishes the
 pre-change host baseline, not R/W completion, rendered behavior, packaged activation or live
 expiry/sleep-wake. Planning advisor: `claude-opus-5.5`; command runner: `mai-code-2-flash`.
+At docs-only revision `17225d6f938c80b52e9dc2e543539f0b78cb07b6`, the expanded baseline
+command passed 413 tests in 13 files (16.52 s), including sign-in, worker/PTY execution,
+teardown and all three controller/router suites. No failures or `TDD:` failures occurred.
+Exact command/evidence: agent `666c92f9-15bf-4764-a3c9-fa13a6cebfeb`, baseline-extension
+report; the original build and four initial suites were not rerun for docs-only changes.
+
+```sh
+npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/commands/disconnect/disconnect.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts src/webviews/documentdb/clusterDashboard/clusterDashboardController.test.ts src/webviews/documentdb/clusterDashboard/clusterDashboardRouter.test.ts
+```
 
 | ID / status | Deliverable | How the agent demonstrates it |
 | --- | --- | --- |
@@ -778,15 +787,18 @@ accepted checkpoints remain the plan; the lettered slices below do not expand it
 Coordination decision (leader, 99% confidence): run disjoint files in parallel, but serialize
 shared controllers/routers and teardown edits so every work-item commit has clear ownership.
 
-- **R / `mai-code-2`:** enforce the existing pinned-account tree sign-in contract and add
+- **R / `mai-code-2`, implementation running:** agent
+  `48d5a5d1-32c4-4352-a808-ae0dd072317f`. Enforce the existing pinned-account tree sign-in contract and add
   recovery/late-failure controls in the sign-in, client and auth tests. It is independent of W
   and F, but must not edit F's client implementation. The advisor recommended this model for
   the small source change and focused tests.
-- **W / `mai-code-2`:** characterize held worker-token replies and evaluations across
+- **W / `mai-code-2`, implementation running:** agent
+  `6b87164b-c07d-4fb5-a918-488b29840278`. Characterize held worker-token replies and evaluations across
   Disconnect/reconnect, including a valid-worker positive control and retained text. Own the
   manager/evaluator, PTY and execution tests; preserve `TDD:` contracts. Existing production
   guards should suffice; a discovered production lifecycle defect returns to the advisor.
-- **F1 / `gpt-6.1-sol`:** reuse the existing binding-retirement cutoff as the one-way host
+- **F1 / `gpt-6.1-sol`, implementation running:** agent
+  `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Reuse the existing binding-retirement cutoff as the one-way host
   lifetime end, with its reason and synchronous cancellation. Explicit teardown ends that
   lifetime before awaiting; same-account replacement does not. Detach retained surfaces from
   the active registry and cover absent/held clients and pending startup.
@@ -808,6 +820,10 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   docs/contracts, rerun the integrated effects, collect rendered and packaged evidence, and
   preserve separate live gates. The authorized order is implementation push and stacked
   draft PR, then Case 2, then readiness only if all required gates and pre-review pass.
+  **Live blocked, operator response (2026-11-30):** an authorized disposable Entra target is
+  unavailable; the operator will have manual tests performed at a selected candidate checkpoint.
+  A dedicated physical sleep/wake environment is unavailable. Deterministic implementation
+  continues; these responses are not live passes or permission to waive required readiness gates.
 
 **F shared boundary:** `retireConnectionBindings(clusterId, generation, reason)` records
 an ended lifetime without lowering its cutoff; `getRetiredBindingReason(binding)` preserves
