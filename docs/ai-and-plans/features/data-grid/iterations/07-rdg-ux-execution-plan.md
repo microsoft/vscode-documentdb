@@ -36,8 +36,8 @@ progress records are coordination, not extra accepted implementation scope.
 | WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Released; 320 px content-fit cap |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / `mai-code-2` | Done |
-| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Implementing |
-| WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / pending | Queued |
+| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Source committed; browser evidence pending |
+| WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / `mai-code-2` | Implementing |
 | WI-5 / Escape | Polite entry hint, selection-first Escape | WI-4; shared Collection View file | `mai-code-2` / pending | Queued |
 
 WI-2 may run alongside a later item only when their searched file ownership is disjoint.
@@ -1084,6 +1084,22 @@ scope instead of silently widening it. The operator explicitly selected
 Decision 0006 records this clarification. Workbench event delivery and clearing
 the clipboard with empty text still need actual-workbench evidence.
 
+**Source committed (2026-11-30), commit `c53b0e4e`; browser acceptance pending:**
+coding `54448d6e-3966-4528-a946-25cccc073d9c`, actual/recommended `mai-code-2`,
+implemented the settled native Copy handlers and read-only cell styling.
+Eight tests added; existing cases retained. Same-item advisor approved at 90%
+without corrections. Checks `b590634a-449e-4936-9358-4907cdc2bc7f`
+(`mai-code-2-flash`) passed 45/45 resultsTab tests. Its first browser probe
+stopped at absent column 11 before any clipboard measurement; this is not a
+browser pass. The leader sent the locator question to the existing WI-3 advisor
+and will batch corrected browser checks after WI-4's shared styles settle.
+Committing reviewed source releases shared-file ownership, not browser acceptance.
+The checks worker also mistakenly invoked Azure Advisor command discovery when
+trying to consult the code advisor; the leader stopped that route. The session
+log shows one `learn: true` metadata call with generic browser intent, no Azure
+resource query or mutation. Subsequent check prompts explicitly forbid advisory
+service discovery and require blockers to return only to the leader.
+
 **Acceptance:** keyboard-only active cell copies exact visible text under Ctrl and Cmd;
 Alt/Shift variants do not copy; headers are excluded; missing-field behavior is explicit;
 no substring selection/I-beam; expander remains usable. Test through existing
@@ -1115,6 +1131,20 @@ Focused controller/settings tests and computed-style browser checks.
 `npx vitest run --project extension src/settingsContributions.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts`.
 Table/Tree only; other surfaces remain follow-up work.
 
+**Interface gate released, advised (`claude-opus-5.5`), confidence 85%:**
+advisor `4817ae0d-4378-4e1b-bc3b-faffc5f40fed` confirmed the setting, typed
+configuration producer/consumer ownership and CSS-variable-only hover override.
+Add the config field to the controller's constructor `Omit` too, keeping the
+existing open-command input unchanged. The results wrapper gets the opt-out
+class; `.documentDataGrid` suppression uses either that ancestor or the live
+`body.vscode-reduce-motion` class. Restore the selected row's non-hover
+foreground along with hover backgrounds; leave focus and selection variables
+alone. No component API or live setting subscription is needed.
+Existing setting contribution checks are pins; add focused producer tests for
+true and unset/default-false. No new browser routes. Start coding only after
+WI-3's shared theme edits are committed. Actual live class propagation in the
+workbench remains a manual verification, not a new operator policy gate.
+
 ## WI-5 / Escape - Polite entry hint
 
 **Goal:** keep a brief polite hint once per entry to Table or Tree, rearming after exit,
@@ -1133,6 +1163,25 @@ selected-entry wording; Table selection-first Escape; Tree exit. Explicitly sett
 null-relatedTarget/window-focus behavior before coding.
 `npx vitest run --project extension src/webviews/documentdb/collectionView/CollectionView.test.tsx`.
 NVDA/Narrator verify delivery, not whether the hint is retained.
+
+**Planning dispatch:** fresh advisor `a4a9a2a3-0750-4659-a4bc-3636d14a6950`,
+`claude-opus-5.5`, is settling entry/exit state and null-relatedTarget/window
+focus behavior from the current Announcer and Collection View sources.
+This preparation is read-only; WI-5 implementation remains last.
+
+**Interface gate released, advised (`claude-opus-5.5`), confidence 85%:**
+use private `GridEntryHint { readonly id: number; readonly message: string }`,
+entry state plus inside/id refs, and wrapper React focus/blur handlers.
+Known movement outside the originating grid clears the hint and rearms it;
+null `relatedTarget` does not count as an exit (window/webview switching,
+removed cells and blank-space clicks must not cause repeated hints).
+A known outside-to-grid focus transition catches a previously missed exit.
+Choose the approved message once on entry, increment the id, and render the
+existing Announcer with that key and explicit polite delivery. Internal cell
+movement or selection changes leave its message and mount stable.
+Keep existing Escape handling and document-level focus listener contracts
+unchanged. No Announcer primitive or browser-route changes. The advisor
+confirmed this is bounded `mai-code-2` work, not difficult Sol work.
 
 ## Verification and documentation
 
