@@ -779,7 +779,7 @@ npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/playg
 | **F — host pass; integrated pending** | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard. | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. Commit/revision/command evidence is recorded under F1/F2 below. |
 | **E — host pass; integrated pending** | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials. | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. Commit/revision/command evidence is recorded under E below. |
 | **U — U1 implementing; rendered/U2 pending** | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it. | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. |
-| **H — H1 host pass; H2/H3 pending** | Shared host checks stop delayed side effects without making ordinary reads carry identity policy. | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. |
+| **H — host pass; integrated pending** | Shared host checks stop delayed side effects without making ordinary reads carry identity policy. | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. Commit/revision/command evidence is recorded under H1/H2/H3 below. |
 | **P — not run** | Combined candidate and release evidence. | Rerun affected checks after integration. Walk a normal read and a delayed write/send in the diff: the read uses a shared path, the delayed side effect checks its captured origin. Record obsolete recovery handlers/tests removed and guards intentionally retained. Update user-facing docs/localization and affected telemetry contracts for the behavior actually shipped. Run the repository handoff gates and the live checks below on the identified candidate. |
 
 **Implementation mapping (2026-11-30, advised by `claude-opus-5.5`):** the seven
@@ -1042,6 +1042,31 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   No new lifetime framework or `PlaygroundService` change is authorized.
   **H3 implementation running:** the same Sol worker starts only after the H2 commit,
   with exclusive ownership of the shared Collection router. Docs-only P work is independent.
+  **H3 source review approved, 87% confidence; checks failed:** thirty effect cases were
+  added across six tests. At `1a1c6ceff` plus H3 working changes, `npm run build` failed
+  (47.31 s) with twelve TS2352 diagnostics from incomplete Uri/TextDocument fixtures in
+  four new/extended test files. The nine-suite H3 command below passed 395 tests and failed
+  eleven (16.43 s): the new Playground/index table cases accumulated earlier spy calls.
+  Exact-once and anonymous-no-warning assertions must stay; fix fixture types and clear each
+  owned mock's history between cases. No product logic change is indicated by these failures.
+  Evidence: runner `25c30672-1fd3-44ee-b249-979bd51c8647`, advisor
+  `77bcdc61-58c3-480b-8775-0fee9bcbe27b`. Source approval is not a host pass.
+  **Done (2026-11-30), commit `c640d447d`:** all four handoffs capture their originating
+  lifetime/pin before document-opening awaits. Rejected handoffs clear any restored binding
+  but retain text. Anonymous/missing/ended Shell origins stay unbound; same-account Shell
+  recovery uses the existing PTY disconnect counter rather than the host recovery epoch.
+  Decision: advised (`claude-opus-5.5`), exact source approved at 87% confidence; retain
+  existing explicit re-pick and the service API, without a new framework or worker pin removal.
+  Thirty regressions were added. Proper existing Uri/document builders and per-case mock
+  cleanup fixed the fixture failures without changing production logic or effect assertions.
+  **H3 host pass:** at `1a1c6ceff` plus final H3 changes, `npm run build` passed
+  (exit 0; precise wall duration not reported by runner), and the nine-suite command below
+  passed all 406 tests in nine files (15.29 s). Evidence: runner
+  `25c30672-1fd3-44ee-b249-979bd51c8647`. Integrated candidate rerun remains required.
+
+  ```sh
+  npx vitest run src/commands/playground/newPlayground.test.ts src/documentdb/playground/PlaygroundService.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/shell/ShellTerminalLinkProvider.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/openInteractiveShell/openInteractiveShell.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/collectionView/indexesTab/indexViewRouter.test.ts
+  ```
 - **U1 / `mai-code-2`, running after F1 in parallel with F2:** agent
   `559eab2f-1c5b-4190-9c53-0e959a8c756e`. Terminal notice only, X/copy without writes, ordinary
   recoverable errors without freezing, and rendered-scenario updates. Exclude F2's Dashboard
@@ -1087,10 +1112,24 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   total counts changed. Evidence: runner `35fcbb46-f009-4eeb-90ee-cae3703b37de`.
   Root build passed in the same wave before the final small hook/scenario correction.
   **Rendered U, final U2 protocol and integrated checks remain pending.**
+  **U2 implementation running:** `mai-code-2` agent
+  `efa3a45f-b1e8-4d2a-882d-36cdc2232126`, after H3 commit. Advisor mapping approved
+  at 85% confidence: dedicated no-input `closeView` disposes the original controller;
+  remove old recovery callbacks, request/response/action types and Retry episodes. A shared
+  terminal-reason predicate preserves the exact prior terminal/recoverable split. Keep
+  frontend dirty confirmation and all F/E/H guards unchanged. The automatic RPC event
+  becomes `...closeView`; `unavailableReason` enrichment is unchanged.
 - **P / `mai-code-2` documentation, `mai-code-2-flash` checks:** align only directly affected
   docs/contracts, rerun the integrated effects, collect rendered and packaged evidence, and
   preserve separate live gates. The authorized order is implementation push and stacked
   draft PR, then Case 2, then readiness only if all required gates and pre-review pass.
+  **Documentation slice Done (2026-11-30), commit `1a1c6ceff`:** aligned the feature
+  intent/index, user manual, existing unpublished 1.2 draft and shared cluster skill with
+  one-way teardown and live same-account repair. Removed Retry-unlock/revival and post-save
+  Shell-choice instructions; no new release, screenshots or announcement. The feature README
+  links this ledger instead of duplicating per-slice progress. Telemetry documentation required
+  no change for this slice. Decisions: leader review, 95% confidence, keep public instructions
+  concise and verification records here; no design deviation. Docs-only; no checks required.
   **Live blocked, operator response (2026-11-30):** an authorized disposable Entra target is
   unavailable; the operator will have manual tests performed at a selected candidate checkpoint.
   A dedicated physical sleep/wake environment is unavailable. Deterministic implementation
