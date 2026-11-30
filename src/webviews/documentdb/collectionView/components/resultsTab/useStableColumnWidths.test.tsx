@@ -5,7 +5,7 @@
 
 // @vitest-environment jsdom
 
-import { act, type RefObject } from 'react';
+import { act, type RefObject, useLayoutEffect } from 'react';
 import { type ColumnWidth, type ColumnWidths, type DataGridHandle } from 'react-data-grid';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -79,7 +79,10 @@ function Harness({
     readonly pathKey?: string;
     readonly attached?: boolean;
 }): null {
-    latest = useStableColumnWidths(gridRef, keys, widthCache, queryKey, pathKey, attached);
+    const result = useStableColumnWidths(gridRef, keys, widthCache, queryKey, pathKey, attached);
+    useLayoutEffect(() => {
+        latest = result;
+    });
     return null;
 }
 
@@ -193,7 +196,9 @@ describe('useStableColumnWidths', () => {
             handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
         });
         expect(latest.overrideFor('first').width).toBe(90);
-        act(() => vi.runOnlyPendingTimers());
+        act(() => {
+            vi.runOnlyPendingTimers();
+        });
         expect(latest.overrideFor('first').width).toBeUndefined();
     });
 
@@ -248,7 +253,9 @@ describe('useStableColumnWidths', () => {
             });
 
             expect(latest.overrideFor('first').width).toBe(80);
-            act(() => vi.runOnlyPendingTimers());
+            act(() => {
+                vi.runOnlyPendingTimers();
+            });
             expect(latest.overrideFor('first').width).toBeUndefined();
         },
     );
@@ -263,7 +270,9 @@ describe('useStableColumnWidths', () => {
             handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, button: 0 }));
         });
         expect(latest.overrideFor('first').width).toBe(75);
-        act(() => vi.runOnlyPendingTimers());
+        act(() => {
+            vi.runOnlyPendingTimers();
+        });
         expect(latest.overrideFor('first').width).toBeUndefined();
 
         for (const modifier of ['ctrlKey', 'metaKey'] as const) {
@@ -641,7 +650,9 @@ describe('useStableColumnWidths', () => {
             handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
         });
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 668 });
-        act(() => vi.runOnlyPendingTimers());
+        act(() => {
+            vi.runOnlyPendingTimers();
+        });
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 668 });
         expect(latest.overrideFor('first').maxWidth).toBeUndefined();
     });
@@ -668,7 +679,9 @@ describe('useStableColumnWidths', () => {
             handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
         });
         report(new Map<string, ColumnWidth>([['first', { type: 'measured', width: 320 }]]));
-        act(() => vi.runOnlyPendingTimers());
+        act(() => {
+            vi.runOnlyPendingTimers();
+        });
 
         expect(latest.columnWidths.get('first')).toEqual({ type: 'measured', width: 320 });
         expect(latest.overrideFor('first')).toEqual({
@@ -704,8 +717,12 @@ describe('useStableColumnWidths', () => {
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 628 });
         report(new Map<string, ColumnWidth>([['first', { type: 'resized', width: 500 }]]));
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 500 });
-        act(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', ctrlKey: true })));
-        act(() => vi.runOnlyPendingTimers());
+        act(() => {
+            window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', ctrlKey: true }));
+        });
+        act(() => {
+            vi.runOnlyPendingTimers();
+        });
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 500 });
     });
 

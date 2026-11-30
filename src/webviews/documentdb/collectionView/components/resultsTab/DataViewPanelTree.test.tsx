@@ -26,7 +26,9 @@ vi.mock('react-data-grid', async () => {
     const React = await import('react');
     const DataGrid = React.forwardRef<DataGridHandle, DataGridProps<TreeNode>>(
         function MockDataGrid(props, ref): React.JSX.Element {
-            rdg.onCellCopy = props.onCellCopy;
+            React.useLayoutEffect(() => {
+                rdg.onCellCopy = props.onCellCopy;
+            });
             const elementRef = React.useRef<HTMLDivElement>(null);
             React.useImperativeHandle(
                 ref,

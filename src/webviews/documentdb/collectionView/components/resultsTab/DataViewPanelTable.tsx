@@ -26,6 +26,12 @@ interface DataViewPanelTableProps {
     readonly focusRequest?: DataViewPanelTableFocusRequest;
 }
 
+interface ColumnWidthScope {
+    readonly page: TablePage | undefined;
+    readonly queryKey: string;
+    readonly pathKey: string;
+}
+
 export interface DataViewPanelTableFocusRequest {
     readonly page: TablePage;
     readonly rowKey: string;
@@ -55,19 +61,16 @@ export function DataViewPanelTable({
         query: currentContext.activeQuery,
         path: page?.path,
     });
-    const widthScopeRef = React.useRef<{
-        readonly page: TablePage | undefined;
-        readonly queryKey: string;
-        readonly pathKey: string;
-    }>(undefined);
-    let widthScope = widthScopeRef.current;
-    if (widthScope === undefined || widthScope.page !== page) {
-        widthScope = {
-            page,
-            queryKey: columnWidthQueryKey(currentContext.activeQuery),
-            pathKey: JSON.stringify(page?.path ?? []),
-        };
-        widthScopeRef.current = widthScope;
+    const createScope = (): ColumnWidthScope => ({
+        page,
+        queryKey: columnWidthQueryKey(currentContext.activeQuery),
+        pathKey: JSON.stringify(page?.path ?? []),
+    });
+    const [storedScope, setStoredScope] = React.useState(createScope);
+    let widthScope = storedScope;
+    if (storedScope.page !== page) {
+        widthScope = createScope();
+        setStoredScope(widthScope);
     }
     const columnKeys = React.useMemo(() => (page?.columns ?? []).map((column) => column.key), [page?.columns]);
     const stableColumnWidths = useStableColumnWidths(
@@ -78,6 +81,7 @@ export function DataViewPanelTable({
         widthScope.pathKey,
         !currentContext.isFirstTimeLoad,
     );
+    const { overrideFor } = stableColumnWidths;
     const selectedRows = React.useMemo(() => new Set(selectedRowKeys), [selectedRowKeys]);
     React.useEffect(() => (): void => onSelectedRowKeysChange([]), [onSelectedRowKeysChange]);
     React.useLayoutEffect(() => {
@@ -178,10 +182,10 @@ export function DataViewPanelTable({
                     key: column.key,
                     name: column.label,
                     renderCell: ({ row }): React.ReactNode => <TypedValueCell value={getCell(row, column.key)} />,
-                    ...stableColumnWidths.overrideFor(column.key),
+                    ...overrideFor(column.key),
                 }),
             ),
-        [page?.columns, stableColumnWidths.overrideFor],
+        [page?.columns, overrideFor],
     );
     const focusedCellText = React.useCallback(
         (rowIdx: number, columnIdx: number): string | undefined => {

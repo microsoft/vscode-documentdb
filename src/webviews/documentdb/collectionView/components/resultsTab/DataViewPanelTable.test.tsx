@@ -11,7 +11,13 @@ import {
     type KeyboardEvent as ReactKeyboardEvent,
     type ReactNode,
 } from 'react';
-import { type Column, type DataGridHandle, type DataGridProps, type RenderRowProps } from 'react-data-grid';
+import {
+    type Column,
+    type ColumnWidth,
+    type DataGridHandle,
+    type DataGridProps,
+    type RenderRowProps,
+} from 'react-data-grid';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -22,7 +28,11 @@ import {
     type TablePage,
     type TableRow,
 } from '../../../../../utils/documentGrid/types';
-import { CollectionViewContext, DefaultCollectionViewContext } from '../../collectionViewContext';
+import {
+    CollectionViewContext,
+    DefaultCollectionViewContext,
+    type CollectionViewContextType,
+} from '../../collectionViewContext';
 import { DataViewPanelTable, type DataViewPanelTableFocusRequest } from './DataViewPanelTable';
 import {
     columnWidthQueryKey,
@@ -36,6 +46,7 @@ import {
 const rdg = vi.hoisted(() => ({
     setActivePosition: vi.fn(),
     onCellCopy: undefined as DataGridProps<TableRow>['onCellCopy'],
+    columnWidths: undefined as DataGridProps<TableRow>['columnWidths'],
 }));
 
 vi.mock('@vscode/l10n', () => ({ t: (message: string): string => message }));
@@ -57,7 +68,10 @@ vi.mock('react-data-grid', async () => {
     );
 
     const DataGrid = React.forwardRef<DataGridHandle, DataGridProps<TableRow>>(function MockDataGrid(props, ref) {
-        rdg.onCellCopy = props.onCellCopy;
+        React.useLayoutEffect(() => {
+            rdg.onCellCopy = props.onCellCopy;
+            rdg.columnWidths = props.columnWidths;
+        });
         const elementRef = React.useRef<HTMLDivElement>(null);
         React.useImperativeHandle(
             ref,
@@ -152,11 +166,12 @@ async function render(
         gesture: 'keyboard' | 'pointer',
     ) => void = vi.fn(),
     onSelectedRowKeysChange: (rowKeys: readonly string[]) => void = vi.fn(),
+    contextOverride: Partial<CollectionViewContextType> = {},
 ): Promise<void> {
     await act(async () => {
         root.render(
             <CollectionViewContext.Provider
-                value={[{ ...DefaultCollectionViewContext, isFirstTimeLoad: false }, vi.fn()]}
+                value={[{ ...DefaultCollectionViewContext, isFirstTimeLoad: false, ...contextOverride }, vi.fn()]}
             >
                 <DataViewPanelTable
                     page={currentPage}
@@ -222,6 +237,7 @@ beforeEach(() => {
     root = createRoot(host);
     rdg.setActivePosition.mockReset();
     rdg.onCellCopy = undefined;
+    rdg.columnWidths = undefined;
     columnWidthCache = createColumnWidthCache();
     resetColumnWidthCache(columnWidthCache, columnWidthQueryKey(DefaultCollectionViewContext.activeQuery));
 });
@@ -407,5 +423,28 @@ describe('DataViewPanelTable copy', (): void => {
 
         expect(event.preventDefault).not.toHaveBeenCalled();
         expect(event.setData).not.toHaveBeenCalled();
+    });
+});
+
+describe('DataViewPanelTable column widths', (): void => {
+    it('preserves manual widths for query edits on the same page and clears them for a new page', async (): Promise<void> => {
+        const currentPage = page([firstRow]);
+        const manualWidths = new Map<string, ColumnWidth>([[detailsColumn.key, { type: 'resized', width: 320 }]]);
+        columnWidthCache.byPath.set(JSON.stringify(currentPage.path), manualWidths);
+
+        await render(currentPage);
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 320 });
+
+        const changedQueryContext: Partial<CollectionViewContextType> = {
+            activeQuery: {
+                ...DefaultCollectionViewContext.activeQuery,
+                filter: '{ "status": "active" }',
+            },
+        };
+        await render(currentPage, undefined, vi.fn(), vi.fn(), changedQueryContext);
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 320 });
+
+        await render(page(currentPage.rows, currentPage.path), undefined, vi.fn(), vi.fn(), changedQueryContext);
+        expect(rdg.columnWidths?.size).toBe(0);
     });
 });
