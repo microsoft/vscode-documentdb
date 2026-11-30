@@ -89,9 +89,7 @@ export async function ensureDisconnectedForEdit(clusterId: string, refreshTree: 
         vscode.l10n.t('Disconnect?'),
         {
             modal: true,
-            detail: vscode.l10n.t(
-                'You can only update credentials or the connection string while disconnected.',
-            ),
+            detail: vscode.l10n.t('You can only update credentials or the connection string while disconnected.'),
         },
         disconnectAndUpdate,
     );
