@@ -7,9 +7,4 @@
     block-size: 100%;
     min-block-size: 0;
     scrollbar-gutter: stable;
-    user-select: text;
-
-    &.rdg-viewport-dragging {
-        user-select: none;
-    }
 }

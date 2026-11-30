@@ -18,6 +18,19 @@ interface DataViewPanelTreeProps {
     readonly nodes: readonly TreeNode[];
 }
 
+function treeCellText(row: TreeNode, key: Column<TreeNode>['key']): string {
+    switch (key) {
+        case 'field':
+            return row.field;
+        case 'value':
+            return row.value.display;
+        case 'type':
+            return row.depth === 0 ? l10n.t('Document') : bsonStringToDisplayString(row.value.type);
+        default:
+            return '';
+    }
+}
+
 export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.Element => {
     const gridRef = React.useRef<DataGridHandle>(null);
     const { rows, expandedKeys, setExpanded } = useTreeRows(nodes);
@@ -57,20 +70,19 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                         ) : (
                             <span className="treeExpanderSlot" aria-hidden="true" />
                         )}
-                        {row.field}
+                        {treeCellText(row, 'field')}
                     </>
                 ),
             },
             {
                 key: 'value',
                 name: l10n.t('Value'),
-                renderCell: ({ row }): string => row.value.display,
+                renderCell: ({ row }): string => treeCellText(row, 'value'),
             },
             {
                 key: 'type',
                 name: l10n.t('Type'),
-                renderCell: ({ row }): string =>
-                    row.depth === 0 ? l10n.t('Document') : bsonStringToDisplayString(row.value.type),
+                renderCell: ({ row }): string => treeCellText(row, 'type'),
             },
         ],
         [expandedKeys, setExpanded],
@@ -113,6 +125,10 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
             rows={rows}
             getRowKey={(row): string => row.key}
             defaultColumnOptions={{ minWidth: 100, resizable: true }}
+            onCellCopy={({ column, row }, event): void => {
+                event.preventDefault();
+                event.clipboardData.setData('text/plain', treeCellText(row, column.key));
+            }}
             renderers={{
                 // Name the Field cell from its value, not its nested expander's action label.
                 renderCell: (key, props): React.ReactNode => (

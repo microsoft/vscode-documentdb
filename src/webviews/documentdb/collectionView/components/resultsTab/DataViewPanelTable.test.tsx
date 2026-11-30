@@ -5,7 +5,12 @@
 
 // @vitest-environment jsdom
 
-import { act, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import {
+    act,
+    type ClipboardEvent as ReactClipboardEvent,
+    type KeyboardEvent as ReactKeyboardEvent,
+    type ReactNode,
+} from 'react';
 import { type Column, type DataGridHandle, type DataGridProps, type RenderRowProps } from 'react-data-grid';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,6 +35,7 @@ import {
 
 const rdg = vi.hoisted(() => ({
     setActivePosition: vi.fn(),
+    onCellCopy: undefined as DataGridProps<TableRow>['onCellCopy'],
 }));
 
 vi.mock('@vscode/l10n', () => ({ t: (message: string): string => message }));
@@ -49,6 +55,7 @@ vi.mock('react-data-grid', async () => {
     );
 
     const DataGrid = React.forwardRef<DataGridHandle, DataGridProps<TableRow>>(function MockDataGrid(props, ref) {
+        rdg.onCellCopy = props.onCellCopy;
         const elementRef = React.useRef<HTMLDivElement>(null);
         React.useImperativeHandle(
             ref,
@@ -172,11 +179,36 @@ function gridCell(name: string): HTMLElement {
     return cell;
 }
 
+function copyCell(
+    row: TableRow,
+    columnIdx: number,
+): { readonly preventDefault: ReturnType<typeof vi.fn>; readonly setData: ReturnType<typeof vi.fn> } {
+    const handler = rdg.onCellCopy;
+    if (!handler) {
+        throw new Error('Missing onCellCopy handler');
+    }
+    const preventDefault = vi.fn();
+    const setData = vi.fn();
+    const event = {
+        preventDefault,
+        clipboardData: { setData },
+    } as unknown as ReactClipboardEvent<HTMLDivElement>;
+    handler(
+        {
+            row,
+            column: { idx: columnIdx } as Parameters<typeof handler>[0]['column'],
+        },
+        event,
+    );
+    return { preventDefault, setData };
+}
+
 beforeEach(() => {
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
     rdg.setActivePosition.mockReset();
+    rdg.onCellCopy = undefined;
     columnWidthCache = createColumnWidthCache();
     resetColumnWidthCache(columnWidthCache, columnWidthQueryKey(DefaultCollectionViewContext.activeQuery));
 });
@@ -240,5 +272,51 @@ describe('TDD: DataViewPanelTable keyboard step-in focus', (): void => {
 
         expect(onStepIn).toHaveBeenNthCalledWith(1, firstRow.rowKey, detailsColumn.key, 'keyboard');
         expect(onStepIn).toHaveBeenNthCalledWith(2, firstRow.rowKey, detailsColumn.key, 'pointer');
+    });
+});
+
+describe('DataViewPanelTable copy', (): void => {
+    it('copies the display string for a populated cell', async (): Promise<void> => {
+        await render(page([firstRow]));
+
+        const event = copyCell(firstRow, 0);
+
+        expect(event.preventDefault).toHaveBeenCalledTimes(1);
+        expect(event.setData).toHaveBeenCalledWith('text/plain', firstRow.cells[ROOT_ID_COLUMN_KEY]?.display);
+    });
+
+    it('copies an object preview as stored without truncating the display string', async (): Promise<void> => {
+        const preview = '{ name: "Ada", profile: {...}, totals: [ 3 elements ] }';
+        const row: TableRow = {
+            ...firstRow,
+            cells: {
+                ...firstRow.cells,
+                [detailsColumn.key]: { display: preview, type: 'object' },
+            },
+        };
+        await render(page([row]));
+
+        const event = copyCell(row, 1);
+
+        expect(event.preventDefault).toHaveBeenCalledTimes(1);
+        expect(event.setData).toHaveBeenCalledWith('text/plain', preview);
+    });
+
+    it('copies empty text for a missing cell', async (): Promise<void> => {
+        await render(page([positionalRow]));
+
+        const event = copyCell(positionalRow, 0);
+
+        expect(event.preventDefault).toHaveBeenCalledTimes(1);
+        expect(event.setData).toHaveBeenCalledWith('text/plain', '');
+    });
+
+    it('leaves the default copy untouched when the column key cannot be resolved', async (): Promise<void> => {
+        await render(page([firstRow]));
+
+        const event = copyCell(firstRow, 2);
+
+        expect(event.preventDefault).not.toHaveBeenCalled();
+        expect(event.setData).not.toHaveBeenCalled();
     });
 });

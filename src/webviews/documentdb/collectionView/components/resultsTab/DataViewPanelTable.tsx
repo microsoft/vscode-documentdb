@@ -219,6 +219,14 @@ export function DataViewPanelTable({
                     onStepIn(row.rowKey, columnKey, 'pointer');
                 }
             }}
+            onCellCopy={({ column, row }, event): void => {
+                const columnKey = page?.columns[column.idx]?.key;
+                if (columnKey === undefined) {
+                    return;
+                }
+                event.preventDefault();
+                event.clipboardData.setData('text/plain', getCell(row, columnKey)?.display ?? '');
+            }}
             renderers={{
                 renderCell: (key, props): React.JSX.Element => (
                     <Cell
