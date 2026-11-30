@@ -30,8 +30,8 @@ progress records are coordination, not extra accepted implementation scope.
 | Item | Goal | Dependencies | Recommended / actual model | Status |
 | --- | --- | --- | --- | --- |
 | WI-1 / O1 | Usable Table sizing prototype | Settled sizing interfaces | `mai-code-2` / `mai-code-2` | Prototype committed; G-F5 pending |
-| WI-1a / O1 follow-up | Restore manual widths across paths and view switches | Settled panel cache interface | `mai-code-2` / pending | Approved scope; technical refinement |
-| WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / pending | Approved scope; technical refinement |
+| WI-1a / O1 follow-up | Restore manual widths across paths and view switches | Settled panel cache interface | `mai-code-2` / `mai-code-2` | Prototype committed; combined F5 check pending |
+| WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / `mai-code-2` | Starting |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Pending |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / pending | Queued |
 | WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / pending | Queued |
@@ -644,6 +644,57 @@ Checks-agent cumulative 12:22 UTC: 15.7 AIU, 157 requests / 17m48s summed,
 reasoning not reported. Totals: leader 296.1 AIU, subagents 2296.7 AIU, run 2592.9 AIU.
 Remaining before WI-1a commit: direct numerical root/manual/nested/back restoration
 and first-drag neighbor stability, using robust grid coordinates.
+
+**Last numerical probe returned (2026-11-30):** browser execution context was destroyed
+during Enter, so it produced no combined manual-width restoration measurements. Own
+helper and outputs were cleaned; source and user desktop were untouched.
+Do not keep repeating infrastructure/locator attempts or claim the combined check passed.
+The new cache regressions, build, 13 actual step-in contracts and measured drag-release
+persistence have passed; the advisor's explicit cache-commit condition is satisfied.
+Commit the reviewed cache prototype and carry the combined manual restoration/view-switch
+check into the mandatory F5 retest after WI-1b, rather than block the authorized fill on
+another unproductive browser attempt.
+
+**Done (2026-11-30), commit `650cf50c` - prototype, combined F5 check pending:**
+cache only manually resized widths per executed query/path in the Collection View
+lifetime; preserve them across view switches, invalidate them on a different query;
+pin neighbors and reject stale RDG manual echoes after path restoration. Added four
+regressions. Existing tests changed only for required cache arguments/props and mock
+query/view controls; existing TDD focus assertions were kept.
+Decisions: operator chose panel-lifetime memory scope (confidence 100% in the explicit
+choice); advisor (`claude-opus-5.5`) approved cache design and review at 85%, with the
+measured release condition fulfilled; leader carries the unsuccessful combined browser
+measurement as an explicit F5 limitation rather than claiming a pass. Actual/recommended
+coding model: `mai-code-2`, no substitution. No persisted settings or wire schema changed.
+
+Checks-agent cumulative 12:31 UTC: 18.6 AIU, 170 requests / 19m25s summed,
+18m20s tool spans. Tokens: input 26.2M, output 47k, cache-read 25.2M, cache-write 0;
+reasoning not reported. Totals: leader 318.2 AIU, subagents 2299.7 AIU, run 2617.9 AIU.
+
+#### WI-1b dispatch contract
+
+Actual/recommended `mai-code-2`, after WI-1a's commit. Own only
+`useStableColumnWidths.ts` and its focused test; existing Table already spreads
+the optional `minWidth` override. Add a current query/path fill map to local width state,
+not to the manual cache. Clear fill on real pane resize and scope reset.
+Capture the active gesture at callback time; do not fill during that callback's gesture,
+including its end report. Require a changed accepted measured entry and widths for every
+current column. Sum only current column keys, excluding unused cached manual keys from
+other pages. If no automatic columns or no surplus, do not force fit.
+
+Use fractional inner width `rect.width - (offsetWidth - clientWidth)`. Floor the surplus,
+divide equally among current automatic columns, and assign remainder pixels in current
+column order. Their fill minimum is measured width plus extra; manual/active-resize
+columns have no fill minimum. Existing held neighbors remain pinned exactly, including
+offscreen fallback `max(known width or 50, fill)`. Preserve map identity on unchanged reports
+and do not add a setting, persistence, alternative layout engine or fitting loop.
+
+Focused acceptance: 2 and 7 columns consume available space with less than 1 px rounding
+gap; 100 columns wider than the pane do not get forced fit; manual widths get no surplus;
+unknown/offscreen current columns defer fill; release holds geometry; scope/pane changes
+clear old fill; unused cached keys do not consume pane space. 320 px stays a content-fit
+trial, not a final allocated-width cap. The next F5 retest covers both this presentation
+and the combined manual-width path/view restoration.
 
 ## WI-2 / O2 - Table preview and Tree counts
 
