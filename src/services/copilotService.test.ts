@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type IActionContext, UserCancelledError } from '@microsoft/vscode-azext-utils';
+import { getBindingLifetimeSignal, retireConnectionBindings } from '../documentdb/connectionBindingRetirement';
 
 // Mock vscode-azext-utils — the real `callWithTelemetryAndErrorHandling`
 // returns `undefined` for unhandled errors; we simulate the success path and
@@ -133,6 +134,56 @@ function makeFakeModel(fragments: string[]): unknown {
 describe('CopilotService.streamMessage', () => {
     beforeEach(() => {
         selectChatModelsMock.mockReset();
+    });
+
+    describe('CopilotService.sendMessage cancellation during model selection', () => {
+        it.each(['request-abort', 'host-retirement', 'live-control'] as const)(
+            'fences the actual model sendRequest across paused model selection: %s',
+            async (cancellation): Promise<void> => {
+                selectChatModelsMock.mockReset();
+                let releaseSelection!: (models: unknown[]) => void;
+                selectChatModelsMock.mockReturnValueOnce(
+                    new Promise<unknown[]>((resolve): void => {
+                        releaseSelection = resolve;
+                    }),
+                );
+                const binding = {
+                    clusterId: `copilot-model-selection-${cancellation}`,
+                    fingerprint: 'original',
+                    generation: 1,
+                };
+                const controller = new AbortController();
+                const signal = AbortSignal.any([getBindingLifetimeSignal(binding), controller.signal]);
+                const sendRequest = vi.fn().mockResolvedValue({
+                    text: (async function* (): AsyncGenerator<string> {
+                        yield 'Synthetic response';
+                    })(),
+                });
+                const model = { ...(makeFakeModel([]) as object), sendRequest };
+                const pending = CopilotService.sendMessage([makeUserMessage('Synthetic query context') as never], {
+                    featureSource: 'queryGeneration',
+                    signal,
+                });
+                expect(selectChatModelsMock).toHaveBeenCalledExactlyOnceWith({
+                    vendor: 'copilot',
+                    family: 'copilot-utility',
+                });
+                if (cancellation === 'request-abort') {
+                    controller.abort();
+                } else if (cancellation === 'host-retirement') {
+                    retireConnectionBindings(binding.clusterId, binding.generation, 'credentialsChanged');
+                }
+                releaseSelection([model]);
+
+                if (cancellation === 'live-control') {
+                    await expect(pending).resolves.toMatchObject({ text: 'Synthetic response' });
+                    expect(sendRequest).toHaveBeenCalledOnce();
+                } else {
+                    await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
+                    expect(sendRequest).not.toHaveBeenCalled();
+                }
+            },
+        );
     });
 
     it('yields fragments in order and resolves completion with the full text + usage', async () => {

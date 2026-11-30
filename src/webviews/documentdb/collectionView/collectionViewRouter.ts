@@ -4,7 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { type FieldEntry } from '@documentdb-js/schema-analyzer';
-import { callWithTelemetryAndErrorHandling, type IActionContext } from '@microsoft/vscode-azext-utils';
+import {
+    callWithTelemetryAndErrorHandling,
+    UserCancelledError,
+    type IActionContext,
+} from '@microsoft/vscode-azext-utils';
 import * as vscode from 'vscode';
 import { z } from 'zod';
 import { ClusterSession } from '../../../documentdb/ClusterSession';
@@ -18,6 +22,7 @@ import {
     QueryGenerationType,
     type QueryGenerationContext,
 } from '../../../commands/llmEnhancedCommands/queryGenerationCommands';
+import { getBindingLifetimeSignal } from '../../../documentdb/connectionBindingRetirement';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
 
 import {
@@ -511,72 +516,93 @@ export const collectionsViewRouter = router({
         // handle generation request
         .query(async ({ input, ctx }) => {
             const generationCtx = ctx as RouterContext;
+            const binding = ClusterSession.getSession(generationCtx.sessionId).getBinding();
+            const signal = AbortSignal.any([
+                getBindingLifetimeSignal(binding),
+                ...(generationCtx.signal ? [generationCtx.signal] : []),
+            ]);
+            let cancellation: UserCancelledError | undefined;
 
             const result = await callWithTelemetryAndErrorHandling(
                 'vscode-documentdb.collectionView.generateQuery',
                 async (context: IActionContext) => {
-                    // Prepare query generation context
-                    const queryContext: QueryGenerationContext = {
-                        clusterId: generationCtx.clusterId,
-                        databaseName: generationCtx.databaseName,
-                        collectionName: generationCtx.collectionName,
-                        // For now, only handle Find queries
-                        targetQueryType: 'Find',
-                        naturalLanguageQuery: input.prompt,
-                        generationType: QueryGenerationType.SingleCollection,
-                    };
-
-                    // Generate query with LLM
-                    const generationResult = await generateQuery(context, queryContext);
-                    if (generationResult.generatedQuery === undefined) {
-                        const errorExplanation = generationResult.explanation
-                            ? generationResult.explanation.startsWith('Error:')
-                                ? generationResult.explanation.slice(6).trim()
-                                : generationResult.explanation
-                            : 'No detailed error message provided.';
-                        context.telemetry.properties.generationError = errorExplanation;
-                        throw new Error(l10n.t('Query generation failed with the error: {0}', errorExplanation));
-                    }
-
-                    // Parse the generated command
-                    // For now we only support find query
-                    let parsedCommand: {
-                        filter?: string;
-                        project?: string;
-                        sort?: string;
-                        skip?: number;
-                        limit?: number;
-                    };
-
                     try {
-                        parsedCommand = JSON.parse(generationResult.generatedQuery) as {
+                        // Prepare query generation context
+                        const queryContext: QueryGenerationContext = {
+                            binding,
+                            signal,
+                            databaseName: generationCtx.databaseName,
+                            collectionName: generationCtx.collectionName,
+                            // For now, only handle Find queries
+                            targetQueryType: 'Find',
+                            naturalLanguageQuery: input.prompt,
+                            generationType: QueryGenerationType.SingleCollection,
+                        };
+
+                        // Generate query with LLM
+                        const generationResult = await generateQuery(context, queryContext);
+                        if (generationResult.generatedQuery === undefined) {
+                            const errorExplanation = generationResult.explanation
+                                ? generationResult.explanation.startsWith('Error:')
+                                    ? generationResult.explanation.slice(6).trim()
+                                    : generationResult.explanation
+                                : 'No detailed error message provided.';
+                            context.telemetry.properties.generationError = errorExplanation;
+                            throw new Error(l10n.t('Query generation failed with the error: {0}', errorExplanation));
+                        }
+
+                        // Parse the generated command
+                        // For now we only support find query
+                        let parsedCommand: {
                             filter?: string;
                             project?: string;
                             sort?: string;
                             skip?: number;
                             limit?: number;
                         };
+
+                        try {
+                            parsedCommand = JSON.parse(generationResult.generatedQuery) as {
+                                filter?: string;
+                                project?: string;
+                                sort?: string;
+                                skip?: number;
+                                limit?: number;
+                            };
+                        } catch (error) {
+                            // Add error details to telemetry
+                            context.telemetry.properties.parseError =
+                                error instanceof Error ? error.name : 'UnknownError';
+                            context.telemetry.properties.parseErrorMessage =
+                                error instanceof Error ? error.message : String(error);
+
+                            throw new Error(
+                                l10n.t('Failed to parse generated query. Query generation provided an invalid response.'),
+                            );
+                        }
+
+                        return {
+                            filter: parsedCommand.filter ?? input.currentQuery.filter,
+                            project: parsedCommand.project ?? input.currentQuery.project ?? '{  }',
+                            sort: parsedCommand.sort ?? input.currentQuery.sort ?? '{  }',
+                            skip: parsedCommand.skip ?? input.currentQuery.skip ?? 0,
+                            limit: parsedCommand.limit ?? input.currentQuery.limit ?? 0,
+                        };
                     } catch (error) {
-                        // Add error details to telemetry
-                        context.telemetry.properties.parseError = error instanceof Error ? error.name : 'UnknownError';
-                        context.telemetry.properties.parseErrorMessage =
-                            error instanceof Error ? error.message : String(error);
-
-                        throw new Error(
-                            l10n.t('Failed to parse generated query. Query generation provided an invalid response.'),
-                        );
+                        if (error instanceof ConnectionUnavailableError) {
+                            return generationCtx.describeUnavailable(error.reason);
+                        }
+                        if (error instanceof UserCancelledError) {
+                            cancellation = error;
+                        }
+                        throw error;
                     }
-
-                    return {
-                        filter: parsedCommand.filter ?? input.currentQuery.filter,
-                        project: parsedCommand.project ?? input.currentQuery.project ?? '{  }',
-                        sort: parsedCommand.sort ?? input.currentQuery.sort ?? '{  }',
-                        skip: parsedCommand.skip ?? input.currentQuery.skip ?? 0,
-                        limit: parsedCommand.limit ?? input.currentQuery.limit ?? 0,
-                    };
                 },
             );
 
+            if (cancellation) {
+                throw cancellation;
+            }
             if (!result) {
                 throw new Error(l10n.t('Query generation failed'));
             }

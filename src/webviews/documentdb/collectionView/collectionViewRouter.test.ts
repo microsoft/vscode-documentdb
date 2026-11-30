@@ -4,12 +4,22 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+    callWithTelemetryAndErrorHandling,
+    createTestActionContext,
+    UserCancelledError,
+    type IActionContext,
+} from '@microsoft/vscode-azext-utils';
+import { MongoServerError } from 'mongodb';
 import * as vscode from 'vscode';
+import { AuthMethodId } from '../../../documentdb/auth/AuthMethodId';
 import { ClustersClient } from '../../../documentdb/ClustersClient';
+import { classifyConnectionFailure } from '../../../documentdb/connectionFailures';
 import { retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { DocumentViewMode } from '../../../documentdb/DocumentViewMode';
 import { API } from '../../../DocumentDBExperiences';
+import { CopilotService } from '../../../services/copilotService';
 import { createCallerFactory } from '../../_integration/trpc';
 import { collectionsViewRouter, type RouterContext } from './collectionViewRouter';
 
@@ -21,8 +31,22 @@ const mocks = vi.hoisted(() => ({
     getSession: vi.fn(),
     findCollection: vi.fn(),
     updateGlobalState: vi.fn(),
+    generationAvailable: vi.fn(),
+    generationSend: vi.fn(),
+    generationTemplate: vi.fn(),
+    generationErrorNotice: vi.fn(),
 }));
 
+vi.mock('../../../services/copilotService', () => ({
+    CopilotService: { isAvailable: mocks.generationAvailable, sendMessage: mocks.generationSend },
+}));
+vi.mock('../../../services/promptTemplateService', () => ({
+    PromptTemplateService: { getQueryGenerationPromptTemplate: mocks.generationTemplate },
+}));
+vi.mock('vscode', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('vscode')>()),
+    LanguageModelChatMessage: { User: vi.fn((content: string) => ({ role: 1, content })) },
+}));
 vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@microsoft/vscode-azext-utils')>()),
     callWithTelemetryAndErrorHandling: vi.fn(async (): Promise<void> => {}),
@@ -152,6 +176,169 @@ it('captures the transfer binding before asynchronous collection lookup', async 
             binding,
         },
     );
+});
+
+let generationSequence = 0;
+
+async function generationFixture(signal?: AbortSignal): Promise<{
+    readonly caller: ReturnType<typeof callCollectionView>;
+    readonly origin: typeof binding;
+    readonly samples: ReturnType<typeof vi.fn<ClustersClient['getSampleDocuments']>>;
+}> {
+    const actionContext = await createTestActionContext();
+    vi.mocked(callWithTelemetryAndErrorHandling).mockImplementation(async <T>(
+        _id: string,
+        callback: (context: IActionContext) => T | PromiseLike<T>,
+    ): Promise<T | undefined> => {
+        try {
+            return await callback(actionContext);
+        } catch (error) {
+            if (!(error instanceof UserCancelledError)) {
+                mocks.generationErrorNotice(error);
+            }
+            return undefined;
+        }
+    });
+    const origin = { ...binding, clusterId: `collection-generation-${++generationSequence}` };
+    const samples = vi.fn<ClustersClient['getSampleDocuments']>().mockResolvedValue([{ active: true }]);
+    const client = { binding: origin, getSampleDocuments: samples } as unknown as ClustersClient;
+    mocks.getBinding.mockReturnValue(origin);
+    vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(origin);
+    vi.spyOn(ClustersClient, 'getEpoch').mockReturnValue(1);
+    vi.spyOn(ClustersClient, 'resolveBoundClient').mockResolvedValue(client);
+    vi.spyOn(ClustersClient, 'reportFailure').mockImplementation((_binding, error) =>
+        classifyConnectionFailure(error, AuthMethodId.NativeAuth).kind,
+    );
+    mocks.generationAvailable.mockResolvedValue(true);
+    mocks.generationTemplate.mockResolvedValue('Fake prompt');
+    mocks.generationSend.mockResolvedValue({
+        text: JSON.stringify({ explanation: 'Generated', command: { filter: '{"active":true}' } }),
+        modelId: 'fake-model',
+        modelFamily: 'fake-family',
+        modelDisplayName: 'Fake model',
+        modelVersion: '1',
+        durationMs: 1,
+    });
+    const context: RouterContext = {
+        dbExperience: API.DocumentDB,
+        webviewName: 'collectionView',
+        sessionId: 'generation-session',
+        clusterId: origin.clusterId,
+        clusterDisplayName: 'Cluster',
+        viewId: 'connectionsView',
+        databaseName: 'database',
+        collectionName: 'collection',
+        describeUnavailable,
+        recoverUnavailable: vi.fn(),
+        signal,
+    };
+    return { caller: callCollectionView(context), origin, samples };
+}
+
+const generationInput = {
+    currentQuery: { filter: '{"draft":true}', project: '{"draft":1}', sort: '{"draft":1}', skip: 5, limit: 10 },
+    prompt: 'Find active records',
+};
+
+it('generates once with the captured binding and preserves unspecified current query fields', async (): Promise<void> => {
+    const { caller, samples } = await generationFixture();
+
+    await expect(caller.generateQuery(generationInput)).resolves.toEqual({
+        ...generationInput.currentQuery,
+        filter: '{"active":true}',
+    });
+    expect(mocks.getBinding).toHaveBeenCalledOnce();
+    expect(samples).toHaveBeenCalledExactlyOnceWith('database', 'collection', 10);
+    expect(mocks.generationSend).toHaveBeenCalledOnce();
+    expect(mocks.generationErrorNotice).not.toHaveBeenCalled();
+});
+
+it.each(['userDisconnected', 'credentialsChanged', 'connectionRemoved'] as const)(
+    'captures the origin before availability and cancels generation after %s without replacement samples',
+    async (reason): Promise<void> => {
+        const { caller, origin } = await generationFixture();
+        const replacementSamples = vi.fn<ClustersClient['getSampleDocuments']>().mockResolvedValue([]);
+        let releaseAvailability!: (available: boolean) => void;
+        mocks.generationAvailable.mockReturnValueOnce(
+            new Promise<boolean>((resolve): void => {
+                releaseAvailability = resolve;
+            }),
+        );
+        const pending = caller.generateQuery(generationInput);
+        await vi.waitFor(() => expect(mocks.generationAvailable).toHaveBeenCalledOnce());
+        expect(mocks.getBinding).toHaveBeenCalledOnce();
+        retireConnectionBindings(origin.clusterId, origin.generation, reason);
+        const replacement = { ...origin, fingerprint: 'replacement', generation: 2 };
+        mocks.getBinding.mockReturnValue(replacement);
+        vi.mocked(ClustersClient.getBinding).mockReturnValue(replacement);
+        vi.mocked(ClustersClient.resolveBoundClient).mockResolvedValue({
+            binding: replacement,
+            getSampleDocuments: replacementSamples,
+        } as unknown as ClustersClient);
+        releaseAvailability(true);
+
+        await expect(pending).rejects.toMatchObject({ cause: expect.any(UserCancelledError) });
+        expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
+        expect(replacementSamples).not.toHaveBeenCalled();
+        expect(mocks.generationSend).not.toHaveBeenCalled();
+        expect(mocks.generationErrorNotice).not.toHaveBeenCalled();
+    },
+);
+
+it('propagates request cancellation through generation without a generic failure or fallback', async (): Promise<void> => {
+    const controller = new AbortController();
+    const { caller, samples } = await generationFixture(controller.signal);
+    let releaseAvailability!: (available: boolean) => void;
+    mocks.generationAvailable.mockReturnValueOnce(
+        new Promise<boolean>((resolve): void => {
+            releaseAvailability = resolve;
+        }),
+    );
+    const pending = caller.generateQuery(generationInput);
+    await vi.waitFor(() => expect(mocks.generationAvailable).toHaveBeenCalledOnce());
+    controller.abort();
+    releaseAvailability(true);
+
+    await expect(pending).rejects.toMatchObject({ cause: expect.any(UserCancelledError) });
+    expect(samples).not.toHaveBeenCalled();
+    expect(mocks.generationSend).not.toHaveBeenCalled();
+    expect(mocks.generationErrorNotice).not.toHaveBeenCalled();
+});
+
+it('returns described authentication unavailability before the telemetry wrapper can swallow it', async (): Promise<void> => {
+    const { caller, origin, samples } = await generationFixture();
+    const cause = new MongoServerError({ message: 'Synthetic authentication failure', code: 18 });
+    samples.mockRejectedValueOnce(cause);
+
+    await expect(caller.generateQuery(generationInput)).resolves.toEqual({
+        unavailable: {
+            reason: 'credentialsRejected',
+            title: 'Connection unavailable',
+            detail: 'Close this view.',
+            action: 'close',
+        },
+    });
+    expect(ClustersClient.reportFailure).toHaveBeenCalledWith(origin, expect.objectContaining({ cause }));
+    expect(describeUnavailable).toHaveBeenCalledExactlyOnceWith('credentialsRejected');
+    expect(mocks.generationSend).not.toHaveBeenCalled();
+    expect(mocks.generationErrorNotice).not.toHaveBeenCalled();
+});
+
+it('passes both host retirement and request cancellation to the model service', async (): Promise<void> => {
+    const controller = new AbortController();
+    const { caller, origin } = await generationFixture(controller.signal);
+    await caller.generateQuery(generationInput);
+    const options = vi.mocked(CopilotService.sendMessage).mock.calls[0][1];
+    expect(options?.signal?.aborted).toBe(false);
+    retireConnectionBindings(origin.clusterId, origin.generation, 'userDisconnected');
+    expect(options?.signal?.aborted).toBe(true);
+
+    const next = await generationFixture(controller.signal);
+    await next.caller.generateQuery(generationInput);
+    const nextOptions = vi.mocked(CopilotService.sendMessage).mock.calls[1][1];
+    expect(nextOptions?.signal?.aborted).toBe(false);
+    controller.abort();
+    expect(nextOptions?.signal?.aborted).toBe(true);
 });
 
 it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged'] as const)(

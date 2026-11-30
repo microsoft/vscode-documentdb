@@ -3,15 +3,17 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type IActionContext } from '@microsoft/vscode-azext-utils';
+import { UserCancelledError, type IActionContext } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
 import { type Document } from 'mongodb';
 import * as vscode from 'vscode';
-import { ClustersClient } from '../../documentdb/ClustersClient';
+import { type ConnectionBinding } from '../../documentdb/ClustersClient';
+import { ConnectionUnavailableError } from '../../documentdb/ConnectionUnavailableError';
 import { ext } from '../../extensionVariables';
 import { CopilotService } from '../../services/copilotService';
 import { PromptTemplateService } from '../../services/promptTemplateService';
 import { generateSchemaDefinition, type SchemaDefinition } from '../../utils/schemaInference';
+import { guardBoundViewOperation, runBoundViewOperation } from '../../webviews/documentdb/boundViewOperations';
 import { getQueryTypeConfig, type FilledPromptResult } from './promptTemplates';
 
 /**
@@ -26,8 +28,8 @@ export enum QueryGenerationType {
  * Context information needed for query generation
  */
 export interface QueryGenerationContext {
-    // The cluster/connection ID
-    clusterId: string;
+    readonly binding: ConnectionBinding;
+    readonly signal: AbortSignal;
     // Database name
     databaseName: string;
     // Collection name (only for single-collection queries)
@@ -174,6 +176,8 @@ export async function generateQuery(
 
     // Check if Copilot is available
     const copilotAvailable = await CopilotService.isAvailable();
+    const assertCurrent = guardBoundViewOperation(queryContext.binding, queryContext.signal);
+    assertCurrent();
     if (!copilotAvailable) {
         throw new Error(
             l10n.t(
@@ -182,79 +186,96 @@ export async function generateQuery(
         );
     }
 
-    // Get the MongoDB client
     const getClientStart = Date.now();
-    const client = await ClustersClient.getClient(queryContext.clusterId);
-    context.telemetry.measurements.getClientDurationMs = Date.now() - getClientStart;
+    const schemas = await runBoundViewOperation(
+        queryContext.binding,
+        assertCurrent,
+        async (client) => {
+            context.telemetry.measurements.getClientDurationMs = Date.now() - getClientStart;
+            const schemas: Array<SchemaDefinition> = [];
+            const schemaGatheringStart = Date.now();
+            try {
+                if (queryContext.generationType === QueryGenerationType.CrossCollection) {
+                    // Get all collections in the database
+                    const listCollectionsStart = Date.now();
+                    assertCurrent();
+                    const collections = await client.listCollections(queryContext.databaseName);
+                    assertCurrent();
+                    context.telemetry.measurements.listCollectionsDurationMs = Date.now() - listCollectionsStart;
+                    ext.outputChannel.trace(
+                        l10n.t('[Query Generation] listCollections completed in {ms}ms ({count} collections)', {
+                            ms: context.telemetry.measurements.listCollectionsDurationMs.toString(),
+                            count: collections.length.toString(),
+                        }),
+                    );
 
-    // Gather schema information
-    const schemas: Array<SchemaDefinition> = [];
-    const schemaGatheringStart = Date.now();
+                    let collectionIndex = 0;
+                    for (const collection of collections) {
+                        collectionIndex++;
+                        const sampleDocsStart = Date.now();
+                        assertCurrent();
+                        const sampleDocs = await client.getSampleDocuments(
+                            queryContext.databaseName,
+                            collection.name,
+                            3,
+                        );
+                        assertCurrent();
+                        const sampleDocsDuration = Date.now() - sampleDocsStart;
+                        context.telemetry.measurements[`sampleDocs_${collectionIndex}_DurationMs`] = sampleDocsDuration;
+                        ext.outputChannel.trace(
+                            l10n.t('[Query Generation] Schema sampling for {collection} completed in {ms}ms', {
+                                collection: collection.name,
+                                ms: sampleDocsDuration.toString(),
+                            }),
+                        );
 
-    try {
-        if (queryContext.generationType === QueryGenerationType.CrossCollection) {
-            // Get all collections in the database
-            const listCollectionsStart = Date.now();
-            const collections = await client.listCollections(queryContext.databaseName);
-            context.telemetry.measurements.listCollectionsDurationMs = Date.now() - listCollectionsStart;
-            ext.outputChannel.trace(
-                l10n.t('[Query Generation] listCollections completed in {ms}ms ({count} collections)', {
-                    ms: context.telemetry.measurements.listCollectionsDurationMs.toString(),
-                    count: collections.length.toString(),
-                }),
-            );
-
-            let collectionIndex = 0;
-            for (const collection of collections) {
-                collectionIndex++;
-                const sampleDocsStart = Date.now();
-                const sampleDocs = await client.getSampleDocuments(queryContext.databaseName, collection.name, 3);
-                const sampleDocsDuration = Date.now() - sampleDocsStart;
-                context.telemetry.measurements[`sampleDocs_${collectionIndex}_DurationMs`] = sampleDocsDuration;
-                ext.outputChannel.trace(
-                    l10n.t('[Query Generation] Schema sampling for {collection} completed in {ms}ms', {
-                        collection: collection.name,
-                        ms: sampleDocsDuration.toString(),
-                    }),
-                );
-
-                if (sampleDocs.length > 0) {
-                    const schema = generateSchemaDefinition(sampleDocs, collection.name);
-                    schemas.push(schema);
+                        if (sampleDocs.length > 0) {
+                            const schema = generateSchemaDefinition(sampleDocs, collection.name);
+                            schemas.push(schema);
+                        } else {
+                            schemas.push({ collectionName: collection.name, fields: {} });
+                        }
+                    }
                 } else {
-                    schemas.push({ collectionName: collection.name, fields: {} });
+                    if (!queryContext.collectionName) {
+                        throw new Error(l10n.t('Collection name is required for single-collection query generation'));
+                    }
+
+                    const sampleDocsStart = Date.now();
+                    assertCurrent();
+                    const sampleDocs = await client.getSampleDocuments(
+                        queryContext.databaseName,
+                        queryContext.collectionName,
+                        10,
+                    );
+                    assertCurrent();
+                    context.telemetry.measurements.sampleDocsDurationMs = Date.now() - sampleDocsStart;
+                    ext.outputChannel.trace(
+                        l10n.t('[Query Generation] Schema sampling completed in {ms}ms', {
+                            ms: context.telemetry.measurements.sampleDocsDurationMs.toString(),
+                        }),
+                    );
+
+                    const schema = generateSchemaDefinition(sampleDocs, queryContext.collectionName);
+                    schemas.push(schema);
                 }
+                context.telemetry.measurements.schemaGatheringDurationMs = Date.now() - schemaGatheringStart;
+                return schemas;
+            } catch (error) {
+                context.telemetry.measurements.schemaGatheringDurationMs = Date.now() - schemaGatheringStart;
+                if (error instanceof ConnectionUnavailableError || error instanceof UserCancelledError) {
+                    throw error;
+                }
+                throw new Error(
+                    l10n.t('Failed to gather schema information: {message}', {
+                        message: error instanceof Error ? error.message : String(error),
+                    }),
+                    { cause: error },
+                );
             }
-        } else {
-            if (!queryContext.collectionName) {
-                throw new Error(l10n.t('Collection name is required for single-collection query generation'));
-            }
-
-            const sampleDocsStart = Date.now();
-            const sampleDocs = await client.getSampleDocuments(
-                queryContext.databaseName,
-                queryContext.collectionName,
-                10,
-            );
-            context.telemetry.measurements.sampleDocsDurationMs = Date.now() - sampleDocsStart;
-            ext.outputChannel.trace(
-                l10n.t('[Query Generation] Schema sampling completed in {ms}ms', {
-                    ms: context.telemetry.measurements.sampleDocsDurationMs.toString(),
-                }),
-            );
-
-            const schema = generateSchemaDefinition(sampleDocs, queryContext.collectionName);
-            schemas.push(schema);
-        }
-        context.telemetry.measurements.schemaGatheringDurationMs = Date.now() - schemaGatheringStart;
-    } catch (error) {
-        context.telemetry.measurements.schemaGatheringDurationMs = Date.now() - schemaGatheringStart;
-        throw new Error(
-            l10n.t('Failed to gather schema information: {message}', {
-                message: error instanceof Error ? error.message : String(error),
-            }),
-        );
-    }
+        },
+        { trigger: 'collectionView' },
+    );
 
     // Fill the prompt template
     const { craftedPrompt, userQuery, contextData } = await fillPromptTemplate(
@@ -263,6 +284,9 @@ export async function generateQuery(
         schemas,
     );
 
+    if (queryContext.signal.aborted) {
+        throw new UserCancelledError('staleBoundViewOperation');
+    }
     ext.outputChannel.trace(l10n.t('[Query Generation] Calling Copilot...'));
     const response = await CopilotService.sendMessage(
         [
@@ -272,8 +296,12 @@ export async function generateQuery(
         ],
         {
             featureSource: 'queryGeneration',
+            signal: queryContext.signal,
         },
     );
+    if (queryContext.signal.aborted) {
+        throw new UserCancelledError('staleBoundViewOperation');
+    }
     context.telemetry.measurements.llmCallDurationMs = response.durationMs;
     ext.outputChannel.trace(
         l10n.t('[Query Generation] Copilot response received in {ms}ms (model: {model})', {
