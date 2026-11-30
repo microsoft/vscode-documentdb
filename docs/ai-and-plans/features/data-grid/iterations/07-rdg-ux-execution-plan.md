@@ -365,6 +365,32 @@ Checks-agent cumulative 11:24 UTC: 7.9 AIU, 97 model requests / 9m29s summed,
 reasoning not reported. The helper's elapsed still describes its first 7m55s turn.
 Run totals at that snapshot: leader 152.1 AIU, subagents 1309.5 AIU, run 1461.7 AIU.
 
+**Operator F5 results (2026-11-30, 11:36 UTC):** middle-header dragging passed as
+expected; manual widths above the trial cap passed; pane widen/split/restore passed;
+same-query paging passed; all-manual resizing passed. Offscreen behavior was unclear,
+but the operator observed nothing unusual, so it is not marked conclusively verified.
+The operator's hands-on results now corroborate the main pane-reflow behavior that the
+earlier headless samples did not demonstrate.
+
+**New discovery/request:** stepping out loses the previously chosen widths. The operator
+asks to cache the original sizes and restore them when navigating back. This is a new
+requested behavior, not permission to change persisted settings or introduce durable
+width storage. A per-query/path in-memory manual-width cache is being evaluated.
+
+**Presentation question:** six or seven columns leave unused pane space. The operator
+suspects the automatic cap, asks whether RDG provides a full-width option, and requests
+a presentation sweet spot for both two-column and hundred-column results.
+Exact gate instruction: "propose solutions before we move on and close that gate".
+Accordingly, the passing core tests do **not** finalize the width policy/cap or release
+G-F5. No further implementation is authorized yet.
+
+**Advisor follow-up dispatched:** same advisor `c7ff33e1-6f8c-49e7-8e42-8d08073499f7`,
+`claude-opus-5.5`. Inspect pinned RDG full-width/string-track/measurement behavior,
+propose at most three simple policies and a scoped cache, and assign models/interfaces/
+focused acceptance checks to any proposed WI-1a/WI-1b follow-ups. These are proposed
+sub-items, not a silent increase to the five accepted parent items. Record the proposal
+and obtain the operator's choice before coding or closing G-F5.
+
 ## WI-2 / O2 - Table preview and Tree counts
 
 **Goal:** compare small embedded documents in Table without formatting the whole subtree.
