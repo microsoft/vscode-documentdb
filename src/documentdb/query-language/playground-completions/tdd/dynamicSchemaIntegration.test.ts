@@ -3,7 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { afterAll, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi, type Mock } from 'vitest';
+import { type Disposable, type Event } from 'vscode';
 
 /**
  * TDD Behavior Tests — Dynamic Schema Integration (WI-3)
@@ -39,12 +40,20 @@ const TEST_CONNECTION = {
     databaseName: 'testdb',
 };
 
+const onDidChangeLatch: Event<string> = (_listener: (event: string) => unknown): Disposable => ({
+    dispose: vi.fn(),
+});
+
 // =====================================================================
 // Tests: CollectionNameCache
 // =====================================================================
 
 describe('TDD: CollectionNameCache', () => {
     let cache: CollectionNameCache;
+
+    beforeAll(() => {
+        vi.spyOn(ClustersClient, 'onDidChangeLatch', 'get').mockReturnValue(onDidChangeLatch);
+    });
 
     beforeEach(() => {
         // Reset singleton for isolation
