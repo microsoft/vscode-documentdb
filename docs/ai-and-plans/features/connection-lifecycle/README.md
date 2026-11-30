@@ -87,13 +87,15 @@ entries are unpublished drafts and do not represent a shipped release.
   on explicit Disconnect; pending work from that lifetime must not adopt a later connection.
 - **Change identity only while disconnected** (0003, 0026, 0027, 0030). **Update Credentials** and
   **Update Connection String** offer **Disconnect and update**, perform the ordinary Disconnect
-  flow, and proceed only after successful teardown. Cancel, a task conflict or teardown failure
+  flow, and explain that edits require a disconnected connection. They proceed only after successful
+  teardown. Cancel, a task conflict or teardown failure
   must not fall through to editing. Disconnect and Remove Connection still offer Close, Keep open
   and Cancel. A kept view stays open and copyable under a shaded, disabled dialog, but it is
   permanently disabled. **X** dismisses the notice so the user can select and copy existing text;
   **Close view** closes the tab. Neither restores database access. Open fresh views from the tree.
   **Sign in again** accepts only the pinned account and tenant. Credential repair stays in the tree.
-  **Close view** asks for confirmation. On an ordinary recoverable operation failure, keep the
+  **Close view** closes directly unless a dirty Document View needs an unsaved-changes warning.
+  On an ordinary recoverable operation failure, keep the
   tab usable, retain its query, results or draft, and show a translated actionable error. After
   repairing the cause, the user explicitly runs the operation again. There is no separate
   Retry-to-unlock step and failed writes are never replayed automatically. A network drop or
@@ -118,6 +120,9 @@ entries are unpublished drafts and do not represent a shipped release.
   saves/reconnects; pending host work still needs cancellation at side-effect boundaries. Silent
   token renewal and a network reconnect for the unchanged identity remain supported. Workers stay
   pinned to their originating identity and do not replay interrupted work.
+- A selected Playground displays **Disconnected** immediately after explicit Disconnect, without
+  requiring a failed Run first. Keep its file text and selected connection; refreshing the indicator
+  must not start a worker or run a script.
 - Disconnect uses the existing task-conflict guard: if a copy or export is using the cluster,
   leave the task and connection running. The user can retry after the task finishes or is stopped.
 

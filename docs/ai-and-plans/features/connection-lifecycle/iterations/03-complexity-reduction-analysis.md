@@ -1277,6 +1277,71 @@ A rerun on a different revision needs its own result. Report failures, fix and r
 the smallest reproducible blocker and continue independent rows. The orchestrator owns the
 integrated verdict; a worker's “done” or a green suite from the pre-change baseline is not it.
 
+#### Manual-test follow-up (2026-11-30, 20:25 UTC)
+
+The operator reported three follow-ups on the same draft. These are three additional accepted
+items, not a reinterpretation of the original seven checkpoints. Baseline `2f704aaad` has the
+previously recorded passing Case 1, Case 2 and matching full CI; no tracked edits were present
+at this follow-up's intake. The unrelated relay/telemetry directories remain out of scope.
+
+- **FUP-1 — contextual edit prompt; committed/verified (`mai-code-2`):** explain in the shared
+  Disconnect-and-update modal that credentials and connection strings can only be updated
+  while disconnected. Keep the existing heading/button and all teardown/cancellation guards.
+  Acceptance: both commands use the same explanatory path; ordinary Disconnect is unchanged.
+  **Done (2026-11-30), commit `e1757115d`:** added the shared modal detail,
+  "You can only update credentials or the connection string while disconnected." The original
+  heading, button and teardown guards are unchanged. Decision: operator's requested wording
+  context, implemented directly; leader review 98% confidence. Existing real-dialog assertions
+  now include the explanation.
+- **FUP-2 — direct clean-view close; committed/verified (`mai-code-2`):** Close view dismisses
+  Dashboard, Collection View and clean Document View without a confirmation. Preserve the
+  existing warning, cancel, busy and error handling when Document View is dirty. This is the
+  operator-approved clarification recorded under decision 0032.
+  **Done (2026-11-30), commit `dcbf37fd8`:** confirmation runs only with the existing dirty
+  flag. Default/clean views close directly; dirty confirm, cancel, busy and failure protections
+  remain. Two focused cases assert zero confirmation RPCs and exactly one close for clean views.
+  Decision: operator's explicit clean-versus-dirty behavior; leader review 97% confidence.
+  **Combined focused pass:** at `2f704aaad` plus both follow-ups, the teardown/update/save and
+  overlay/hook/Document suites passed 170 tests in 11 files (12.29 s). Evidence: runner
+  `03fdc6df-e172-48e9-82b4-e88d7c893512`. Root build follows the Playground slice.
+- **FUP-3 — truthful Playground status; committed/verified (`mai-code-2`):** the CodeLens must
+  stop claiming Connected after explicit Disconnect without needing a failed Run first.
+  Preserve file text, selected connection metadata where appropriate, pinned-account recovery,
+  execution holds and no automatic replay. Advisor diagnosis (`claude-opus-5.5`, 85%
+  confidence): display used only the selected-connection map, while Run checks a lifecycle hold.
+  Add a lazy internal latch-change event and reuse the service's existing disposable state-change
+  notification to refresh CodeLens/status bar. A shared service predicate distinguishes only
+  explicit `userDisconnected`, without altering selection, saved bindings or other recovery holds.
+  The existing information action must also describe that state truthfully. This is presentation
+  synchronization, not new connection or execution policy.
+  **Done (2026-11-30), commit `39be627c4`:** the lazy host latch event forwards through the
+  service's existing disposable state notification. CodeLens, status bar and the information action
+  share the explicit-disconnect predicate. Selection, file text, pins, remembered bindings and Run's
+  execution guard are unchanged. Ten regressions cover immediate refresh before Run, retained
+  selection, unlatch recovery, other holds, disposal and truthful information/switch actions.
+  Decision: advised (`claude-opus-5.5`), implementation reviewed and approved at 88% confidence.
+  **Combined Case 1 pass:** at `dcbf37fd8` plus the final Playground changes, `npm run build`
+  passed (44.305 s) and the command below passed 587 tests in 25 files (13.664 s). Evidence:
+  runner `dbf71ff3-5eeb-4e81-9301-b59b48c73cbe`. No runtime failures or contract changes.
+
+  ```sh
+  npx vitest run src/documentdb/playground src/commands/playground src/documentdb/ClustersClient.test.ts src/documentdb/connectionTeardown.test.ts src/commands/updateCredentials src/commands/updateConnectionString src/commands/saveConnectionEdit.test.ts src/webviews/components/DisconnectedOverlay.test.tsx src/webviews/documentdb/useBoundViewRecovery.test.tsx src/webviews/documentdb/documentView/documentView.test.tsx
+  ```
+
+The first two slices own disjoint source/tests and run independently of Playground changes.
+Focused coding verification is Case 1. The operator subsequently chose to push the follow-up
+commits to draft #1149 and rerun Case 2 after that push. Previous-head Case 2 results remain
+historical until the new requested full run completes; manual/live readiness gates stay pending.
+
+**Short manual retest for this feedback (not yet run by the agent):** open each update command on
+a connected disposable target and verify the shared explanation before accepting or cancelling.
+Disconnect with kept views, then Close view on Dashboard, Collection View and a clean Document:
+each should close directly. A dirty Document must still allow cancelling the unsaved-changes
+warning. With a selected Playground open, invoke Disconnect and do not run it first: both its
+connection CodeLens and status bar should show Disconnected while the file and selection remain.
+Run must still be blocked; tree Reconnect should refresh the label without automatically executing
+the script. These observations supplement, not replace, the longer A–H live verification below.
+
 #### Evidence the agent collects directly
 
 - **Host/race evidence:** run the affected suites with `npx vitest run <paths>`. Use deferred

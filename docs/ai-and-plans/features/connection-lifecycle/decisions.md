@@ -829,3 +829,9 @@ is finished. **X dismisses the notice**, exposing already-loaded contents for co
 view closes the tab**. Neither action reconnects it. A new connection opens fresh live views,
 even for the same account. Freezing on every drop, or on same-account tree sign-in, was not chosen:
 it would force users to reopen their work in precisely the recovery scenario they want to preserve.
+
+**Operator clarification after manual testing (2026-11-30):** **Close view** in the disconnected
+notice closes Dashboard, Collection View and a clean Document View directly, without another modal.
+Only a dirty Document View retains the unsaved-changes warning. This replaces the earlier blanket
+close-confirmation implementation; it does not change X dismissal, permanent read-only state or
+Disconnect's own Close/Keep/Cancel and dirty-document checks.
