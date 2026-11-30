@@ -1133,6 +1133,56 @@ describe('MicrosoftEntraIDAuthHandler', () => {
             expect(output).not.toContain('access-token');
         });
 
+        it.each(['success', 'noSession', 'rejection'] as const)(
+            'keeps a non-interactive callback silent on %s',
+            async (outcome): Promise<void> => {
+                const cause = new Error('provider rejected silent lookup');
+                const { options } = await new MicrosoftEntraIDAuthHandler(
+                    buildCredentials('mongodb://cluster.mongocluster.cosmos.azure.com/'),
+                    { interactive: false, pinnedEntraIdentity },
+                ).configureAuth();
+                if (outcome === 'noSession') {
+                    getSessionFromVSCode.mockResolvedValueOnce(undefined);
+                } else if (outcome === 'rejection') {
+                    getSessionFromVSCode.mockRejectedValueOnce(cause);
+                }
+
+                const result = options.authMechanismProperties!.OIDC_CALLBACK!({
+                    version: 1,
+                    timeoutContext: new AbortController().signal,
+                });
+
+                if (outcome === 'success') {
+                    await expect(result).resolves.toEqual({ accessToken: session.accessToken });
+                } else if (outcome === 'noSession') {
+                    await expect(result).rejects.toMatchObject({
+                        name: 'EntraSignInRequiredError',
+                        reason: 'noSession',
+                    });
+                } else {
+                    await expect(result).rejects.toBeInstanceOf(TokenCallbackError);
+                }
+                expect(getSessionFromVSCode.mock.calls).toEqual([
+                    [
+                        'microsoft',
+                        [
+                            'https://ossrdbms-aad.database.windows.net/.default',
+                            `VSCODE_TENANT:${pinnedEntraIdentity.tenantId}`,
+                        ],
+                        { silent: true, account },
+                    ],
+                    [
+                        'microsoft',
+                        [
+                            'https://ossrdbms-aad.database.windows.net/.default',
+                            `VSCODE_TENANT:${pinnedEntraIdentity.tenantId}`,
+                        ],
+                        { silent: true, account },
+                    ],
+                ]);
+            },
+        );
+
         it('reports a missing silent session as unavailable input without recording a token failure', async () => {
             getSessionFromVSCode.mockResolvedValueOnce(undefined);
             const events: string[] = [];

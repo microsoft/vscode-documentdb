@@ -184,17 +184,7 @@ async function signInAgainInternal(
                 throw new UserCancelledError('signInAgain');
             }
             if (session.account.id !== identity.accountId) {
-                if (expectedIdentity) {
-                    throw new EntraIdentityMismatchError();
-                }
-                // VS Code only confirms account changes when the account *label* is different.
-                // A same-label/different-ID session is not an explicit user choice.
-                if (
-                    session.account.label === identity.accountLabel ||
-                    (identity.providerId !== 'microsoft' && identity.providerId !== 'microsoft-sovereign-cloud')
-                ) {
-                    throw new EntraIdentityMismatchError();
-                }
+                throw new EntraIdentityMismatchError();
             }
             return session;
         });

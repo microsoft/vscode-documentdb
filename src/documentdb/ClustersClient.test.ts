@@ -971,6 +971,69 @@ describe('regular connection startup diagnostics', () => {
         await expect(ClustersClient.getClient(clusterId)).rejects.toMatchObject({ reason: 'userDisconnected' });
     });
 
+    it('serves the next explicit operation once on a repaired same-account generation', async (): Promise<void> => {
+        const old = await ClustersClient.connectInteractive(clusterId);
+        const credentials = CredentialCache.getCredentials(clusterId)!;
+        ClustersClient.reportFailure(old.binding, new MongoServerError({ code: 18 }));
+
+        const repaired = await ClustersClient.startAfterSignIn(
+            clusterId,
+            ClustersClient.getEpoch(clusterId),
+            credentials,
+            {
+                connectionString: 'mongodb://private-host:27017',
+                options: {},
+                verifiedIdentity,
+            },
+        );
+        if (!repaired) {
+            throw new Error('Expected same-account repair to publish a client');
+        }
+        const operation = vi.fn(async (client: ClustersClient) => client);
+
+        await expect(runWithClient(old.binding, operation)).resolves.toBe(repaired);
+
+        expect(repaired.binding).toEqual({ ...old.binding, generation: old.generation + 1 });
+        expect(operation).toHaveBeenCalledExactlyOnceWith(repaired);
+        expect(ClustersClient.getExistingClient(clusterId)).toBe(repaired);
+        expect(ClustersClient.getLatchReason(clusterId)).toBeUndefined();
+        expect(mockConnect).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores a late failure from the generation replaced by same-account repair', async (): Promise<void> => {
+        const old = await ClustersClient.connectInteractive(clusterId);
+        const credentials = CredentialCache.getCredentials(clusterId)!;
+        ClustersClient.reportFailure(old.binding, new MongoServerError({ code: 18 }));
+        const repaired = await ClustersClient.startAfterSignIn(
+            clusterId,
+            ClustersClient.getEpoch(clusterId),
+            credentials,
+            {
+                connectionString: 'mongodb://private-host:27017',
+                options: {},
+                verifiedIdentity,
+            },
+        );
+        if (!repaired) {
+            throw new Error('Expected same-account repair to publish a client');
+        }
+        const closes = mockClose.mock.calls.length;
+        const lateFailure = new MongoServerError({ code: 18 });
+
+        expect(ClustersClient.reportFailure(old.binding, lateFailure)).toBeUndefined();
+        expect(ClustersClient.getExistingClient(clusterId)).toBe(repaired);
+        expect(ClustersClient.getBinding(clusterId)).toBe(repaired.binding);
+        expect(ClustersClient.getLatchReason(clusterId)).toBeUndefined();
+        expect(mockClose).toHaveBeenCalledTimes(closes);
+        expect(await ClustersClient.getClient(clusterId)).toBe(repaired);
+        expect(mockConnect).toHaveBeenCalledTimes(2);
+
+        expect(ClustersClient.reportFailure(repaired.binding, lateFailure)).toBe('credentialsRejected');
+        expect(ClustersClient.getBinding(clusterId)).toBeUndefined();
+        expect(ClustersClient.getLatchReason(clusterId)).toBe('credentialsRejected');
+        expect(mockClose).toHaveBeenCalledTimes(closes + 1);
+    });
+
     it('uses the resolved binding, preserves nonterminal errors and returns terminal unavailability without replay', async () => {
         const old = await ClustersClient.connectInteractive(clusterId);
         poolEvents.emit('topologyClosed');
