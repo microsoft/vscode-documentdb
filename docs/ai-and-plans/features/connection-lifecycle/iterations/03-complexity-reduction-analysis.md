@@ -1016,6 +1016,20 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   stays usable. Guard every sample; cancellation reaches the existing post-model-selection
   send fence. Catch typed unavailable inside the telemetry callback rather than letting it
   be swallowed, and pass client cancellation from QueryEditor.
+  **Done (2026-11-30), commit `54e890813`:** captured-origin sampling and combined
+  cancellation now fence schema/model side effects; typed unavailability and original
+  cancellation cross the telemetry wrapper correctly. Decisions: advised
+  (`claude-opus-5.5`), initial review 85%, final model-boundary correction approved at 90%.
+  Preserve DB epoch guards, but use the lifetime/request signal around the model call so
+  same-account repair does not discard a valid result. Twenty-four new effect cases include
+  same-account replacement, stale sampling, post-selection zero sends and ignored-abort replies.
+  The new cancellation assertion was corrected to `stepName`, not the generic translated message.
+  **H2 host pass:** at `b322b7463` plus working changes, `npm run build` passed
+  (43.19 s) and the three-suite H2 command passed 31 tests (4.07 s) before the final two
+  model cases. At `52a70c00b` plus final H2 changes,
+  `npx vitest run src/commands/llmEnhancedCommands/queryGenerationCommands.test.ts`
+  passed all 14 generator cases (4.15 s). Evidence: runner
+  `9a70e0df-465b-417f-9b58-3a680ee602b0`; integrated rerun still required.
 - **H3 / `gpt-6.1-sol`, exact contract settled; queued after H2:** advisor follow-up,
   85% confidence, reuses `DocumentDBShellPty._disconnectRevision`, not the host epoch.
   Same-account recovery does not change that counter; explicit teardown does. A retained
@@ -1026,6 +1040,8 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   because no identity was captured. Validate after document display, remove any restored
   connection on rejection, and preserve the supplied original pin using the existing service API.
   No new lifetime framework or `PlaygroundService` change is authorized.
+  **H3 implementation running:** the same Sol worker starts only after the H2 commit,
+  with exclusive ownership of the shared Collection router. Docs-only P work is independent.
 - **U1 / `mai-code-2`, running after F1 in parallel with F2:** agent
   `559eab2f-1c5b-4190-9c53-0e959a8c756e`. Terminal notice only, X/copy without writes, ordinary
   recoverable errors without freezing, and rendered-scenario updates. Exclude F2's Dashboard
@@ -1054,6 +1070,23 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   command passed 47 tests (1.96 s), which is not rendered proof. Evidence: runner
   `35fcbb46-f009-4eeb-90ee-cae3703b37de`. Owners are fixing the typed fixtures and the
   advisor is investigating valid Save completion suppression.
+  **Done (2026-11-30), commit `674ab9c41`:** terminal tabs keep a copy-only notice;
+  ordinary recoverable failures no longer lock the tab, and the UI has no Retry/unlock.
+  X only hides the notice. Close retains confirmation, dirty warning, cancellation and
+  error feedback through the temporary close-only RPC, pending U2 removal.
+  Decisions: advised (`claude-opus-5.5`), final source review 85%. Corrected the introduced
+  unstable callback dependency that falsely marked normal rerenders disposed (90%
+  diagnosis); existing Save/dirty/ID/error assertions are unchanged and all pass.
+  Repeating recoverable polls count failed samples without toasts; Close always clears its
+  busy flag while mounted. The new poll scenario waits for handled failed-sample readiness
+  rather than racing an exact repeating call count.
+  **U1 unit/fixture pass:** at `b322b7463` plus the corrected working changes, the four
+  UI suites passed 25/25 tests (10.62 s), including the five previously failing Save cases.
+  At `52a70c00b` plus U1 changes, the browser-manifest command passed 47/47 tests
+  (2.36 s), with 189 routes including the new three-theme poll scenario; only incidental
+  total counts changed. Evidence: runner `35fcbb46-f009-4eeb-90ee-cae3703b37de`.
+  Root build passed in the same wave before the final small hook/scenario correction.
+  **Rendered U, final U2 protocol and integrated checks remain pending.**
 - **P / `mai-code-2` documentation, `mai-code-2-flash` checks:** align only directly affected
   docs/contracts, rerun the integrated effects, collect rendered and packaged evidence, and
   preserve separate live gates. The authorized order is implementation push and stacked
