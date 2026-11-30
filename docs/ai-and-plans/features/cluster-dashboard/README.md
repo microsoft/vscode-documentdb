@@ -82,13 +82,15 @@ only; the elevated breadcrumb and feature-tab experiments were rejected. See
   the DocumentDB version information to be omitted. Without DocumentDB metadata, the existing
   server-version wording is retained. The header still has at most four fact groups in versions,
   Region, Compute, Uptime order. Header tooltips are available on hover and keyboard focus.
-- **The cluster toolbar groups connection tools separately from page utilities.** Open Shell and
-  Copy Connection String sit together on the left; Refresh, More actions and feedback sit on the
-  right. Fluent overflow moves Copy, then Shell, into More actions as space contracts. Refresh
-  stays visible and re-reads cluster storage and the current inventory; its label remains Refresh.
-  The inventory toolbar carries the breadcrumb, creation and filtering beside the list.
-  Shell opens on the database currently shown
-  in the inventory, or on `test` when the database list is shown.
+- **The cluster toolbar groups connection tools separately from page utilities.** Open Shell, Copy
+  Connection String, and Connection Diagnostics sit together on the left; Refresh, More
+  actions and feedback sit on the right. Fluent overflow moves narrower connection actions into
+  More actions as space contracts. Connection Diagnostics reuses the existing diagnostics panel
+  for this dashboard's stable connection identity; it is distinct from View Raw Diagnostics, which
+  exports point-in-time server data. Refresh stays visible and re-reads cluster storage and the
+  current inventory; its label remains Refresh. The inventory toolbar carries the breadcrumb,
+  creation and filtering beside the list. Shell opens on the database currently shown in the
+  inventory, or on `test` when the database list is shown.
 - **Labels name content and icons communicate navigation.** Disclosures use noun labels where the
   control already communicates expansion. Commands that open another editor use action verbs and
   destination-oriented icons. Accessible labels preserve the exact row action
