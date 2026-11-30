@@ -35,8 +35,8 @@ progress records are coordination, not extra accepted implementation scope.
 | WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
 | WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Released; 320 px content-fit cap |
-| WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / pending | Queued |
-| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / pending | Queued |
+| WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / `mai-code-2` | Done |
+| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Implementing |
 | WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / pending | Queued |
 | WI-5 / Escape | Polite entry hint, selection-first Escape | WI-4; shared Collection View file | `mai-code-2` / pending | Queued |
 
@@ -1007,6 +1007,48 @@ Tree counts and unchanged expansion limit.
 `npx vitest run --project extension src/utils/documentGrid/`.
 Final wording/cheap BSON forms must be settled before the worker prompt.
 
+**Fresh-session continuation (2026-11-30, 14:56 UTC):** the operator explicitly
+requested WI-2, then WI-3 through WI-5, with advisor `claude-opus-5.5`,
+coding `mai-code-2` and checks `mai-code-2-flash`. G-F5 remains released; no sizing
+investigation or renewed sizing verdict is in scope. The worktree was clean.
+Advisor `b520c5ea-80a9-4aca-9d1d-ad0a93c9e039` is settling only WI-2's exact
+formatting, wording and searched ownership before coding. Case 1 only; no push
+or PR-state changes. Usage window starts `2026-11-30T14:56:11.7607254Z`.
+
+**Interface gate released, advised (`claude-opus-5.5`), confidence 85%:**
+use the local preview helper above, own-key iteration stopping on the third key
+without reading its value, bounded keys (24 characters) and scalar text (40),
+and a final 120-character budget. Nested composites use `{...}` and `[...]`;
+top-level Table arrays retain `array[N]`. Tree uses `{}` / `[]` for empty
+composites and localized `1 field`, `{0} fields`, `1 element`, `{0} elements`
+inside literal braces/brackets otherwise. Reuse expansion entries for counts.
+No new operator decision or schema change is needed. The leader retains the
+explicit Case 1 prohibition on localization generation; new strings are tracked
+for Case 2 instead of running the advisor's suggested generation now.
+
+**Coding dispatch:** `69c649e7-e118-4107-93d9-421a782c18f6`, actual/recommended
+`mai-code-2`, bounded host formatting and direct fixture pins. Owned files:
+the four shaper/test files above plus
+`build/verification/browser/collectionViewFixtures.ts`, `scenarios.ts` and
+`scenarios.test.ts`. Existing Table `{...}` fixture labels remain navigation-only
+pins; they already did not model host JSON formatting. Tests execute through
+`mai-code-2-flash`, not the coding model.
+
+> **Done (2026-11-30), commit `dba9d655`:** shallow Table previews and localized
+> direct Tree counts, preserving the expansion limit. Operator chose O2;
+> advisor `claude-opus-5.5` settled the private formatter at 85% and approved
+> the implementation at 90%. Leader retained Case 1 localization deferral
+> (explicit operator constraint) and accepted the existing navigation-only
+> Table fixture labels without expanding fixture scope. Actual/recommended
+> coding model: `mai-code-2`; no substitution. Four tests added for preview
+> differences, bounded/non-recursive output, omitted getters and Tree counts.
+> `npx vitest run --project extension src/utils/documentGrid/`: 30/30;
+> dedicated browser `scenarios.test.ts`: 80/80, via checks agent
+> `720a49bf-a103-4598-a67c-185127b162e9` (`mai-code-2-flash`).
+> Build is batched with the remaining items. New strings requiring later
+> localization generation: `1 field`, `{0} fields`, `1 element`, `{0} elements`.
+> No workbench-only claim is made for this host-formatting item.
+
 ## WI-3 / O3 - Display-text copy and pointer behavior
 
 **Goal:** disable substring selection and the text cursor on Table/Tree read-only cells.
@@ -1023,6 +1065,24 @@ No host-backed operation or public API is authorized.
 workbench assumptions and a 60% first-pass forecast. Settle its precise behavior,
 failure reporting and missing-field semantics before coding. Do not silently swallow
 clipboard failure or substitute an unrelated copy route.
+
+**Planning dispatch:** fresh advisor `b8f81a47-72a0-4f55-a575-a7fed082e5b4`,
+`claude-opus-5.5`, is settling the copy-event/clipboard route and exact ownership
+while WI-2 coding proceeds. This read-only preparation does not start WI-3 coding
+or authorize a host operation, public API or trust-boundary change.
+
+**Advisor verdict and operator clarification (2026-11-30):** advised
+(`claude-opus-5.5`), confidence 85%: use RDG's existing `onCellCopy` native
+clipboard event, synchronously set `text/plain` and prevent the default.
+No async clipboard route or new host operation is needed. Headers are excluded
+by RDG. Missing fields copy empty text. Table copies the cell's display string;
+Tree shares its rendered Field/Value/Type text with copy. Cells become
+`user-select: none` and `cursor: default`; the expander retains pointer behavior.
+Because native copy events have no modifier keys, the advisor escalated input
+scope instead of silently widening it. The operator explicitly selected
+**A - Native platform Copy (recommended)**, approving menu/platform Copy too.
+Decision 0006 records this clarification. Workbench event delivery and clearing
+the clipboard with empty text still need actual-workbench evidence.
 
 **Acceptance:** keyboard-only active cell copies exact visible text under Ctrl and Cmd;
 Alt/Shift variants do not copy; headers are excluded; missing-field behavior is explicit;

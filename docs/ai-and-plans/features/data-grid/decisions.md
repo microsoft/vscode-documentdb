@@ -259,3 +259,11 @@ The panel-lifetime manual path cache above is accepted with this policy.
 
 The operator requested a fresh-session handoff instead of continuing implementation here.
 O2, O3, hover suppression and the Escape entry hint remain authorized but unimplemented.
+
+### Copy-command scope clarification
+
+On continuation, the operator explicitly selected **A - Native platform Copy**.
+Use RDG's native copy event for active-cell display text, including menu Copy
+and platform copy shortcuts such as Ctrl+Insert, rather than restricting the
+implementation to a remembered Ctrl/Cmd+C keydown. This clarifies O3's input
+route; typed copy and range selection remain out of scope.
