@@ -26,6 +26,8 @@ interface DeferredTableRequest {
 interface TableHostProps {
     readonly page: TablePage | undefined;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
+    readonly selectedRowKeys: readonly string[];
+    readonly onSelectedRowKeysChange: (rowKeys: readonly string[]) => void;
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
     readonly columnWidthCache: ColumnWidthCache;
 }
@@ -64,6 +66,11 @@ const nestedPage: TablePage = {
 
 const boundaries = vi.hoisted(() => ({
     latestTableProps: undefined as TableHostProps | undefined,
+    announcerMounts: [] as {
+        readonly message: string;
+        readonly politeness: 'polite' | 'assertive' | undefined;
+        readonly when: boolean;
+    }[],
 }));
 
 const client = vi.hoisted(() => {
@@ -141,9 +148,27 @@ vi.mock('../../_integration/useTrpcClient', () => ({ useTrpcClient: () => client
 vi.mock('../../_integration/useViewLoadTelemetry', () => ({
     useViewLoadTelemetry: () => ({ reportFirstData: vi.fn() }),
 }));
-vi.mock('../../components/accessibility', () => ({
-    Announcer: (): null => null,
-}));
+vi.mock('../../components/accessibility', async () => {
+    const { useRef } = await import('react');
+    return {
+        Announcer: ({
+            message,
+            politeness,
+            when,
+        }: {
+            readonly message: string;
+            readonly politeness?: 'polite' | 'assertive';
+            readonly when: boolean;
+        }): null => {
+            const recorded = useRef(false);
+            if (!recorded.current) {
+                boundaries.announcerMounts.push({ message, politeness, when });
+                recorded.current = true;
+            }
+            return null;
+        },
+    };
+});
 vi.mock('../../components/useSelectiveContextMenuPrevention', () => ({
     useSelectiveContextMenuPrevention: (): void => undefined,
 }));
@@ -187,6 +212,12 @@ vi.mock('./components/resultsTab/DataViewPanelTable', async () => {
                     >
                         Pointer step-in
                     </button>
+                    <button type="button" role="columnheader" onClick={(): void => undefined}>
+                        Details header
+                    </button>
+                    <button type="button" onClick={(): void => props.onSelectedRowKeysChange(['pos:0'])}>
+                        Select row
+                    </button>
                     <button
                         type="button"
                         onClick={(): void =>
@@ -205,6 +236,14 @@ vi.mock('./components/resultsTab/DataViewPanelTable', async () => {
                         }
                     >
                         JSON view
+                    </button>
+                    <button
+                        type="button"
+                        onClick={(): void =>
+                            setContext((previous) => ({ ...previous, currentView: Views.TREE }))
+                        }
+                    >
+                        Tree view
                     </button>
                     <button
                         type="button"
@@ -238,7 +277,13 @@ vi.mock('./components/resultsTab/DataViewPanelTable', async () => {
     };
 });
 vi.mock('./components/resultsTab/DataViewPanelTree', () => ({
-    DataViewPanelTree: (): React.JSX.Element => <div />,
+    DataViewPanelTree: (): React.JSX.Element => (
+        <div role="treegrid">
+            <button type="button" role="gridcell">
+                Tree cell
+            </button>
+        </div>
+    ),
 }));
 vi.mock('./components/resultsTab/DataViewPanelJSON', async () => {
     const { useContext } = await import('react');
@@ -342,6 +387,26 @@ async function click(element: HTMLElement): Promise<void> {
     await flush();
 }
 
+async function pressEscape(element: HTMLElement, repeat: boolean): Promise<void> {
+    await act(async () => {
+        element.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: 'Escape',
+                bubbles: true,
+                cancelable: true,
+                repeat,
+            }),
+        );
+    });
+    await flush();
+}
+
+function politeHints(): readonly string[] {
+    return boundaries.announcerMounts
+        .filter((mount) => mount.politeness === 'polite' && mount.when)
+        .map((mount) => mount.message);
+}
+
 async function keyboardStepIn(): Promise<DeferredTableRequest> {
     await click(button('{...}'));
     const request = client.tableRequests.shift();
@@ -367,6 +432,7 @@ beforeEach(() => {
     client.tableResults.length = 0;
     client.tableRequests.length = 0;
     boundaries.latestTableProps = undefined;
+    boundaries.announcerMounts.length = 0;
     vi.clearAllMocks();
 });
 
@@ -420,6 +486,81 @@ describe('CollectionView column width cache', (): void => {
         await click(button('Table view'));
         expect(tableWidthCache()).toBe(cache);
         expect(cache.byPath.size).toBe(0);
+    });
+});
+
+describe('CollectionView grid entry hint', (): void => {
+    it('announces once per confirmed grid entry and not on internal moves', async (): Promise<void> => {
+        await render();
+        const objectCell = button('{...}');
+        const header = button('Details header');
+        const picker = button('Table View');
+
+        await act(async () => objectCell.focus());
+        await flush();
+        await act(async () => header.focus());
+        await flush();
+        expect(politeHints()).toEqual(['Press Escape to leave the table.']);
+
+        await act(async () => picker.focus());
+        await flush();
+        await act(async () => objectCell.focus());
+        await flush();
+        expect(politeHints()).toEqual([
+            'Press Escape to leave the table.',
+            'Press Escape to leave the table.',
+        ]);
+    });
+
+    it('does not rearm for null-related-target blur and focus', async (): Promise<void> => {
+        await render();
+        const objectCell = button('{...}');
+        const header = button('Details header');
+        await act(async () => objectCell.focus());
+        await flush();
+
+        await act(async () => {
+            objectCell.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+            header.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: null }));
+        });
+        await flush();
+
+        expect(politeHints()).toEqual(['Press Escape to leave the table.']);
+    });
+
+    it('freezes selected-entry wording through selection-first and held Escape', async (): Promise<void> => {
+        await render();
+        await click(button('Select row'));
+        const objectCell = button('{...}');
+        const picker = button('Table View');
+        await act(async () => objectCell.focus());
+        await flush();
+
+        expect(politeHints()).toEqual([
+            'Press Escape to clear the selection, then again to leave the table.',
+        ]);
+        await pressEscape(objectCell, false);
+        expect(document.activeElement).toBe(objectCell);
+        expect(politeHints()).toEqual([
+            'Press Escape to clear the selection, then again to leave the table.',
+        ]);
+        await pressEscape(objectCell, true);
+        expect(document.activeElement).toBe(objectCell);
+        await pressEscape(objectCell, false);
+        expect(document.activeElement).toBe(picker);
+    });
+
+    it('announces and exits the tree grid', async (): Promise<void> => {
+        await render();
+        await click(button('Tree view'));
+        const treeCell = button('Tree cell');
+        const picker = button('Table View');
+        await act(async () => treeCell.focus());
+        await flush();
+
+        expect(politeHints()).toEqual(['Press Escape to leave the tree.']);
+        await pressEscape(treeCell, false);
+        expect(document.activeElement).toBe(picker);
     });
 });
 

@@ -7,7 +7,15 @@ import { Button, ProgressBar, Tab, TabList } from '@fluentui/react-components';
 import { EmojiRegular } from '@fluentui/react-icons';
 import { useConfiguration } from '@microsoft/vscode-ext-webview/react';
 import * as l10n from '@vscode/l10n';
-import { type JSX, type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+    type FocusEvent as ReactFocusEvent,
+    type JSX,
+    type KeyboardEvent,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from 'react';
 import {
     type ColumnKey,
     fieldFromColumnKey,
@@ -64,6 +72,15 @@ interface PendingTableFocusIntent {
     readonly destinationPath: string[];
     request?: number;
     readonly dispose: () => void;
+}
+
+interface GridEntryHint {
+    readonly id: number;
+    readonly message: string;
+}
+
+function closestGrid(target: EventTarget | null): Element | null {
+    return target instanceof Element ? target.closest('[role="grid"], [role="treegrid"]') : null;
 }
 
 function commandsFor(targets: readonly DocumentTarget[] | undefined): CollectionViewContextType['commands'] {
@@ -167,8 +184,11 @@ export const CollectionView = (): JSX.Element => {
     // TODO: it's a potential data duplication in the end, consider moving it into the global context of the view
     const [currentQueryResults, setCurrentQueryResults] = useState<QueryResults>();
     const [tableFocusRequest, setTableFocusRequest] = useState<DataViewPanelTableFocusRequest | undefined>();
+    const [gridEntryHint, setGridEntryHint] = useState<GridEntryHint | undefined>();
     const viewPickerRef = useRef<HTMLButtonElement>(null);
     const resultsDisplayAreaRef = useRef<HTMLDivElement>(null);
+    const gridFocusInsideRef = useRef(false);
+    const gridEntryIdRef = useRef(0);
     const pendingTableFocusIntentRef = useRef<PendingTableFocusIntent | undefined>(undefined);
 
     // Track which tab is currently active. Honors `configuration.initialTab`
@@ -850,6 +870,45 @@ export const CollectionView = (): JSX.Element => {
         picker.focus();
     }
 
+    function handleGridFocus(event: ReactFocusEvent<HTMLDivElement>): void {
+        const grid = closestGrid(event.target);
+        if (grid === null) {
+            return;
+        }
+
+        const fromOutside =
+            event.relatedTarget instanceof Node && !grid.contains(event.relatedTarget);
+        if (gridFocusInsideRef.current && !fromOutside) {
+            return;
+        }
+
+        gridFocusInsideRef.current = true;
+        gridEntryIdRef.current += 1;
+        let message: string;
+        if (currentContext.currentView === Views.TREE) {
+            message = l10n.t('Press Escape to leave the tree.');
+        } else if (currentContext.dataSelection.selectedRowKeys.length > 0) {
+            message = l10n.t('Press Escape to clear the selection, then again to leave the table.');
+        } else {
+            message = l10n.t('Press Escape to leave the table.');
+        }
+        setGridEntryHint({ id: gridEntryIdRef.current, message });
+    }
+
+    function handleGridBlur(event: ReactFocusEvent<HTMLDivElement>): void {
+        const grid = closestGrid(event.target);
+        if (
+            grid === null ||
+            !(event.relatedTarget instanceof Node) ||
+            grid.contains(event.relatedTarget)
+        ) {
+            return;
+        }
+
+        gridFocusInsideRef.current = false;
+        setGridEntryHint(undefined);
+    }
+
     return (
         <CollectionViewContext.Provider value={[currentContext, setCurrentContext]}>
             <div className="collectionView">
@@ -867,6 +926,14 @@ export const CollectionView = (): JSX.Element => {
                             : l10n.t('No results found')
                     }
                 />
+                {gridEntryHint !== undefined && (
+                    <Announcer
+                        key={gridEntryHint.id}
+                        when={true}
+                        message={gridEntryHint.message}
+                        politeness="polite"
+                    />
+                )}
 
                 <div className="collectionTabHeader">
                     <TabList
@@ -1004,6 +1071,8 @@ export const CollectionView = (): JSX.Element => {
                                         ? JSON.stringify({ focusable: { ignoreKeydown: { Tab: true } } })
                                         : undefined
                                 }
+                                onFocus={handleGridFocus}
+                                onBlur={handleGridBlur}
                                 onKeyDown={handleResultsKeyDown}
                             >
                                 {
