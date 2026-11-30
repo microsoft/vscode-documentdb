@@ -5,6 +5,7 @@
 
 import { AzureWizard, type IActionContext } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
+import { window } from 'vscode';
 import {
     AuthMethodId,
     authMethodFromString,
@@ -13,6 +14,7 @@ import {
 } from '../../documentdb/auth/AuthMethod';
 import { evaluateEntraDestinationFromSettings } from '../../documentdb/auth/entraDestinationSettings';
 import { ClustersClient } from '../../documentdb/ClustersClient';
+import { canSaveEdit, ensureDisconnectedForEdit } from '../../documentdb/connectionTeardown';
 import { CredentialCache } from '../../documentdb/CredentialCache';
 import { DocumentDBConnectionString } from '../../documentdb/utils/DocumentDBConnectionString';
 import { Views } from '../../documentdb/Views';
@@ -22,7 +24,7 @@ import { ConnectionStorageService, isConnection } from '../../services/connectio
 import { type DocumentDBClusterItem } from '../../tree/connections-view/DocumentDBClusterItem';
 import { resolveStorageZone } from '../../tree/connections-view/models/ConnectionClusterModel';
 import { refreshView } from '../refreshView/refreshView';
-import { offerShellDisconnect, saveConnectionEdit } from '../saveConnectionEdit';
+import { saveConnectionEdit } from '../saveConnectionEdit';
 import { PromptAuthMethodStep } from '../updateCredentials/PromptAuthMethodStep';
 import { ExecuteStep } from './ExecuteStep';
 import { PromptPasswordStep } from './PromptPasswordStep';
@@ -35,7 +37,7 @@ import { type UpdateCredentialsWizardContext } from './UpdateCredentialsWizardCo
  * Updates the authentication credentials for a cluster connection.
  *
  * Architecture:
- * 1. Loads stored credentials and determines available authentication methods
+ * 1. Ends the old session, then loads stored credentials and available authentication methods
  * 2. Runs wizard to collect new credentials from user:
  *    - PromptAuthMethodStep: Select authentication method
  *    - SelectEntraTokenSourceStep: Select account sign-in or a managed identity (if needed)
@@ -44,8 +46,7 @@ import { type UpdateCredentialsWizardContext } from './UpdateCredentialsWizardCo
  *    - PromptPasswordStep: Enter password (if needed)
  *    - PromptReconnectStepForErrorNodes: Ask to reconnect (only for error nodes)
  * 3. ExecuteStep: Saves updated credentials to storage
- * 4. Post-wizard: Refreshes cached credentials, drops the client and playground worker,
- *    warns about open shells, and optionally resets error state for reconnection
+ * 4. Post-wizard: Refreshes cached credentials and optionally resets error state for reconnection
  *
  * For error recovery nodes, prompts whether to reconnect immediately. If user chooses
  * not to reconnect, the error state is preserved and the node remains as an error node.
@@ -56,8 +57,8 @@ export async function updateCredentials(context: IActionContext, node: DocumentD
         throw new Error(l10n.t('No node selected.'));
     }
     const clusterId = node.cluster.clusterId;
-    const epoch = ClustersClient.getEpoch(clusterId);
     const recoveringRejection = ClustersClient.getLatchReason(clusterId) === 'credentialsRejected';
+    const epoch = await ensureDisconnectedForEdit(clusterId, () => ext.connectionsBranchDataProvider.refresh());
     const isRecoveryCurrent = recoveringRejection
         ? (): boolean => ClustersClient.getEpoch(clusterId) === epoch
         : undefined;
@@ -76,7 +77,7 @@ export async function updateCredentials(context: IActionContext, node: DocumentD
     const resourceType = resolveStorageZone(node.cluster);
 
     const storedItem = await ConnectionStorageService.get(node.storageId, resourceType);
-    if (isRecoveryCurrent?.() === false) {
+    if (ClustersClient.getEpoch(clusterId) !== epoch) {
         return;
     }
     // Type guard ensures we have connection properties (not a folder)
@@ -145,10 +146,11 @@ export async function updateCredentials(context: IActionContext, node: DocumentD
     });
 
     await wizard.prompt();
-    if (isRecoveryCurrent?.() === false) {
+    if (!canSaveEdit(clusterId, epoch)) {
+        void window.showErrorMessage(l10n.t('This connection changed. Refresh the tree and try again.'));
         return;
     }
-    const changed = await saveConnectionEdit(
+    await saveConnectionEdit(
         node,
         async (isCurrent) => {
             wizardContext.isRecoveryCurrent = isCurrent;
@@ -156,7 +158,7 @@ export async function updateCredentials(context: IActionContext, node: DocumentD
             return wizardContext.credentialsSaved === true;
         },
         {
-            canStart: isRecoveryCurrent,
+            canStart: () => canSaveEdit(clusterId, epoch),
             publishCredentials: (updated): void => {
                 if (!updated || !isConnection(updated)) {
                     return;
@@ -186,13 +188,13 @@ export async function updateCredentials(context: IActionContext, node: DocumentD
     // Clearing the error state triggers a fresh connection attempt on refresh.
     if (wizardContext.credentialsSaved && node.id && wizardContext.isErrorState) {
         if (wizardContext.reconnectAfterError) {
+            if (ClustersClient.getLatchReason(clusterId) === 'userDisconnected') {
+                ClustersClient.unlatch(clusterId);
+            }
             ext.connectionsBranchDataProvider.resetNodeErrorState(node.id);
             context.telemetry.properties.reconnected = 'true';
         }
     }
 
     await refreshView(context, Views.ConnectionsView);
-    if (changed) {
-        await offerShellDisconnect(node);
-    }
 }

@@ -8,16 +8,13 @@ import { isDeepStrictEqual } from 'node:util';
 import * as vscode from 'vscode';
 import { clearEntraTokenFailure } from '../documentdb/auth/entraErrors/entraTokenFailures';
 import { ClustersClient } from '../documentdb/ClustersClient';
-import { getConnectionSurfaces } from '../documentdb/connectionSurfaces';
-import { confirmTeardown, latchForTeardown } from '../documentdb/connectionTeardown';
+import { latchForTeardown } from '../documentdb/connectionTeardown';
 import { CredentialCache } from '../documentdb/CredentialCache';
-import { getRegisteredShellTerminals } from '../documentdb/shell/ShellTerminalLinkProvider';
 import { ext } from '../extensionVariables';
 import { ConnectionStorageService, isConnection, type StoredItem } from '../services/connectionStorageService';
 import { checkCanProceedAndInformUser } from '../services/taskService/resourceUsageHelper';
 import { type DocumentDBClusterItem } from '../tree/connections-view/DocumentDBClusterItem';
 import { resolveStorageZone } from '../tree/connections-view/models/ConnectionClusterModel';
-import { stopPlaygroundEvaluator } from './playground/executePlaygroundCode';
 
 function storedSettings(item: StoredItem | undefined): object | undefined {
     if (!item || !isConnection(item)) {
@@ -31,8 +28,8 @@ function storedSettings(item: StoredItem | undefined): object | undefined {
 }
 
 /**
- * Hold the existing latch across storage writes, then use what actually persisted to decide
- * whether to retire views. Secret storage and metadata are not written atomically.
+ * Exclude startup across both storage writes and verify what actually persisted.
+ * The old session has already ended; secret storage and metadata are not written atomically.
  */
 export async function saveConnectionEdit(
     node: DocumentDBClusterItem,
@@ -44,10 +41,6 @@ export async function saveConnectionEdit(
 ): Promise<boolean> {
     const { clusterId } = node.cluster;
     const zone = resolveStorageZone(node.cluster);
-    if ((await confirmTeardown(clusterId, 'credentialsChanged')).outcome !== 'confirmed') {
-        throw new UserCancelledError();
-    }
-
     if (options?.canStart?.() === false) {
         throw new UserCancelledError();
     }
@@ -85,12 +78,6 @@ export async function saveConnectionEdit(
             }
             if (isCurrent() && !isDeepStrictEqual(originalSettings, storedSettings(after))) {
                 changed = true;
-                ClustersClient.retireBoundViews(clusterId);
-                for (const surface of getConnectionSurfaces(clusterId)) {
-                    surface.disable('credentialsChanged');
-                }
-                stopPlaygroundEvaluator(clusterId);
-                const closing = ClustersClient.deleteClient(clusterId, { alreadyInvalidated: true });
                 CredentialCache.deleteCredentials(clusterId);
                 clearEntraTokenFailure(clusterId);
                 if (
@@ -114,7 +101,6 @@ export async function saveConnectionEdit(
                         ),
                     );
                 }
-                await closing;
                 if (isCurrent()) {
                     options?.publishCredentials?.(after);
                 }
@@ -131,22 +117,4 @@ export async function saveConnectionEdit(
         }
     }
     return changed;
-}
-
-export async function offerShellDisconnect(node: DocumentDBClusterItem): Promise<void> {
-    const shells = getRegisteredShellTerminals().filter(({ info }) => info.clusterId === node.cluster.clusterId);
-    if (!shells.length) {
-        return;
-    }
-    const disconnect = vscode.l10n.t('Disconnect');
-    const selected = await vscode.window.showInformationMessage(
-        vscode.l10n.t('Open shells are still using the previous connection settings.'),
-        { modal: true },
-        disconnect,
-    );
-    if (selected === disconnect) {
-        for (const shell of shells) {
-            shell.disconnect?.();
-        }
-    }
 }

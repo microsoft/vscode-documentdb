@@ -18,6 +18,7 @@ import { type ConnectionUnavailableReason } from './ConnectionUnavailableError';
 import {
     commitTeardown,
     confirmTeardown,
+    ensureDisconnectedForEdit,
     latchForTeardown,
     teardownConnection,
     withConnectionRemoval,
@@ -79,7 +80,12 @@ vi.mock('../commands/playground/executePlaygroundCode', () => ({
 const clusterId = 'example-cluster';
 const otherId = 'other-cluster';
 const refreshTree = vi.fn();
-const showWarning = vi.mocked(vscode.window.showWarningMessage);
+const showWarningMessage: (
+    message: string,
+    options: vscode.MessageOptions,
+    ...items: string[]
+) => Thenable<string | undefined> = vscode.window.showWarningMessage;
+const showWarning = vi.mocked(showWarningMessage);
 const showError = vi.mocked(vscode.window.showErrorMessage);
 const registrations: vscode.Disposable[] = [];
 
@@ -609,4 +615,70 @@ describe('connection teardown', () => {
         expect(draft.disable).toHaveBeenCalledExactlyOnceWith('connectionRemoved');
         expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(target, 'connectionRemoved');
     });
+
+    it('returns the post-Disconnect epoch only after ordinary teardown finishes', async (): Promise<void> => {
+        let epoch = 7;
+        let latch: ConnectionUnavailableReason | undefined;
+        mocks.getEpoch.mockImplementation((): number => epoch);
+        mocks.getLatchReason.mockImplementation(() => latch);
+        mocks.latch.mockImplementation((_id: string, reason: ConnectionUnavailableReason): void => {
+            latch = reason;
+            epoch++;
+        });
+        const draft = register('documentView', true);
+        showWarning
+            .mockImplementationOnce(async (_message, _options, ...items) => items[0])
+            .mockImplementationOnce(async (_message, _options, ...items) => items[1]);
+        let finishClose!: () => void;
+        const closingStarted = new Promise<void>((resolve) => {
+            mocks.deleteClient.mockImplementationOnce((): Promise<void> => {
+                resolve();
+                return new Promise((finish) => {
+                    finishClose = finish;
+                });
+            });
+        });
+        const edited = vi.fn();
+        const disconnecting = ensureDisconnectedForEdit(clusterId, refreshTree);
+        void disconnecting.then(edited);
+        await closingStarted;
+        expect(edited).not.toHaveBeenCalled();
+        expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+        finishClose();
+        await expect(disconnecting).resolves.toBe(8);
+        expect(refreshTree).toHaveBeenCalledOnce();
+        expect(mocks.deleteCredentials).not.toHaveBeenCalled();
+        expect(mocks.clearLastVerifiedIdentity).not.toHaveBeenCalled();
+    });
+
+    it.each(['userDisconnected', 'credentialsRejected', undefined] as const)(
+        'captures the safe-idle epoch without another teardown for %s',
+        async (reason): Promise<void> => {
+            mocks.exists.mockReturnValue(false);
+            mocks.getLatchReason.mockReturnValue(reason);
+            mocks.getEpoch.mockReturnValue(7);
+
+            await expect(ensureDisconnectedForEdit(clusterId, refreshTree)).resolves.toBe(7);
+
+            expect(showWarning).not.toHaveBeenCalled();
+            expect(mocks.latch).not.toHaveBeenCalled();
+            expect(mocks.deleteClient).not.toHaveBeenCalled();
+        },
+    );
+
+    it.each(['connectionRemoved', 'credentialsUpdating'] as const)(
+        'does not edit a %s target even without a client',
+        async (reason): Promise<void> => {
+            mocks.exists.mockReturnValue(false);
+            mocks.getLatchReason.mockReturnValue(reason);
+
+            await expect(ensureDisconnectedForEdit(clusterId, refreshTree)).rejects.toThrow(
+                'A connection is already being updated or removed. Try again when it finishes.',
+            );
+
+            expect(showWarning).not.toHaveBeenCalled();
+            expect(mocks.latch).not.toHaveBeenCalled();
+            expect(mocks.deleteClient).not.toHaveBeenCalled();
+        },
+    );
 });

@@ -53,6 +53,53 @@ function operationName(intent: TeardownReason): string {
     }
 }
 
+function isConnectionIdle(clusterId: string): boolean {
+    return (
+        !ClustersClient.exists(clusterId) &&
+        !ClustersClient.hasPendingStartup(clusterId) &&
+        getConnectionSurfaces(clusterId).length === 0 &&
+        !getPlaygroundEvaluators().has(clusterId) &&
+        !getRegisteredShellTerminals().some((shell) => shell.info.clusterId === clusterId)
+    );
+}
+
+export function canSaveEdit(clusterId: string, epoch: number): boolean {
+    return (
+        ClustersClient.getEpoch(clusterId) === epoch &&
+        (ClustersClient.getLatchReason(clusterId) === 'userDisconnected' || isConnectionIdle(clusterId))
+    );
+}
+
+export async function ensureDisconnectedForEdit(clusterId: string, refreshTree: () => void): Promise<number> {
+    const reason = ClustersClient.getLatchReason(clusterId);
+    if (reason === 'connectionRemoved' || reason === 'credentialsUpdating') {
+        throw new Error(vscode.l10n.t('A connection is already being updated or removed. Try again when it finishes.'));
+    }
+    if (TaskService.getConflictingTasks({ clusterId }).length > 0) {
+        await checkCanProceedAndInformUser({ clusterId }, operationName('userDisconnected'));
+        throw new UserCancelledError();
+    }
+    const epoch = ClustersClient.getEpoch(clusterId);
+    if (canSaveEdit(clusterId, epoch)) {
+        return epoch;
+    }
+
+    const disconnectAndUpdate = vscode.l10n.t('Disconnect and update');
+    const selected = await vscode.window.showWarningMessage(
+        vscode.l10n.t('Disconnect?'),
+        { modal: true },
+        disconnectAndUpdate,
+    );
+    if (selected !== disconnectAndUpdate || ClustersClient.getEpoch(clusterId) !== epoch) {
+        throw new UserCancelledError();
+    }
+    await teardownConnection(clusterId, 'userDisconnected', refreshTree);
+    if (ClustersClient.getLatchReason(clusterId) !== 'userDisconnected') {
+        throw new UserCancelledError();
+    }
+    return ClustersClient.getEpoch(clusterId);
+}
+
 /** Read-only preflight. A folder can ask once for all its descendants. */
 export async function confirmTeardown(
     target: string | readonly string[],
@@ -136,11 +183,7 @@ export async function commitTeardown(
             (latch === 'userDisconnected' ||
                 latch === 'connectionRemoved' ||
                 latch === 'credentialsUpdating' ||
-                (!ClustersClient.exists(clusterId) &&
-                    !ClustersClient.hasPendingStartup(clusterId) &&
-                    getConnectionSurfaces(clusterId).length === 0 &&
-                    !getPlaygroundEvaluators().has(clusterId) &&
-                    !getRegisteredShellTerminals().some((shell) => shell.info.clusterId === clusterId)))
+                isConnectionIdle(clusterId))
         ) {
             return 'superseded';
         }
