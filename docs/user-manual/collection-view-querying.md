@@ -251,6 +251,15 @@ these actions.
 In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
 The chevron button beside the field also toggles expansion.
 
+Table object cells preview their first two fields, with placeholders for nested objects and
+arrays. Tree containers show their direct field or element count; arrays with more than ten
+elements show the count without expanding.
+
+To copy a value, focus its cell and use **Ctrl+C** (**Cmd+C** on macOS) or the platform's
+Copy command. This copies the display text, including an object preview, without the type
+indicator. A missing field copies empty text. Cells do not support selecting a substring;
+display-text copy is not a typed BSON or EJSON export.
+
 In either grid, use the arrow keys to move through visible cells and **Tab** or **Shift+Tab** to
 move forward or backward through the grid. In Table View, if rows are selected, press plain
 **Escape** once to clear the selection while keeping focus on the current cell or header. Press
@@ -258,6 +267,13 @@ move forward or backward through the grid. In Table View, if rows are selected, 
 data cell to select only that row if desired. With no selected rows, **Escape** returns to the
 view picker immediately; in Tree View it exits immediately as well. A popup that handles
 **Escape** takes precedence.
+
+A brief polite Escape hint is announced once on entry to Table or Tree, not on each cell move.
+Switching windows alone does not repeat the hint.
+
+To suppress row hover highlights in Table and Tree, enable
+`documentDB.accessibility.disableHighlightOnHover` and reopen Collection View. Reduced motion
+also suppresses these highlights, even when the setting is off. Focus and selection remain visible.
 
 ### Table Column Widths
 

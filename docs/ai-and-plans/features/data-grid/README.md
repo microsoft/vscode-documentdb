@@ -44,6 +44,12 @@ released extension version or completion of the remaining handover gates.
   is shared among automatic columns; manual widths are cached per query/path for the panel
   lifetime. The operator accepted the combined F5 checks and the 320 px content-fit cap;
   final allocated automatic widths may exceed that cap.
+- Embedded Table objects preview their first two fields without expanding nested values;
+  Table arrays retain `array[N]`. Tree containers show direct field/element counts.
+- Native platform Copy copies the active cell's display text, including a preview, without
+  type decorations. Read-only cells do not offer substring selection; typed copy is future work.
+- The hover opt-out setting or effective reduced motion suppresses Table/Tree hover highlights,
+  retaining focus and selection. A polite Escape hint is frozen once per confirmed grid entry.
 
 The exact VS Code support declaration is `^1.123.0` in the root `package.json` (minimum
 `1.123.0`). A9's isolated VSIX install and activation on VS Code 1.123.0 passed, but did not
@@ -74,10 +80,9 @@ for A9 evidence and the remaining workbench checks.
 - [UX review](./iterations/06-rdg-ux-review.md): hands-on UX findings (column widths, composite
   value display, cell text selection, hover setting, Escape announcement). [Decision 0006](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover)
   records the accepted directions and the required operator debug stop for sizing.
-- [UX execution plan](./iterations/07-rdg-ux-execution-plan.md): sizing, path-cache and fill
-  changes are implemented and their combined F5 gate is released. Previews, display-text copy,
-  hover suppression and the Escape entry hint have not started; work pauses for a fresh-session
-  handoff at the operator's request.
+- [UX execution plan](./iterations/07-rdg-ux-execution-plan.md): the sizing F5 gate is released.
+  Previews, display-text copy, hover suppression and the Escape entry hint are implemented;
+  the plan distinguishes source/test evidence from remaining browser and workbench checks.
 - [Post-migration accessibility backlog](./iterations/01-rdg-migration-plan.md#next-remaining-accessibility-issues):
   **Resize by Content** and **Resize…** (exact width in pixels) from a column header, without dragging.
 
@@ -102,6 +107,12 @@ mocked, not live:
 - WI-G3-5: 154/154 focused/harness tests, build, and 15 source journeys with 177/177 assertions.
 
 This is source evidence, with mocked save-path coverage; no live collection was exercised.
+The 2026-11-30 UX continuation also passed its Case 1 build, 106 focused extension tests
+and 80 scenario-harness tests. Current browser evidence and remaining actual-workbench
+copy, reduced-motion and spoken-hint checks are recorded in iteration 07. Full Case 2
+has not been rerun for these UX changes; localization generation and formatting remain
+deferred. An advisor's unrequested read-only formatting check flagged the WI-5 files.
+
 R3's packaged checks are now earned from
 `vscode-documentdb-1.1.1-alpha.0.vsix` at `3429b30f` (SHA-256
 `b8599529968b826f965f8fc1dbbd0bbc7b977f62a64a90e8c2b6e5c8ee66faa1`): the fresh normal

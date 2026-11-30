@@ -50,9 +50,11 @@ missing-field `"This field is not set"` label/Tooltip behavior is unchanged. Thi
 implementation disposition, not a rewrite of the legacy baseline above or a spoken-screen-reader
 verification claim.
 
-**Approved RDG disposition for T10/T11 (2026-11-30, pending implementation):** Table keeps
+**Approved RDG disposition for T10/T11 (2026-11-30, implemented on the feature branch):** Table keeps
 a shallow two-field preview of embedded objects, not a count alone; Tree shows counts.
-Replace substring selection with active-cell display-text copy. Typed copy of the underlying
+Native platform Copy replaces substring selection with active-cell display-text copy.
+Missing fields copy empty text; type decorations and selected-row payloads are excluded.
+Typed copy of the underlying
 value is follow-up work. See [decision 0006](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover).
 
 Primary sources:
@@ -167,6 +169,6 @@ Unchecked items below are **future work**; none was executed by this research ta
 
 Column picker/reorder, grid/header/context menus and checkbox selection are explicitly disabled
 in the table. Sorting is currently a query-editor operation, not a table-header operation.
-Focused-cell clipboard copying needs a defined value contract; selecting text is not the same
-feature. Inline editing, bulk paste, fill handles and array drill-in are new features, not parity
+Focused-cell display-text Copy is implemented in the RDG migration; typed BSON/EJSON copy and
+cell-range copying remain follow-up work. Inline editing, bulk paste, fill handles and array drill-in are new features, not parity
 requirements. Evaluate them separately rather than letting grid defaults enable database writes.

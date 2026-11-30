@@ -36,9 +36,9 @@ progress records are coordination, not extra accepted implementation scope.
 | WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
 | G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Released; 320 px content-fit cap |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / `mai-code-2` | Done |
-| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Source committed; browser evidence pending |
-| WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / `mai-code-2` | Source committed; browser evidence pending |
-| WI-5 / Escape | Polite entry hint, selection-first Escape | WI-4; shared Collection View file | `mai-code-2` / pending | Queued |
+| WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / `mai-code-2` | Done; host clipboard route remains manual |
+| WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / `mai-code-2` | Done; workbench live-class propagation remains manual |
+| WI-5 / Escape | Polite entry hint, selection-first Escape | WI-4; shared Collection View file | `mai-code-2` / `mai-code-2` | Done; spoken delivery remains manual |
 
 WI-2 may run alongside a later item only when their searched file ownership is disjoint.
 Shared scenario/fixture pins count as overlap. All code changes go through coding workers,
@@ -52,10 +52,12 @@ with the cap, releases this gate. An unavailable F5 session leaves the gate pend
 headless evidence is not approval.
 
 **Current continuation state:** the operator released G-F5 after the corrected combined
-F5 checks and selected 320 px. They requested **Prepare a fresh-session handoff**.
-Stop implementation here; the next session resumes WI-2 through WI-5, not another sizing
-review or F5 gate. Earlier pending/failed notes below are historical evidence, not current
-gate status. No push or PR-state change is authorized.
+F5 checks and selected 320 px. The requested fresh-session continuation has implemented
+WI-2 through WI-5 with separate code commits and reviews. The batched Case 1 build,
+106 focused extension tests and 80 scenario-harness tests passed. Corrected browser
+copy and three-theme hover checks passed; actual-workbench checks remain explicit.
+Earlier pending/failed sizing notes below are historical evidence, not current gate
+status. No push or PR-state change is authorized.
 
 ## Planning and interface gate
 
@@ -1100,6 +1102,27 @@ log shows one `learn: true` metadata call with generic browser intent, no Azure
 resource query or mutation. Subsequent check prompts explicitly forbid advisory
 service discovery and require blockers to return only to the leader.
 
+> **Done (2026-11-30), commit `c53b0e4e`:** native active-cell display-text
+> Copy and read-only pointer styling. Operator explicitly approved native
+> platform Copy (A); advisor settled the route at 85% and approved the source
+> at 90%. Actual/recommended coding model `mai-code-2`, no substitution;
+> eight tests added without weakening existing cases. Final combined Case 1
+> build and 106 focused tests passed.
+> Corrected isolated Chromium native Ctrl+C read back `fixture text`,
+> fixture preview `{...}`, empty text for a missing field, and Tree Field,
+> `{ 2 fields }` Value and `Document` Type, without glyph/indent contamination.
+> Table/Tree cells computed `user-select: none` / `cursor: default`;
+> the expander retained pointer behavior and expansion worked.
+> Keyboard navigation to a header (ArrowUp from column 11) confirmed its
+> actual role/column before Copy; the event was not prevented and the
+> clipboard stayed `SENTINEL`. The earlier script-only header focus had
+> left RDG's active data position stale; advisor verdict 85% explained
+> that invalid probe. No optional focus guard was added.
+> Script-run headless `execCommand` was inconclusive; actual installed
+> VS Code host Copy and platform shortcuts remain manual checks.
+> The fixture preview is a navigation label; host-preview text is covered
+> by shaper tests, not misrepresented as a browser host-shaping test.
+
 **Acceptance:** keyboard-only active cell copies exact visible text under Ctrl and Cmd;
 Alt/Shift variants do not copy; headers are excluded; missing-field behavior is explicit;
 no substring selection/I-beam; expander remains usable. Test through existing
@@ -1159,6 +1182,45 @@ The same bounded checks context is retrying combined WI-3/WI-4 browser evidence
 on stable source; initial HTML configuration injection is advisor-approved.
 No browser pass or actual-workbench live-class delivery is claimed yet.
 
+**Browser follow-up (15:54 UTC), still incomplete:** corrected checks confirmed
+default Table hover and live reduced-motion suppression on an unselected dark
+row, plus distinct default light hover. Encoded configuration injection replaced
+one value and produced the real opt-out wrapper class with suppressed hover,
+but Vite WebSocket local-network failures made injected readiness fail.
+The probe also had its own `ReferenceError: spec is not defined`; selected-row
+foreground, Tree hover and high-contrast checks were not earned. The leader
+sent only those remaining probe questions to the existing WI-4 advisor.
+These failures do not establish an application defect or a complete browser pass.
+
+> **Done (2026-11-30), commit `0beb74d26`:** exact approved hover setting,
+> reopen-only typed configuration and scoped hover-variable suppression.
+> Actual/recommended coding model `mai-code-2`, no substitution; three focused
+> cases added. Operator specified the schema, wording and timing; advisor
+> settled implementation at 85% and approved at 90%. The final narrow probe
+> used the existing Alpha selection scenario and a non-intercepting initial-data
+> rewrite, advised at 80%, rather than treating earlier probe failures as source
+> defects. Each configuration rewrite was asserted once, the real wrapper
+> class appeared without a reduced-motion proxy, and all pages reached ready
+> with no page/console/request errors.
+>
+> Table selected-row background/foreground were stable under both independent
+> suppression conditions in dark, light and high-contrast. Dark default hover
+> changed `rgb(55,55,61)` / `rgb(204,204,204)` to `rgb(4,57,94)` / white;
+> suppression retained the former values. High-contrast default background
+> changed black to `rgb(15,74,133)`; suppression kept black. Light's selected
+> hover tokens coincide (`rgb(228,230,241)` / `rgb(59,59,59)`), so equality there
+> is not claimed as a distinct-color negative control. Removing live reduced
+> motion restored dark/high-contrast default hover. Active gridcell and selected
+> row persisted.
+>
+> Tree default backgrounds changed dark `31,31,31` to `42,45,46`, light white
+> to `242,242,242`, and high-contrast black to `15,74,133`. Setting opt-out or
+> live reduced motion kept the unhovered background in all three themes.
+> Focus remained in the grid, Enter expanded the row and the expander retained
+> its pointer cursor. The isolated browser and temporary tooling were cleaned;
+> user watcher/Development Host were left untouched. Actual VS Code propagation
+> of the reduced-motion body class still needs the operator workbench check.
+
 ## WI-5 / Escape - Polite entry hint
 
 **Goal:** keep a brief polite hint once per entry to Table or Tree, rearming after exit,
@@ -1197,6 +1259,31 @@ Keep existing Escape handling and document-level focus listener contracts
 unchanged. No Announcer primitive or browser-route changes. The advisor
 confirmed this is bounded `mai-code-2` work, not difficult Sol work.
 
+**Implementation/review returned (2026-11-30):** coding
+`3b25d779-e590-4ea7-aa95-15b8e686d942`, actual/recommended `mai-code-2`,
+changed only Collection View and its test, adding four focused cases without
+changing existing cases. The advisor approved at 90%; no logic corrections.
+The leader used the advisor's exact entry mechanism, with the existing array
+selection's `.length` and explicit polite delivery. Null focus targets retain
+the entry; known external focus rearms it. The advisor ran an unrequested
+read-only Prettier check despite the no-checks/Case 1 constraints and reported
+formatting differences in both files. This was not an authorized verification
+step; no formatter write was made. Formatting remains deferred to Case 2.
+Final build and combined focused tests are running through
+`d0e0462d-c54f-4412-a841-d986f82f49cc` (`mai-code-2-flash`).
+
+> **Done (2026-11-30), commit `b3bb6ed40`:** once-per-confirmed-entry,
+> frozen polite Table/Tree hints, preserving selection-first Escape.
+> Operator specified the retained hint and exact wording; advisor
+> `claude-opus-5.5` settled the private entry mechanism at 85% and approved
+> the implementation at 90%. The leader used explicit polite delivery rather
+> than relying on a default. Actual/recommended coding model `mai-code-2`,
+> no substitution; four tests added, existing focus-intent contracts retained.
+> Final Case 1 build passed; combined focused run passed 106/106 across
+> 11 files (including Collection View), scenario-harness tests 80/80.
+> The three approved Escape strings require later localization generation.
+> Actual NVDA/Narrator delivery is unverified, not a feature-policy gate.
+
 ## Verification and documentation
 
 Operator requested **Case 1** only: `npm run build` and focused Vitest tests.
@@ -1218,3 +1305,89 @@ AIU are not dollars, and missing host figures are not zero.
 Host-backed typed copy, range selection, context menus, persistent width settings,
 reset-width commands, resize dialogs/content commands, hover rollout beyond Table/Tree,
 unrelated hardening/refactors, PR publication/state changes and pushing.
+
+## Continuation outcome and remaining manual evidence
+
+WI-2 through WI-5 are implemented, reviewed and committed separately; the original
+five parent items are now source-complete. G-F5 remains released at 320 px; no sizing
+investigation or renewed sizing verdict occurred in this continuation. No genuinely
+difficult Sol work was identified, no model substitutions were made and no push or
+PR-state change was performed.
+
+**Workbench checks still unverified, recommended before pushing:**
+
+- WI-3: in the Development Host, Copy a scalar, preview, missing value and Tree
+  Field/Value/Type; confirm headers do not copy the previously active data cell.
+  Exercise native platform Copy/menu shortcuts. Headless `execCommand` is not
+  evidence of installed VS Code's host routing.
+- WI-4: change `workbench.reduceMotion` live and confirm Table/Tree suppression,
+  then test the extension setting after reopening. Focus/selection should remain.
+- WI-5: NVDA/Narrator should deliver one polite hint per entry, not per cell move;
+  enter with a Table selection, clear it with Escape, then exit on a second Escape.
+  Null/window focus transitions do not rearm the hint. These checks verify delivery,
+  not whether to keep the accepted hint.
+
+No operator policy questions remain parked. The sole new operator question, native
+platform Copy versus Ctrl/Cmd+C-only tracking, was explicitly answered A. The above
+manual checks are evidence still needed, not silently released workbench gates.
+User documentation, feature README/design, parity disposition and decision 0006 were
+updated to match the changed behavior; historical baseline tables were not rewritten.
+
+**Case 1 verification:** `npm run build` passed. The combined extension command
+`npx vitest run --project extension src/utils/documentGrid/ src/webviews/documentdb/collectionView/components/resultsTab/ src/webviews/documentdb/collectionView/CollectionView.test.tsx src/settingsContributions.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts`
+passed 11 files / 106 tests in 16.44 s.
+`npx vitest run --config build/verification/browser/vitest.config.ts build/verification/browser/scenarios.test.ts`
+passed 80 tests in 4.65 s. These harness tests are separate from the actual Chromium
+measurements recorded under WI-3/WI-4. Final checks agent wall time was 2m16s with
+1m49s command tool spans. No CI was run. Full Case 2, including formatter writes,
+localization generation/checking, lint, strict package-test typecheck and packaging,
+was deferred by the operator's explicit instruction. The advisor's accidental
+read-only formatting check is disclosed under WI-5, not represented as a Case 2 pass.
+Seven new localized strings require later generation (four counts, three hints).
+
+**Advisor consultations:** four fresh item contexts, twelve consultations total:
+WI-2 design/review; WI-3 design/review plus virtualization and header-probe follow-ups;
+WI-4 design/review plus readiness and narrow-probe follow-ups; WI-5 design/review.
+The leader followed approved implementation verdicts, deferred the WI-2 generation
+suggestion under the operator's Case 1 constraint, and did not accept WI-4's speculative
+wrong-route diagnosis once the retained valid URL contradicted it. Optional guards or
+fixture generalization were not added. The unrelated Azure command-discovery mistake
+and unauthorized read-only formatting check are recorded at their affected items.
+
+### Usage snapshot for this continuation
+
+Window: `2026-11-30T14:56:11.7607254Z` to `2026-11-30T16:00:59Z`,
+about 64m48s wall-clock. This is the fresh continuation only, not cumulative sizing-run
+usage. Snapshot excludes the final response and subsequent record/closure requests.
+Model-request spans sum to 61m27s; they overlap and are not additive with tool/check
+or wall-clock times. AIU are not dollars. The helper's check auto-classification said
+"none run"; actual command evidence above comes from the explicit checks reports.
+
+| Model | Role | Requests | Model time | AIU | AIU share |
+| --- | --- | ---: | ---: | ---: | ---: |
+| claude-opus-5.5 | advisor | 103 | 14m41s | 788.0 | 76.7% |
+| gpt-6.1-sol | leader | 93 | 17m41s | 185.3 | 18.0% |
+| mai-code-2 | coding | 55 | 12m57s | 44.8 | 4.4% |
+| mai-code-2-flash | checks | 90 | 16m08s | 8.8 | 0.9% |
+
+| Role | Requests | Model time | AIU | AIU share |
+| --- | ---: | ---: | ---: | ---: |
+| leader | 93 | 17m41s | 185.3 | 18.0% |
+| coding | 55 | 12m57s | 44.8 | 4.4% |
+| advisor | 103 | 14m41s | 788.0 | 76.7% |
+| checks | 90 | 16m08s | 8.8 | 0.9% |
+
+| Model | Role | Input | Output | Cache read | Cache write | Reasoning |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| claude-opus-5.5 | advisor | 8,341,709 | 86,303 | 7,407,115 | 934,364 | 49,432 |
+| gpt-6.1-sol | leader | 11,014,986 | 46,625 | 10,896,062 | 118,645 | 13,731 |
+| mai-code-2 | coding | 3,189,755 | 42,728 | 2,638,848 | 0 | 20,606 |
+| mai-code-2-flash | checks | 6,718,079 | 64,777 | 5,869,056 | 0 | 31,465 |
+
+Cache and reasoning fields may overlap input/output; do not sum them into a token total.
+Role assignments include every check attempt and follow-up. Leader 185.3 AIU,
+subagents 841.6 AIU, run 1,026.9 AIU. Advising was the largest measured category
+(76.7%); browser setup/probe failures caused repeated advisory and check overhead.
+A future run should prepare a small known-working browser probe and dependency path
+before dispatch, keeping technical review packets bounded. This is a workflow
+optimization, not a model-quality comparison or a change to the approved model plan.

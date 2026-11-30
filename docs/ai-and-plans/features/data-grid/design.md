@@ -78,6 +78,15 @@ fields retain their blank presentation and "This field is not set" Tooltip/label
 The packaged-workbench path for inspecting a full value, especially when its row has no actionable
 ID, remains to be verified.
 
+Embedded objects use a bounded, shallow preview of the first two own enumerable fields.
+Nested objects and arrays use placeholders rather than recursive formatting; a third field
+adds an omission marker without reading its value. Table arrays retain `array[N]`.
+
+Native platform Copy, including Ctrl/Cmd+C, copies the active body cell's full display string,
+not the type glyph, accessible type label or selected rows. A missing field copies empty text.
+Preview copy is not typed BSON/EJSON export. Read-only Table/Tree cells disable native substring
+selection and the text cursor. Tree Copy shares the Field/Value/Type rendering text.
+
 ### Table column sizing - G-F5 accepted
 
 The Table controls RDG's width map and distinguishes automatic measurements from manual
@@ -98,8 +107,9 @@ F5 checks and 320 px content-fit cap. These changes remain on the feature branch
 
 ## Tree behavior and grid focus
 
-The application builds a flattened visible hierarchy with path-based node keys. Arrays expand
-only up to the existing ten-element bound. The Tree uses RDG's `DataGrid` with `role="treegrid"`,
+The application builds a flattened visible hierarchy with path-based node keys. Object and array
+summaries show localized direct field/element counts; empty containers show `{}` and `[]`.
+Arrays expand only up to the existing ten-element bound. The Tree uses RDG's `DataGrid` with `role="treegrid"`,
 per-row `aria-level` and `aria-expanded`; it does not offer row selection. Enter on an expandable
 Field cell toggles it without moving focus. The named chevron button provides the pointer action.
 The 24 px expander and matching leaf slot align field names. The Fluent chevron rotates 90 degrees
@@ -116,16 +126,21 @@ not a row-selection binding. Styling removes the remembered active-cell outline 
 not focused, so only the currently focused control shows a focus ring. Tree Space remains
 scrolling, not selection or expansion.
 
-## Approved changes not yet implemented
+## Hover preferences and entry guidance
 
-The [UX review decision](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover)
-calls for shallow two-field object previews in Table, direct-child counts in Tree, and
-Ctrl/Cmd+C to copy the active cell's display text rather than a substring. Future typed copy
-uses the host value instead. Either `documentDB.accessibility.disableHighlightOnHover` or effective
-reduced motion suppresses row hover highlighting without hiding focus or selection. Keep the
-once-per-entry Escape hint for Table and Tree, including Table's clear-selection-first behavior.
-The sizing/cache/fill gate above is released. These other UX items await implementation
-in a fresh session requested by the operator.
+Per [decision 0006](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover),
+either `documentDB.accessibility.disableHighlightOnHover` (default `false`) or effective
+reduced motion suppresses hover-only row backgrounds and selected-row hover foregrounds.
+Focus and selection remain visible. The extension setting applies when Collection View
+reopens; VS Code's `body.vscode-reduce-motion` class takes effect live. Other surfaces
+are outside this rollout.
+
+Table and Tree mount a polite Escape hint once per confirmed grid entry. Its message is
+chosen from the entry view/selection and stays frozen during cell moves or selection changes,
+so delayed delivery is not cancelled. A known focus destination outside the grid rearms it;
+null focus targets, including window/webview switching, do not. Re-entry gets a fresh keyed
+Announcer. Existing selection-first Escape and popup precedence are unchanged.
+Actual spoken delivery and host clipboard routing still need workbench verification.
 
 ## Verification and limits
 

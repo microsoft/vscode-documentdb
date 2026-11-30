@@ -17,7 +17,7 @@ implementation remains subject to the planned work items and later gates.
 | 0003 | Confirmed migration scope                         | Accepted | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
 | 0004 | RDG migration review outcomes                     | Accepted | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
 | 0005 | Object `_id` values with integer-like keys        | Accepted | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
-| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Width policy itself awaits an operator debug run      | 2026-11-30 | #1142 |
+| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified        | 2026-11-30 | #1142 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -201,7 +201,7 @@ report such `_id`s often enough to justify exact identity.
 
 ## 0006 - UX review: sizing gate, previews, copy and hover
 
-**Status:** Accepted; sizing F5 released, other UX implementation pending · **Date:** 2026-11-30
+**Status:** Accepted; implemented on the feature branch, manual checks pending · **Date:** 2026-11-30
 
 These O-numbers refer to the [iteration 6 UX review](./iterations/06-rdg-ux-review.md),
 not the earlier migration gates.
@@ -257,8 +257,9 @@ distributes spare pane space equally as extra width among automatic columns. Fin
 allocated widths may exceed 320 px; explicit manual widths are not capped or stretched.
 The panel-lifetime manual path cache above is accepted with this policy.
 
-The operator requested a fresh-session handoff instead of continuing implementation here.
-O2, O3, hover suppression and the Escape entry hint remain authorized but unimplemented.
+The operator requested a fresh-session handoff instead of continuing implementation there.
+At that handoff, O2, O3, hover suppression and the Escape entry hint remained authorized
+but unimplemented. Their continuation evidence is recorded in iteration 07.
 
 ### Copy-command scope clarification
 
