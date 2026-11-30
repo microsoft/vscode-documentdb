@@ -193,6 +193,30 @@ Advisor cumulative 10:59 UTC helper: 956.5 AIU, 86 model requests / 20m22s summe
 48s tool spans; no tests/builds. Tokens: input 14.2M, output 124k, cache-read 13.3M,
 cache-write 884k; reasoning not reported. Initial-turn elapsed remains 16m42s.
 
+**Checks returned (2026-11-30), not a complete pass:** checks agent
+`bb41fc15-dfe2-46f5-9ae6-4a965c37ec46`, `mai-code-2-flash`, attempt 1.
+`npm run build` passed; focused resultsTab Vitest passed 4 files / 21 tests.
+Actual-RDG source scenarios reported 17/18 ready routes and 251 assertions, but the
+paging route hit "Maximum update depth exceeded". Its summary also mentions a
+runner timer error; the leader requested the exact application stack separately
+rather than assuming the queued memo correction fixes the loop.
+
+Measured middle `count` resize: 58.510 to 278.510 px; preceding `_id`/`text` remained
+284.563/100.177 px, with 0 px unwanted drift. Following positions shifted by the
+expected 220 px. Widen/narrow and height-only checks preserved the manual width;
+all-manual widths were unchanged by viewport resizing. The probe did not yet exercise
+a manual width greater than 320 px or complete combined manual-width paging/step-in
+measurements, so those requirements are not marked verified. Step-in route passed
+13 assertions. Helper/server and scratch files were cleaned; project files unchanged.
+Initial browser URL was `127.0.0.1`; subsequent evidence must use the documented
+`localhost` origin. No F5 run or policy/cap verdict occurred.
+
+The browser failure is an advisor root-cause gate; no later item starts. Helper usage:
+7m55s elapsed, 2.4 AIU, 38 model requests / 3m39s summed, 4m27s tool spans.
+Tokens: input 2.5M, output 11k, cache-read 2.3M, cache-write 0; reasoning not reported.
+Its test/build auto-classification says none; the commands/results above come from
+the agent's explicit execution report, not that classification.
+
 ### G-F5 - Required operator test
 
 In VS Code select **Default: Launch Extension (Vite)** and press F5.
