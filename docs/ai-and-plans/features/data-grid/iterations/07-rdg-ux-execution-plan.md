@@ -1166,6 +1166,59 @@ event-routing explanation remains a hypothesis, not a confirmed root cause.
 No independent coding or behavior fix is authorized before this evidence.
 Do not include copied cell values or clipboard contents in the trace report.
 
+**Actual-host trace and correction design (20:49 UTC):** the operator corrected
+the initial Output-channel collection and supplied Webview Developer Tools
+metadata. Two keydown records targeted a gridcell; the four document/window Copy
+records targeted `BODY` with `isTrusted: true` and `defaultPrevented: false`.
+No RDG handler-arrival marker was supplied. JSON View menu Copy worked; this is
+not evidence of Table menu Copy. The same-item advisor confirmed that body-targeted
+Copy bypasses RDG's grid-root handler and approved the bounded correction at 85%,
+subject to actual-host retesting. No clipboard contents or database details are
+recorded here.
+
+**WI-3-F1 private interface, advised (`claude-opus-5.5`):**
+`FocusedCellText = (rowIdx: number, columnIdx: number) => string | undefined`;
+`useFocusedCellCopyFallback(gridRef: React.RefObject<DataGridHandle | null>, cellText: FocusedCellText): void`.
+The shared hook listens at document bubble phase and removes its listener on cleanup.
+It ignores prevented events, events originating inside the grid (still handled by RDG),
+missing grid/ref/clipboard data, focus not on a gridcell inside that grid, invalid
+non-negative integer indices and unresolved text. Row/column indices come from the
+focused cell's parent `aria-rowindex - 2` / `aria-colindex - 1`, tied to the existing
+single header row. It writes only the callback's display string and prevents default
+on the handled native Copy event.
+
+Table resolves the current page row/column and shares its display-text helper with
+RDG; Tree resolves current visible rows/columns through its existing text renderer.
+Use callbacks with the current page/rows/columns dependencies, not stale snapshots.
+Own only Table/Tree components and their existing tests plus
+`resultsTab/useFocusedCellCopyFallback.ts`. Preserve existing RDG handler tests.
+First demonstrate a body-targeted Copy regression in each component, then implement
+and cover missing values, headers/outside focus, already-prevented/grid-origin events
+and refreshed page/tree data. Coding/check models remain `mai-code-2` /
+`mai-code-2-flash`. Remove every temporary diagnostic block before any code commit.
+This supplements the accepted native Copy route; no host API, permission, setting,
+wire format or public API changes.
+
+**WI-3-F1 ready for host retest (21:04 UTC), not yet committed:** two
+body-targeted Copy regressions first failed on `defaultPrevented: false`, with
+all 45 existing tests passing and no setup/import/mock failure. The implemented
+fallback now passes the focused suite (five files, 51 tests), including body
+Copy, empty missing values, ignored targets and refreshed data. Existing RDG
+handler assertions remain. Coding model `mai-code-2`; same-item advisor
+approved the logic at 85% and specified a typed clipboard-data correction,
+which was applied without running lint outside Case 1. Latest
+`npm run build` and the focused resultsTab command passed; runtime tests took
+7.16 s, via `mai-code-2-flash`.
+
+All temporary source tracing is removed (`wi3-copy-diag:v1` has no matches
+under `src`), and the isolated browser/tooling were cleaned. The optional
+scripted-Copy browser probe reached a ready page but timed out locating the
+fixture cell, so no browser clipboard success is claimed for this correction.
+The actual Development Host is the acceptance gate. The five fix/test files
+remain uncommitted pending operator Table/Tree Copy results; historical
+diagnostic preparation is documentation only, not committed runtime logging.
+No new localized strings or Case 2 commands were introduced.
+
 **Acceptance:** keyboard-only active cell copies exact visible text under Ctrl and Cmd;
 Alt/Shift variants do not copy; headers are excluded; missing-field behavior is explicit;
 no substring selection/I-beam; expander remains usable. Test through existing
