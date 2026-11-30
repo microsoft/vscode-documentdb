@@ -34,6 +34,11 @@ import { QueryEditor } from './components/queryEditor/QueryEditor';
 import { DataViewPanelJSON } from './components/resultsTab/DataViewPanelJSON';
 import { DataViewPanelTable, type DataViewPanelTableFocusRequest } from './components/resultsTab/DataViewPanelTable';
 import { DataViewPanelTree } from './components/resultsTab/DataViewPanelTree';
+import {
+    columnWidthQueryKey,
+    createColumnWidthCache,
+    resetColumnWidthCache,
+} from './components/resultsTab/useStableColumnWidths';
 import { CollectionQueryActionBar } from './components/toolbar/CollectionQueryActionBar';
 import { ToolbarDocumentManipulation } from './components/toolbar/ToolbarDocumentManipulation';
 import { ToolbarTableNavigation } from './components/toolbar/ToolbarTableNavigation';
@@ -117,6 +122,11 @@ export const CollectionView = (): JSX.Element => {
             pageSize: configuration.defaultPageSize,
         },
     }));
+    const columnWidthCacheRef = useRef(createColumnWidthCache());
+    const activeColumnWidthQueryKey = columnWidthQueryKey(currentContext.activeQuery);
+    useEffect(() => {
+        resetColumnWidthCache(columnWidthCacheRef.current, activeColumnWidthQueryKey);
+    }, [activeColumnWidthQueryKey]);
 
     useSelectiveContextMenuPrevention();
 
@@ -1002,6 +1012,7 @@ export const CollectionView = (): JSX.Element => {
                                                 selectedRowKeys={currentContext.dataSelection.selectedRowKeys}
                                                 onSelectedRowKeysChange={handleSelectedRowKeysChange}
                                                 onStepIn={handleStepInRequest}
+                                                columnWidthCache={columnWidthCacheRef.current}
                                                 focusRequest={tableFocusRequest}
                                             />
                                         ),

@@ -6,12 +6,14 @@
 // @vitest-environment jsdom
 
 import { act, type ReactNode, type Ref } from 'react';
+import { type ColumnWidth } from 'react-data-grid';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldColumnKey, ROOT_ID_COLUMN_KEY, type ColumnKey, type TablePage } from '../../../utils/documentGrid/types';
 import { CollectionView } from './CollectionView';
 import { Views } from './collectionViewContext';
 import { type DataViewPanelTableFocusRequest } from './components/resultsTab/DataViewPanelTable';
+import { type ColumnWidthCache } from './components/resultsTab/useStableColumnWidths';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -25,6 +27,7 @@ interface TableHostProps {
     readonly page: TablePage | undefined;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
+    readonly columnWidthCache: ColumnWidthCache;
 }
 
 const rootPage: TablePage = {
@@ -195,6 +198,40 @@ vi.mock('./components/resultsTab/DataViewPanelTable', async () => {
                     >
                         Root
                     </button>
+                    <button
+                        type="button"
+                        onClick={(): void =>
+                            setContext((previous) => ({ ...previous, currentView: Views.JSON }))
+                        }
+                    >
+                        JSON view
+                    </button>
+                    <button
+                        type="button"
+                        onClick={(): void =>
+                            setContext((previous) => ({
+                                ...previous,
+                                pendingPaste: { filter: '{ unexecuted: true }' },
+                            }))
+                        }
+                    >
+                        Edit query text
+                    </button>
+                    <button
+                        type="button"
+                        onClick={(): void =>
+                            setContext((previous) => ({
+                                ...previous,
+                                activeQuery: {
+                                    ...previous.activeQuery,
+                                    pageNumber: previous.activeQuery.pageNumber + 1,
+                                    executionIntent: 'pagination',
+                                },
+                            }))
+                        }
+                    >
+                        Next page
+                    </button>
                 </div>
             );
         },
@@ -203,9 +240,49 @@ vi.mock('./components/resultsTab/DataViewPanelTable', async () => {
 vi.mock('./components/resultsTab/DataViewPanelTree', () => ({
     DataViewPanelTree: (): React.JSX.Element => <div />,
 }));
-vi.mock('./components/resultsTab/DataViewPanelJSON', () => ({
-    DataViewPanelJSON: (): React.JSX.Element => <div />,
-}));
+vi.mock('./components/resultsTab/DataViewPanelJSON', async () => {
+    const { useContext } = await import('react');
+    const { CollectionViewContext: ActualContext } = await import('./collectionViewContext');
+    return {
+        DataViewPanelJSON: (): React.JSX.Element => {
+            const [, setContext] = useContext(ActualContext);
+            return (
+                <div>
+                    <button
+                        type="button"
+                        onClick={(): void =>
+                            setContext((previous) => ({
+                                ...previous,
+                                currentView: Views.TABLE,
+                            }))
+                        }
+                    >
+                        Table view
+                    </button>
+                    <button
+                        type="button"
+                        onClick={(): void =>
+                            setContext((previous) => ({
+                                ...previous,
+                                activeQuery: {
+                                    ...previous.activeQuery,
+                                    filter:
+                                        previous.activeQuery.filter === '{ query: 2 }'
+                                            ? '{  }'
+                                            : '{ query: 2 }',
+                                    pageNumber: 1,
+                                    executionIntent: 'refresh',
+                                },
+                            }))
+                        }
+                    >
+                        Run other query
+                    </button>
+                </div>
+            );
+        },
+    };
+});
 vi.mock('./components/toolbar/CollectionQueryActionBar', () => ({
     CollectionQueryActionBar: (): React.JSX.Element => <div />,
 }));
@@ -278,6 +355,14 @@ function focusRequests(): readonly DataViewPanelTableFocusRequest[] {
     return boundaries.latestTableProps?.focusRequest ? [boundaries.latestTableProps.focusRequest] : [];
 }
 
+function tableWidthCache(): ColumnWidthCache {
+    const cache = boundaries.latestTableProps?.columnWidthCache;
+    if (!cache) {
+        throw new Error('Missing Table column width cache');
+    }
+    return cache;
+}
+
 beforeEach(() => {
     client.tableResults.length = 0;
     client.tableRequests.length = 0;
@@ -291,6 +376,51 @@ afterEach(async () => {
         mounted = false;
     }
     host?.remove();
+});
+
+describe('CollectionView column width cache', (): void => {
+    it('keeps one cache across paging, unexecuted edits and view switches', async (): Promise<void> => {
+        await render();
+        const cache = tableWidthCache();
+        const manualWidths = new Map<string, ColumnWidth>([
+            ['details', { type: 'resized', width: 420 }],
+        ]);
+        cache.byPath.set('[]', manualWidths);
+
+        await click(button('Edit query text'));
+        await click(button('Execute query'));
+        await click(button('Next page'));
+        expect(tableWidthCache()).toBe(cache);
+        expect(cache.byPath.get('[]')).toBe(manualWidths);
+
+        await click(button('JSON view'));
+        await click(button('Table view'));
+        expect(tableWidthCache()).toBe(cache);
+        expect(cache.byPath.get('[]')).toBe(manualWidths);
+    });
+
+    it('clears executed-query widths even while Table is unmounted', async (): Promise<void> => {
+        await render();
+        const cache = tableWidthCache();
+        cache.byPath.set(
+            '[]',
+            new Map<string, ColumnWidth>([['details', { type: 'resized', width: 420 }]]),
+        );
+
+        await click(button('JSON view'));
+        await click(button('Run other query'));
+        expect(cache.byPath.size).toBe(0);
+        cache.byPath.set(
+            '["details"]',
+            new Map<string, ColumnWidth>([['nested', { type: 'resized', width: 260 }]]),
+        );
+
+        await click(button('Run other query'));
+        expect(cache.byPath.size).toBe(0);
+        await click(button('Table view'));
+        expect(tableWidthCache()).toBe(cache);
+        expect(cache.byPath.size).toBe(0);
+    });
 });
 
 describe('TDD: CollectionView keyboard step-in focus intent', (): void => {

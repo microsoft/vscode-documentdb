@@ -12,7 +12,11 @@ import { getCell, type ColumnKey, type TablePage, type TableRow } from '../../..
 import { CollectionViewContext } from '../../collectionViewContext';
 import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
-import { useStableColumnWidths } from './useStableColumnWidths';
+import {
+    columnWidthQueryKey,
+    type ColumnWidthCache,
+    useStableColumnWidths,
+} from './useStableColumnWidths';
 import './dataGridTheme.scss';
 import './dataViewPanelTable.scss';
 
@@ -21,6 +25,7 @@ interface DataViewPanelTableProps {
     readonly selectedRowKeys: readonly string[];
     readonly onSelectedRowKeysChange: (rowKeys: readonly string[]) => void;
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
+    readonly columnWidthCache: ColumnWidthCache;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
 }
 
@@ -38,6 +43,7 @@ export function DataViewPanelTable({
     selectedRowKeys,
     onSelectedRowKeysChange,
     onStepIn,
+    columnWidthCache,
     focusRequest,
 }: DataViewPanelTableProps): React.JSX.Element {
     const [currentContext] = React.useContext(CollectionViewContext);
@@ -48,21 +54,17 @@ export function DataViewPanelTable({
         query: currentContext.activeQuery,
         path: page?.path,
     });
-    const widthScopeRef = React.useRef<{ readonly page: TablePage | undefined; readonly key: string }>(
-        undefined,
-    );
+    const widthScopeRef = React.useRef<{
+        readonly page: TablePage | undefined;
+        readonly queryKey: string;
+        readonly pathKey: string;
+    }>(undefined);
     let widthScope = widthScopeRef.current;
     if (widthScope === undefined || widthScope.page !== page) {
         widthScope = {
             page,
-            key: JSON.stringify([
-                currentContext.activeQuery.filter,
-                currentContext.activeQuery.project,
-                currentContext.activeQuery.sort,
-                currentContext.activeQuery.skip,
-                currentContext.activeQuery.limit,
-                page?.path,
-            ]),
+            queryKey: columnWidthQueryKey(currentContext.activeQuery),
+            pathKey: JSON.stringify(page?.path ?? []),
         };
         widthScopeRef.current = widthScope;
     }
@@ -70,7 +72,9 @@ export function DataViewPanelTable({
     const stableColumnWidths = useStableColumnWidths(
         gridRef,
         columnKeys,
-        widthScope.key,
+        columnWidthCache,
+        widthScope.queryKey,
+        widthScope.pathKey,
         !currentContext.isFirstTimeLoad,
     );
     const selectedRows = React.useMemo(() => new Set(selectedRowKeys), [selectedRowKeys]);

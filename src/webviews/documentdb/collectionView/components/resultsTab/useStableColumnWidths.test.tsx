@@ -11,6 +11,9 @@ import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     AUTO_COLUMN_MAX_WIDTH,
+    createColumnWidthCache,
+    type ColumnWidthCache,
+    resetColumnWidthCache,
     type StableColumnWidths,
     useStableColumnWidths,
 } from './useStableColumnWidths';
@@ -31,6 +34,7 @@ let host: HTMLDivElement;
 let root: Root;
 let grid: HTMLDivElement;
 let gridRef: RefObject<DataGridHandle | null>;
+let cache: ColumnWidthCache;
 
 function rect(width: number): DOMRect {
     return {
@@ -64,14 +68,18 @@ function addMeasuringCell(key: string): void {
 
 function Harness({
     keys = columnKeys,
-    scopeKey = 'scope-a',
+    widthCache = cache,
+    queryKey = 'query-a',
+    pathKey = '[]',
     attached = true,
 }: {
     readonly keys?: readonly string[];
-    readonly scopeKey?: string;
+    readonly widthCache?: ColumnWidthCache;
+    readonly queryKey?: string;
+    readonly pathKey?: string;
     readonly attached?: boolean;
 }): null {
-    latest = useStableColumnWidths(gridRef, keys, scopeKey, attached);
+    latest = useStableColumnWidths(gridRef, keys, widthCache, queryKey, pathKey, attached);
     return null;
 }
 
@@ -81,7 +89,9 @@ async function render(props: Parameters<typeof Harness>[0] = {}): Promise<void> 
 
 function resizeHandle(key: string): HTMLElement {
     const index = columnKeys.indexOf(key as (typeof columnKeys)[number]);
-    const header = grid.querySelectorAll<HTMLElement>('[role="columnheader"]')[index];
+    const header = [...grid.querySelectorAll<HTMLElement>('[role="columnheader"]')].find(
+        (candidate) => candidate.getAttribute('aria-colindex') === String(index + 1),
+    );
     if (!header) {
         throw new Error(`Missing header for ${key}`);
     }
@@ -119,6 +129,8 @@ beforeEach(() => {
     grid = document.createElement('div');
     document.body.appendChild(grid);
     gridRef = { current: { element: grid, scrollToCell: vi.fn(), setActivePosition: vi.fn() } };
+    cache = createColumnWidthCache();
+    resetColumnWidthCache(cache, 'query-a');
     root = createRoot(host);
     observers = [];
     vi.stubGlobal(
@@ -157,13 +169,19 @@ describe('useStableColumnWidths', () => {
 
         expect(latest.overrideFor('first')).toEqual({
             width: 90,
-            maxWidth: AUTO_COLUMN_MAX_WIDTH,
+            minWidth: 90,
+            maxWidth: 90,
         });
         expect(latest.overrideFor('last')).toEqual({
             width: 120,
-            maxWidth: AUTO_COLUMN_MAX_WIDTH,
+            minWidth: 120,
+            maxWidth: 120,
         });
-        expect(latest.overrideFor('middle')).toEqual({ width: undefined, maxWidth: undefined });
+        expect(latest.overrideFor('middle')).toEqual({
+            width: undefined,
+            minWidth: undefined,
+            maxWidth: undefined,
+        });
 
         act(() => {
             handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
@@ -176,22 +194,38 @@ describe('useStableColumnWidths', () => {
     it('does not cap or forget a resized width and only caps automatic widths', async () => {
         await render();
         addMeasuringCell('first');
+        addHeader('middle', 180);
+        const handle = resizeHandle('middle');
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        });
+        expect(latest.overrideFor('first')).toEqual({ width: 50, minWidth: 50, maxWidth: 50 });
         report(
             new Map<string, ColumnWidth>([
                 ['first', { type: 'measured', width: 500 }],
                 ['middle', { type: 'resized', width: 480 }],
             ]),
         );
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+            vi.runOnlyPendingTimers();
+        });
 
         expect(latest.overrideFor('first').maxWidth).toBe(AUTO_COLUMN_MAX_WIDTH);
-        expect(latest.overrideFor('middle')).toEqual({ width: undefined, maxWidth: undefined });
+        expect(latest.overrideFor('middle')).toEqual({
+            width: undefined,
+            minWidth: undefined,
+            maxWidth: undefined,
+        });
         expect(latest.columnWidths.get('middle')).toEqual({ type: 'resized', width: 480 });
 
-        await render({ scopeKey: 'scope-a' });
+        await render({ queryKey: 'query-a' });
         expect(latest.columnWidths.get('middle')).toEqual({ type: 'resized', width: 480 });
-        await render({ scopeKey: 'scope-b' });
+        resetColumnWidthCache(cache, 'query-b');
+        await render({ queryKey: 'query-b' });
         expect(latest.columnWidths.size).toBe(0);
-        await render({ scopeKey: 'scope-a' });
+        resetColumnWidthCache(cache, 'query-a');
+        await render({ queryKey: 'query-a' });
         expect(latest.columnWidths.size).toBe(0);
     });
 
@@ -249,6 +283,11 @@ describe('useStableColumnWidths', () => {
         await render();
         addMeasuringCell('first');
         addMeasuringCell('last');
+        addHeader('middle', 180);
+        const handle = resizeHandle('middle');
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        });
         report(
             new Map<string, ColumnWidth>([
                 ['first', { type: 'measured', width: 100 }],
@@ -256,6 +295,10 @@ describe('useStableColumnWidths', () => {
                 ['middle', { type: 'resized', width: 440 }],
             ]),
         );
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+            vi.runOnlyPendingTimers();
+        });
         grid.querySelector('[data-measuring-cell-key="last"]')?.remove();
         notifyResize(observers[0], 600);
         notifyResize(observers[0], 650);
@@ -330,6 +373,92 @@ describe('useStableColumnWidths', () => {
         expect(latest.overrideFor('first').width).toBeUndefined();
         expect(latest.overrideFor('middle').maxWidth).toBe(AUTO_COLUMN_MAX_WIDTH);
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('restores only manual widths for each visited path', async () => {
+        await render();
+        addMeasuringCell('first');
+        addHeader('middle', 180);
+        const rootHandle = resizeHandle('middle');
+        act(() => {
+            rootHandle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        });
+        report(
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'measured', width: 210 }],
+                ['middle', { type: 'resized', width: 480 }],
+            ]),
+        );
+        act(() => {
+            rootHandle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+            vi.runOnlyPendingTimers();
+        });
+
+        await render({ pathKey: '["details"]' });
+        expect([...latest.columnWidths]).toEqual([]);
+        addMeasuringCell('last');
+        act(() => {
+            rootHandle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        });
+        report(
+            new Map<string, ColumnWidth>([
+                ['last', { type: 'measured', width: 260 }],
+                ['middle', { type: 'resized', width: 360 }],
+            ]),
+        );
+        act(() => {
+            rootHandle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+            vi.runOnlyPendingTimers();
+        });
+
+        await render();
+        expect([...latest.columnWidths]).toEqual([['middle', { type: 'resized', width: 480 }]]);
+        expect(cache.byPath.get('[]')).toEqual(
+            new Map([['middle', { type: 'resized', width: 480 }]]),
+        );
+
+        await render({ pathKey: '["details"]' });
+        expect([...latest.columnWidths]).toEqual([['middle', { type: 'resized', width: 360 }]]);
+    });
+
+    it('pins restored neighbors and rejects stale resized and measured echoes', async () => {
+        resetColumnWidthCache(cache, 'query-a');
+        cache.byPath.set(
+            '[]',
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'resized', width: 90 }],
+                ['middle', { type: 'resized', width: 180 }],
+                ['last', { type: 'resized', width: 140 }],
+            ]),
+        );
+        await render();
+        addHeader('first', 90);
+        addHeader('middle', 180);
+        addMeasuringCell('last');
+        const handle = resizeHandle('middle');
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        });
+
+        expect(latest.overrideFor('first')).toEqual({ width: 90, minWidth: 90, maxWidth: 90 });
+        expect(latest.overrideFor('last')).toEqual({ width: 140, minWidth: 140, maxWidth: 140 });
+        expect(latest.overrideFor('middle')).toEqual({
+            width: undefined,
+            minWidth: undefined,
+            maxWidth: undefined,
+        });
+
+        report(
+            new Map<string, ColumnWidth>([
+                ['first', { type: 'resized', width: 190 }],
+                ['middle', { type: 'resized', width: 480 }],
+                ['last', { type: 'measured', width: 240 }],
+            ]),
+        );
+
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 90 });
+        expect(latest.columnWidths.get('middle')).toEqual({ type: 'resized', width: 480 });
+        expect(latest.columnWidths.get('last')).toEqual({ type: 'resized', width: 140 });
     });
 
     it('disconnects and cancels release timers when unmounted', async () => {

@@ -5,21 +5,28 @@
 
 import * as React from 'react';
 import { flushSync } from 'react-dom';
-import { type ColumnWidths, type DataGridHandle } from 'react-data-grid';
+import { type ColumnWidth, type ColumnWidths, type DataGridHandle } from 'react-data-grid';
 
 export const AUTO_COLUMN_MAX_WIDTH = 320;
+
+export interface ColumnWidthCache {
+    queryKey: string | undefined;
+    readonly byPath: Map<string, ReadonlyMap<string, ColumnWidth>>;
+}
 
 export interface StableColumnWidths {
     readonly columnWidths: ColumnWidths;
     readonly onColumnWidthsChange: (widths: ColumnWidths) => void;
     readonly overrideFor: (columnKey: string) => {
         readonly width?: number;
+        readonly minWidth?: number;
         readonly maxWidth?: number;
     };
 }
 
 interface WidthState {
-    readonly scopeKey: string;
+    readonly queryKey: string;
+    readonly pathKey: string;
     readonly widths: ColumnWidths;
 }
 
@@ -30,22 +37,57 @@ interface ResizeHold {
 
 const emptyColumnWidths: ColumnWidths = new Map();
 
+export function createColumnWidthCache(): ColumnWidthCache {
+    return {
+        queryKey: undefined,
+        byPath: new Map(),
+    };
+}
+
+export function columnWidthQueryKey(query: {
+    readonly filter: string;
+    readonly project: string;
+    readonly sort: string;
+    readonly skip: number;
+    readonly limit: number;
+}): string {
+    return JSON.stringify([query.filter, query.project, query.sort, query.skip, query.limit]);
+}
+
+export function resetColumnWidthCache(cache: ColumnWidthCache, queryKey: string): void {
+    if (cache.queryKey === queryKey) {
+        return;
+    }
+    cache.queryKey = queryKey;
+    cache.byPath.clear();
+}
+
+function restoredWidths(cache: ColumnWidthCache, queryKey: string, pathKey: string): ColumnWidths {
+    return cache.queryKey === queryKey ? (cache.byPath.get(pathKey) ?? emptyColumnWidths) : emptyColumnWidths;
+}
+
 export function useStableColumnWidths(
     gridRef: React.RefObject<DataGridHandle | null>,
     columnKeys: readonly string[],
-    scopeKey: string,
+    cache: ColumnWidthCache,
+    queryKey: string,
+    pathKey: string,
     attached: boolean,
 ): StableColumnWidths {
     const [state, setState] = React.useState<WidthState>({
-        scopeKey,
-        widths: emptyColumnWidths,
+        queryKey,
+        pathKey,
+        widths: restoredWidths(cache, queryKey, pathKey),
     });
     const [hold, setHold] = React.useState<ResizeHold | undefined>(undefined);
     const releaseTimerRef = React.useRef<number | undefined>(undefined);
     const holdRef = React.useRef<ResizeHold | undefined>(undefined);
     const gridElementRef = React.useRef<HTMLDivElement | undefined>(undefined);
     const columnKeySet = React.useMemo(() => new Set(columnKeys), [columnKeys]);
-    const columnWidths = state.scopeKey === scopeKey ? state.widths : emptyColumnWidths;
+    const columnWidths =
+        state.queryKey === queryKey && state.pathKey === pathKey
+            ? state.widths
+            : restoredWidths(cache, queryKey, pathKey);
 
     React.useLayoutEffect(() => {
         if (gridRef.current?.element) {
@@ -55,7 +97,9 @@ export function useStableColumnWidths(
 
     React.useEffect(() => {
         setState((current) =>
-            current.scopeKey === scopeKey ? current : { scopeKey, widths: emptyColumnWidths },
+            current.queryKey === queryKey && current.pathKey === pathKey
+                ? current
+                : { queryKey, pathKey, widths: restoredWidths(cache, queryKey, pathKey) },
         );
         if (releaseTimerRef.current !== undefined) {
             clearTimeout(releaseTimerRef.current);
@@ -63,7 +107,7 @@ export function useStableColumnWidths(
         }
         holdRef.current = undefined;
         setHold(undefined);
-    }, [scopeKey]);
+    }, [cache, pathKey, queryKey]);
 
     const onColumnWidthsChange = React.useCallback(
         (widths: ColumnWidths): void => {
@@ -83,45 +127,74 @@ export function useStableColumnWidths(
                           ].map((cell) => cell.dataset.measuringCellKey),
                       );
             setState((current) => {
-                const nextWidths = new Map(current.scopeKey === scopeKey ? current.widths : []);
-                let changed = current.scopeKey !== scopeKey;
+                const sameScope = current.queryKey === queryKey && current.pathKey === pathKey;
+                const nextWidths = new Map(
+                    sameScope ? current.widths : restoredWidths(cache, queryKey, pathKey),
+                );
+                let changed = !sameScope;
                 for (const [key, width] of widths) {
                     if (!columnKeySet.has(key)) {
                         continue;
                     }
+                    const previous = nextWidths.get(key);
                     const measuringCellPresent =
-                        width.type === 'resized' ||
-                        measuringCellKeys === undefined ||
-                        measuringCellKeys.has(key);
-                    if (!measuringCellPresent) {
+                        measuringCellKeys === undefined || measuringCellKeys.has(key);
+                    if (
+                        (width.type === 'resized' && holdRef.current?.columnKey !== key) ||
+                        (width.type === 'measured' && previous?.type === 'resized')
+                    ) {
                         continue;
                     }
-                    const previous = nextWidths.get(key);
+                    if (!measuringCellPresent && width.type !== 'resized') {
+                        continue;
+                    }
                     if (previous?.type !== width.type || previous.width !== width.width) {
                         nextWidths.set(key, width);
                         changed = true;
                     }
                 }
-                return changed ? { scopeKey, widths: nextWidths } : current;
+                return changed ? { queryKey, pathKey, widths: nextWidths } : current;
             });
         },
-        [columnKeySet, gridRef, scopeKey],
+        [cache, columnKeySet, gridRef, pathKey, queryKey],
     );
 
     const overrideFor = React.useCallback(
-        (columnKey: string): { readonly width?: number; readonly maxWidth?: number } => {
-            const heldWidth = hold?.columnKey === columnKey ? undefined : hold?.widths.get(columnKey);
+        (
+            columnKey: string,
+        ): { readonly width?: number; readonly minWidth?: number; readonly maxWidth?: number } => {
+            const activeResizer = hold?.columnKey === columnKey;
+            const heldWidth = hold
+                ? activeResizer
+                    ? undefined
+                    : (hold.widths.get(columnKey) ?? columnWidths.get(columnKey)?.width ?? 50)
+                : undefined;
             const width = columnWidths.get(columnKey);
             return {
                 width: heldWidth,
+                minWidth: heldWidth,
                 maxWidth:
-                    hold?.columnKey === columnKey || width?.type === 'resized'
+                    activeResizer || (!hold && width?.type === 'resized')
                         ? undefined
-                        : AUTO_COLUMN_MAX_WIDTH,
+                        : (heldWidth ?? AUTO_COLUMN_MAX_WIDTH),
             };
         },
         [columnWidths, hold],
     );
+
+    React.useEffect(() => {
+        if (cache.queryKey !== state.queryKey) {
+            return;
+        }
+        const manualWidths = new Map(
+            [...state.widths].filter(([, width]) => width.type === 'resized'),
+        );
+        if (manualWidths.size === 0) {
+            cache.byPath.delete(state.pathKey);
+        } else {
+            cache.byPath.set(state.pathKey, manualWidths);
+        }
+    }, [cache, state]);
 
     React.useEffect(() => {
         if (!attached) {
@@ -265,13 +338,15 @@ export function useStableColumnWidths(
                     Math.abs(inlineSize - previousInlineSize) > 0.5
                 ) {
                     setState((current) => {
-                        if (current.scopeKey !== scopeKey) {
+                        if (current.queryKey !== queryKey || current.pathKey !== pathKey) {
                             return current;
                         }
                         const widths = new Map(
                             [...current.widths].filter(([, width]) => width.type === 'resized'),
                         );
-                        return widths.size === current.widths.size ? current : { scopeKey, widths };
+                        return widths.size === current.widths.size
+                            ? current
+                            : { queryKey, pathKey, widths };
                     });
                 }
                 previousInlineSize = inlineSize;
@@ -279,7 +354,7 @@ export function useStableColumnWidths(
         });
         observer.observe(grid);
         return () => observer.disconnect();
-    }, [attached, gridRef, scopeKey]);
+    }, [attached, gridRef, pathKey, queryKey]);
 
     return { columnWidths, onColumnWidthsChange, overrideFor };
 }

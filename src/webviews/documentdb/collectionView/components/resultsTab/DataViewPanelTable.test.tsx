@@ -19,6 +19,12 @@ import {
 } from '../../../../../utils/documentGrid/types';
 import { CollectionViewContext, DefaultCollectionViewContext } from '../../collectionViewContext';
 import { DataViewPanelTable, type DataViewPanelTableFocusRequest } from './DataViewPanelTable';
+import {
+    columnWidthQueryKey,
+    createColumnWidthCache,
+    type ColumnWidthCache,
+    resetColumnWidthCache,
+} from './useStableColumnWidths';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -126,6 +132,7 @@ const positionalRow: TableRow = {
 
 let host: HTMLDivElement;
 let root: Root;
+let columnWidthCache: ColumnWidthCache;
 
 async function render(
     currentPage: TablePage,
@@ -147,6 +154,7 @@ async function render(
                     selectedRowKeys={[]}
                     onSelectedRowKeysChange={onSelectedRowKeysChange}
                     onStepIn={onStepIn}
+                    columnWidthCache={columnWidthCache}
                     focusRequest={focusRequest}
                 />
             </CollectionViewContext.Provider>,
@@ -169,6 +177,8 @@ beforeEach(() => {
     document.body.appendChild(host);
     root = createRoot(host);
     rdg.setActivePosition.mockReset();
+    columnWidthCache = createColumnWidthCache();
+    resetColumnWidthCache(columnWidthCache, columnWidthQueryKey(DefaultCollectionViewContext.activeQuery));
 });
 
 afterEach(async () => {
