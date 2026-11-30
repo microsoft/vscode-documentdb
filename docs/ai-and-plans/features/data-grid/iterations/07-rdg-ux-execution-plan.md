@@ -217,6 +217,18 @@ Tokens: input 2.5M, output 11k, cache-read 2.3M, cache-write 0; reasoning not re
 Its test/build auto-classification says none; the commands/results above come from
 the agent's explicit execution report, not that classification.
 
+**Paging diagnostic returned (2026-11-30):** the same checks agent confirmed the loop
+without the external run-all executor: navigate to the paging route, wait for the grid,
+click "Go to next page" once. Page 2 remains visible; console stack:
+`Maximum update depth exceeded -> DataGrid.t1 -> updateMeasuredAndResizedWidths ->
+dispatchSetState -> enqueueConcurrentHookUpdate -> commitHookLayoutEffects`.
+The executor's missing `setTimeout` is a separate harness problem, not the cause.
+This evidence was relayed to the running advisor. No source/build changes; helper stopped.
+The reported route still used `127.0.0.1`, so documented-origin checks remain outstanding.
+Checks-agent cumulative 11:09 UTC: 3.7 AIU, 54 model requests / 4m57s summed,
+5m36s tool spans. Tokens: input 3.9M, output 13k, cache-read 3.6M, cache-write 0;
+reasoning not reported. Helper elapsed remains the initial 7m55s turn.
+
 ### G-F5 - Required operator test
 
 In VS Code select **Default: Launch Extension (Vite)** and press F5.
