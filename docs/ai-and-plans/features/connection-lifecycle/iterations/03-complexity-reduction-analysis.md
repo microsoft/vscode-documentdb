@@ -777,9 +777,9 @@ npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/playg
 | **R — host pass; integrated/live pending** | Token expiry/drop is not Disconnect. Same-account tree repair keeps the same tab usable. | In the client/auth and `signInAgain.test.ts` suites, drive silent success, no session and a rejected callback. Replace the client, then release an old client's failure: no extra replacement or eviction. Assert no background interactive request; wrong account cannot repair; next explicit operation on the repaired connection runs once. Commit/revision/command evidence is recorded under R below. |
 | **W — host pass; integrated/live pending** | Shell and Playground renew independently; explicit teardown stops the old worker, not the user's text. | Exercise both manager/evaluator suites, PTY and `executePlaygroundCode.test.ts`. Hold a token reply or evaluation across Disconnect, release it after reconnect: no delivery to the replacement worker, automatic command replay or silent rebinding; scrollback/file contents survive. Positive control: a valid pinned worker receives its reply and executes once. Commit/revision/command evidence is recorded under W below. |
 | **F — F1 host pass; F2/integrated pending** | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard. | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. Commit/revision/command evidence is recorded under F1/F2 below. |
-| **E — not run** | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials. | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. |
-| **U — not run** | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it. | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. |
-| **H — not run** | Shared host checks stop delayed side effects without making ordinary reads carry identity policy. | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. |
+| **E — correcting; host not run** | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials. | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. |
+| **U — U1 implementing; rendered/U2 pending** | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it. | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. |
+| **H — H1 host pass; H2/H3 pending** | Shared host checks stop delayed side effects without making ordinary reads carry identity policy. | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. |
 | **P — not run** | Combined candidate and release evidence. | Rerun affected checks after integration. Walk a normal read and a delayed write/send in the diff: the read uses a shared path, the delayed side effect checks its captured origin. Record obsolete recovery handlers/tests removed and guards intentionally retained. Update user-facing docs/localization and affected telemetry contracts for the behavior actually shipped. Run the repository handoff gates and the live checks below on the identified candidate. |
 
 **Implementation mapping (2026-11-30, advised by `claude-opus-5.5`):** the seven
@@ -904,6 +904,22 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Route native Dashboard actions to the originating panel
   session, never a replacement panel; remove frozen panels from the live-panel lookup.
   F1/F2 are genuinely complex host lifecycle and cross-module work.
+  **F2 pre-edit gate resolved:** the existing ordinary-unreachable/Retry-lock test predates
+  D2. Advisor `4b1a9f9a-4c67-40c4-8e3f-2a8fcdeb5cbe`, 85% confidence, confirmed that
+  it must now preserve same-account/no-replay coverage while allowing the next explicit
+  native action without Retry. Keep explicit-end copy-only/frozen protections. NamespaceTable
+  already has `configuration.dashboardSessionId`; no extra parent prop wiring is needed.
+  The worker is implementing those scoped changes and its direct H1 mock dependencies.
+  **F2 implementation returned; first host check failed:** at `95cd11d0a` plus F2/E
+  working changes,
+  `npx vitest run src/webviews/documentdb/clusterDashboard/clusterDashboardController.test.ts src/webviews/documentdb/clusterDashboard/clusterDashboardRouter.test.ts`
+  passed 48/49 tests in one of two files (2.57 s runtime). The new
+  `blocks frozen poll timers before acquisition, database calls or prompts and lets a fresh poll run once`
+  failed before its behavior assertions because the VS Code mock lacked `authentication`.
+  Source inspection confirmed neither suite nor test has a `TDD:` prefix; fix only the
+  fixture, retaining the effect assertions. Evidence: runner
+  `786c177f-56f7-4d20-9574-ac466cb4ac5a`. F2 advisor review and the fixture correction
+  are active; no F2 pass is claimed.
 - **E / `gpt-6.1-sol`, running after F1 in parallel with F2:** agent
   `dfd29c24-8a4e-4f14-990e-6ad883077a38`. Ordinary Disconnect completes before either edit
   wizard. Preserve the epoch/latch across disconnected editing and both storage writes;
@@ -916,6 +932,16 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   the existing partial-save warning. No new persisted schema or general source parameter.
   Coordination decision: E's owned teardown/save/update files do not overlap F2's Dashboard
   files, so F1 approval is the actual prerequisite; F2 is not an edit dependency.
+  **Partial implementation returned, not verified:** the worker added 35 cases and the
+  ordinary-disconnect edit flow, then stopped on an idle-startup race: a new client can start
+  during an unlatched idle wizard without changing its epoch. No completion is claimed.
+  **Gate resolved:** advisor `06b2055c-d1d9-416f-a12c-7a2af7657e55`, 85% confidence,
+  chose a behavior-preserving atomic pre-save predicate, not a new wizard hold or changed
+  cancellation/presentation. Export `canSaveEdit(clusterId, epoch)` using matching epoch
+  and either `userDisconnected` or the existing idle predicate; use it after prompts and
+  in `canStart`. Registered disconnected shells must remain allowed under `userDisconnected`.
+  The existing synchronous task guard/latch then excludes startup during both storage writes.
+  Add concurrent-work/no-write cases and positive controls; the worker is finishing this correction.
 - **H1 / `mai-code-2`, after F1:** fence the shared client-operation callback and add C01
   effect-level regressions. **H2/H3 / `gpt-6.1-sol`, after F2:** propagate the captured host
   lifetime/cancellation through schema/model and Playground handoffs; serialize H2/H3 because
@@ -927,10 +953,41 @@ shared controllers/routers and teardown edits so every work-item commit has clea
   **H1 source implementation running after F1 approval:** the same `mai-code-2` worker
   now owns the shared last-synchronous operation check and the prepared namespace-helper
   tests. E/F2 use disjoint files. Review and focused runtime evidence remain pending.
-- **U1 / `mai-code-2`, after F2:** terminal notice only, X/copy without writes, ordinary
+  **H1 implementation returned:** the shared operation fence and nine effect cases are
+  written. Direct-dependent Class mock fixtures need the new method; the H1 worker owns
+  the five disjoint fixtures, and F2 owns its two Dashboard fixtures. No existing test
+  assertions or behavior are being changed merely to accommodate a mock method. Advisor
+  `789b6f3c-8f68-4bed-ba93-3fd0c2ec9d78` is reviewing the source boundary.
+  **H1 Done (2026-11-30), commit `95cd11d0a`:** the shared binding check now runs after
+  client resolution at the last synchronous point before the operation callback. Nine
+  regressions cover stale creates, temporary holds, permanent retirement, same-account
+  replacement and stale delete confirmation. Decisions: advised (`claude-opus-5.5`),
+  source review approved at about 90% confidence; retain the existing failure-attribution path.
+  Existing fixtures gained the required mock method without changing assertions.
+  **H1 host pass:** at `a0cb19066` plus H1/F2/E working changes, the command below passed
+  151 tests in seven files (4.55 s), no failures. Evidence: runner
+  `14f3d87b-cf9c-40f6-96f0-3650c02abfd8`, advisor
+  `789b6f3c-8f68-4bed-ba93-3fd0c2ec9d78`. H2/H3 and integrated rerun remain pending.
+
+  ```sh
+  npx vitest run src/commands/runBoundNamespaceCommand.test.ts src/commands/dashboardBoundCommands.test.ts src/commands/importDocuments/importDocuments.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts src/documentdb/ClustersClient.test.ts
+  ```
+- **U1 / `mai-code-2`, running after F1 in parallel with F2:** agent
+  `559eab2f-1c5b-4190-9c53-0e959a8c756e`. Terminal notice only, X/copy without writes, ordinary
   recoverable errors without freezing, and rendered-scenario updates. Exclude F2's Dashboard
   row/session wiring from parallel ownership. **U2 / `mai-code-2`, after H2/H3:** remove
   obsolete host Retry/unlock procedures and protocol; shared routers/controllers require serialization.
+  Coordination decision: F2's existing session configuration makes its files disjoint from U1.
+  Keep the approved notice and existing translated repair instruction, removing only the obsolete
+  Retry clause rather than introducing new recovery prose; uncertain-write cautions remain.
+  Rendered runs stay last, on the integrated candidate, not during parallel source edits.
+  **Close-path gate resolved:** advisor `439e40a0-1e6c-4d2a-9322-3c127897f0e9`,
+  85% confidence, approved temporary close-only use of the existing recovery RPC for U1.
+  The hook accepts only `{ action: 'close' }`; keep dirty confirmation, cancellation,
+  double-click guard and translated close failures. U1 must remove all Retry/unlock calls from the UI.
+  U2 must replace this with a dedicated `closeView` procedure and remove the old protocol,
+  including its action field, after H2/H3. This is an intermediate compatibility slice,
+  not final protocol-removal evidence.
 - **P / `mai-code-2` documentation, `mai-code-2-flash` checks:** align only directly affected
   docs/contracts, rerun the integrated effects, collect rendered and packaged evidence, and
   preserve separate live gates. The authorized order is implementation push and stacked
