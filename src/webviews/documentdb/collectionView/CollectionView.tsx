@@ -992,7 +992,9 @@ export const CollectionView = (): JSX.Element => {
 
                             {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Delegates Escape from focused RDG cells/headers; the wrapper is not independently interactive. */}
                             <div
-                                className="resultsDisplayArea"
+                                className={`resultsDisplayArea${
+                                    configuration.disableHighlightOnHover === true ? ' disableHighlightOnHover' : ''
+                                }`}
                                 ref={resultsDisplayAreaRef}
                                 id="resultsDisplayAreaId"
                                 data-tabster={

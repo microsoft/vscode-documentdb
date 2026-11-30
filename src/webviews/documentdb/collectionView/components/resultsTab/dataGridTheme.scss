@@ -91,20 +91,27 @@
             --vscode-list-activeSelectionBackground,
             var(--vscode-list-inactiveSelectionBackground, var(--vscode-list-hoverBackground))
         );
+        --documentdb-row-selected-hover-color: var(
+            --vscode-list-activeSelectionForeground,
+            var(--vscode-list-inactiveSelectionForeground, var(--vscode-editor-foreground))
+        );
         --rdg-selection-color: var(--vscode-focusBorder);
         --rdg-checkbox-focus-color: var(--vscode-focusBorder);
+
+        :is(.disableHighlightOnHover, body.vscode-reduce-motion) & {
+            --rdg-row-hover-background-color: var(--rdg-background-color);
+            --rdg-row-selected-hover-background-color: var(--rdg-row-selected-background-color);
+            --documentdb-row-selected-hover-color: var(
+                --vscode-list-inactiveSelectionForeground,
+                var(--vscode-editor-foreground)
+            );
+        }
 
         [role='row'][aria-selected='true'] {
             color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-editor-foreground));
 
             &:hover {
-                color: var(
-                    --vscode-list-activeSelectionForeground,
-                    var(
-                        --vscode-list-inactiveSelectionForeground,
-                        var(--vscode-editor-foreground)
-                    )
-                );
+                color: var(--documentdb-row-selected-hover-color);
             }
         }
     }

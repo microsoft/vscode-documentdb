@@ -69,6 +69,7 @@ const collectionConfig: CollectionViewWebviewConfigurationType = {
     initialDocumentView: DocumentViewMode.TABLE,
     defaultPageSize: 50,
     enableAIQueryGeneration: false,
+    disableHighlightOnHover: false,
 };
 const documentConfig: DocumentsViewWebviewConfigurationType = {
     id: 'stage0-document',

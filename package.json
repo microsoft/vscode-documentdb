@@ -2219,6 +2219,12 @@
             "type": "boolean",
             "default": false,
             "description": "Hide the visual prefix indicator before item counts in the tree view, to reduce distractions and help with screen readers."
+          },
+          "documentDB.accessibility.disableHighlightOnHover": {
+            "order": 2,
+            "type": "boolean",
+            "default": false,
+            "description": "Disable highlighting the row or item under the pointer. Reduced motion overrides this setting and disables hover highlights."
           }
         }
       }
