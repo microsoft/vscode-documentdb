@@ -523,6 +523,63 @@ describe('PlaygroundEvaluator token relay lifecycle', () => {
         },
     );
 
+    it('does not replay or rebind an old evaluation after Disconnect replaces its worker', async (): Promise<void> => {
+        await initializeSession(AuthMethodId.MicrosoftEntraID);
+        await requestToken({ type: 'tokenRequest', requestId: 'pin' });
+        mocks.worker.isConnectedTo.mockReturnValue(true);
+        const capture = vi.fn();
+        await evaluator.evaluate(connection, 'bind', undefined, capture);
+        const binding = capture.mock.calls[0][0] as PlaygroundWorkerBinding;
+        const bound = { ...connection, ...binding };
+
+        let rejectOld!: (error: Error) => void;
+        mocks.worker.sendEval.mockImplementationOnce(
+            () =>
+                new Promise((_resolve, reject) => {
+                    rejectOld = reject;
+                }),
+        );
+        const oldRun = evaluator.evaluate(bound, 'old');
+        const oldOutcome = expect(oldRun).rejects.toThrow('Worker terminated');
+        await vi.waitFor(() =>
+            expect(mocks.worker.sendEval.mock.calls.at(-1)?.[0]).toMatchObject({ type: 'eval', code: 'old' }),
+        );
+
+        try {
+            ClustersClient.latch(clusterId, 'userDisconnected');
+            evaluator.killWorker();
+            ClustersClient.unlatch(clusterId);
+            mocks.worker.isConnectedTo.mockReturnValue(false);
+            mocks.getCredentials.mockReturnValue({
+                clusterId,
+                connectionString: originalConnection,
+                authMechanism: AuthMethodId.MicrosoftEntraID,
+                entraIdConfig: { tenantId: 'interactive-tenant' },
+            });
+            await evaluator.evaluate(bound, 'new');
+            mocks.worker.isConnectedTo.mockReturnValue(true);
+
+            rejectOld(new Error('Worker terminated'));
+            await oldOutcome;
+            const response = await requestToken({ type: 'tokenRequest', requestId: 'replacement-token' });
+            expect(response).toHaveBeenCalledExactlyOnceWith({
+                type: 'tokenResponse',
+                requestId: 'replacement-token',
+                accessToken,
+            });
+            expect(
+                mocks.worker.sendEval.mock.calls.map(([message]) => message.type === 'eval' && message.code),
+            ).toEqual(['1', 'bind', 'old', 'new']);
+            expect(mocks.interactiveToken.mock.calls.at(-1)?.[2]).toEqual({
+                silent: true,
+                account: { id: 'private-account', label: accountLabel },
+            });
+        } finally {
+            ClustersClient.unlatch(clusterId);
+            mocks.getCredentials.mockClear();
+        }
+    });
+
     it.each([AuthMethodId.MicrosoftEntraID, AuthMethodId.ManagedIdentity])(
         'uses the captured %s identity and original connection despite forged request fields',
         async (authMethod): Promise<void> => {

@@ -1375,6 +1375,81 @@ describe('WorkerSessionManager', () => {
             },
         );
 
+        it('does not deliver a held token reply after Disconnect replaces the worker', async (): Promise<void> => {
+            let releaseOldReply!: () => void;
+            const oldReply = new Promise<void>((resolve) => {
+                releaseOldReply = resolve;
+            });
+            const onTokenRequest = vi.fn<NonNullable<WorkerSessionCallbacks['onTokenRequest']>>(
+                async (message, postResponse) => {
+                    if (message.requestId === 'old-token') {
+                        await oldReply;
+                    }
+                    postResponse({
+                        type: 'tokenResponse',
+                        requestId: message.requestId,
+                        accessToken: `${message.requestId}-access-token`,
+                    });
+                },
+            );
+            callbacks.onTokenRequest = onTokenRequest;
+            const manager = new WorkerSessionManager(callbacks);
+            try {
+                const old = await startWorker(true, {}, manager);
+                old.worker._emit('message', {
+                    type: 'initResult',
+                    requestId: old.requestId,
+                    success: true,
+                });
+                await old.initPromise;
+
+                old.worker._emit('message', { type: 'tokenRequest', requestId: 'old-token' });
+                await vi.waitFor(() => expect(onTokenRequest).toHaveBeenCalledTimes(1));
+
+                ClustersClient.latch('test-cluster', 'userDisconnected');
+                manager.killWorker();
+                ClustersClient.unlatch('test-cluster');
+
+                const replacement = await startWorker(true, {}, manager);
+                replacement.worker._emit('message', {
+                    type: 'initResult',
+                    requestId: replacement.requestId,
+                    success: true,
+                });
+                await replacement.initPromise;
+
+                releaseOldReply();
+                await onTokenRequest.mock.results[0].value;
+                const postMessage = (
+                    workerThreads as unknown as {
+                        _mockPostMessage: Mock;
+                    }
+                )._mockPostMessage;
+                const tokenReplies = (): MainToWorkerMessage[] =>
+                    postMessage.mock.calls
+                        .map(([message]) => message as MainToWorkerMessage)
+                        .filter((message) => message.type === 'tokenResponse');
+                expect(tokenReplies()).toEqual([]);
+
+                replacement.worker._emit('message', {
+                    type: 'tokenRequest',
+                    requestId: 'replacement-token',
+                });
+                await onTokenRequest.mock.results[1].value;
+                expect(tokenReplies()).toEqual([
+                    {
+                        type: 'tokenResponse',
+                        requestId: 'replacement-token',
+                        accessToken: 'replacement-token-access-token',
+                    },
+                ]);
+                expect(manager.isAlive).toBe(true);
+            } finally {
+                ClustersClient.unlatch('test-cluster');
+                manager.dispose();
+            }
+        });
+
         it.each(['returned', 'failed'] as const)(
             'cancels a still-attached worker when an invalidated token lookup %s',
             async (outcome): Promise<void> => {
