@@ -165,6 +165,17 @@ summed, 45s tool spans, no checks. Tokens: input 12.7M, output 117k, cache-read 
 cache-write 568k; reasoning not reported. The helper's elapsed field still describes
 the initial 16m42s turn; it does not establish follow-up wall-clock time.
 
+**Implementation returned (2026-11-30), not yet committed:** coding agent
+`1bc9edb9-085e-42ec-a43d-e1cdaf0dbda9`, actual/recommended `mai-code-2`, attempt 1.
+Changed the four owned WI-1 files; added nine hook tests; existing tests unchanged.
+Reported no deviations, outside-item edits, or technical questions.
+Leader confirmed the file scope and stable scrollbar-gutter addition; no localized
+strings changed. Logic review belongs to the advisor, followed by focused checks.
+Tests/build were deliberately not run by the coding model: tool/check routing is
+`mai-code-2-flash`. G-F5 remains pending and later implementation remains blocked.
+Helper: 6m40s elapsed, 14.5 AIU, 20 model requests / 6m32s summed, 8s tool spans.
+Tokens: input 1.6M, output 23k, cache-read 1.5M, cache-write 0; reasoning not reported.
+
 ### G-F5 - Required operator test
 
 In VS Code select **Default: Launch Extension (Vite)** and press F5.
