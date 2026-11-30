@@ -78,10 +78,10 @@ fields retain their blank presentation and "This field is not set" Tooltip/label
 The packaged-workbench path for inspecting a full value, especially when its row has no actionable
 ID, remains to be verified.
 
-### Table width prototype - G-F5 pending
+### Table column sizing - G-F5 accepted
 
 The Table controls RDG's width map and distinguishes automatic measurements from manual
-resizes. Content-fit measurements use a trial 320 px cap; spare pane space is then shared
+resizes. Content-fit measurements use a 320 px cap; spare pane space is then shared
 equally as extra width among automatic columns. Their final allocated width may exceed that
 cap. Manual widths are never stretched. During a resize gesture, numeric neighbor widths
 and matching minimum/maximum bounds hold the layout still, including at release. A real pane
@@ -93,8 +93,8 @@ Collection View owns an in-memory cache of manual widths per executed query and 
 Returning to a path restores its manual widths, including after Tree/JSON view switches.
 Paging and an identical-query rerun retain them; changing filter/project/sort/skip/limit or
 closing the panel resets them. Automatic layouts and query text are not persisted.
-The [iteration 07](./iterations/07-rdg-ux-execution-plan.md) combined F5 retest and final
-content-fit cap remain pending; this is a feature-branch prototype, not a released policy.
+The operator accepted the [iteration 07](./iterations/07-rdg-ux-execution-plan.md) combined
+F5 checks and 320 px content-fit cap. These changes remain on the feature branch, not shipped.
 
 ## Tree behavior and grid focus
 
@@ -124,8 +124,8 @@ Ctrl/Cmd+C to copy the active cell's display text rather than a substring. Futur
 uses the host value instead. Either `documentDB.accessibility.disableHighlightOnHover` or effective
 reduced motion suppresses row hover highlighting without hiding focus or selection. Keep the
 once-per-entry Escape hint for Table and Tree, including Table's clear-selection-first behavior.
-The selected sizing/cache/fill prototypes above still require their combined F5 verdict and
-final cap in the Extension Development Host before these other UX items proceed.
+The sizing/cache/fill gate above is released. These other UX items await implementation
+in a fresh session requested by the operator.
 
 ## Verification and limits
 

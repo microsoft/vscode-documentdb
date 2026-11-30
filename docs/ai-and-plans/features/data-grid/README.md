@@ -39,10 +39,11 @@ released extension version or completion of the remaining handover gates.
   identity remain browsable and selectable, but cannot become View/Edit/Delete targets.
 - Object `_id` values with more than one own key and an integer-like key at any depth are
   conservatively ineligible for document actions. Their rows remain displayed and selectable.
-- The current Table width prototype keeps neighbors stable during resizing, then reflows
+- Table column sizing keeps neighbors stable during resizing, then reflows
   automatic columns on pane-width changes. Content-fit sizing is bounded before spare space
   is shared among automatic columns; manual widths are cached per query/path for the panel
-  lifetime. The combined F5 verdict and final content-fit cap are still pending.
+  lifetime. The operator accepted the combined F5 checks and the 320 px content-fit cap;
+  final allocated automatic widths may exceed that cap.
 
 The exact VS Code support declaration is `^1.123.0` in the root `package.json` (minimum
 `1.123.0`). A9's isolated VSIX install and activation on VS Code 1.123.0 passed, but did not
@@ -74,8 +75,9 @@ for A9 evidence and the remaining workbench checks.
   value display, cell text selection, hover setting, Escape announcement). [Decision 0006](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover)
   records the accepted directions and the required operator debug stop for sizing.
 - [UX execution plan](./iterations/07-rdg-ux-execution-plan.md): sizing, path-cache and fill
-  prototypes are implemented. Their combined F5 gate remains open; previews, display-text copy,
-  hover suppression and the Escape entry hint have not started.
+  changes are implemented and their combined F5 gate is released. Previews, display-text copy,
+  hover suppression and the Escape entry hint have not started; work pauses for a fresh-session
+  handoff at the operator's request.
 - [Post-migration accessibility backlog](./iterations/01-rdg-migration-plan.md#next-remaining-accessibility-issues):
   **Resize by Content** and **Resize…** (exact width in pixels) from a column header, without dragging.
 

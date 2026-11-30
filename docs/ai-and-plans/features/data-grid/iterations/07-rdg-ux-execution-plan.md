@@ -12,8 +12,9 @@ created: 2026-11-30
 
 Execute the five items the operator approved in this run, using the current working tree,
 [iteration 06](./06-rdg-ux-review.md) and [decision 0006](../decisions.md).
-The operator explicitly requested this plan and its execution; the sizing policy itself
-is **not** approved. The initial working tree was clean on `feature/rdg-migration`,
+The operator explicitly requested this plan and its execution. The sizing policy was
+initially unapproved; G-F5 is now released with the 320 px content-fit cap (see the
+final acceptance below). The initial working tree was clean on `feature/rdg-migration`,
 at `8182e886`; no uncommitted review/decision edits were present to preserve.
 Do not push, change PR state, or modify unrelated work.
 
@@ -29,11 +30,11 @@ progress records are coordination, not extra accepted implementation scope.
 
 | Item | Goal | Dependencies | Recommended / actual model | Status |
 | --- | --- | --- | --- | --- |
-| WI-1 / O1 | Usable Table sizing prototype | Settled sizing interfaces | `mai-code-2` / `mai-code-2` | Prototype committed; G-F5 pending |
-| WI-1a / O1 follow-up | Restore manual widths across paths and view switches | Settled panel cache interface | `mai-code-2` / `mai-code-2` | Prototype committed; combined F5 check pending |
-| WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / `mai-code-2` | Prototype committed; combined F5 pending |
-| WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | `mai-code-2` / `mai-code-2` | Corrected prototype committed; G-F5 pending |
-| G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Pending |
+| WI-1 / O1 | Usable Table sizing prototype | Settled sizing interfaces | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
+| WI-1a / O1 follow-up | Restore manual widths across paths and view switches | Settled panel cache interface | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
+| WI-1b / O1 follow-up | Capped content sizing plus equal-extra fill | WI-1a; settled fill design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
+| WI-1b1 / O1 correction | Preserve allocated widths when resizing starts | WI-1b; advisor correction design | `mai-code-2` / `mai-code-2` | Done; F5 accepted |
+| G-F5 | Operator sizing policy and cap verdict | Usable WI-1, supporting checks | Operator; preparation `mai-code-2-flash` | Released; 320 px content-fit cap |
 | WI-2 / O2 | Two-field Table preview and Tree direct counts | G-F5 released | `mai-code-2` / pending | Queued |
 | WI-3 / O3 | No substring selection; display-text copy | G-F5 released; WI-1 sizing follow-up finished | `mai-code-2` / pending | Queued |
 | WI-4 / Hover | General hover opt-out plus reduced-motion override | WI-3; shared theme file | `mai-code-2` / pending | Queued |
@@ -49,6 +50,12 @@ Do not start WI-2 through WI-5, even if independent. Hand the operator the F5
 are trials. Only an explicit operator **accept / adjust and retest / defer** verdict,
 with the cap, releases this gate. An unavailable F5 session leaves the gate pending;
 headless evidence is not approval.
+
+**Current continuation state:** the operator released G-F5 after the corrected combined
+F5 checks and selected 320 px. They requested **Prepare a fresh-session handoff**.
+Stop implementation here; the next session resumes WI-2 through WI-5, not another sizing
+review or F5 gate. Earlier pending/failed notes below are historical evidence, not current
+gate status. No push or PR-state change is authorized.
 
 ## Planning and interface gate
 
@@ -934,6 +941,43 @@ leader analysis delayed the round. Consume verdicts directly, use the canonical 
 first, and use bounded fresh contexts for the remaining independent items.
 The committed plan is a handoff for continuing in a fresh `/lead` session if the
 operator chooses; the remaining parent task is not complete.
+
+### Final operator acceptance and fresh-session handoff
+
+**Operator decision (2026-11-30):** selected "Accept — the new F5 checks are complete",
+"Keep 320 px", and "Prepare a fresh-session handoff". No additional observations were
+supplied. G-F5 is **released**; the operator, not an automated proxy, supplied the verdict.
+Do not silently re-open the sizing policy or repeat the completed investigation.
+
+Accepted implementation commits: WI-1 `cf26da52d`, WI-1a `650cf50c`,
+WI-1b `d1a41e85`, WI-1b1 `c3a1461d`, all coded by `mai-code-2`.
+The 320 px cap limits content-fit measurement, not allocated fill or explicit manual
+width. The cache is in memory within Collection View, per executed query/path, survives
+Tree/JSON switches, and is reset by a different query or panel close.
+
+Four parent items remain: WI-2 previews/counts, WI-3 display-text copy, WI-4 hover,
+WI-5 Escape. Their sections below retain scope and proposed interfaces, not blanket
+approval of every speculative implementation detail. The initial copy proposal's
+clipboard timing/failure handling remains a technical advisor gate; do not silently
+adopt `catch(console.debug)` as error reporting. Verify exact focused test selectors
+and searched ownership in the fresh tree before dispatch; preserve TDD contracts.
+O2 can proceed first. No additional generic approval of the already accepted scope
+is needed, but operator-only decisions still require confirmation.
+
+Standing coordination: consume advisor verdicts without repeating their investigation;
+report worker returns immediately; delegate technical questions before extended analysis.
+Use fresh bounded contexts for independent items, not the long-lived sizing agent chain.
+Name an advisor explicitly for a fresh `/lead` run rather than inferring it from history.
+Use `mai-code-2` for medium/simpler-Sol coding and `mai-code-2-flash` for checks/tools;
+flag genuinely difficult Sol work before dispatch. Background dispatch, exact ownership,
+separate item commits and separate documentation notes remain required.
+
+This session ends with no running worker or build helper. Existing user-owned watcher
+and Development Host were left untouched. Case 1 only: latest build and 25 hook tests
+passed, prior combined 38 tests and corrected browser geometry passed. Full Case 2,
+including lint, was not run and must not be implied to have passed.
+No push, PR update or PR-state change was made. Remaining work is paused by the
+operator's handoff request, not blocked on the released sizing gate.
 
 ## WI-2 / O2 - Table preview and Tree counts
 

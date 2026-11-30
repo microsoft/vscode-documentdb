@@ -201,7 +201,7 @@ report such `_id`s often enough to justify exact identity.
 
 ## 0006 - UX review: sizing gate, previews, copy and hover
 
-**Status:** Accepted direction; partial implementation, follow-up F5 pending · **Date:** 2026-11-30
+**Status:** Accepted; sizing F5 released, other UX implementation pending · **Date:** 2026-11-30
 
 These O-numbers refer to the [iteration 6 UX review](./iterations/06-rdg-ux-review.md),
 not the earlier migration gates.
@@ -247,3 +247,15 @@ These choices authorize the next prototypes, not release of G-F5. The cap field 
 blank; 320 px remains the existing trial value, not a finalized numeric decision. Repeat F5
 for the changed sizing and path restoration before proceeding to the other UX work.
 See [iteration 07](./iterations/07-rdg-ux-execution-plan.md) for interfaces and evidence.
+
+### Final F5 acceptance
+
+After correction `c3a1461d`, the operator explicitly selected
+"Accept — the new F5 checks are complete" and "Keep 320 px".
+G-F5 is released. The accepted policy caps content-fit measurements at 320 px, then
+distributes spare pane space equally as extra width among automatic columns. Final
+allocated widths may exceed 320 px; explicit manual widths are not capped or stretched.
+The panel-lifetime manual path cache above is accepted with this policy.
+
+The operator requested a fresh-session handoff instead of continuing implementation here.
+O2, O3, hover suppression and the Escape entry hint remain authorized but unimplemented.
