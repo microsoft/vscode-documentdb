@@ -430,7 +430,17 @@ do not clear the selection for ordinary Disconnect or cancelled removal.
 **Approved acceptance:** after successful Remove, the affected Playground has no selected
 connection, no connected claim, and the existing Connect path can select another database.
 File contents remain intact. This replaces the original option 1 presentation requirements below.
-**Progress:** implementation, advisor acceptance, commit/push, checks and thread reply pending.
+**Done (2026-12-01), commit [`eb57981f`](https://github.com/microsoft/vscode-documentdb/commit/eb57981f01ea3d06d9dfc559cf298ecfaad68844):**
+successful connection or folder removal clears matching selections and remembered bindings after
+the storage delete. Playground uses the existing Connect picker and keeps the file text.
+Disconnect and cancelled or failed removal retain the selection. The operator approved option 2
+in Decision 0033. Advised (`claude-opus-5.5`), accepted with high confidence based on ordering,
+target scope, and the single state event. Implementation: `mai-code-2`, as recommended; added two
+regressions for selection restoration and batch removal, and extended negative assertions.
+Case 1 (`mai-code-2-flash`): `npm run build` and focused `npx vitest run` on `PlaygroundService`,
+`connectionTeardown`, `deleteFolder` and `executePlaygroundCode` passed (126 tests, four suites).
+Pushed to [draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154). Workbench
+presentation remains unverified. [Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757815667).
 
 > Remove Connection sets `connectionRemoved` but retains the Playground's selected connection,
 > so this predicate returns false after its worker has stopped. The refreshed status bar, CodeLens
