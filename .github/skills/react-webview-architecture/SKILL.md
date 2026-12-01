@@ -207,7 +207,6 @@ Animations: `Collapse` from `@fluentui/react-motion-components-preview`
 | Hook                                  | Purpose                                                                                      |
 | ------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `useSelectiveContextMenuPrevention()` | Prevents browser context menu everywhere except Monaco editors. Call once in top-level view. |
-| `useHideScrollbarsDuringResize()`     | Returns a function that temporarily hides scrollbars during layout transitions (500ms).      |
 
 ## Conditional Rendering Patterns
 
@@ -240,7 +239,7 @@ try {
 
 ## Common Pitfalls
 
-1. **Forgetting refs with third-party components** → stale data in event handlers
+1. **Using refs for event-handler freshness** → event handlers refresh during rendering; use refs only for a stable callback in a long-lived subscription or imperative API, and keep current values synchronized
 2. **Not cleaning up** event listeners, Monaco instances, AbortControllers in `useEffect` return
 3. **Not calling `editor.layout()`** after resize → blank Monaco panels
 4. **Using `any`** → use proper types or `unknown` with type guards

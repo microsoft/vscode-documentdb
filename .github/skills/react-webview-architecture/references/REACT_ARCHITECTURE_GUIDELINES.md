@@ -128,8 +128,7 @@ export type CollectionViewContextType = {
     disableDeleteDocument: boolean;
   };
   dataSelection: {
-    selectedDocumentObjectIds: string[];
-    selectedDocumentIndexes: number[];
+    readonly selectedRowKeys: readonly string[];
   };
   queryEditor?: {
     getCurrentQuery: () => {
@@ -768,16 +767,6 @@ const configuration = useConfiguration<CollectionViewWebviewConfigurationType>()
 ### `useSelectiveContextMenuPrevention`
 
 Prevents browser context menus everywhere except Monaco editors. Call once in the top-level view component.
-
-### `useHideScrollbarsDuringResize`
-
-Temporarily hides scrollbars during layout transitions (e.g., QueryEditor collapse animations) to prevent flickering:
-
-```tsx
-const hideScrollbarsTemporarily = useHideScrollbarsDuringResize();
-// Call before triggering a layout change
-hideScrollbarsTemporarily();
-```
 
 For tRPC-related hooks (`useTrpcClient`) and patterns, see the **webview-trpc-messaging** skill.
 
