@@ -100,7 +100,7 @@ describe('DNS stub server lifecycle', (): void => {
     });
 
     it.each(['EADDRINUSE', 'EACCES'])(
-        'retries UDP %s without trying to close an unbound socket',
+        'retries UDP %s after closing the failed unbound socket',
         async (code): Promise<void> => {
             const error = Object.assign(new Error(code), { code });
             const bind = vi.spyOn(dgram.Socket.prototype, 'bind').mockImplementationOnce(function (
@@ -118,7 +118,7 @@ describe('DNS stub server lifecycle', (): void => {
             stubs.push(server);
 
             expect(bind).toHaveBeenCalledTimes(2);
-            expect(close).not.toHaveBeenCalled();
+            expect(close).toHaveBeenCalledTimes(1);
             expect(listen).toHaveBeenCalledTimes(1);
         },
     );
@@ -127,7 +127,7 @@ describe('DNS stub server lifecycle', (): void => {
         ['EACCES', 10],
         ['EADDRINUSE', 10],
         ['EINVAL', 1],
-    ])('preserves UDP %s after %i attempts without closing unbound sockets', async (code, attempts): Promise<void> => {
+    ])('preserves UDP %s after %i attempts and cleans up each failed socket', async (code, attempts): Promise<void> => {
         const error = Object.assign(new Error(code), { code });
         const bind = vi.spyOn(dgram.Socket.prototype, 'bind').mockImplementation(function (
             this: dgram.Socket,
@@ -143,7 +143,7 @@ describe('DNS stub server lifecycle', (): void => {
         await expect(DnsStubServer.start((): void => {})).rejects.toBe(error);
 
         expect(bind).toHaveBeenCalledTimes(attempts);
-        expect(close).not.toHaveBeenCalled();
+        expect(close).toHaveBeenCalledTimes(attempts);
         expect(listen).not.toHaveBeenCalled();
     });
 

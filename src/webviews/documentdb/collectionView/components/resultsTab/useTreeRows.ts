@@ -19,7 +19,9 @@ interface TreeRows {
     readonly setExpanded: (node: TreeNode, expanded: boolean) => void;
 }
 
-export function getVisibleTreeRows(nodes: readonly TreeNode[], expandedKeys: ReadonlySet<string>): TreeNode[] {
+export type TreeIndex = ReadonlyMap<string | null, readonly TreeNode[]>;
+
+export function buildTreeIndex(nodes: readonly TreeNode[]): TreeIndex {
     const children = new Map<string | null, TreeNode[]>();
     for (const node of nodes) {
         const siblings = children.get(node.parentKey);
@@ -32,9 +34,12 @@ export function getVisibleTreeRows(nodes: readonly TreeNode[], expandedKeys: Rea
     for (const siblings of children.values()) {
         siblings.sort((left, right): number => left.field.localeCompare(right.field));
     }
+    return children;
+}
 
+export function getVisibleTreeRows(index: TreeIndex, expandedKeys: ReadonlySet<string>): TreeNode[] {
     const rows: TreeNode[] = [];
-    const stack = [...(children.get(null) ?? [])].reverse();
+    const stack = [...(index.get(null) ?? [])].reverse();
     while (stack.length > 0) {
         const node = stack.pop();
         if (!node) {
@@ -42,7 +47,7 @@ export function getVisibleTreeRows(nodes: readonly TreeNode[], expandedKeys: Rea
         }
         rows.push(node);
         if (node.expandable && expandedKeys.has(node.key)) {
-            const descendants = children.get(node.key) ?? [];
+            const descendants = index.get(node.key) ?? [];
             for (let index = descendants.length - 1; index >= 0; index--) {
                 stack.push(descendants[index]);
             }
@@ -75,7 +80,8 @@ export function useTreeRows(nodes: readonly TreeNode[]): TreeRows {
         setState({ nodes, expandedKeys: COLLAPSED_KEYS });
     }
     const expandedKeys = state.nodes === nodes ? state.expandedKeys : COLLAPSED_KEYS;
-    const rows = useMemo((): TreeNode[] => getVisibleTreeRows(nodes, expandedKeys), [nodes, expandedKeys]);
+    const index = useMemo((): TreeIndex => buildTreeIndex(nodes), [nodes]);
+    const rows = useMemo((): TreeNode[] => getVisibleTreeRows(index, expandedKeys), [index, expandedKeys]);
     const setExpanded = useCallback(
         (node: TreeNode, expanded: boolean): void => {
             setState(

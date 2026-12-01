@@ -46,7 +46,7 @@ export interface TablePage {
 }
 
 export interface TreeNode {
-    /** JSON.stringify([rowKey, ...segments]); segments are field strings or array index numbers. */
+    /** JSON.stringify([index, ...segments]); index is zero-based page position; segments retain string/number types. */
     readonly key: string;
     readonly parentKey: string | null;
     /** Document root = 0; aria-level = depth + 1. */

@@ -97,10 +97,9 @@ export const ToolbarTableNavigation = (): React.JSX.Element => {
 
     return (
         <Toolbar aria-label={l10n.t('Table navigation')} size="small">
-            <Tooltip content={l10n.t('Level up')} relationship="description" withArrow>
+            <Tooltip content={l10n.t('Level up')} relationship="label" withArrow>
                 <ToolbarButton
                     onClick={levelUp}
-                    aria-label={l10n.t('Up')}
                     icon={<ArrowUp16Filled />}
                     disabled={
                         currentContext.currentView !== Views.TABLE ||
@@ -113,14 +112,22 @@ export const ToolbarTableNavigation = (): React.JSX.Element => {
             <ToolbarDivider />
 
             <Breadcrumb aria-label={l10n.t('Document field path')} size="small">
-                {items?.map((item, index) => (
-                    <Fragment key={item.key}>
-                        <BreadcrumbItem>
-                            <BreadcrumbButton onClick={() => jumpToLevel(index)}>{item.item}</BreadcrumbButton>
-                        </BreadcrumbItem>
-                        {index < items.length - 1 && <BreadcrumbDivider />}
-                    </Fragment>
-                ))}
+                {items?.map((item, index) => {
+                    const isLast = index === items.length - 1;
+                    return (
+                        <Fragment key={item.key}>
+                            <BreadcrumbItem>
+                                <BreadcrumbButton
+                                    current={isLast}
+                                    onClick={isLast ? undefined : () => jumpToLevel(index)}
+                                >
+                                    {item.item}
+                                </BreadcrumbButton>
+                            </BreadcrumbItem>
+                            {index < items.length - 1 && <BreadcrumbDivider />}
+                        </Fragment>
+                    );
+                })}
             </Breadcrumb>
             <InfoLabel
                 info={

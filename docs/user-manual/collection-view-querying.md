@@ -249,7 +249,9 @@ with the arrow keys or press **Space** to select that row. Mouse step-in is unch
 these actions.
 
 In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
-The chevron button beside the field also toggles expansion.
+The chevron button beside the field also toggles expansion. New results start collapsed. If a
+refresh removes the nested cell you were on, focus returns to the same column of its root row,
+or the first row if the root is no longer present. Focus on another control stays there.
 
 Table object cells preview their first two fields, with placeholders for nested objects and
 arrays. Tree containers show their direct field or element count; arrays with more than ten

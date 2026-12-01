@@ -6,7 +6,6 @@
 import { BSONTypes } from '@documentdb-js/schema-analyzer';
 import * as l10n from '@vscode/l10n';
 import { type Document, type ObjectId } from 'mongodb';
-import { assignRowIdentities } from './documentIdentity';
 import { toGridCellValue } from './toTablePage';
 import { type GridCellValue, type TreeNode } from './types';
 
@@ -28,12 +27,10 @@ function toArrayDisplay(elementCount: number): string {
     return `[ ${count} ]`;
 }
 
-export function toTreeNodes(documents: readonly Document[], identityTrusted: boolean): TreeNode[] {
+export function toTreeNodes(documents: readonly Document[]): TreeNode[] {
     const nodes: TreeNode[] = [];
-    const identities = assignRowIdentities(documents, identityTrusted);
     documents.forEach((document, index) => {
-        const rowKey = identities[index].rowKey;
-        const rootKey = JSON.stringify([rowKey]);
+        const rootKey = JSON.stringify([index]);
         const id: unknown = Object.prototype.hasOwnProperty.call(document, '_id') ? document._id : undefined;
         let field: string;
         if (id === null) {
@@ -65,7 +62,7 @@ export function toTreeNodes(documents: readonly Document[], identityTrusted: boo
             if (!entry) {
                 continue;
             }
-            const key = JSON.stringify([rowKey, ...entry.segments]);
+            const key = JSON.stringify([index, ...entry.segments]);
             const type = BSONTypes.inferType(entry.value);
             const children: { segment: string | number; field: string; value: unknown }[] = [];
             let value: GridCellValue;

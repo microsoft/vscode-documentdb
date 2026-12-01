@@ -1163,7 +1163,7 @@ export const collectionViewContracts = {
             selector: '[role="grid"]',
             includes: ['nested Alpha'],
             excludes: ['leaf Alpha'],
-            steps: [{ action: 'click', role: 'button', name: 'Up' }],
+            steps: [{ action: 'click', role: 'button', name: 'Level up' }],
         },
         {
             kind: 'text',

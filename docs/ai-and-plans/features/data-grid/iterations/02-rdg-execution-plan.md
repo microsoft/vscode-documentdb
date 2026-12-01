@@ -708,6 +708,11 @@ export function toTablePage(
 export function toTreeNodes(documents: readonly Document[], identityTrusted: boolean): TreeNode[];
 ```
 
+**Contract amendment (2026-12-01, WI-R1/C4):** the approved Tree contract is now
+`toTreeNodes(documents: readonly Document[])`, with keys
+`JSON.stringify([index, ...segments])` using a zero-based page index and typed path segments.
+Table identity and `rowKey` are unchanged. See [decision 0008](../decisions.md#0008---position-based-tree-node-keys).
+
 **Host invariants:**
 
 - `toDocumentId`: require an own `_id` and reject `undefined`, array, regexp, DBRef, Map and unknown
