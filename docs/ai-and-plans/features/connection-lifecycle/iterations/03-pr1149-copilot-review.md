@@ -476,7 +476,19 @@ same-account recovery must not be reported as removal.
 **Copilot: Medium. Assessment: confirmed, Medium.**
 
 **Approved disposition: option 1.**
-**Progress:** implementation, advisor acceptance, commit/push, checks and thread reply pending.
+**Done (2026-12-01), commit [`82723db3`](https://github.com/microsoft/vscode-documentdb/commit/82723db379c3bc89c5d499083b3623d57757593d):**
+a rejected Entra account now requires sign-in without retiring the binding. The wrong account is
+still rejected, the original account can repair the existing view explicitly, and actual identity
+changes remain terminal. No operation replays. The bounded `connectionFailureKind` now records
+`signInRequired` for this case. The operator approved option 1 in Decision 0033. Advised
+(`claude-opus-5.5`), accepted with high confidence based on the unchanged pin checks and explicit
+replacement path. Implementation: `mai-code-2`, as recommended; added one mocked host recovery
+regression and updated classifier and host reason assertions without weakening the no-replay
+assertion. Case 1 (`mai-code-2-flash`): `npm run build` and focused `npx vitest run` on
+`connectionFailures`, `ClustersClient`, `signInAgain`, `startupFailureTelemetry` and diagnostics
+`authenticate` passed (253 tests, five suites); live Entra was not exercised. Pushed to
+[draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154).
+[Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757586804).
 
 > `identityChanged` also represents an `EntraIdentityMismatchError` from a silent token lookup,
 > not just a changed connection binding: `classifyConnectionFailure` maps that error to this
