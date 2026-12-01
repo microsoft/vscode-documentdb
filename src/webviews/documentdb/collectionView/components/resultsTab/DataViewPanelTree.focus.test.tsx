@@ -63,7 +63,9 @@ beforeEach((): void => {
         selector: string,
     ): Element | null {
         // jsdom's selector engine does not support RDG's nesting selector.
-        return querySelector.call(this, selector.replace(/^&/, ':scope'));
+        return Reflect.apply<Element, [string], Element | null>(querySelector, this, [
+            selector.replace(/^&/, ':scope'),
+        ]);
     });
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
