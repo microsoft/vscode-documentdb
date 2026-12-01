@@ -45,9 +45,9 @@ import { DataViewPanelTree } from './components/resultsTab/DataViewPanelTree';
 import {
     columnWidthQueryKey,
     columnWidthScope,
+    type ColumnWidthScope,
     createColumnWidthCache,
     resetColumnWidthCache,
-    type ColumnWidthScope,
 } from './components/resultsTab/useStableColumnWidths';
 import { CollectionQueryActionBar } from './components/toolbar/CollectionQueryActionBar';
 import { ToolbarDocumentManipulation } from './components/toolbar/ToolbarDocumentManipulation';
