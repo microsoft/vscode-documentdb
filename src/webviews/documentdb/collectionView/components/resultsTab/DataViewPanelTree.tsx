@@ -12,6 +12,7 @@ import 'react-data-grid/lib/styles.css';
 import { type TreeNode } from '../../../../../utils/documentGrid/types';
 import { bsonStringToDisplayString } from '../../../../utils/documentGrid/typeToDisplayString';
 import './dataGridTheme.scss';
+import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
 import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
 import { useTreeRows } from './useTreeRows';
 
@@ -40,6 +41,7 @@ function treeCellText(row: TreeNode, key: Column<TreeNode>['key']): string {
 
 export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.Element => {
     const gridRef = React.useRef<DataGridHandle>(null);
+    useColumnResizeKeyboardGuard(gridRef);
     const focusedCellRef = React.useRef<TreeFocusRecord | undefined>(undefined);
     const previousNodesRef = React.useRef(nodes);
     const { rows, expandedKeys, setExpanded } = useTreeRows(nodes);

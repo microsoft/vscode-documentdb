@@ -310,6 +310,26 @@ describe('useStableColumnWidths', () => {
         }
     });
 
+    it.each([
+        { ctrlKey: true, shiftKey: true },
+        { metaKey: true, shiftKey: true },
+        { ctrlKey: true, altKey: true },
+        { metaKey: true, altKey: true },
+        { ctrlKey: true, metaKey: true },
+    ])('does not start a keyboard resize hold with extra modifiers: %j', async (modifiers): Promise<void> => {
+        await render();
+        const first = addHeader('first', 75);
+        addHeader('middle', 115);
+
+        act(() => {
+            first.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight', ...modifiers }));
+        });
+
+        expect(latest.overrideFor('middle').width).toBeUndefined();
+        report(new Map([['first', { type: 'resized', width: 85 }]]));
+        expect(latest.columnWidths.has('first')).toBe(false);
+    });
+
     it('clears automatic widths including offscreen entries on pane width changes and preserves manual entries', async () => {
         await render();
         addMeasuringCell('first');

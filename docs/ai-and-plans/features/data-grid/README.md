@@ -49,6 +49,8 @@ released extension version or completion of the remaining handover gates.
   is shared among automatic columns; manual widths are cached per query/path for the panel
   lifetime. The operator accepted the combined F5 checks and the 320 px content-fit cap;
   final allocated automatic widths may exceed that cap.
+- Table and Tree headers resize with Ctrl/Cmd+Left/Right Arrow only. Adding Shift, Alt,
+  or both Ctrl and Cmd does not resize a column.
 - Embedded Table objects preview their first two fields without expanding nested values;
   Table arrays retain `array[N]`. Tree containers show direct field/element counts.
 - Native platform Copy copies the active cell's display text, including a preview, without

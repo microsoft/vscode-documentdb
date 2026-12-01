@@ -97,6 +97,11 @@ already-handled events are excluded. In-grid events still use RDG. The fallback 
 the current Table page or visible Tree rows, not DOM text containing type decorations.
 Its ARIA index mapping assumes the existing single header row and no summary rows.
 
+In Table and Tree headers, Ctrl/Cmd+Left/Right Arrow resizes the focused column only
+when no other modifiers are held. Shift, Alt, or holding both Ctrl and Cmd suppresses
+RDG's resize handler without cancelling the native shortcut or starting a Table width hold.
+Body-cell navigation and plain header arrows are unchanged.
+
 ### Table column sizing - G-F5 accepted
 
 The Table controls RDG's width map and distinguishes automatic measurements from manual

@@ -6,6 +6,7 @@
 import * as React from 'react';
 import { type ColumnWidth, type ColumnWidths, type DataGridHandle } from 'react-data-grid';
 import { flushSync } from 'react-dom';
+import { isColumnResizeShortcut } from './useColumnResizeKeyboardGuard';
 
 export const AUTO_COLUMN_MAX_WIDTH = 320;
 
@@ -361,7 +362,7 @@ export function useStableColumnWidths(
         }
 
         function onKeyDown(event: KeyboardEvent): void {
-            if ((event.ctrlKey || event.metaKey) && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+            if (isColumnResizeShortcut(event)) {
                 startHold(event.target, 'keyboard');
             }
         }

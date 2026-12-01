@@ -14,6 +14,7 @@ import './dataGridTheme.scss';
 import './dataViewPanelTable.scss';
 import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
+import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
 import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
 import { useStableColumnWidths, type ColumnWidthCache, type ColumnWidthScope } from './useStableColumnWidths';
 
@@ -52,6 +53,7 @@ export function DataViewPanelTable({
 }: DataViewPanelTableProps): React.JSX.Element {
     const [currentContext] = React.useContext(CollectionViewContext);
     const gridRef = React.useRef<DataGridHandle>(null);
+    useColumnResizeKeyboardGuard(gridRef);
     const handledFocusRequestRef = React.useRef<DataViewPanelTableFocusRequest | undefined>(undefined);
     const anchorRef = React.useRef<string | undefined>(undefined);
     const selectionScopeRef = React.useRef({
