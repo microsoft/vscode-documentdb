@@ -150,8 +150,8 @@ export function activate(ctx: vscode.ExtensionContext) {
 ```
 
 > This static import is for an extension that is bundled or is an ES module.
-> An unbundled CommonJS extension must load `./host` with `await import()`, not
-> `require()`; see [Loading `./host`](#loading-host-in-the-extension-host).
+> For compatibility with older VS Code versions, an unbundled CommonJS extension
+> should load `./host` with `await import()`; see [Loading `./host`](#loading-host-in-the-extension-host).
 
 `openWebview` returns a `WebviewController` handle exposing `panel`,
 `onDisposed`, `revealToForeground`, `dispose`, and `isDisposed`. It opens the
@@ -406,22 +406,22 @@ import { useTrpcClient, useConfiguration, WithWebviewContext } from '@microsoft/
 ### Loading `./host` in the extension host
 
 The package is ESM-only, and `./host` imports `vscode` with a static `import`.
-VS Code supplies `vscode` to ES modules through an asynchronous loader hook, so
+How VS Code supplies `vscode` to ES modules depends on the VS Code version, so
 how your extension loads `./host` matters. Bundled extensions using esbuild,
 webpack, or Vite need no special handling.
 
-| How the extension loads `./host`                                                   | Supported                        |
-| ---------------------------------------------------------------------------------- | -------------------------------- |
-| Bundled (esbuild, webpack, Vite, …) with `vscode` kept external                    | Yes                              |
-| Unbundled ES module extension (`"type": "module"`): `import` or `import()`         | Yes                              |
-| Unbundled CommonJS extension: `await import('@microsoft/vscode-ext-webview/host')` | Yes                              |
-| Unbundled CommonJS extension: `require('@microsoft/vscode-ext-webview/host')`      | **No: the extension host hangs** |
+| How the extension loads `./host`                                                   | Supported                 |
+| ---------------------------------------------------------------------------------- | ------------------------- |
+| Bundled (esbuild, webpack, Vite, …) with `vscode` kept external                    | Yes                       |
+| Unbundled ES module extension (`"type": "module"`): `import` or `import()`         | Yes                       |
+| Unbundled CommonJS extension: `await import('@microsoft/vscode-ext-webview/host')` | Yes                       |
+| Unbundled CommonJS extension: `require('@microsoft/vscode-ext-webview/host')`      | Yes on 1.123.0; see below |
 
-`require()` of `./host` deadlocks rather than throwing. Node's `require(esm)`
-loads the module synchronously on the extension host's main thread, while VS
-Code resolves its `import 'vscode'` on the loader-hook thread by asking that same
-main thread for the API object. VS Code then reports the extension host as
-unresponsive. In unbundled CommonJS code, load `./host` with `await import()`
+On VS Code 1.109.0 and 1.115.0, `require()` of `./host` deadlocks rather than
+throwing: Node's `require(esm)` blocks the extension host's main thread while
+VS Code's asynchronous loader hook needs that thread to resolve `import 'vscode'`.
+Synchronous loading succeeds on VS Code 1.123.0; the first working version has
+not been established. For compatibility with older versions, load `./host` with `await import()`
 (for example inside `activate`). If TypeScript compiles that code, use `module`
 `node16` or `nodenext`: `module: commonjs` rewrites `import()` to `require()`.
 `require()` of the shared entry (`.`), which does not import `vscode`, works.
@@ -436,8 +436,10 @@ export async function activate(): Promise<void> {
 The `/webview` and `/react` entries run in the webview and are bundled with the
 webview application.
 
-The unbundled rows were verified on VS Code 1.109.0 and 1.115.0 (Linux) with the
-packed package. The DocumentDB extension ships the bundled form and checks it in CI.
+The unbundled rows were verified with the packed package on VS Code 1.109.0 and
+1.115.0 (Linux), and 1.123.0 (Linux and Windows). The current CI probe requires all
+four loading variants to succeed on the extension's minimum VS Code version.
+The DocumentDB extension ships the bundled form and checks it in CI.
 
 ## What's inside
 

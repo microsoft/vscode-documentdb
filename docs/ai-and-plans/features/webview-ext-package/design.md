@@ -657,7 +657,9 @@ fully decoupled from the bundler choice.**
 **2026-10-12, Stage 8 of the modernization:** The package is now ESM-only,
 with `tsc` emitting ES modules and declarations into `dist/`. The extension host
 and webviews are built with Vite. Vite also serves development webviews on port 18080. An
-unbundled CommonJS extension must load `/host` with `await import()`, not `require()`; see the
+unbundled CommonJS extension should load `/host` with `await import()` for compatibility with
+older VS Code versions. Synchronous `require()` deadlocked on the tested 1.109.0 and 1.115.0
+runtimes but succeeds on the current 1.123.0 baseline (Linux and Windows); see the
 [package loading rule](../../../../packages/vscode-ext-webview/README.md#loading-host-in-the-extension-host)
 and [decision 0001](../build-and-test-stack/decisions.md#0001-workspace-packages-ship-esm-only). These
 independent changes are recorded in the

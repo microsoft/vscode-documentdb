@@ -20,7 +20,7 @@
 // 4. Compares each outcome with the expectation in VARIANTS. The control installs a copy whose
 //    host module imports `vscode-does-not-exist` and must fail for exactly that reason.
 //
-// Exit code 0 only when every variant matches its expectation, including the expected hang.
+// Exit code 0 only when every variant matches its expectation, including the failing control.
 
 'use strict';
 
@@ -46,8 +46,7 @@ const UNRESPONSIVE = /Extension host \([^)]*\) is unresponsive/;
 
 /**
  * @typedef {{ status: 'PASS' }
- *   | { status: 'FAIL', stage: string, error: RegExp }
- *   | { status: 'HANG', lastTrace: string }} Expectation
+ *   | { status: 'FAIL', stage: string, error: RegExp }} Expectation
  * @typedef {{
  *   name: string, description: string, type: 'commonjs' | 'module', template: string,
  *   mutate: boolean, timeoutMs: number, expect: Expectation,
@@ -62,10 +61,8 @@ const VARIANTS = [
         type: 'commonjs',
         template: 'extension-require.cjs',
         mutate: false,
-        // VS Code serves ESM `import 'vscode'` from an async loader hook that waits for the
-        // extension host's main thread; require(esm) blocks that thread, so this deadlocks.
-        timeoutMs: 40000,
-        expect: { status: 'HANG', lastTrace: REQUIRE_HOST },
+        timeoutMs: 120000,
+        expect: { status: 'PASS' },
     },
     {
         name: 'commonjs-import',
@@ -237,18 +234,9 @@ function judge(variant, observed, extensionDir) {
             detail:
                 `no receipt before the ${variant.timeoutMs / 1000}s timeout; stuck after: ${lastTrace}; ` +
                 `extension host reported unresponsive: ${unresponsive ? 'yes' : 'no'}`,
-            asExpected: true,
+            asExpected: false,
         };
-        if (expected.status !== 'HANG') {
-            return unexpected(verdict, `Expected ${expected.status}; the extension host hung.`);
-        }
-        if (lastTrace !== expected.lastTrace || !unresponsive) {
-            return unexpected(
-                verdict,
-                `Expected an unresponsive extension host stuck in ${expected.lastTrace}; got: ${verdict.detail}`,
-            );
-        }
-        return verdict;
+        return unexpected(verdict, `Expected ${expected.status}; the extension host hung.`);
     }
 
     const error = receipt.error ? `${receipt.error.name}: ${receipt.error.message}` : '';
@@ -270,9 +258,6 @@ function judge(variant, observed, extensionDir) {
         return receipt.status === 'PASS' && fromProbe
             ? verdict
             : unexpected(verdict, `Expected PASS from the probe's own node_modules; got ${receipt.status} ${detail}`);
-    }
-    if (expected.status === 'HANG') {
-        return unexpected(verdict, `Expected a hang in ${expected.lastTrace}; got ${receipt.status} ${detail}`);
     }
     if (receipt.status !== 'FAIL' || receipt.stage !== expected.stage || !expected.error.test(error)) {
         return unexpected(
@@ -525,8 +510,8 @@ async function main(args) {
         }
         passed = true;
         emit(
-            `UNBUNDLED HOST PROBE PASS in ${seconds}s: import() and ESM imports of /host work unbundled; ` +
-                'require() deadlocks the extension host as documented; the control failed as expected.',
+            `UNBUNDLED HOST PROBE PASS in ${seconds}s: require(), import() and ESM imports of /host work unbundled; ` +
+                'the control failed as expected.',
         );
     } finally {
         if (passed && !options.keep) {
