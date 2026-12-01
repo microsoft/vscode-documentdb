@@ -80,16 +80,20 @@ removal. This is different from an ordinary token, authentication or network rec
 turn a live view into a read-only snapshot.
 
 Disconnect stops the connection's Shell and Playground workers, but their terminal scrollback or
-file text remains. Interrupted commands and evaluations are not replayed.
+file text remains. If you delete a saved connection, affected Playground files keep their text but
+lose the selection. Use **Connect** in the Playground to select another database. Interrupted
+commands and evaluations are not replayed.
 
 ## After changing connection details
 
 **Update Credentials…** and **Update Connection String…** cannot edit a live connection. When it
 is connected, choose **Disconnect and update**. The extension performs the ordinary Disconnect
-flow first, including its task checks, tab choice and dirty-document confirmation. The wizard opens
-only after teardown succeeds; cancelling, a task conflict or a failure writes nothing.
+flow first, including its task checks, tab choice and dirty-document confirmation. When you select
+**Disconnect and update**, that command waits for its Disconnect to finish before opening the
+wizard. Cancelling the flow, a task conflict or a Disconnect failure in that command prevents the edit.
 
-If you keep tabs during that Disconnect, they remain permanently read-only, even after a later
-reconnect with the same account. Their loaded contents are still available for copying. Open fresh
-views from the tree to use the updated settings. A cancelled edit leaves the connection disconnected
+If you keep tabs during that Disconnect, database operations remain disabled in those tabs, even
+after a later reconnect with the same account. Loaded contents remain available for copying, and you
+can still edit local query text in Collection View after dismissing the notice. Open fresh views
+from the tree to use the updated settings. A cancelled edit leaves the connection disconnected
 but does not partially save settings.

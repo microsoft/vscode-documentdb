@@ -38,8 +38,10 @@ does not wait for intermediate merges; the operator handles approvals and merges
 
 **Review follow-up:** [decision 0033](./decisions.md#0033-approve-the-pr1149-review-dispositions-with-explicit-complexity-tradeoffs)
 approves nine fixes and three no-code dispositions from the
-[PR #1149 review](./iterations/03-pr1149-copilot-review.md). The follow-up implementation is pending;
-the accepted C01/C08 exceptions and selected C06/C10 behavior are reflected in the intent below.
+[PR #1149 review](./iterations/03-pr1149-copilot-review.md). The follow-up fixes are implemented in
+[draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154); workbench and live
+verification remain incomplete. The accepted C01/C08 exceptions and selected C06/C10 behavior
+are reflected in the intent below.
 
 > How database connections stay usable across Entra token expiry, idle drops and credential
 > changes, and what open surfaces do when the user must act or explicitly ends the session.

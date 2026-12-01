@@ -2,7 +2,7 @@
 feature: connection-lifecycle
 kind: review
 status: active
-prs: [1149]
+prs: [1149, 1154]
 created: 2026-12-01
 verified: 2026-12-01
 code:
@@ -738,7 +738,18 @@ new polling/submissions, and a background terminal event still freezes the old v
 **Copilot: Medium. Assessment: confirmed, Low.**
 
 **Approved disposition: option 1.**
-**Progress:** implementation, advisor acceptance, commit/push, checks and thread reply pending.
+**Done (2026-12-01), commit [`dc4a95b7`](https://github.com/microsoft/vscode-documentdb/commit/dc4a95b7d2b0c07521354dde51d6572a9f14bb61):**
+recoverable notices pass the existing localized title and detail to the non-modal host contract
+instead of the internal reason. Terminal and close behavior are unchanged. The operator approved
+option 1 in Decision 0033. Advised (`claude-opus-5.5`), accepted with high confidence based on
+the host formatting contract and all five recoverable reasons. Implementation: `mai-code-2`, as
+recommended. Expanded the hook regression and added a host-formatting test; updated the exact
+Document View and browser scenario payloads without changing call counts or modality.
+Case 1 (`mai-code-2-flash`): `npm run build`, five focused webview and host suites (35 tests), and
+the separately configured static browser-scenario suite (47 tests) passed. This did not render
+the journey or the workbench toast. No localization source strings changed. Pushed to
+[draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154).
+[Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4758052211).
 
 > `common.displayErrorMessage` appends a non-modal `cause` to the message, so this produces text
 > such as "Sign in from the connection tree. (signInRequired)". It also drops the localized title

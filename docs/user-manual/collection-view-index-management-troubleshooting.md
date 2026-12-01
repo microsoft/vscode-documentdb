@@ -18,7 +18,9 @@ If the list loads but Size or Usage is unavailable, the server may not provide t
 
 The tab shows **Creating** after the extension sends a create request. It shows **Building** while the server reports an active index build.
 
-The tab refreshes while an active build is present. Wait for the status to become **Ready**, or use **Refresh** to request the current server state.
+The tab refreshes while an active build is present. Wait for **Ready**, or select **Refresh** to
+request the current server state. If automatic refresh paused because of a connection error, select
+**Refresh** after restoring the connection; it does not resume automatically.
 
 ## Creating an index fails
 
