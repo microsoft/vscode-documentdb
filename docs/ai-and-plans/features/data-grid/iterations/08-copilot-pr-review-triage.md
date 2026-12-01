@@ -470,3 +470,16 @@ unchanged.
 aligned the refs pitfall with the event-handler freshness guidance, and updated the selection
 example to `selectedRowKeys`. The operator accepted option A; `gpt-6-luna` implemented the
 docs-only changes. No tests added. [Reply posted](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755513673).
+
+## Verification for the review-fix PR (#1152)
+
+- **Case 1:** `npm run build`, 61 focused Vitest tests, and 80 browser-harness tests passed.
+- **Case 2:** `npm run l10n`, `npm run prettier-fix`, `npm run l10n:check`, `npm run lint`,
+  `npm run build`, `npm run typecheck:tests`, `npx vitest run`, and `npm run package` passed after
+  the rechecks below. Full Vitest: 431 files, 10,117 passed, 8 skipped.
+- Formatting landed separately in `2e018004d`. The WI-R2 test-only lint correction in
+  `1d31b5fcc` did not change product behavior. A temporary PATH entry for the existing Git for
+  Windows OpenSSL resolved the OIDC harness setup failure. One unrelated Fluent UI import test
+  timed out on the first full rerun; it passed alone and on the next full run without changes.
+- The real-grid interaction was tested in jsdom, not in an installed VS Code workbench or with a
+  screen reader.
