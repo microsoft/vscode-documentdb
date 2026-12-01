@@ -89,6 +89,10 @@ which `02-rdg-execution-plan.md:669` specified, and the test that pins it.
 
 **Recommendation:** reply with a link to `9eb782bd7` and the two tests. Keep the thread resolved.
 
+**WI-R9 done (2026-12-01), existing commit `9eb782bd7`:** The operator accepted the existing
+keyboard step-in fix and its two tests. [Reply posted](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755487506);
+no code or tests changed, and the thread state was left alone.
+
 ---
 
 ## C2: Tree, focus lost when replacement results arrive (C6 is a duplicate)
@@ -123,6 +127,14 @@ which `02-rdg-execution-plan.md:669` specified, and the test that pins it.
 **Recommendation:** **A**, for the Tree only, with one interaction test: a delayed refresh while a descendant has focus. If it doesn't fit in this PR, do C and open a follow-up issue.
 The same kind of loss can also happen in the Table when a delayed refresh changes the columns. Copilot didn't raise that case. Consider covering it in the same follow-up.
 
+**WI-R2 done (2026-12-01), commit `5bafef2e7`:** `gpt-6.1-sol` implemented the operator-approved
+same-column focus restore on collapsed replacement pages, without taking focus from outside
+the grid. Advised (`claude-opus-5.5`, ~90% on the final revision) to focus the target cell
+directly when RDG beta.64 sees unchanged coordinates and skips a focus request. One real-RDG
+interaction test covers delayed refresh, outside focus, and the same-coordinate regression; 12
+focused tests passed. Replies: [C2](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755768619),
+[C6](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755768636) (duplicate).
+
 ---
 
 ## C3: Type tooltip on a span that can't take focus
@@ -137,6 +149,11 @@ Missing-field cells still put the tooltip on a span (`:86-87`), but "This field 
 **Severity:** Nit.
 
 **Recommendation:** reply with links to R5 and `c09cdb6d`. Won't fix the missing-field tooltip.
+
+**WI-R9 done (2026-12-01), existing commit `c09cdb6d`:** The operator accepted decision 0004 R5:
+defined values expose their full type in the cell's accessible name.
+[Reply posted](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755489561);
+no code or tests changed, and the thread state was left alone.
 
 ---
 
@@ -172,6 +189,12 @@ Missing-field cells still put the tooltip on a span (`:86-87`), but "This field 
 
 **Recommendation:** **A** in this PR, after you confirm the contract change. Position-independent keys don't help at runtime today, because every new page starts collapsed (`useTreeRows.ts:73`). If the PR has to ship first, defer this with a tracked issue.
 
+**WI-R1 done (2026-12-01), commit `67c5ef934`:** Tree keys now use the page index and typed
+path segments, without repeating `_id`. The operator approved the contract change; advised
+(`claude-opus-5.5`, ~90%) to remove Tree's unused identity argument and leave Table identity
+unchanged. `mai-code-2` updated the existing contract tests, fixtures, and docs. No new tests;
+7 Tree and 80 harness tests passed. [Reply posted](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755543068).
+
 ---
 
 ## C5: Add mode, a falsy `_id` reaches the upsert and can overwrite a document
@@ -204,6 +227,12 @@ There is no test for an Add save whose `_id` matches an existing document.
 | **C. `replaceOne` without upsert when an `_id` is present**                                                                                                                                     | Edit can't create stray documents.                                                                            | Breaks Add with a user-chosen `_id` unless you also do A. Doesn't fix overwrites in Add mode. | ~15 lines                |
 
 **Recommendation:** keep the PR change. Reply that the overwrite already exists for every `_id`, that this PR adds only the four falsy values, and that it fixes a worse duplicate bug. Open a follow-up issue for **A**, linked to the `upsertDocument` TODO. If the reviewer insists on a fix in this PR, A is the right one, not B.
+
+**WI-R8 done (2026-12-01), no code commit:** The operator kept the #1142 fix and deferred
+insert-only first saves to [#1153](https://github.com/microsoft/vscode-documentdb/issues/1153).
+`mai-code-2-flash` filed it via the GitHub REST API after `gh issue create` failed, and
+[posted the C5 reply](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755576445).
+No tests or product code changed.
 
 ---
 
@@ -246,6 +275,11 @@ Even the worst case is under one 16 ms frame. Long `_id` keys (C4) make the Map 
 
 **Recommendation:** **A**, which is cheap and safe. C is also defensible, given the measurements.
 
+**WI-R3 done (2026-12-01), commit `e70794034`:** `mai-code-2` split index construction from
+traversal as the operator approved. The Tree rebuilds the sorted index only when `nodes` changes;
+expand/collapse reuses it and preserves visible row order. No new tests; 11 focused tests passed
+with the existing assertions retained. [Reply posted](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755618873).
+
 ---
 
 ## C8: The last breadcrumb isn't marked as current
@@ -265,6 +299,11 @@ Even the worst case is under one 16 ms frame. Long `_id` keys (C4) make the Map 
 
 **Recommendation:** **A**.
 
+**WI-R4 done (2026-12-01), commit `be840c6b6`:** `gpt-6-luna` marked the final crumb current
+and removed its click handler so it no longer reports a no-op step-in. The operator approved
+option A. Ancestor navigation is unchanged; no tests added, and 80 harness tests passed.
+[Reply posted](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755550580).
+
 ---
 
 ## C9: The help says "Level Up", but the button's accessible name is "Up"
@@ -283,6 +322,12 @@ Even the worst case is under one 16 ms frame. Long `_id` keys (C4) make the Map 
 | **C. Change the help text to "Up"**                                                                     | No l10n change.                                                         | "Up" is a less clear name.                   |
 
 **Recommendation:** **A**.
+
+**WI-R5 done (2026-12-01), commit `2caae4e56`:** `gpt-6-luna` implemented the operator-approved
+Tooltip label, so the button's name matches the help without a separate `Up` label. Updated only
+the existing navigation scenario selector, not its behavior assertions; 80 harness tests passed.
+`npm run l10n` removed only the generated `Up` key.
+[Reply posted](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755640159).
 
 ---
 
@@ -330,6 +375,13 @@ A second run showed that an unbound socket left open does **not** keep the proce
 
 **Recommendation:** **A**. Skip the regression test: it would need a seam added just for the test, and it would check Node internals, not product behavior.
 
+**WI-R6 done (2026-12-01), commit `9722e1f20`:** `gpt-6-luna` made `close()` close the UDP
+socket even after a bind failure. The operator approved option A and no new regression test.
+Two existing parameterized tests now expect a close per failed attempt, retaining all retry,
+error identity, and idempotence coverage; all 28 focused tests passed. Advised
+(`claude-opus-5.5`, ~90%) that the cleanup preserves the Node socket lifecycle and TCP handling.
+[Reply posted](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755583278).
+
 ---
 
 ## C11: Code and CodeWithScope share the same glyph
@@ -350,6 +402,11 @@ A second run showed that an unbound socket left open does **not** keep the proce
 **Recommendation:** **A**. C is acceptable if you'd rather not add glyphs.
 
 **Operator decision (2026-12-01):** **C**, won't fix (WI-R10).
+
+**WI-R10 done (2026-12-01), no code commit:** The
+[reply](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755480841)
+records the operator's option C: CodeWithScope is rare and deprecated, and is distinguishable by
+its full value or the Tree view's Type column. No tests added; thread left unchanged.
 
 ---
 
@@ -382,6 +439,11 @@ The selected-row background lowers these values further. The full type name is a
 **Operator decision (2026-12-01):** won't fix in #1142. The glyph contrast is tracked in #382 and
 handled by the accessibility PR #1147 for release 1.2.0 (WI-R11).
 
+**WI-R11 done (2026-12-01), no code commit:** The
+[reply](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755481100)
+links #382 and #1147 (milestone 1.2.0), as the operator directed. No tests added; thread left
+unchanged.
+
 ---
 
 ## C13: The skill docs describe the deleted hook and the old selection shape
@@ -403,3 +465,8 @@ handled by the accessibility PR #1147 for release 1.2.0 (WI-R11).
 | **B. Remove only the hook references**    | Smallest change.                           | Leaves the pitfall contradiction and the old selection shape. |
 
 **Recommendation:** **A**.
+
+**WI-R7 done (2026-12-01), commit `8bc293a77`:** Removed both references to the deleted hook,
+aligned the refs pitfall with the event-handler freshness guidance, and updated the selection
+example to `selectedRowKeys`. The operator accepted option A; `gpt-6-luna` implemented the
+docs-only changes. No tests added. [Reply posted](https://github.com/microsoft/vscode-documentdb/pull/1142#discussion_r4755513673).

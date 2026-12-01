@@ -131,6 +131,10 @@ The 24 px expander and matching leaf slot align field names. The Fluent chevron 
 over 100 ms when motion is allowed; reduced-motion preference removes the transition. The Tree
 fills the results area and reserves a stable scrollbar gutter.
 
+A replacement Tree page starts collapsed. If that removes the focused descendant, focus returns
+to its root row in the same column, or to the first row in that column if the root key is absent.
+The restore runs only when focus is on the document body or inside the Tree grid.
+
 RDG owns grid-cell navigation. Arrow keys move through visible cells; Tab and Shift+Tab traverse
 cells and row boundaries. Focus capture synchronizes RDG's active position with the cell reached
 by native Tab navigation. A popup gets Escape first. In Table, when rows are selected, the first
