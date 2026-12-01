@@ -680,7 +680,16 @@ repeated notification occurs, including after repair. Explicit manual Refresh is
 action for that paused table; a failed refresh leaves it paused, and a successful one may resume
 normal build polling while a row is still building. Terminal teardown still prevents submissions.
 This replaces the original option 1 acceptance criteria below.
-**Progress:** implementation, advisor acceptance, commit/push, checks and thread reply pending.
+**Done (2026-12-01), commit [`700c6d1f`](https://github.com/microsoft/vscode-documentdb/commit/700c6d1f91960a4a4f17f3e19ad7d5c287192256):**
+the first recoverable poll failure pauses periodic index loads, even through repair and
+switching tabs within the same Collection View. Only a successful manual Refresh resumes polling;
+failed Refresh and terminal blocking are unchanged. The operator approved option 2 in Decision
+0033. Advised (`claude-opus-5.5`): the first review surfaced a pause lost on remount. The advisor
+accepted the per-view correction with high confidence. Implementation: `mai-code-2`, as
+recommended; five fake-timer regressions include the remount case. Final Case 1
+(`mai-code-2-flash`): `npm run build` and focused `npx vitest run` on `IndexesTab.test.tsx`
+passed (five tests). Pushed to [draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154).
+Workbench timing remains unverified. [Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757984995).
 
 > The Indexes tab's five-second build poll also sends recoverable failures through this
 > notification path. Because these failures no longer block submissions, a retained building
