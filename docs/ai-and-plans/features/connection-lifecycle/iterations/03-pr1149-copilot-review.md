@@ -28,7 +28,7 @@ code:
 
 ## Approved dispositions and implementation ledger
 
-**Operator-approved on 2026-12-01; implementation is pending.** The operator approved the
+**Operator-approved on 2026-12-01; see inline progress for implementation status.** The operator approved the
 recommended options except for C01, C06, C08 and C10, as recorded below and in
 [decision 0033](../decisions.md#0033-approve-the-pr1149-review-dispositions-with-explicit-complexity-tradeoffs).
 These dispositions take precedence over the original recommendations and acceptance criteria
@@ -53,6 +53,13 @@ This authorizes **nine code fixes**: C02, C03, C04, C05, C06, C07, C09, C10 and 
 C01, C08 and C12 are approved no-code dispositions. All twelve still need their original
 discussion thread answered. Record implementation progress, advisor acceptance, commit, push,
 checks and reply URL inline under the corresponding item; approval alone is not completion.
+
+**Execution:** [draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154) targets
+`feature/connection-lifecycle`. The `claude-opus-5.5` advisor confirmed the handoff order and found
+no new decision to escalate. Recommended implementation models: `gpt-6.1-sol` for C04's
+cross-module startup and publication race; `mai-code-2` for C02, C03, C05, C06, C07, C09, C10
+and C11. C04 and C07 share a client test file; the C11 notification-contract change follows the
+C09 and C10 hook changes. The final workbench and live checks are separate from Case 1 and Case 2.
 
 ## Scope and verdict
 
@@ -268,7 +275,19 @@ current Shell continues to support the handoff.
 **Copilot: High. Assessment: confirmed, High.**
 
 **Approved disposition: option 1.**
-**Progress:** implementation, advisor acceptance, commit/push, checks and thread reply pending.
+**Done (2026-12-01), commit [`5e39ca70`](https://github.com/microsoft/vscode-documentdb/commit/5e39ca709a59728ef89395bef9575ac9cfbc7f2b):**
+both Dashboard paths pass the captured connection binding through session creation and panel
+publication. The final guard rejects retired, changed or cancelled origins and closes the
+unpublished session; a same-identity replacement within the lifetime can still open the view.
+Decision: operator selected option 1 in Decision 0033; advised (`claude-opus-5.5`), accepted at
+about 85% confidence based on the bound resolver, final synchronous guard, cleanup and both
+entry points. Implementation: `gpt-6.1-sol`, as recommended. Added 15 cases across client, opener,
+controller and router tests; updated the host action assertion to include the binding while keeping
+the namespace, tab and no-relay assertions. Case 1 (`mai-code-2-flash`): `npm run build` passed;
+focused `npx vitest run` on `ClustersClient`, `openCollectionView`, `clusterDashboardController`,
+`clusterDashboardRouter`, `vscodeUriHandler` and `collectionViewRouter` passed (319 tests, six suites).
+Pushed to [draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154).
+[Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757276509).
 
 > Open Collection and Manage Indexes call `openCollectionViewInternal`, which creates a session
 > without the Dashboard's captured binding. If client startup spans Disconnect/Reconnect, that
