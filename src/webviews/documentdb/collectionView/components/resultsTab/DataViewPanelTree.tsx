@@ -56,7 +56,9 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                         <span className="treeIndent" aria-hidden="true">
                             {Array.from(
                                 { length: row.depth },
-                                (_, level): React.JSX.Element => <span key={level} className="treeIndentLevel" />,
+                                (_, level): React.JSX.Element => (
+                                    <span key={level} className="treeIndentLevel" />
+                                ),
                             )}
                         </span>
                         {row.expandable ? (

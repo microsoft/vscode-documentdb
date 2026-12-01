@@ -58,7 +58,9 @@ describe('IndexTable disclosure', (): void => {
                 await act(async () => root.render(<IndexTableHarness />));
                 const cell = host.querySelector<HTMLTableCellElement>(selector);
                 const button = host.querySelector<HTMLButtonElement>('button[aria-expanded]');
-                const deleteButton = host.querySelector<HTMLButtonElement>('button[aria-label="Delete index answer_1"]');
+                const deleteButton = host.querySelector<HTMLButtonElement>(
+                    'button[aria-label="Delete index answer_1"]',
+                );
                 if (!cell || !button || !deleteButton) {
                     throw new Error('Missing index row controls');
                 }
