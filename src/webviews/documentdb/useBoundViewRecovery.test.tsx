@@ -9,6 +9,7 @@ import { act, useEffect, type JSX } from 'react';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type ConnectionUnavailableDetails } from '../_integration/connectionUnavailable';
+import { describeUnavailableConnection } from '../_integration/describeUnavailableConnection';
 import { useBoundViewRecovery } from './useBoundViewRecovery';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -34,11 +35,6 @@ const explainOperationFailure = vi.fn<(input: { message: string }) => Promise<st
 const reportEvent = vi.fn<(input: { eventName: string }) => Promise<unknown>>();
 const displayErrorMessage = vi.fn<(input: { message: string; modal: false; cause: string }) => Promise<unknown>>();
 const onShowUnavailable = vi.fn<() => void>();
-const recoverable: ConnectionUnavailableDetails = {
-    reason: 'signInRequired',
-    title: 'Sign-in required',
-    detail: 'Sign in from the connection tree.',
-};
 const terminal: ConnectionUnavailableDetails = {
     reason: 'userDisconnected',
     title: 'Disconnected',
@@ -89,24 +85,31 @@ afterEach(async (): Promise<void> => {
     host.remove();
 });
 
-it('reports a recoverable failure without blocking the next explicit operation or closing', async (): Promise<void> => {
-    await render();
-    const failedRevision = state.revisionRef.current;
+it.each(['signInRequired', 'credentialsRejected', 'credentialsMissing', 'credentialsUpdating', 'unreachable'] as const)(
+    'reports recoverable %s with user-facing text without blocking the next explicit operation or closing',
+    async (reason): Promise<void> => {
+        const recoverable = describeUnavailableConnection(reason).unavailable;
+        await render();
+        const failedRevision = state.revisionRef.current;
 
-    await act(async () => state.showUnavailable(recoverable));
+        await act(async () => state.showUnavailable(recoverable));
 
-    expect(state.unavailable).toBeUndefined();
-    expect(state.unavailableRef.current).toBeUndefined();
-    expect(state.isOperationCurrent(failedRevision)).toBe(false);
-    expect(state.isOperationCurrent(state.revisionRef.current)).toBe(true);
-    expect(displayErrorMessage).toHaveBeenCalledExactlyOnceWith({
-        message: recoverable.detail,
-        modal: false,
-        cause: recoverable.reason,
-    });
-    expect(close).not.toHaveBeenCalled();
-    expect(onShowUnavailable).toHaveBeenCalledOnce();
-});
+        expect(state.unavailable).toBeUndefined();
+        expect(state.unavailableRef.current).toBeUndefined();
+        expect(state.isOperationCurrent(failedRevision)).toBe(false);
+        expect(state.isOperationCurrent(state.revisionRef.current)).toBe(true);
+        expect(displayErrorMessage).toHaveBeenCalledExactlyOnceWith({
+            message: recoverable.title,
+            modal: false,
+            cause: recoverable.detail,
+        });
+        const [displayed] = displayErrorMessage.mock.calls[0];
+        const displayedText = `${displayed.message} (${displayed.cause})`;
+        expect(displayedText).not.toContain(reason);
+        expect(close).not.toHaveBeenCalled();
+        expect(onShowUnavailable).toHaveBeenCalledOnce();
+    },
+);
 
 it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged', 'identityChanged'] as const)(
     'keeps a view permanently blocked for %s after its notice is dismissed',

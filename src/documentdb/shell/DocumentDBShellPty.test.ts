@@ -251,6 +251,24 @@ describe('DocumentDBShellPty', () => {
             });
         });
 
+        it('retires captured origins and terminal-info callbacks when the shell closes', (): void => {
+            workerSignIn.fingerprint = 'current-fingerprint';
+            const origin = pty.getPlaygroundOrigin();
+            const getPlaygroundOrigin = pty.getTerminalInfo().getPlaygroundOrigin;
+
+            expect(origin.kind === 'shell' && origin.isCurrent()).toBe(true);
+            expect(getPlaygroundOrigin?.()).toMatchObject({
+                kind: 'shell',
+                fingerprint: 'current-fingerprint',
+            });
+
+            pty.close();
+
+            expect(origin.kind === 'shell' && origin.isCurrent()).toBe(false);
+            expect(pty.getPlaygroundOrigin()).toEqual({ kind: 'none' });
+            expect(getPlaygroundOrigin?.()).toEqual({ kind: 'none' });
+        });
+
         it('permanently retires old and newly rescanned origins after explicit disconnect without a host client', (): void => {
             workerSignIn.fingerprint = 'password-identity-fingerprint';
             const host = vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(undefined);

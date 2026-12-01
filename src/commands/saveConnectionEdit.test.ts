@@ -5,15 +5,19 @@
 
 import { UserCancelledError, type AzureWizard, type IActionContext } from '@microsoft/vscode-azext-utils';
 import type * as mongoModule from 'mongodb';
-import { MongoClient, type MongoClientOptions } from 'mongodb';
+import { MongoClient, MongoServerError, type MongoClientOptions } from 'mongodb';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { AuthMethodId } from '../documentdb/auth/AuthMethod';
 import { ClustersClient } from '../documentdb/ClustersClient';
-import { getBindingLifetimeSignal } from '../documentdb/connectionBindingRetirement';
+import {
+    getBindingLifetimeSignal,
+    getRetiredBindingReason,
+    isRetiredConnectionBinding,
+} from '../documentdb/connectionBindingRetirement';
 import { registerConnectionSurface } from '../documentdb/connectionSurfaces';
-import { canSaveEdit } from '../documentdb/connectionTeardown';
+import { canSaveEdit, teardownConnection } from '../documentdb/connectionTeardown';
 import { CredentialCache } from '../documentdb/CredentialCache';
 import { API } from '../DocumentDBExperiences';
 import { ext } from '../extensionVariables';
@@ -243,6 +247,44 @@ describe('disconnected connection edits', () => {
         CredentialCache.deleteCredentials(clusterId);
         ClustersClient.clearLastVerifiedIdentity(clusterId);
         ClustersClient.unlatch(clusterId);
+    });
+
+    it('retires an evicted binding before a password-only edit reaches storage', async (): Promise<void> => {
+        stored.properties.selectedAuthMethod = AuthMethodId.NativeAuth;
+        stored.secrets.nativeAuthConfig = {
+            connectionUser: 'old-user',
+            connectionPassword: 'old-password',
+        };
+        cacheStoredCredentials();
+        const original = await ClustersClient.getClient(clusterId);
+
+        expect(ClustersClient.reportFailure(original.binding, new MongoServerError({ code: 18 }))).toBe(
+            'credentialsRejected',
+        );
+        expect(ClustersClient.exists(clusterId)).toBe(false);
+        expect(isRetiredConnectionBinding(original.binding)).toBe(false);
+
+        const changed = await saveConnectionEdit(node, async (): Promise<boolean> => {
+            expect(isRetiredConnectionBinding(original.binding)).toBe(true);
+            stored.secrets.nativeAuthConfig = {
+                connectionUser: 'old-user',
+                connectionPassword: 'new-password',
+            };
+            await ConnectionStorageService.save(ConnectionType.Clusters, structuredClone(stored), true);
+            return true;
+        });
+
+        expect(changed).toBe(true);
+        expect(getRetiredBindingReason(original.binding)).toBe('credentialsChanged');
+    });
+
+    it('preserves an explicit Disconnect retirement when the edit boundary is reached', async (): Promise<void> => {
+        const original = await ClustersClient.getClient(clusterId);
+        await teardownConnection(clusterId, 'userDisconnected', vi.fn());
+
+        await saveConnectionEdit(node, async (): Promise<boolean> => false);
+
+        expect(getRetiredBindingReason(original.binding)).toBe('userDisconnected');
     });
 
     it.each([

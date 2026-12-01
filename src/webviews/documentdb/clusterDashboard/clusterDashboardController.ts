@@ -295,14 +295,18 @@ async function runRowAction(
             return;
         }
 
-        await openCollectionViewInternal(actionContext, {
-            clusterId: panel.config.clusterId,
-            clusterDisplayName: panel.config.clusterDisplayName,
-            viewId: panel.config.viewId,
-            databaseName,
-            collectionName,
-            initialTab: action.initialTab,
-        });
+        await openCollectionViewInternal(
+            actionContext,
+            {
+                clusterId: panel.config.clusterId,
+                clusterDisplayName: panel.config.clusterDisplayName,
+                viewId: panel.config.viewId,
+                databaseName,
+                collectionName,
+                initialTab: action.initialTab,
+            },
+            { origin: panel.binding },
+        );
         return;
     }
 

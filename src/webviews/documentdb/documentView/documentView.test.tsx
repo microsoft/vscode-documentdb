@@ -280,9 +280,9 @@ it('keeps the same tab usable for the next explicit save after a recoverable fai
     await save();
 
     expect(mocks.displayErrorMessage).toHaveBeenCalledExactlyOnceWith({
-        message: 'Sign in from the connection tree.',
+        message: 'Sign-in required',
         modal: false,
-        cause: 'signInRequired',
+        cause: 'Sign in from the connection tree.',
     });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(host.querySelector('textarea')?.readOnly).toBe(false);

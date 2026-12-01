@@ -525,14 +525,18 @@ export const clusterDashboardRouter = router({
 
             return runDashboardViewOperation(myCtx, async (binding) => {
                 guardBoundViewOperation(binding, myCtx.signal)();
-                await openCollectionViewInternal(myCtx.actionContext, {
-                    clusterId: myCtx.clusterId,
-                    clusterDisplayName: myCtx.clusterDisplayName,
-                    viewId: myCtx.viewId,
-                    databaseName: input.databaseName,
-                    collectionName: input.collectionName,
-                    initialTab: input.initialTab,
-                });
+                await openCollectionViewInternal(
+                    myCtx.actionContext,
+                    {
+                        clusterId: myCtx.clusterId,
+                        clusterDisplayName: myCtx.clusterDisplayName,
+                        viewId: myCtx.viewId,
+                        databaseName: input.databaseName,
+                        collectionName: input.collectionName,
+                        initialTab: input.initialTab,
+                    },
+                    { origin: binding, signal: myCtx.signal },
+                );
             });
         }),
 

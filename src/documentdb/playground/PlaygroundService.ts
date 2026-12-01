@@ -239,6 +239,24 @@ export class PlaygroundService implements vscode.Disposable {
         this._onDidChangeState.fire();
     }
 
+    public removeConnectionsForCluster(clusterId: string): void {
+        let clearedSelection = false;
+        for (const [key, connection] of this._connections) {
+            if (connection.clusterId === clusterId) {
+                this._connections.delete(key);
+                clearedSelection = true;
+            }
+        }
+        for (const [key, connection] of this._lastBindingByPath) {
+            if (connection.clusterId === clusterId) {
+                this._lastBindingByPath.delete(key);
+            }
+        }
+        if (clearedSelection) {
+            this._onDidChangeState.fire();
+        }
+    }
+
     /**
      * Re-key a connection onto a freshly saved `file:` playground.
      *

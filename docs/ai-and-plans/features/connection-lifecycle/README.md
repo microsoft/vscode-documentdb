@@ -36,6 +36,13 @@ records committed slices and remaining verification. **Issues:**
 **Branch:** `feature/connection-lifecycle`, with stacked sub-PRs from `dev/tnaum/*`. Implementation
 does not wait for intermediate merges; the operator handles approvals and merges (decision 0006).
 
+**Review follow-up:** [decision 0033](./decisions.md#0033-approve-the-pr1149-review-dispositions-with-explicit-complexity-tradeoffs)
+approves nine fixes and three no-code dispositions from the
+[PR #1149 review](./iterations/03-pr1149-copilot-review.md). The follow-up fixes are implemented in
+[draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154); workbench and live
+verification remain incomplete. The accepted C01/C08 exceptions and selected C06/C10 behavior
+are reflected in the intent below.
+
 > How database connections stay usable across Entra token expiry, idle drops and credential
 > changes, and what open surfaces do when the user must act or explicitly ends the session.
 
@@ -85,14 +92,19 @@ entries are unpublished drafts and do not represent a shipped release.
   internal generation check for late failures. Keep the fingerprint and identity checks where
   async callers are not yet covered by an equivalent host lifetime. A one-way host lifetime ends
   on explicit Disconnect; pending work from that lifetime must not adopt a later connection.
-- **Change identity only while disconnected** (0003, 0026, 0027, 0030). **Update Credentials** and
+- **Change identity only while disconnected** (0003, 0026, 0027, 0030, 0033). **Update Credentials** and
   **Update Connection String** offer **Disconnect and update**, perform the ordinary Disconnect
-  flow, and explain that edits require a disconnected connection. They proceed only after successful
-  teardown. Cancel, a task conflict or teardown failure
-  must not fall through to editing. Disconnect and Remove Connection still offer Close, Keep open
+  flow, and explain that edits require a disconnected connection. The command initiating Disconnect
+  waits for its own teardown; cancellation, a task conflict or failure in that flow does not fall
+  through to editing. C01's concurrent-edit edge remains accepted: another edit can observe the
+  disconnected latch before the driver close settles; no additional completion tracking is required
+  (0033). Disconnect and Remove Connection still offer Close, Keep open
   and Cancel. A kept view stays open and copyable under a shaded, disabled dialog, but it is
-  permanently disabled. **X** dismisses the notice so the user can select and copy existing text;
+  permanently disabled for database access. **X** dismisses the notice so the user can select and copy existing text;
   **Close view** closes the tab. Neither restores database access. Open fresh views from the tree.
+  Local Collection View query editing after dismissal is accepted at the user's discretion;
+  C08 does not require additional read-only gates. Document View's existing read-only and dirty
+  protections remain unchanged (0033).
   **Sign in again** accepts only the pinned account and tenant. Credential repair stays in the tree.
   **Close view** closes directly unless a dirty Document View needs an unsaved-changes warning.
   On an ordinary recoverable operation failure, keep the
@@ -114,15 +126,21 @@ entries are unpublished drafts and do not represent a shipped release.
   promise that anonymous commands are authorized. Normal context-menu Shell startup is unchanged.
   Pre-terminal failures use a tree modal; later failures stay in the terminal.
 - **Disconnect and Remove Connection** share a teardown and a tab choice. Saving a change to
-  connection details is possible only after the old connection has ended (0026, 0030). A
-  connected edit starts with **Disconnect and update**; cancellation, a task conflict or failed
-  teardown starts no wizard or save. Enforce the session boundary across asynchronous
+  connection details uses the disconnected edit flow (0026, 0030), subject to C01's accepted
+  concurrency limitation (0033). A connected edit starts with **Disconnect and update**; preserve
+  that flow's cancellation, task-conflict and failure handling. Retire the prior logical lifetime
+  at the edit boundary even when resource registries are empty (C02). Enforce the boundary across asynchronous
   saves/reconnects; pending host work still needs cancellation at side-effect boundaries. Silent
   token renewal and a network reconnect for the unchanged identity remain supported. Workers stay
   pinned to their originating identity and do not replay interrupted work.
 - A selected Playground displays **Disconnected** immediately after explicit Disconnect, without
-  requiring a failed Run first. Keep its file text and selected connection; refreshing the indicator
-  must not start a worker or run a script.
+  requiring a failed Run first. Keep its file text and selected connection for Disconnect.
+  After Remove, clear the removed connection's Playground selection and reuse the existing
+  **Connect** affordance while preserving the file text (C06, 0033). Refreshing the indicator must
+  not start a worker or run a script.
+- After a recoverable index-build poll failure, stop polling the table. Network or sign-in repair
+  does not resume it automatically; explicit manual **Refresh** is required. A successful manual
+  refresh may resume normal build polling, while a failed one leaves it paused (C10, 0033).
 - Disconnect uses the existing task-conflict guard: if a copy or export is using the cluster,
   leave the task and connection running. The user can retry after the task finishes or is stopped.
 
@@ -138,6 +156,7 @@ entries are unpublished drafts and do not represent a shipped release.
 | [iterations/02-pr1146-copilot-review.md](./iterations/02-pr1146-copilot-review.md)                 | review    |
 | [iterations/02-pr1136-copilot-review.md](./iterations/02-pr1136-copilot-review.md)                 | review    |
 | [iterations/03-complexity-reduction-analysis.md](./iterations/03-complexity-reduction-analysis.md) | analysis  |
+| [iterations/03-pr1149-copilot-review.md](./iterations/03-pr1149-copilot-review.md)                 | review    |
 | [iterations/01-pr1136-final-review.md](./iterations/01-pr1136-final-review.md)                     | review    |
 | [iterations/01-pr1136-ux-review.md](./iterations/01-pr1136-ux-review.md)                           | ux-review |
 
@@ -179,6 +198,9 @@ See [decisions.md](./decisions.md):
 - 0031 choose package P: A2, B2, C-balanced, D2 and guarded handoffs.
 - 0032 same-account recovery keeps the tab live; only an explicit session end freezes it, and X
   dismisses only the terminal notice.
+- 0033 approve the PR #1149 review dispositions: accept C01's concurrency edge, clear removed
+  Playground selections for C06, leave C08's local editing unchanged, and require manual refresh
+  after a stopped index-build poll for C10; C12 remains a no-code disposition.
 
 ## Timeline
 
@@ -194,3 +216,4 @@ See [decisions.md](./decisions.md):
 | 2026-11-27 | UX review findings organized into a draft implementation plan                        |
 | 2026-11-29 | Complexity analysis (iteration 3); decisions 0026, 0027 and 0029; 0028 proposed      |
 | 2026-11-30 | A2 approved (0030); package P chosen (0031–0032); implementation partially committed |
+| 2026-12-01 | PR #1149 review dispositions approved (0033); follow-up implementation pending       |

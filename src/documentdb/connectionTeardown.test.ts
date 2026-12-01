@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => ({
     getRegisteredShellTerminals: vi.fn(),
     getPlaygroundEvaluators: vi.fn(),
     stopPlaygroundEvaluator: vi.fn(),
+    clearRemovedPlaygroundConnections: vi.fn(),
     event: vi.fn(),
 }));
 
@@ -75,6 +76,7 @@ vi.mock('./shell/ShellTerminalLinkProvider', () => ({
 vi.mock('../commands/playground/executePlaygroundCode', () => ({
     getPlaygroundEvaluators: mocks.getPlaygroundEvaluators,
     stopPlaygroundEvaluator: mocks.stopPlaygroundEvaluator,
+    clearRemovedPlaygroundConnections: mocks.clearRemovedPlaygroundConnections,
 }));
 
 const clusterId = 'example-cluster';
@@ -132,6 +134,7 @@ describe('connection teardown', () => {
             expect(draft.dispose).not.toHaveBeenCalled();
             expect(draft.disable).not.toHaveBeenCalled();
             expect(remove).not.toHaveBeenCalled();
+            expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
         },
     );
 
@@ -182,6 +185,7 @@ describe('connection teardown', () => {
         expect(draft.dispose).not.toHaveBeenCalled();
         expect(latches.has(otherId)).toBe(false);
         expect(untouchedView.disable).not.toHaveBeenCalled();
+        expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
     });
 
     it('skips the choice modal when there are no surfaces and leaves preflight read-only', async () => {
@@ -257,6 +261,7 @@ describe('connection teardown', () => {
         expect(mocks.stopPlaygroundEvaluator).not.toHaveBeenCalled();
         expect(mocks.deleteClient).not.toHaveBeenCalled();
         expect(refreshTree).not.toHaveBeenCalled();
+        expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
         expect(mocks.event).toHaveBeenCalledExactlyOnceWith(
             'connection.disconnect',
             expect.objectContaining({ properties: expect.objectContaining({ blockedByTask: 'true' }) }),
@@ -292,6 +297,7 @@ describe('connection teardown', () => {
         expect(mocks.deleteCredentials).not.toHaveBeenCalled();
         expect(mocks.clearLastVerifiedIdentity).not.toHaveBeenCalled();
         expect(mocks.clearEntraTokenFailure).toHaveBeenCalledExactlyOnceWith(clusterId);
+        expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
         expect(refreshTree).toHaveBeenCalledOnce();
         expect(mocks.event).toHaveBeenCalledExactlyOnceWith('connection.disconnect', {
             properties: { source: 'command', surfacesChoice: 'keepOpenDisabled', blockedByTask: 'false' },
@@ -605,6 +611,7 @@ describe('connection teardown', () => {
         const deleteStored = vi.fn(async (): Promise<void> => {
             expect(getRetiredBindingReason(binding)).toBe('connectionRemoved');
             expect(signal.aborted).toBe(true);
+            expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
         });
         await withConnectionRemoval([target], async (remove) => {
             await remove(target, deleteStored);
@@ -614,6 +621,34 @@ describe('connection teardown', () => {
         expect(getRetiredBindingReason(binding)).toBe('connectionRemoved');
         expect(draft.disable).toHaveBeenCalledExactlyOnceWith('connectionRemoved');
         expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(target, 'connectionRemoved');
+        expect(mocks.clearRemovedPlaygroundConnections).toHaveBeenCalledExactlyOnceWith(target);
+    });
+
+    it('clears Playground selections once per successfully deleted connection', async (): Promise<void> => {
+        const targets = ['successful-removal-1', 'successful-removal-2'];
+        const latches = new Map<string, ConnectionUnavailableReason>();
+        mocks.getEpoch.mockReturnValue(1);
+        mocks.getLatchReason.mockImplementation((id: string) => latches.get(id));
+        mocks.latch.mockImplementation((id: string, reason: ConnectionUnavailableReason): void => {
+            latches.set(id, reason);
+        });
+        mocks.getSetting.mockReturnValue('closeAll');
+        const deleteStored = targets.map((_, index) =>
+            vi.fn(async (): Promise<void> => {
+                expect(mocks.clearRemovedPlaygroundConnections).toHaveBeenCalledTimes(index);
+            }),
+        );
+
+        await withConnectionRemoval(targets, async (remove) => {
+            for (const [index, target] of targets.entries()) {
+                await remove(target, deleteStored[index]);
+            }
+        });
+
+        expect(mocks.clearRemovedPlaygroundConnections.mock.calls).toEqual(targets.map((target) => [target]));
+        for (const storedDelete of deleteStored) {
+            expect(storedDelete).toHaveBeenCalledOnce();
+        }
     });
 
     it('returns the post-Disconnect epoch only after ordinary teardown finishes', async (): Promise<void> => {

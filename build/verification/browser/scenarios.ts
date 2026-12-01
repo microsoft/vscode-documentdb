@@ -2763,9 +2763,9 @@ const collectionViewScenarios = {
                 count: 1,
                 checkInput: true,
                 input: {
-                    message: 'Sign in from the connection tree.',
+                    message: 'Sign-in required',
                     modal: false,
-                    cause: 'signInRequired',
+                    cause: 'Sign in from the connection tree.',
                 },
                 steps: [],
             },

@@ -9,7 +9,11 @@ import {
     type IActionContext,
 } from '@microsoft/vscode-azext-utils';
 import * as vscode from 'vscode';
-import { getPlaygroundEvaluators, stopPlaygroundEvaluator } from '../commands/playground/executePlaygroundCode';
+import {
+    clearRemovedPlaygroundConnections,
+    getPlaygroundEvaluators,
+    stopPlaygroundEvaluator,
+} from '../commands/playground/executePlaygroundCode';
 import { SettingsService } from '../services/SettingsService';
 import { checkCanProceedAndInformUser } from '../services/taskService/resourceUsageHelper';
 import { TaskService } from '../services/taskService/taskService';
@@ -307,6 +311,7 @@ async function removeConnections(
                 throw new Error(vscode.l10n.t('The connections to remove changed. Refresh the tree and try again.'));
             }
             await deleteStored();
+            clearRemovedPlaygroundConnections(id);
             targets.delete(id);
         });
     } finally {
