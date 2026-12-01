@@ -32,6 +32,8 @@ released extension version or completion of the remaining handover gates.
   arbitrary-depth document model rather than using RDG's `TreeDataGrid`.
 - Results Tree and Indexes share `ExpandCollapseButton`, a compact Fluent-tree-style rotating
   chevron. Tree keeps cell-owned keyboard focus; Indexes keeps a normally tabbable button.
+- Each Tree depth adds Fluent's `spacingHorizontalXXL` (24 px), independent of the font; leaves
+  retain the same 24 px chevron slot as branches.
 - After keyboard step-in, focus moves to the same root row's `_id` cell after the matching Table
   page is applied. Pointer step-in is unchanged.
 - Long Table values ellipsize without hiding the BSON type indicator or adding per-cell Tab stops.

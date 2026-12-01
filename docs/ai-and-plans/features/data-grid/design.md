@@ -140,6 +140,11 @@ or VS Code's reduce-motion class removes the transition. The Tree passes `tabInd
 its pointer/focus handling; Indexes keeps normal button keyboard behavior. The Tree fills the
 results area and reserves a stable scrollbar gutter.
 
+Each depth adds `spacingHorizontalXXL` (24 px) of indentation, matching Fluent Tree's per-level
+spacing instead of measuring indentation in text spaces. Root rows have no depth indentation;
+a node at depth five reserves 120 px before its expander or leaf slot. Logical inline sizing
+keeps the same spacing in RTL and independent of font metrics.
+
 A replacement Tree page starts collapsed. If that removes the focused descendant, focus returns
 to its root row in the same column, or to the first row in that column if the root key is absent.
 The restore runs only when focus is on the document body or inside the Tree grid.

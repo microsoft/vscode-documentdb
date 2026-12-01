@@ -15,6 +15,16 @@
         min-block-size: 0;
         scrollbar-gutter: stable;
 
+        .treeIndent {
+            display: inline-flex;
+            vertical-align: middle;
+        }
+
+        .treeIndentLevel {
+            inline-size: var(--spacingHorizontalXXL, 24px);
+            flex: 0 0 var(--spacingHorizontalXXL, 24px);
+        }
+
         .treeExpanderSlot {
             display: inline-flex;
             align-items: center;

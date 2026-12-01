@@ -774,6 +774,20 @@ export const collectionViewContracts = {
             includes: ['latitude'],
             excludes: [],
         },
+        ...[
+            { level: 1, indent: 0 },
+            { level: 2, indent: 24 },
+            { level: 6, indent: 120 },
+        ].map(
+            ({ level, indent }): ScenarioAssertion => ({
+                kind: 'style',
+                name: `Tree level ${level} reserves ${indent} px of Fluent-style indentation`,
+                requiresGrid: 'treegrid',
+                selector: `[role="treegrid"] [role="row"][aria-level="${level}"] [role="gridcell"][aria-colindex="1"] .treeIndent`,
+                property: 'inline-size',
+                expected: `${indent}px`,
+            }),
+        ),
         {
             kind: 'stableText',
             name: 'TDD: M5 Enter on a leaf does nothing',

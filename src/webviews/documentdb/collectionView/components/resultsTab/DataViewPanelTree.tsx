@@ -52,7 +52,12 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                 name: l10n.t('Field'),
                 renderCell: ({ row, rowIdx }): React.ReactNode => (
                     <>
-                        <span aria-hidden="true">{'\u00a0\u00a0'.repeat(row.depth)}</span>
+                        <span className="treeIndent" aria-hidden="true">
+                            {Array.from(
+                                { length: row.depth },
+                                (_, level): React.JSX.Element => <span key={level} className="treeIndentLevel" />,
+                            )}
+                        </span>
                         {row.expandable ? (
                             <ExpandCollapseButton
                                 expanded={expandedKeys.has(row.key)}
