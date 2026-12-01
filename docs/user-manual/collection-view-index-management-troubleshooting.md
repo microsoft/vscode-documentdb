@@ -22,6 +22,10 @@ The tab refreshes while an active build is present. Wait for **Ready**, or selec
 request the current server state. If automatic refresh paused because of a connection error, select
 **Refresh** after restoring the connection; it does not resume automatically.
 
+If you create an index while automatic refresh is paused, the row can still show **Creating**
+after the request succeeds. Select **Refresh** to see its current status and resume automatic
+refresh if the index is still building.
+
 ## Creating an index fails
 
 Review the validation message in the Create Index drawer. Confirm that the selected index type and options are supported by the target server.

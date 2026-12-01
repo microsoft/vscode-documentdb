@@ -45,6 +45,7 @@ created: 2026-11-19
 | 0031 | Choose package P: A2, B2, C-balanced, D2 and guarded handoffs                                              | Accepted (modified by 0033)      | 0033 records the review dispositions and bounded complexity tradeoffs              | 2026-11-30 | Lifecycle and worker guards remain; see C01/C08 exceptions          |
 | 0032 | Keep tabs live through same-account recovery; X on a frozen tab dismisses only its notice                  | Accepted (modified by 0033)      | 0033 permits local Collection View query editing after notice dismissal            | 2026-11-30 | Database access stays permanently disabled on retained views        |
 | 0033 | Approve the PR1149 review dispositions with explicit complexity tradeoffs                                  | Accepted                         | C01 option 3; C06 option 2 direction; C08 won't fix; C10 option 2                  | 2026-12-01 | Nine code fixes; C01/C08/C12 are no-code dispositions               |
+| 0034 | Keep manual Refresh as the only way to resume paused index polling after Create                            | Accepted                         | Document the workaround; no code change                                            | 2026-12-01 | Clarifies 0033 for pre-review finding N01                          |
 
 > Entries below are **semantically** immutable: append new entries rather than rewriting old ones,
 > and record reversals as a new entry plus a status change above. Heading text is frozen once
@@ -893,3 +894,13 @@ operator rationale is inferred. There are nine code-fix items and three no-code 
 The [approved execution handoff](./iterations/03-pr1149-copilot-review.md#approved-execution-handoff)
 records the separate branch/PR, model routing, advisor authority, per-fix commit/push/thread-reply
 requirements and final verification iteration.
+
+## 0034. Keep manual Refresh as the only way to resume paused index polling after Create
+
+**Accepted** by the operator on 2026-12-01: keep Decision 0033's manual-Refresh-only rule and
+document the workaround for [pre-review finding N01](./iterations/03-pr1149-copilot-review.md#n01-creating-an-index-while-polling-is-paused).
+If polling was paused before a successful Create, its row can still say **Creating**. Select
+**Refresh** to get the current status and resume polling if a build is still active.
+
+The operator did not select either resuming polling on successful Create or adding a
+localized pause indicator. No runtime change or exception to Decision 0033 was approved.

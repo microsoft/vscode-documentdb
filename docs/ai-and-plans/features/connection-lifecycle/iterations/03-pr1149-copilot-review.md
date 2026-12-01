@@ -910,6 +910,41 @@ guards. Recoverable errors must not set retained state.
   authentication, expiry or sleep/wake passed because unit tests did. Report remaining gates
   honestly and do not mark the PR ready while required checks or other handoff gates are blocked.
 
+## Advisor-led integrated AI pre-review for draft #1154
+
+- **Reviewed:** `f8da433c084d298bdecfe09a8003408dd7dcd708..e8479641793bbcc0c5d4910c75c0d335e17c86f0`
+  (runtime changes). Earlier item sections preserve the initial findings, original Copilot threads,
+  author decisions, advisor acceptance and exact published fixes.
+- **Independent sweep:** `claude-opus-5.5` checked lifetime retirement and publication across
+  Dashboard, Shell, Playground and Generate Query; and Entra recovery, concurrent request state,
+  index polling and notifications across webviews. High confidence from source inspection:
+  no Critical, High or Medium findings. One valid Low finding is recorded below. The advisor
+  did not rerun checks or reopen the approved C01, C08 or C12 dispositions.
+- **Cross-item checks:** retirement is checked after bound startup and before panel publication.
+  Dashboard interruption and Collection View polling state are scoped to their respective views.
+  Same-account sign-in recovery does not itself re-arm index polling or replay a failed operation.
+
+### N01. Creating an index while polling is paused
+
+**Low, valid; advisor confidence high.** A typed unavailable result can pause index polling,
+including on initial load. A later successful Create shows a **Creating** row and relies on the
+poll to update it. After repair, that row can stay at **Creating** until the user selects
+**Refresh**; the index request itself is not blocked by the pause. The relevant paths are
+[`IndexesTab.tsx`](../../../../../src/webviews/documentdb/collectionView/indexesTab/IndexesTab.tsx)
+and the per-view pause state in
+[`CollectionView.tsx`](../../../../../src/webviews/documentdb/collectionView/CollectionView.tsx).
+
+**Options considered:** (1) keep manual Refresh and document the workaround; (2) resume polling
+after a successful Create (the advisor's recommendation, which changes Decision 0033); (3) keep
+manual Refresh and add a localized pause hint. **Author decision (2026-12-01):** option 1, with
+no code change. Recorded in [Decision 0034](../decisions.md#0034-keep-manual-refresh-as-the-only-way-to-resume-paused-index-polling-after-create).
+
+**Still manual/live:** Dashboard navigation and interruption timing; Shell closure during a pending
+handoff; Playground removal and file preservation; Generate Query with a genuinely evicted client
+and live Copilot; wrong-account Entra rejection and explicit original-account recovery; index poll
+pause/resume and Create with polling paused; localized notification in the workbench; token expiry
+and sleep/wake. Mocked cases and static scenario tests do not certify these.
+
 ## Approval-update outcome
 
 The original branch/stash recovery was verified against its saved blob, and the separate follow-up
