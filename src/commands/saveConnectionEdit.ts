@@ -53,6 +53,7 @@ export async function saveConnectionEdit(
         throw new UserCancelledError();
     }
 
+    ClustersClient.retireBoundViews(clusterId, 'credentialsChanged');
     const epoch = ClustersClient.getEpoch(clusterId);
     const isCurrent = (): boolean => ClustersClient.getEpoch(clusterId) === epoch;
     let changed = false;

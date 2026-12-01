@@ -352,7 +352,8 @@ describe('updateConnectionString rejected-destination recovery', () => {
 
         expect(capturedContexts[0].connectionStringSaved).toBe(true);
         expect(storedConnection.secrets.connectionString).toBe(approvedUri);
-        expect(ClustersClient.retireBoundViews).toHaveBeenCalledExactlyOnceWith('stable-id', 'userDisconnected');
+        expect(ClustersClient.retireBoundViews).toHaveBeenNthCalledWith(1, 'stable-id', 'userDisconnected');
+        expect(ClustersClient.retireBoundViews).toHaveBeenNthCalledWith(2, 'stable-id', 'credentialsChanged');
         expect(ClustersClient.deleteClient).toHaveBeenCalledExactlyOnceWith('stable-id', { alreadyInvalidated: true });
         expect(deleteCredentials).toHaveBeenCalledExactlyOnceWith('stable-id');
         expect(resetError).not.toHaveBeenCalled();

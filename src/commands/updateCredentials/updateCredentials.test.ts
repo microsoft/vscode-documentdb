@@ -317,7 +317,8 @@ describe('updateCredentials post-wizard updates', () => {
         expect(storedConnection.secrets.nativeAuthConfig).toEqual(newCredentials);
         expect(CredentialCache.getCredentials(node.cluster.clusterId)?.nativeAuthConfig).toEqual(newCredentials);
         expect(capturedContexts[0].credentialsSaved).toBe(true);
-        expect(mockRetireBoundViews).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId, 'userDisconnected');
+        expect(mockRetireBoundViews).toHaveBeenNthCalledWith(1, node.cluster.clusterId, 'userDisconnected');
+        expect(mockRetireBoundViews).toHaveBeenNthCalledWith(2, node.cluster.clusterId, 'credentialsChanged');
         expect(mockDeleteClient).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId, { alreadyInvalidated: true });
         expect(mockShutdownEvaluator).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId);
         expect(mockDeleteClient).toHaveBeenCalledBefore(mockPrompt);
@@ -339,7 +340,8 @@ describe('updateCredentials post-wizard updates', () => {
 
             await updateCredentials(context, node);
 
-            expect(mockRetireBoundViews).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId, 'userDisconnected');
+            expect(mockRetireBoundViews).toHaveBeenNthCalledWith(1, node.cluster.clusterId, 'userDisconnected');
+            expect(mockRetireBoundViews).toHaveBeenNthCalledWith(2, node.cluster.clusterId, 'credentialsChanged');
             expect(ClustersClient.latch).toHaveBeenLastCalledWith(node.cluster.clusterId, 'userDisconnected');
             if (saved) {
                 expect(ClustersClient.unlatch).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId);
@@ -372,7 +374,8 @@ describe('updateCredentials post-wizard updates', () => {
         await updateCredentials(context, node);
 
         expect(capturedContexts[0].credentialsSaved).not.toBe(true);
-        expect(mockRetireBoundViews).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId, 'userDisconnected');
+        expect(mockRetireBoundViews).toHaveBeenNthCalledWith(1, node.cluster.clusterId, 'userDisconnected');
+        expect(mockRetireBoundViews).toHaveBeenNthCalledWith(2, node.cluster.clusterId, 'credentialsChanged');
         expect(vscode.window.showWarningMessage).toHaveBeenCalledWith(
             'The connection update may be incomplete. Check the saved settings before reconnecting.',
         );
