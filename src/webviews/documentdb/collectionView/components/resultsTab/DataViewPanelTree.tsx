@@ -139,7 +139,10 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
         } catch {
             // A key without a positional root falls back to the first visible row.
         }
-        const rowIdx = Math.max(0, rows.findIndex((row) => row.key === rootKey));
+        const rowIdx = Math.max(
+            0,
+            rows.findIndex((row) => row.key === rootKey),
+        );
         gridRef.current?.setActivePosition({ rowIdx, idx: focusedCell.idx }, { shouldFocus: true });
         if (rowIdx === focusedCell.rowIdx) {
             // RDG beta.64 does not refocus when the active coordinates are unchanged.

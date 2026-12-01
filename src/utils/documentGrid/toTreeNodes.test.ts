@@ -89,9 +89,7 @@ describe('toTreeNodes', () => {
         const document = { _id: 'stable', 'a.b': { '': null }, a: { b: false }, values: [{ x: 0 }] };
         const tree = toTreeNodes([document]);
         expect(new Set(tree.map((node) => node.key)).size).toBe(tree.length);
-        expect(tree.find((node) => node.depth === 2 && node.field === '')?.key).toBe(
-            JSON.stringify([0, 'a.b', '']),
-        );
+        expect(tree.find((node) => node.depth === 2 && node.field === '')?.key).toBe(JSON.stringify([0, 'a.b', '']));
         expect(tree.find((node) => node.field === 'x')?.key).toBe(JSON.stringify([0, 'values', 0, 'x']));
         tree.forEach((node, index) => {
             if (node.parentKey !== null) {
