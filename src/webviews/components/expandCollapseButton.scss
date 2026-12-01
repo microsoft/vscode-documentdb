@@ -1,0 +1,71 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.expandCollapseButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    inline-size: 24px;
+    block-size: 24px;
+    flex: 0 0 24px;
+    vertical-align: middle;
+    appearance: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--borderRadiusSmall, 2px);
+    background: transparent;
+    color: var(--colorNeutralForeground3, currentColor);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--colorNeutralForeground3Hover, currentColor);
+    }
+
+    &:active {
+        color: var(--colorNeutralForeground3Pressed, currentColor);
+    }
+
+    &:focus-visible {
+        outline: 1px solid var(--vscode-focusBorder);
+        outline-offset: -1px;
+    }
+
+    .expandCollapseButtonIcon {
+        color: currentColor;
+        transform: rotate(0deg);
+    }
+
+    &[aria-expanded='false']:dir(rtl) .expandCollapseButtonIcon {
+        transform: rotate(180deg);
+    }
+
+    &[aria-expanded='true'] .expandCollapseButtonIcon {
+        transform: rotate(90deg);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .expandCollapseButtonIcon {
+            transition: transform 100ms ease-out;
+        }
+    }
+
+    body.vscode-reduce-motion & .expandCollapseButtonIcon {
+        transition: none;
+    }
+
+    @media (forced-colors: active) {
+        &,
+        &:hover,
+        &:active {
+            color: CanvasText;
+        }
+
+        &:focus-visible {
+            outline-color: Highlight;
+        }
+    }
+}

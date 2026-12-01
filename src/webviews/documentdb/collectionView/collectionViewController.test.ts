@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocumentViewMode } from '../../../documentdb/DocumentViewMode';
 import { LiveConfigService } from '../../../services/LiveConfigService';
+import { settingsKeys } from '../../../settingsKeys';
 import { openAppWebview } from '../../_integration/openAppWebview';
 import { openCollectionWebview } from './collectionViewController';
 
@@ -28,7 +29,7 @@ vi.mock('../../../extensionVariables', () => ({
     },
 }));
 vi.mock('../../../services/SettingsService', () => ({
-    SettingsService: { getSetting: vi.fn() },
+    SettingsService: { getSetting: vi.fn((key: string) => state.get(key)) },
 }));
 vi.mock('../../_integration/openAppWebview', () => ({ openAppWebview: vi.fn() }));
 
@@ -64,5 +65,23 @@ describe('remembered Collection View layout', () => {
             expect.objectContaining({ collectionName: 'first', initialDocumentView: DocumentViewMode.JSON }),
             expect.objectContaining({ collectionName: 'second', initialDocumentView: DocumentViewMode.TABLE }),
         ]);
+    });
+
+    it('enables the hover highlight opt-out in the webview configuration', () => {
+        state.set(settingsKeys.disableHighlightOnHover, true);
+
+        open('hover-disabled');
+
+        expect(vi.mocked(openAppWebview).mock.calls[0]?.[0].config).toEqual(
+            expect.objectContaining({ disableHighlightOnHover: true }),
+        );
+    });
+
+    it('defaults the hover highlight opt-out to false when the setting is unset', () => {
+        open('hover-enabled');
+
+        expect(vi.mocked(openAppWebview).mock.calls[0]?.[0].config).toEqual(
+            expect.objectContaining({ disableHighlightOnHover: false }),
+        );
     });
 });

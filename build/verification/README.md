@@ -101,7 +101,8 @@ that view's lazy chunk and its static import closure, never every dynamic child.
 `facadeModuleId` must match the registry-backed map and appear in the entry's `dynamicImports`.
 When adding a webview, register its facade in `viewModules` in
 [`inspect.cjs`](./inspect.cjs) and its page label in [`build-size-report.cjs`](./build-size-report.cjs).
-Local Quick Start and Atlas Credentials must always exclude Monaco and SlickGrid.
+Local Quick Start and Atlas Credentials must always exclude Monaco. In the JavaScript bundle
+graph, React Data Grid is reachable only through Collection View.
 
 The packaged manifest's top-level icon and local file paths under `contributes` are required,
 with missing paths reported alongside their JSON pointers; URLs, substitutions and codicons are excluded.
@@ -422,8 +423,9 @@ return await new AsyncFunction('page', source)(page);
 
 Use `/scenarios/run-all/localQuickStart.js` for one view, or
 `/scenarios/run-all/localQuickStart/dark.js` for one view/theme. Each route starts from `about:blank`.
-The helper drives the scenario's typed click/fill steps, polls `data-ready` with `page.evaluate`
-(not CSP-blocked `waitForFunction`), runs assertions, and returns JSON with `route`, `ready`,
+The helper drives the scenario's typed click/fill/press/double-click/focus steps, polls `data-ready`
+with `page.evaluate` (not CSP-blocked `waitForFunction`), runs assertions (including `focused`,
+matching the active element by exact role/name or selector), and returns JSON with `route`, `ready`,
 `errors`, `assertions` and `calls` (`window.__harnessCalls`). A route with steps initially shows its
 entry state: drive `window.__scenario.data.steps` manually or use the helper to reach the named state.
 Readiness checks visible content/selectors and no visible progressbar except in `provisioning`.
@@ -523,7 +525,7 @@ Where it runs:
 
 ```bash
 npm run probe:host-unbundled                 # builds the package first; needs a display (xvfb-run in CI)
-npm run probe:host-unbundled -- --no-build --keep --vscode 1.115.0
+npm run probe:host-unbundled -- --no-build --keep --vscode 1.123.0
 ```
 
 The Node probes above fake `vscode`, so they cannot show whether VS Code resolves the static
@@ -537,20 +539,21 @@ real webview through `openWebview`, which uses the package's own `vscode` bindin
 (`createWebviewPanel`, `Uri.file`, `asWebviewUri`, `EventEmitter`), and checks the tab in the
 workbench. Expected and enforced:
 
-| Variant            | How the extension loads `/host`                                  | Expected                                        |
-| ------------------ | ---------------------------------------------------------------- | ----------------------------------------------- |
-| `commonjs-require` | `require()` from a CommonJS extension                            | hang in `require()`, host reported unresponsive |
-| `commonjs-import`  | `await import()` from a CommonJS extension                       | pass                                            |
-| `esm-static`       | static `import` from an ES module extension                      | pass                                            |
-| `esm-dynamic`      | `await import()` from an ES module extension                     | pass                                            |
-| `control`          | `commonjs-import` with `/host` importing `vscode-does-not-exist` | fail at load for that specifier                 |
+| Variant            | How the extension loads `/host`                                  | Expected                        |
+| ------------------ | ---------------------------------------------------------------- | ------------------------------- |
+| `commonjs-require` | `require()` from a CommonJS extension                            | pass                            |
+| `commonjs-import`  | `await import()` from a CommonJS extension                       | pass                            |
+| `esm-static`       | static `import` from an ES module extension                      | pass                            |
+| `esm-dynamic`      | `await import()` from an ES module extension                     | pass                            |
+| `control`          | `commonjs-import` with `/host` importing `vscode-does-not-exist` | fail at load for that specifier |
 
-`require()` deadlocks because VS Code serves `import 'vscode'` from an asynchronous `module.register`
-resolve hook that posts to the extension host's main thread and waits, while `require(esm)` blocks
-that thread. The probe locates the hang through a trace file (the receipt is never written) and
-VS Code's `is unresponsive` message, with a 40-second timeout for that variant. A change in either
-direction (for example a VS Code fix that makes `require()` work) fails the run so the package
-README and MIGRATION.md can be updated. The whole run takes about 70 seconds; GitHub Actions runs it
+On VS Code 1.109.0 and 1.115.0 (Linux), `require()` deadlocked because the asynchronous `vscode`
+loader hook needed the main thread blocked by `require(esm)`. On the current 1.123.0 baseline,
+`require()` passes on Linux and Windows, so the probe now requires success for all four loading
+variants. A timeout still fails and reports the last trace and VS Code's unresponsive status;
+the missing-module control must still fail at load for the injected specifier. This change does
+not establish the first VS Code version that supports synchronous loading; `await import()` remains
+the portable recommendation for consumers targeting older versions. GitHub Actions runs the probe
 in the `VSIX: activate in VS Code` job, as the `Webview host in unbundled extensions` step, when
-`packages/vscode-ext-webview/**` changes, and in full runs ([CI](#ci)). Linux only so far, one VS Code version per run, and the probe is a development
+`packages/vscode-ext-webview/**` changes, and in full runs ([CI](#ci)). One VS Code version per run, and the probe is a development
 extension rather than an installed VSIX.

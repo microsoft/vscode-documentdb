@@ -167,14 +167,15 @@ known split created by a test-level factory mock.
 
 [Decision 0001](./decisions.md#0001-workspace-packages-ship-esm-only) rejects dual ESM and CommonJS
 builds. CommonJS consumers can use Node's supported `require(esm)` when the graph has no top-level
-await. An unbundled CommonJS VS Code extension loading `@microsoft/vscode-ext-webview/host` must use
-`await import()` because VS Code's asynchronous `vscode` loader hook can deadlock synchronous
-`require(esm)`.
+await. For compatibility with older VS Code versions, an unbundled CommonJS extension loading
+`@microsoft/vscode-ext-webview/host` should use `await import()`: synchronous loading deadlocks
+on the tested 1.109.0 and 1.115.0 runtimes. It succeeds on 1.123.0 (Linux and Windows);
+the first working version has not been established.
 
 Packed-package checks scan for top-level await, test both `require()` and `import()`, and make
 representative calls through every public entry point. The real-VS-Code unbundled-host probe requires
-CommonJS `await import()` and ESM loading to pass, and records synchronous CommonJS `require()` as the
-known unsupported case.
+CommonJS `require()`, CommonJS `await import()` and ESM loading to pass on the current VS Code
+baseline. Timeouts fail, and the injected missing-module control must fail for that specifier.
 
 ### Post-release version bumps are root-only, idempotent, and reviewed
 

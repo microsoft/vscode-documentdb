@@ -1,0 +1,203 @@
+---
+feature: data-grid
+kind: design
+status: active
+created: 2026-11-27
+code:
+  - src/utils/documentGrid/**
+  - src/documentdb/ClusterSession.ts
+  - src/webviews/documentdb/collectionView/CollectionView.tsx
+  - src/webviews/documentdb/collectionView/collectionViewContext.ts
+  - src/webviews/documentdb/collectionView/components/resultsTab/**
+---
+
+# Collection View Table and Tree
+
+## Boundary and data flow
+
+The Table and Tree use the exact-pinned `react-data-grid@7.0.0-beta.64` dependency. The root
+`package.json` declares the VS Code engine as `^1.123.0` (minimum 1.123.0). `ClusterSession`
+shapes fetched documents into the grid-neutral types in `src/utils/documentGrid/`; the React
+components consume `TablePage` and `TreeNode` data rather than raw database documents.
+
+`TablePage` contains the root `_id` column, the fields at the active nested path, and rows in
+server order. Each cell has separate display text and BSON type metadata. `toTreeNodes` creates hierarchical nodes from documents; `useTreeRows` sorts siblings by field
+name and exposes only roots and descendants whose ancestors are expanded. Its node keys are
+`JSON.stringify([index, ...segments])`, with a zero-based page index and typed string/number
+path segments. The keys do not contain or depend on `_id`. The tree is application-owned rather
+than RDG's `TreeDataGrid`, so it can represent arbitrary document nesting and the current array
+expansion bound.
+
+## Identity and action safety
+
+Identity and action eligibility are distinct from whether a row can be browsed or selected:
+
+- The projection must leave the root `_id` trustworthy. A partial `_id` projection or computed
+  `_id` makes identity untrusted.
+- A safe `_id` is serialized as canonical Extended JSON and must round-trip without changing
+  representation. Unsupported or unsafe values are not action identities.
+- An object `_id` is unsafe when it has more than one own key and any own key matches
+  `/^(0|[1-9]\d*)$/`. The object check applies recursively at any depth, including objects inside
+  arrays; array indexes are not treated as object keys, and integer-like strings above the
+  JavaScript array-index range are still guarded.
+- IDs are counted within the current fetched page. A unique safe ID yields `id:<canonical-id>`;
+  otherwise the row gets a page-position key (`pos:<index>`) and no `documentId`.
+- Table row identity remains separate from Tree node keys. Tree keys identify nodes only within
+  the current page and never imply action eligibility.
+- All rows remain visible and selectable. Document actions resolve selected keys against the
+  current `TablePage` and fail closed if a page/key is stale or any row lacks `documentId`.
+- A Document View save preserves an owned falsy `_id` (`0`, `false`, `""`, or `null`) by passing its
+  serialized value. Only a missing `_id` uses the existing Add sentinel. This does not claim
+  numeric BSON-type fidelity on Document View save.
+
+This deliberately does not introduce cross-page or cross-shard uniqueness handling. It also
+does not promise that duplicate IDs will be rejected by the database.
+The conservative object guard is a fail-closed transport rule: it does not compare reordered
+objects or carry raw BSON bytes. Display and positional browsing/selection remain available.
+
+## Table interactions
+
+Plain click selects one row; Ctrl/Cmd-click toggles it; Shift-click extends the selection. Space
+toggles the focused row and Shift+Space extends from the selection anchor. Enter on a focused
+object cell, or double-clicking that cell, steps into that field. For a valid keyboard step-in,
+the successful response matching the current query, request, and destination path restores focus
+once, after the Table page is committed, to column 0—the same row's root `_id` cell—using its
+`rowKey`, not its previous column or numeric index. It does not select the row.
+
+The pending focus restoration is permanently cancelled if focus leaves the initiating results
+grid, the query or navigation supersedes the request, the load fails, the row disappears, or the
+view unmounts. A stale intent cannot fire on a later load. Pointer step-in has no new focus
+behavior. The handler rejects stale pages, the root `_id` column, `_id` fields, and non-object
+values before changing the nested path.
+
+Level Up returns one level. The ancestor breadcrumb jumps to that level, and Root Level returns to
+the document root. The localized help beside the navigation controls explains these actions.
+
+Long cell values ellipsize independently of the BSON type indicator; the full value text remains
+in the DOM, with no additional per-cell Tab stop. For defined values, visually hidden text puts
+the full BSON type before the value in the focused cell's accessible name, for example
+`Int32 7`; the glyph is visual-only (`aria-hidden`) and there is no BSON type Tooltip. Missing
+fields retain their blank presentation and "This field is not set" Tooltip/label relationship.
+The packaged-workbench path for inspecting a full value, especially when its row has no actionable
+ID, remains to be verified.
+
+Embedded objects use a bounded, shallow preview of the first two own enumerable fields.
+Nested objects and arrays use placeholders rather than recursive formatting; a third field
+adds an omission marker without reading its value. Table arrays retain `array[N]`.
+
+Native platform Copy, including Ctrl/Cmd+C, copies the active body cell's full display string,
+not the type glyph, accessible type label or selected rows. A missing field copies empty text.
+Preview copy is not typed BSON/EJSON export. Read-only Table/Tree cells disable native substring
+selection and the text cursor. Tree Copy shares the Field/Value/Type rendering text.
+
+A document-level native Copy fallback covers desktop-host events targeted at the
+document body, which do not reach RDG's grid-root handler. It acts only while an actual
+body gridcell in the current grid has focus; headers, editors, outside focus and
+already-handled events are excluded. In-grid events still use RDG. The fallback resolves
+the current Table page or visible Tree rows, not DOM text containing type decorations.
+Its ARIA index mapping assumes the existing single header row and no summary rows.
+
+In Table and Tree headers, Ctrl/Cmd+Left/Right Arrow resizes the focused column only
+when no other modifiers are held. Shift, Alt, or holding both Ctrl and Cmd suppresses
+RDG's resize handler without cancelling the native shortcut or starting a Table width hold.
+Body-cell navigation and plain header arrows are unchanged.
+
+### Table column sizing - G-F5 accepted
+
+The Table controls RDG's width map and distinguishes automatic measurements from manual
+resizes. Content-fit measurements use a 320 px cap; spare pane space is then shared
+equally as extra width among automatic columns. Their final allocated width may exceed that
+cap. Manual widths are never stretched. During a resize gesture, numeric neighbor widths
+and matching minimum/maximum bounds hold the layout still, including at release. The hold
+ends in a document bubble-phase listener for the event that ends the gesture in RDG (lost
+pointer capture, key-up or focus loss, double-click), after RDG has reported the final width;
+this relies on RDG not stopping their propagation (see #1151). A real pane
+inline-size change clears automatic measurements and fill while preserving manual widths.
+An intentional narrowing can leave a gap until the next pane-width change; an all-manual
+layout may also leave unused space.
+
+Collection View owns an in-memory cache of manual widths per executed query and visited path.
+Returning to a path restores its manual widths, including after Tree/JSON view switches.
+Paging and an identical-query rerun retain them; changing filter/project/sort/skip/limit or
+closing the panel resets them. Automatic layouts and query text are not persisted.
+Each Table page carries the executed query and path it was loaded for, so a page still on
+screen after a new query runs neither restores nor saves widths.
+The operator accepted the [iteration 07](./iterations/07-rdg-ux-execution-plan.md) combined
+F5 checks and 320 px content-fit cap. These changes remain on the feature branch, not shipped.
+
+## Tree behavior and grid focus
+
+The application builds a flattened visible hierarchy with path-based node keys. Object and array
+summaries show localized direct field/element counts; empty containers show `{}` and `[]`.
+Arrays expand only up to the existing ten-element bound. The Tree uses RDG's `DataGrid` with `role="treegrid"`,
+per-row `aria-level` and `aria-expanded`; it does not offer row selection. Enter on an expandable
+Field cell toggles it without moving focus. The whole expandable Field cell, including its
+chevron, text and empty space, is a single pointer target with a hand cursor. Value/Type cells
+and leaf Field cells do not toggle expansion. Pointer expansion focuses the surviving Field cell.
+The 24 px expander and matching leaf slot align field names. `ExpandCollapseButton` is shared with
+the Indexes table; it renders the public Fluent 12 px chevron rather than depending on Fluent
+Tree's internal, context-bound chevron component. It rotates downward when expanded and points
+left when collapsed in RTL. Rotation takes 100 ms when motion is allowed; reduced-motion preference
+or VS Code's reduce-motion class removes the transition. The Tree passes `tabIndex={-1}` and owns
+its pointer/focus handling; Indexes keeps normal button keyboard behavior. The Tree fills the
+results area and reserves a stable scrollbar gutter.
+
+Each depth adds `spacingHorizontalXXL` (24 px) of indentation, matching Fluent Tree's per-level
+spacing instead of measuring indentation in text spaces. Root rows have no depth indentation;
+a node at depth five reserves 120 px before its expander or leaf slot. Logical inline sizing
+keeps the same spacing in RTL and independent of font metrics.
+Field cells use a centered flex layout so their text aligns vertically with Value and Type.
+The label has `spacingHorizontalXXS` (2 px) inline padding, matching Fluent Tree's main-content
+slot without changing indentation or the Indexes table's spacing.
+
+A replacement Tree page starts collapsed. If that removes the focused descendant, focus returns
+to its root row in the same column, or to the first row in that column if the root key is absent.
+The restore runs only when focus is on the document body or inside the Tree grid.
+
+RDG owns grid-cell navigation. Arrow keys move through visible cells; Tab and Shift+Tab traverse
+cells and row boundaries. Focus capture synchronizes RDG's active position with the cell reached
+by native Tab navigation. A popup gets Escape first. In Table, when rows are selected, the first
+plain Escape clears the selection and keeps focus on the current grid cell; a second returns focus
+to the enabled view picker. With no Table selection, and in Tree, plain Escape exits immediately.
+After clearing a Table selection, Space selects only the focused row if desired. Ctrl+Space is
+not a row-selection binding. Styling removes the remembered active-cell outline when that cell is
+not focused, so only the currently focused control shows a focus ring. Tree Space remains
+scrolling, not selection or expansion.
+
+## Hover preferences and entry guidance
+
+Per [decision 0006](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover),
+either `documentDB.accessibility.disableHighlightOnHover` (default `false`) or effective
+reduced motion suppresses hover-only row backgrounds and selected-row hover foregrounds.
+Focus and selection remain visible. The extension setting applies when Collection View
+reopens; VS Code's `body.vscode-reduce-motion` class takes effect live. Other surfaces
+are outside this rollout.
+
+Table and Tree mount a polite Escape hint once per confirmed grid entry. Its message is
+chosen from the entry view/selection and stays frozen during cell moves or selection changes,
+so delayed delivery is not cancelled. A known focus destination outside the grid rearms it;
+null focus targets, including window/webview switching, do not. Re-entry gets a fresh keyed
+Announcer. Existing selection-first Escape and popup precedence are unchanged.
+The operator passed NVDA entry-hint delivery and, after the document-Copy correction,
+the listed Table/Tree/header/JSON host clipboard checks. Narrator remains unreported.
+
+## Verification and limits
+
+The Vite L2-dev scenario runner is used on demand, not in CI. Start `npm run watch:views`, open
+`http://localhost:18080/scenarios/`, then use `/<view>/<scenario>/<theme>` (`dark`, `light`, or
+`high-contrast`, with no query string). Fetch `/scenarios/run-all.js` and execute it outside the
+page with a Playwright `page`; the runner drives typed steps, waits for `data-ready`, and reports
+assertions, errors, and host calls. The complete recipe is in
+[`build/verification/README.md`](../../../../build/verification/README.md#l2-dev-source-scenarios).
+
+G2 follow-ups checked Tree sizing and scrolling, expander behavior and reduced motion, Table value
+ellipsizing, and localized step-in/breadcrumb help in browser scenarios. Forced-colors browser
+emulation was checked, including the Tree chevron against the grid cell. A9's isolated VSIX
+install and activation on VS Code 1.123.0 passed; it did not exercise a live Collection View.
+The exact stable-version Collection View interaction check and screen-reader manual checks were
+not done. Windows contrast themes in a packaged workbench also remain unverified. See the
+[execution plan](./iterations/02-rdg-execution-plan.md) for A9 evidence and remaining G2/G3b checks.
+
+Out of scope are spreadsheet-style cell-range selection, Tree row selection, and cross-page/shard
+duplicate-ID mitigation. See [decisions](./decisions.md) and the
+[execution plan](./iterations/02-rdg-execution-plan.md) for accepted rationale and gate history.

@@ -20,15 +20,11 @@ import {
     type TableColumnDefinition,
     type TableColumnId,
 } from '@fluentui/react-components';
-import {
-    ChevronDownRegular,
-    ChevronRightRegular,
-    DeleteRegular,
-    EyeOffRegular,
-    EyeRegular,
-} from '@fluentui/react-icons';
+import { DeleteRegular, EyeOffRegular, EyeRegular } from '@fluentui/react-icons';
+import { Collapse } from '@fluentui/react-motion-components-preview';
 import * as l10n from '@vscode/l10n';
-import { Fragment, useEffect, useRef, type JSX } from 'react';
+import { Fragment, useEffect, useRef, type JSX, type Ref } from 'react';
+import { ExpandCollapseButton } from '../../../../../components/ExpandCollapseButton';
 import { type IndexRow } from '../../types';
 import { formatBytes, formatOps } from '../../utils/format';
 import { classifyIndex } from '../../utils/indexType';
@@ -75,6 +71,26 @@ export interface IndexTableProps {
     expanded: ReadonlySet<string>;
     /** Toggle a row's expanded state (parent owns the set). */
     onToggleExpanded: (name: string) => void;
+}
+
+interface IndexDetailsRowProps {
+    readonly index: IndexRow;
+    readonly expanded: boolean;
+    readonly rowClass: string;
+    readonly ref?: Ref<HTMLDivElement>;
+}
+
+function IndexDetailsRow({ index, expanded, rowClass, ref }: IndexDetailsRowProps): JSX.Element {
+    return (
+        <TableRow className={`fieldsDetailRow ${rowClass}`} aria-hidden={expanded ? undefined : true}>
+            <TableCell colSpan={7} className="fieldsDetailCell">
+                {/* Animate a block inside the cell, while Collapse owns the entire row's presence. */}
+                <div ref={ref} className="fieldsDetailContent" inert={!expanded}>
+                    <IndexRowDetails index={index} />
+                </div>
+            </TableCell>
+        </TableRow>
+    );
 }
 
 const MIN_POSITIVE_BAR_PERCENT = 20;
@@ -262,6 +278,15 @@ export const IndexTable = ({
                     // A delete / hide / unhide in flight shows a spinner in the
                     // status column (in place of the ready check) for this row.
                     const isBusy = busyNames?.has(idx.name) ?? false;
+                    const toggleExpanded = (event: React.MouseEvent<HTMLTableCellElement>): void => {
+                        if (event.defaultPrevented || event.button !== 0) {
+                            return;
+                        }
+                        event.currentTarget.parentElement
+                            ?.querySelector<HTMLButtonElement>('button[aria-expanded]')
+                            ?.focus();
+                        onToggleExpanded(idx.name);
+                    };
                     return (
                         <Fragment key={idx.name}>
                             <TableRow
@@ -275,26 +300,17 @@ export const IndexTable = ({
                                     }
                                 }}
                             >
-                                <TableCell className="expandCell">
-                                    {/*
-                                     * Per-row expand toggle. Mirrors the Results-tab tree-view
-                                     * chevron so users get a familiar interaction for drilling
-                                     * into the index's underlying field/direction list.
-                                     */}
-                                    <Button
-                                        appearance="subtle"
-                                        size="small"
-                                        aria-label={
+                                <TableCell className="expandCell" onClick={toggleExpanded}>
+                                    <ExpandCollapseButton
+                                        expanded={isExpanded}
+                                        label={
                                             isExpanded
                                                 ? l10n.t('Collapse fields for {0}', idx.name)
                                                 : l10n.t('Expand fields for {0}', idx.name)
                                         }
-                                        aria-expanded={isExpanded}
-                                        icon={isExpanded ? <ChevronDownRegular /> : <ChevronRightRegular />}
-                                        onClick={() => onToggleExpanded(idx.name)}
                                     />
                                 </TableCell>
-                                <TableCell className="nameCell">
+                                <TableCell className="nameCell" onClick={toggleExpanded}>
                                     <TableCellLayout
                                         truncate
                                         media={<IndexStatusIndicator state={idx.state} busy={isBusy} />}
@@ -375,17 +391,9 @@ export const IndexTable = ({
                                     </div>
                                 </TableCell>
                             </TableRow>
-                            {isExpanded && (
-                                // The expanded sub-row spans every column and renders the
-                                // index's field list inside a full-width detail card.
-                                // Reuse the parent row's zebra class so the detail row
-                                // visually belongs to it.
-                                <TableRow key={`${idx.name}-fields`} className={`fieldsDetailRow ${rowClass}`}>
-                                    <TableCell colSpan={7} className="fieldsDetailCell">
-                                        <IndexRowDetails index={idx} />
-                                    </TableCell>
-                                </TableRow>
-                            )}
+                            <Collapse visible={isExpanded} unmountOnExit>
+                                <IndexDetailsRow index={idx} expanded={isExpanded} rowClass={rowClass} />
+                            </Collapse>
                         </Fragment>
                     );
                 })}
