@@ -177,11 +177,10 @@ const heterogeneousPage: TablePageOutput = {
     ],
 };
 
-const deepRowKey = 'id:"deep-root"';
-const deepRootKey = JSON.stringify([deepRowKey]);
-const deepProfileKey = JSON.stringify([deepRowKey, 'profile']);
-const deepAddressKey = JSON.stringify([deepRowKey, 'profile', 'address']);
-const deepLocationKey = JSON.stringify([deepRowKey, 'profile', 'address', 'location']);
+const deepRootKey = JSON.stringify([0]);
+const deepProfileKey = JSON.stringify([0, 'profile']);
+const deepAddressKey = JSON.stringify([0, 'profile', 'address']);
+const deepLocationKey = JSON.stringify([0, 'profile', 'address', 'location']);
 const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
     {
         key: deepRootKey,
@@ -192,7 +191,7 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         expandable: true,
     },
     {
-        key: JSON.stringify([deepRowKey, '_id']),
+        key: JSON.stringify([0, '_id']),
         parentKey: deepRootKey,
         depth: 1,
         field: '_id',
@@ -224,7 +223,7 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         expandable: true,
     },
     {
-        key: JSON.stringify([deepRowKey, 'profile', 'address', 'location', 'coordinates']),
+        key: JSON.stringify([0, 'profile', 'address', 'location', 'coordinates']),
         parentKey: deepLocationKey,
         depth: 4,
         field: 'coordinates',
@@ -232,23 +231,23 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         expandable: true,
     },
     {
-        key: JSON.stringify([deepRowKey, 'profile', 'address', 'location', 'coordinates', 'latitude']),
-        parentKey: JSON.stringify([deepRowKey, 'profile', 'address', 'location', 'coordinates']),
+        key: JSON.stringify([0, 'profile', 'address', 'location', 'coordinates', 'latitude']),
+        parentKey: JSON.stringify([0, 'profile', 'address', 'location', 'coordinates']),
         depth: 5,
         field: 'latitude',
         value: { display: '47.6062', type: 'double' },
         expandable: false,
     },
     {
-        key: JSON.stringify([deepRowKey, 'profile', 'address', 'location', 'coordinates', 'longitude']),
-        parentKey: JSON.stringify([deepRowKey, 'profile', 'address', 'location', 'coordinates']),
+        key: JSON.stringify([0, 'profile', 'address', 'location', 'coordinates', 'longitude']),
+        parentKey: JSON.stringify([0, 'profile', 'address', 'location', 'coordinates']),
         depth: 5,
         field: 'longitude',
         value: { display: '-122.3321', type: 'double' },
         expandable: false,
     },
     {
-        key: JSON.stringify(['id:"second-root"']),
+        key: JSON.stringify([1]),
         parentKey: null,
         depth: 0,
         field: '"second-root"',
@@ -256,8 +255,8 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         expandable: true,
     },
     {
-        key: JSON.stringify(['id:"second-root"', '_id']),
-        parentKey: JSON.stringify(['id:"second-root"']),
+        key: JSON.stringify([1, '_id']),
+        parentKey: JSON.stringify([1]),
         depth: 1,
         field: '_id',
         value: { display: 'second-root', type: 'string' },
@@ -266,10 +265,10 @@ const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
 ];
 
 const arraysRowKey = 'id:"arrays-root"';
-const arraysRootKey = JSON.stringify([arraysRowKey]);
-const emptyArrayKey = JSON.stringify([arraysRowKey, 'empty']);
-const tenArrayKey = JSON.stringify([arraysRowKey, 'ten']);
-const elevenArrayKey = JSON.stringify([arraysRowKey, 'eleven']);
+const arraysRootKey = JSON.stringify([0]);
+const emptyArrayKey = JSON.stringify([0, 'empty']);
+const tenArrayKey = JSON.stringify([0, 'ten']);
+const elevenArrayKey = JSON.stringify([0, 'eleven']);
 const arrayNodes: CollectionOutputs['getCurrentPageAsTree'] = [
     {
         key: arraysRootKey,
@@ -280,7 +279,7 @@ const arrayNodes: CollectionOutputs['getCurrentPageAsTree'] = [
         expandable: true,
     },
     {
-        key: JSON.stringify([arraysRowKey, '_id']),
+        key: JSON.stringify([0, '_id']),
         parentKey: arraysRootKey,
         depth: 1,
         field: '_id',
@@ -306,7 +305,7 @@ const arrayNodes: CollectionOutputs['getCurrentPageAsTree'] = [
     ...Array.from(
         { length: 10 },
         (_, index): TreeNode => ({
-            key: JSON.stringify([arraysRowKey, 'ten', index]),
+            key: JSON.stringify([0, 'ten', index]),
             parentKey: tenArrayKey,
             depth: 2,
             field: `ten[${index}]`,

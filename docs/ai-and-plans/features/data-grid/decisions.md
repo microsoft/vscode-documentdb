@@ -19,6 +19,7 @@ implementation remains subject to the planned work items and later gates.
 | 0005 | Object `_id` values with integer-like keys        | Accepted | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
 | 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
 | 0007 | Column-width hold release and width scope         | Accepted | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
+| 0008 | Position-based Tree node keys                     | Accepted | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -311,3 +312,16 @@ never fires, the hold stays until the next gesture or column change.
   registered in the capture phase instead.
 - `CollectionView.test.tsx` checks that each Table page keeps the query and path it was
   loaded for, through step-in, view switches and a new query.
+
+## 0008 - Position-based Tree node keys
+
+**Status:** Accepted · **Date:** 2026-12-01
+
+The Tree key contract is `JSON.stringify([index, ...segments])`, where `index` is the document's
+zero-based position in the current page and path segments retain their field-string or array-index
+number types. Table row identity and document-action eligibility are unchanged and continue to
+use `documentId`/`rowKey`. This changes only Tree node identity; root labels and display values,
+field/path order, preorder, and the array expansion bound remain unchanged.
+
+This approval is recorded as WI-R1/C4 option A in the
+[Copilot PR review triage table](./iterations/08-copilot-pr-review-triage.md#operator-decisions-2026-12-01).

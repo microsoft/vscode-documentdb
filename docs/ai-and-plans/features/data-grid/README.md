@@ -37,6 +37,8 @@ released extension version or completion of the remaining handover gates.
   visual glyph is decorative and there is no BSON type hover tooltip.
 - Row selection and document-action eligibility are separate. Rows without a safe, unique
   identity remain browsable and selectable, but cannot become View/Edit/Delete targets.
+- Tree node keys use the zero-based page position plus typed field/array path segments, so their
+  size does not depend on `_id`; Table identity and actions keep the existing `rowKey` contract.
 - Object `_id` values with more than one own key and an integer-like key at any depth are
   conservatively ineligible for document actions. Their rows remain displayed and selectable.
 - Table column sizing keeps neighbors stable during resizing, then reflows

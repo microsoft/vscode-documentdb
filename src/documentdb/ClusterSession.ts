@@ -327,7 +327,7 @@ export class ClusterSession {
     }
 
     public getCurrentPageAsTree(): TreeNode[] {
-        return toTreeNodes(this._currentRawDocuments, this._currentPageIdentityTrusted);
+        return toTreeNodes(this._currentRawDocuments);
     }
 
     async deleteDocuments(databaseName: string, collectionName: string, documentIds: string[]): Promise<boolean> {

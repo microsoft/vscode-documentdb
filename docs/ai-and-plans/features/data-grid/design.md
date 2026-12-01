@@ -21,9 +21,10 @@ shapes fetched documents into the grid-neutral types in `src/utils/documentGrid/
 components consume `TablePage` and `TreeNode` data rather than raw database documents.
 
 `TablePage` contains the root `_id` column, the fields at the active nested path, and rows in
-server order. Each cell has separate display text and BSON type metadata. `toTreeNodes` creates
-stable hierarchical nodes from documents; `useTreeRows` sorts siblings by field name and exposes
-only roots and descendants whose ancestors are expanded. The tree is application-owned rather
+server order. Each cell has separate display text and BSON type metadata. `toTreeNodes` creates hierarchical nodes from documents; `useTreeRows` sorts siblings by field
+name and exposes only roots and descendants whose ancestors are expanded. Its node keys are
+`JSON.stringify([index, ...segments])`, with a zero-based page index and typed string/number
+path segments. The keys do not contain or depend on `_id`. The tree is application-owned rather
 than RDG's `TreeDataGrid`, so it can represent arbitrary document nesting and the current array
 expansion bound.
 
@@ -41,6 +42,8 @@ Identity and action eligibility are distinct from whether a row can be browsed o
   JavaScript array-index range are still guarded.
 - IDs are counted within the current fetched page. A unique safe ID yields `id:<canonical-id>`;
   otherwise the row gets a page-position key (`pos:<index>`) and no `documentId`.
+- Table row identity remains separate from Tree node keys. Tree keys identify nodes only within
+  the current page and never imply action eligibility.
 - All rows remain visible and selectable. Document actions resolve selected keys against the
   current `TablePage` and fail closed if a page/key is stale or any row lacks `documentId`.
 - A Document View save preserves an owned falsy `_id` (`0`, `false`, `""`, or `null`) by passing its
