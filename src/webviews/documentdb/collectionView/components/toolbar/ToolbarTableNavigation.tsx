@@ -97,10 +97,9 @@ export const ToolbarTableNavigation = (): React.JSX.Element => {
 
     return (
         <Toolbar aria-label={l10n.t('Table navigation')} size="small">
-            <Tooltip content={l10n.t('Level up')} relationship="description" withArrow>
+            <Tooltip content={l10n.t('Level up')} relationship="label" withArrow>
                 <ToolbarButton
                     onClick={levelUp}
-                    aria-label={l10n.t('Up')}
                     icon={<ArrowUp16Filled />}
                     disabled={
                         currentContext.currentView !== Views.TABLE ||
