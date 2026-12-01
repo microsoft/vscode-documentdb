@@ -112,7 +112,10 @@ rejects option 1's additional complexity. Keep the existing latch/idle eligibili
 add teardown-completion tracking or claim this race has been fixed. The original option 1
 acceptance criteria below are not requirements for this round.
 
-**Progress:** approval recorded; decision-commit reference and original-thread reply pending.
+**Done (2026-12-01), decision commit [`1b98521`](https://github.com/microsoft/vscode-documentdb/commit/1b985210362510facc41862314b712b785161fae):**
+operator approved option 3 in Decision 0033; the edit/teardown race remains an accepted edge case.
+No implementation or new tests. The checkpoint was pushed to draft #1154 after `npm run build`
+passed. [Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757117308).
 
 > The `userDisconnected` latch is set before `commitTeardown` finishes closing the driver client,
 > so another Update command can pass this check and save while Disconnect is still pending. If
@@ -483,7 +486,11 @@ user's responsibility. Keep the overlay and all database-operation/lifetime guar
 query-editor read-only gates or treat the original acceptance criteria below as implementation
 requirements. This does not authorize database access or relax Document View's existing guards.
 
-**Progress:** approval recorded; decision-commit reference and original-thread reply pending.
+**Done (2026-12-01), decision commit [`1b98521`](https://github.com/microsoft/vscode-documentdb/commit/1b985210362510facc41862314b712b785161fae):**
+operator approved local Collection View query editing after notice dismissal in Decision 0033;
+the overlay, database guards and Document View protections are unchanged. No implementation or
+new tests. The pushed checkpoint passed `npm run build`.
+[Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757120247).
 
 > Passing the retained unavailable state here does not make the Collection View read-only:
 > after dismissing the notice, `QueryEditor` still creates its Monaco editors with
@@ -684,7 +691,10 @@ Update localization only if the chosen implementation adds or changes localizati
 
 **Approved disposition: option 1; no standalone refactor.** Keep the current behavior and
 terminal/dismissal coverage. Option 2 is not an extra work item authorized by this round.
-**Progress:** approval recorded; decision-commit reference and original-thread reply pending.
+**Done (2026-12-01), decision commit [`1b98521`](https://github.com/microsoft/vscode-documentdb/commit/1b985210362510facc41862314b712b785161fae):**
+operator approved option 1 in Decision 0033; no rendering defect warranted a standalone refactor.
+No implementation or new tests. The pushed checkpoint passed `npm run build`.
+[Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757120153).
 
 > Optional: Save/Refresh disabled state and Monaco `readOnly` now read a mutable ref during render,
 > so their updates depend on the separate dismissible state also triggering a render. Expose a
