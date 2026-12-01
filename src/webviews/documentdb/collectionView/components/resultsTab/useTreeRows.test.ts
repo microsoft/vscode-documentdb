@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { type TreeNode } from '../../../../../utils/documentGrid/types';
-import { getVisibleTreeRows, setTreeNodeExpanded } from './useTreeRows';
+import { buildTreeIndex, getVisibleTreeRows, setTreeNodeExpanded } from './useTreeRows';
 
 const root: TreeNode = {
     key: '["id:\\"z-root\\""]',
@@ -49,22 +49,25 @@ const nodes: readonly TreeNode[] = [root, sibling, object, leaf, otherRoot];
 
 describe('tree expansion and visible rows', () => {
     it('starts with just document roots in Field-ascending order', () => {
-        expect(getVisibleTreeRows(nodes, new Set())).toEqual([otherRoot, root]);
+        const index = buildTreeIndex(nodes);
+        expect(getVisibleTreeRows(index, new Set())).toEqual([otherRoot, root]);
     });
 
     it('sorts siblings by Field without separating them from their keyed parents', () => {
+        const index = buildTreeIndex(nodes);
         const expanded = new Set([root.key, object.key]);
-        expect(getVisibleTreeRows(nodes, expanded)).toEqual([otherRoot, root, object, leaf, sibling]);
+        expect(getVisibleTreeRows(index, expanded)).toEqual([otherRoot, root, object, leaf, sibling]);
         expect(nodes).toEqual([root, sibling, object, leaf, otherRoot]);
     });
 
     it('hides collapsed descendants while preserving their expansion on reopening', () => {
+        const index = buildTreeIndex(nodes);
         const expanded = new Set([root.key, object.key]);
         const collapsed = setTreeNodeExpanded(root, expanded, false);
-        expect(getVisibleTreeRows(nodes, collapsed)).toEqual([otherRoot, root]);
+        expect(getVisibleTreeRows(index, collapsed)).toEqual([otherRoot, root]);
         expect(expanded.has(root.key)).toBe(true);
         expect(collapsed.has(object.key)).toBe(true);
-        expect(getVisibleTreeRows(nodes, setTreeNodeExpanded(root, collapsed, true))).toEqual([
+        expect(getVisibleTreeRows(index, setTreeNodeExpanded(root, collapsed, true))).toEqual([
             otherRoot,
             root,
             object,
@@ -90,8 +93,9 @@ describe('tree expansion and visible rows', () => {
             expanded.add(child.key);
             parent = child;
         }
-        expect(getVisibleTreeRows(deepNodes, expanded)).toEqual(deepNodes);
-        expect(getVisibleTreeRows(deepNodes, setTreeNodeExpanded(root, expanded, false))).toEqual([root]);
+        const index = buildTreeIndex(deepNodes);
+        expect(getVisibleTreeRows(index, expanded)).toEqual(deepNodes);
+        expect(getVisibleTreeRows(index, setTreeNodeExpanded(root, expanded, false))).toEqual([root]);
     });
 
     it('respects host array expansion eligibility and never fabricates capped children', () => {
@@ -123,12 +127,13 @@ describe('tree expansion and visible rows', () => {
             }),
         );
         const arrayNodes = [root, empty, ten, ...elements, eleven];
+        const index = buildTreeIndex(arrayNodes);
         let expanded: ReadonlySet<string> = new Set([root.key]);
         expanded = setTreeNodeExpanded(eleven, expanded, true);
         expanded = setTreeNodeExpanded(empty, expanded, true);
         expect([...expanded]).toEqual([root.key]);
-        expect(getVisibleTreeRows(arrayNodes, expanded)).toEqual([root, eleven, empty, ten]);
+        expect(getVisibleTreeRows(index, expanded)).toEqual([root, eleven, empty, ten]);
         expanded = setTreeNodeExpanded(ten, expanded, true);
-        expect(getVisibleTreeRows(arrayNodes, expanded)).toEqual([root, eleven, empty, ten, ...elements]);
+        expect(getVisibleTreeRows(index, expanded)).toEqual([root, eleven, empty, ten, ...elements]);
     });
 });
