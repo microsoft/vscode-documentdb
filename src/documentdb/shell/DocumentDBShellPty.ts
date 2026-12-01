@@ -328,14 +328,14 @@ export class DocumentDBShellPty implements vscode.Pseudoterminal {
      */
     getPlaygroundOrigin(): PlaygroundHandoffOrigin {
         const fingerprint = this._sessionManager.fingerprint;
-        if (this._unauthenticated || !fingerprint || this._disconnectRevision > 0) {
+        if (this._closed || this._unauthenticated || !fingerprint || this._disconnectRevision > 0) {
             return { kind: 'none' };
         }
         return {
             kind: 'shell',
             fingerprint,
             entraIdentity: this._sessionManager.pinnedEntraIdentity,
-            isCurrent: () => this._disconnectRevision === 0,
+            isCurrent: () => !this._closed && this._disconnectRevision === 0,
         };
     }
 
