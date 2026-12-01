@@ -313,19 +313,22 @@
 
         /*
          * Detail sub-row: the field list lives in a full-width card
-         * (`.indexDetailsCard`). The cell's generous left padding indents the
-         * card so its left edge lines up with the Name column content (past
-         * the chevron column). Tweak the `50px` left value if it drifts.
+         * (`.indexDetailsCard`). Keep the gutter inside the animated block so
+         * it collapses too, without changing the open card's alignment.
          */
         .fieldsDetailRow .fieldsDetailCell {
+            height: auto;
+            padding: 0;
+        }
+
+        .fieldsDetailContent {
             padding: 8px 8px 10px 50px;
         }
 
         .indexDetailsCard {
             width: 100%;
             box-sizing: border-box;
-            /* Uniform inner padding — the column alignment is handled by the
-               cell's left padding above, so the card itself stays symmetric. */
+            /* The animated wrapper handles column alignment; the card stays symmetric. */
             padding: 12px 16px 12px 16px;
             row-gap: 12px;
         }

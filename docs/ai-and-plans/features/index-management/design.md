@@ -67,6 +67,12 @@ including the per-work-item implementation progress and validation checkpoints.
   expansion state and the detail-card row remain owned by the index list, not the shared button.
   The full name and chevron cells are pointer targets that focus this same button and toggle
   once; other columns retain their existing behavior. This does not change index-row spacing.
+- Detail rows use Fluent `Collapse` with its default 200 ms size/spacing and opacity animation
+  and reduced-motion handling. The motion ref targets a block inside the native table cell,
+  while `Collapse` owns the whole row's mount/unmount lifecycle. The cell gutter moves into
+  that animated block, preserving expanded geometry without leaving empty space when collapsed.
+  Closing content is inert and hidden from assistive technology while it finishes its exit.
+  Results Tree does not gain content expansion/collapse animation.
 - Per-index **size** and **usage** are assembled on the extension side from
   `collStats` / `$indexStats` and returned as a flat `IndexRow`, so the React
   layer never handles wire-level command names.

@@ -21,8 +21,9 @@ import {
     type TableColumnId,
 } from '@fluentui/react-components';
 import { DeleteRegular, EyeOffRegular, EyeRegular } from '@fluentui/react-icons';
+import { Collapse } from '@fluentui/react-motion-components-preview';
 import * as l10n from '@vscode/l10n';
-import { Fragment, useEffect, useRef, type JSX } from 'react';
+import { Fragment, useEffect, useRef, type JSX, type Ref } from 'react';
 import { ExpandCollapseButton } from '../../../../../components/ExpandCollapseButton';
 import { type IndexRow } from '../../types';
 import { formatBytes, formatOps } from '../../utils/format';
@@ -70,6 +71,26 @@ export interface IndexTableProps {
     expanded: ReadonlySet<string>;
     /** Toggle a row's expanded state (parent owns the set). */
     onToggleExpanded: (name: string) => void;
+}
+
+interface IndexDetailsRowProps {
+    readonly index: IndexRow;
+    readonly expanded: boolean;
+    readonly rowClass: string;
+    readonly ref?: Ref<HTMLDivElement>;
+}
+
+function IndexDetailsRow({ index, expanded, rowClass, ref }: IndexDetailsRowProps): JSX.Element {
+    return (
+        <TableRow className={`fieldsDetailRow ${rowClass}`} aria-hidden={expanded ? undefined : true}>
+            <TableCell colSpan={7} className="fieldsDetailCell">
+                {/* Animate a block inside the cell, while Collapse owns the entire row's presence. */}
+                <div ref={ref} className="fieldsDetailContent" inert={!expanded}>
+                    <IndexRowDetails index={index} />
+                </div>
+            </TableCell>
+        </TableRow>
+    );
 }
 
 const MIN_POSITIVE_BAR_PERCENT = 20;
@@ -370,17 +391,9 @@ export const IndexTable = ({
                                     </div>
                                 </TableCell>
                             </TableRow>
-                            {isExpanded && (
-                                // The expanded sub-row spans every column and renders the
-                                // index's field list inside a full-width detail card.
-                                // Reuse the parent row's zebra class so the detail row
-                                // visually belongs to it.
-                                <TableRow key={`${idx.name}-fields`} className={`fieldsDetailRow ${rowClass}`}>
-                                    <TableCell colSpan={7} className="fieldsDetailCell">
-                                        <IndexRowDetails index={idx} />
-                                    </TableCell>
-                                </TableRow>
-                            )}
+                            <Collapse visible={isExpanded} unmountOnExit>
+                                <IndexDetailsRow index={idx} expanded={isExpanded} rowClass={rowClass} />
+                            </Collapse>
                         </Fragment>
                     );
                 })}

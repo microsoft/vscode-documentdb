@@ -28,6 +28,8 @@ The index-row disclosure uses the same compact `ExpandCollapseButton` as Results
 retains a normal Tab stop and Enter/Space activation; expanded content remains a full-width detail
 card rather than a nested tree. The entire name and chevron cells also toggle the row and focus
 its disclosure button; other cells and action buttons do not toggle it. Index spacing is unchanged.
+Detail cards use Fluent `Collapse` for size, spacing and opacity motion, retaining the whole
+detail row until its exit finishes. Results Tree keeps its existing immediate row expansion.
 
 ## Code map
 
