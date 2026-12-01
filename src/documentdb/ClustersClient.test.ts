@@ -1055,6 +1055,70 @@ describe('regular connection startup diagnostics', () => {
         await expect(ClustersClient.getClient(clusterId)).rejects.toMatchObject({ reason: 'userDisconnected' });
     });
 
+    it('recovers a rejected Entra account without retiring or replaying its binding', async (): Promise<void> => {
+        const wrongAccountId = 'private-other-account-id';
+        const callback = vi.fn<Mongodb.OIDCCallbackFunction>(async (): Promise<Mongodb.OIDCResponse> => {
+            if (wrongAccountId !== verifiedIdentity.accountId) {
+                throw new EntraIdentityMismatchError();
+            }
+            throw new Error('The wrong account must not be used');
+        });
+        vi.mocked(MicrosoftEntraIDAuthHandler.prototype.configureAuth).mockResolvedValueOnce({
+            connectionString: 'mongodb://private-host:27017',
+            options: { authMechanismProperties: { OIDC_CALLBACK: callback } },
+            verifiedIdentity,
+        });
+        const old = await ClustersClient.connectInteractive(clusterId);
+        const credentials = CredentialCache.getCredentials(clusterId)!;
+        const driverCallback = vi.mocked(MongoClient).mock.lastCall?.[1]?.authMechanismProperties?.OIDC_CALLBACK;
+        const pin = ClustersClient.getLastVerifiedIdentity(clusterId);
+        const rejectedOperation = vi.fn(async (): Promise<ClustersClient> => {
+            await driverCallback!({ version: 1, timeoutContext: new AbortController().signal });
+            throw new Error('The wrong account operation must not continue');
+        });
+
+        await expect(runWithClient(old.binding, rejectedOperation)).resolves.toEqual({
+            unavailable: { reason: 'signInRequired' },
+        });
+        expect(ClustersClient.getBinding(clusterId)).toBe(old.binding);
+        expect(() => ClustersClient.assertBindingActive(old.binding)).not.toThrow();
+        expect(ClustersClient.getLastVerifiedIdentity(clusterId)).toBe(pin);
+        expect(CredentialCache.getCredentials(clusterId)).toBe(credentials);
+        expect(rejectedOperation).toHaveBeenCalledExactlyOnceWith(old);
+        expect(mockConnect).toHaveBeenCalledOnce();
+        expect(mockClose).not.toHaveBeenCalled();
+
+        await expect(ClustersClient.getClient(clusterId)).rejects.toMatchObject({ reason: 'signInRequired' });
+        await expect(runWithClient(old.binding, rejectedOperation)).resolves.toEqual({
+            unavailable: { reason: 'signInRequired' },
+        });
+        expect(rejectedOperation).toHaveBeenCalledOnce();
+        expect(mockConnect).toHaveBeenCalledOnce();
+
+        const repaired = await ClustersClient.startAfterSignIn(
+            clusterId,
+            ClustersClient.getEpoch(clusterId),
+            credentials,
+            {
+                connectionString: 'mongodb://private-host:27017',
+                options: {},
+                verifiedIdentity,
+            },
+        );
+        if (!repaired) {
+            throw new Error('Expected same-account repair to publish a client');
+        }
+        const operation = vi.fn(async (client: ClustersClient) => client);
+
+        await expect(runWithClient(old.binding, operation)).resolves.toBe(repaired);
+
+        expect(repaired.binding).toEqual({ ...old.binding, generation: old.generation + 1 });
+        expect(operation).toHaveBeenCalledExactlyOnceWith(repaired);
+        expect(ClustersClient.getExistingClient(clusterId)).toBe(repaired);
+        expect(ClustersClient.getLatchReason(clusterId)).toBeUndefined();
+        expect(mockConnect).toHaveBeenCalledTimes(2);
+    });
+
     it('serves the next explicit operation once on a repaired same-account generation', async (): Promise<void> => {
         const old = await ClustersClient.connectInteractive(clusterId);
         const credentials = CredentialCache.getCredentials(clusterId)!;
@@ -1136,10 +1200,12 @@ describe('regular connection startup diagnostics', () => {
 
         op.mockRejectedValueOnce(new EntraIdentityMismatchError());
         await expect(runWithClient(old.binding, op)).resolves.toEqual({
-            unavailable: { reason: 'identityChanged' },
+            unavailable: { reason: 'signInRequired' },
         });
-        expect(ClustersClient.getBinding(clusterId)).toBeUndefined();
+        expect(ClustersClient.getBinding(clusterId)).toBe(client.binding);
+        await expect(ClustersClient.getClient(clusterId)).rejects.toMatchObject({ reason: 'signInRequired' });
         expect(op).toHaveBeenCalledTimes(2);
+        expect(mockConnect).toHaveBeenCalledTimes(2);
     });
 
     it('reports a startup credential rejection without submitting the bound operation', async (): Promise<void> => {

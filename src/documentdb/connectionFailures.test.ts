@@ -67,15 +67,27 @@ describe('classifyConnectionFailure', (): void => {
         expect(classifyConnectionFailure(error, native)).toEqual({ kind: 'other', generation: 'keep' });
     });
 
-    it.each([new EntraIdentityMismatchError(), new ConnectionUnavailableError('identityChanged')])(
-        'requires a rebind for %s',
-        (error): void => {
-            expect(classifyConnectionFailure(new Error('Wrapper', { cause: error }))).toEqual({
-                kind: 'identityChanged',
-                generation: 'evict',
+    it('requires explicit recovery for a rejected Entra account without an auth-method gate', (): void => {
+        for (const authMethod of [undefined, entra, native, AuthMethodId.ManagedIdentity]) {
+            expect(
+                classifyConnectionFailure(new Error('Wrapper', { cause: new EntraIdentityMismatchError() }), authMethod),
+            ).toEqual({
+                kind: 'signInRequired',
+                generation: 'replaceOnRecovery',
             });
-        },
-    );
+        }
+    });
+
+    it('evicts a typed unavailable binding whose identity changed', (): void => {
+        expect(
+            classifyConnectionFailure(
+                new Error('Wrapper', { cause: new ConnectionUnavailableError('identityChanged') }),
+            ),
+        ).toEqual({
+            kind: 'identityChanged',
+            generation: 'evict',
+        });
+    });
 
     it('reports missing credentials without inventing a generation to evict', (): void => {
         expect(classifyConnectionFailure(new ConnectionUnavailableError('credentialsMissing'))).toEqual({
