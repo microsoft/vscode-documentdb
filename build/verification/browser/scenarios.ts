@@ -788,6 +788,36 @@ export const collectionViewContracts = {
                 expected: `${indent}px`,
             }),
         ),
+        ...[
+            { property: 'display', expected: 'flex' },
+            { property: 'align-items', expected: 'center' },
+            { property: 'cursor', expected: 'pointer' },
+        ].map(
+            ({ property, expected }): ScenarioAssertion => ({
+                kind: 'style',
+                name: `Expandable Tree Field cells use ${property}: ${expected}`,
+                requiresGrid: 'treegrid',
+                selector: '[role="treegrid"] [role="row"][aria-level="1"] [role="gridcell"][aria-colindex="1"]',
+                property,
+                expected,
+            }),
+        ),
+        {
+            kind: 'style',
+            name: 'Tree field labels use Fluent main-content padding after the chevron slot',
+            requiresGrid: 'treegrid',
+            selector: '[role="treegrid"] .treeFieldText',
+            property: 'padding-inline-start',
+            expected: '2px',
+        },
+        {
+            kind: 'style',
+            name: 'Leaf Field cells retain the default cursor',
+            requiresGrid: 'treegrid',
+            selector: '[role="treegrid"] [role="row"][aria-level="6"] [role="gridcell"][aria-colindex="1"]',
+            property: 'cursor',
+            expected: 'default',
+        },
         {
             kind: 'stableText',
             name: 'TDD: M5 Enter on a leaf does nothing',
@@ -827,6 +857,23 @@ export const collectionViewContracts = {
             includes: ['latitude'],
             excludes: [],
             steps: [{ action: 'click', role: 'button', name: 'Expand fields for coordinates' }],
+        },
+        ...['false', 'true'].map(
+            (expanded): ScenarioAssertion => ({
+                kind: 'attribute',
+                name: `Clicking the full coordinates Field cell toggles expanded state to ${expanded}`,
+                requiresGrid: 'treegrid',
+                selector: '[role="treegrid"] [role="row"][aria-level="5"]',
+                attribute: 'aria-expanded',
+                expected: expanded,
+                steps: [{ action: 'click', role: 'gridcell', name: 'coordinates' }],
+            }),
+        ),
+        {
+            kind: 'focused',
+            name: 'Full Field cell expansion keeps focus on its surviving cell',
+            requiresGrid: 'treegrid',
+            target: { role: 'gridcell', name: 'coordinates' },
         },
         // Nine visible rows: the deep chain is open; the second root remains collapsed.
         ...resultsGridNavigationContracts('treegrid', 'Field', 3, 9),

@@ -10,7 +10,7 @@ import './expandCollapseButton.scss';
 interface ExpandCollapseButtonProps {
     readonly expanded: boolean;
     readonly label: string;
-    readonly onClick: MouseEventHandler<HTMLButtonElement>;
+    readonly onClick?: MouseEventHandler<HTMLButtonElement>;
     readonly onMouseDown?: MouseEventHandler<HTMLButtonElement>;
     readonly tabIndex?: number;
 }

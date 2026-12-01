@@ -65,6 +65,8 @@ including the per-work-item implementation progress and validation checkpoints.
 - Row disclosure shares the 24 px `ExpandCollapseButton` and rotating 12 px Fluent chevron with
   Results Tree. The index toggle remains normally tabbable with native Enter/Space activation;
   expansion state and the detail-card row remain owned by the index list, not the shared button.
+  The full name and chevron cells are pointer targets that focus this same button and toggle
+  once; other columns retain their existing behavior. This does not change index-row spacing.
 - Per-index **size** and **usage** are assembled on the extension side from
   `collStats` / `$indexStats` and returned as a flat `IndexRow`, so the React
   layer never handles wire-level command names.

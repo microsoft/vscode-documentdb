@@ -242,6 +242,11 @@
          * auto-generated names like `field1_1_field2_-1_field3_1` wrap inside
          * the cell instead of forcing horizontal scroll.
          */
+        .expandCell,
+        .nameCell {
+            cursor: pointer;
+        }
+
         .nameCell {
             word-break: break-all;
         }

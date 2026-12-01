@@ -131,7 +131,9 @@ The application builds a flattened visible hierarchy with path-based node keys. 
 summaries show localized direct field/element counts; empty containers show `{}` and `[]`.
 Arrays expand only up to the existing ten-element bound. The Tree uses RDG's `DataGrid` with `role="treegrid"`,
 per-row `aria-level` and `aria-expanded`; it does not offer row selection. Enter on an expandable
-Field cell toggles it without moving focus. The named chevron button provides the pointer action.
+Field cell toggles it without moving focus. The whole expandable Field cell, including its
+chevron, text and empty space, is a single pointer target with a hand cursor. Value/Type cells
+and leaf Field cells do not toggle expansion. Pointer expansion focuses the surviving Field cell.
 The 24 px expander and matching leaf slot align field names. `ExpandCollapseButton` is shared with
 the Indexes table; it renders the public Fluent 12 px chevron rather than depending on Fluent
 Tree's internal, context-bound chevron component. It rotates downward when expanded and points
@@ -144,6 +146,9 @@ Each depth adds `spacingHorizontalXXL` (24 px) of indentation, matching Fluent T
 spacing instead of measuring indentation in text spaces. Root rows have no depth indentation;
 a node at depth five reserves 120 px before its expander or leaf slot. Logical inline sizing
 keeps the same spacing in RTL and independent of font metrics.
+Field cells use a centered flex layout so their text aligns vertically with Value and Type.
+The label has `spacingHorizontalXXS` (2 px) inline padding, matching Fluent Tree's main-content
+slot without changing indentation or the Indexes table's spacing.
 
 A replacement Tree page starts collapsed. If that removes the focused descendant, focus returns
 to its root row in the same column, or to the first row in that column if the root key is absent.

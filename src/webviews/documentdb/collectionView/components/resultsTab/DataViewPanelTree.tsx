@@ -50,7 +50,8 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
             {
                 key: 'field',
                 name: l10n.t('Field'),
-                renderCell: ({ row, rowIdx }): React.ReactNode => (
+                cellClass: (row): string => (row.expandable ? 'treeFieldCell treeExpandableCell' : 'treeFieldCell'),
+                renderCell: ({ row }): React.ReactNode => (
                     <>
                         <span className="treeIndent" aria-hidden="true">
                             {Array.from(
@@ -71,18 +72,11 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                                     event.preventDefault();
                                     event.stopPropagation();
                                 }}
-                                onClick={(event): void => {
-                                    event.stopPropagation();
-                                    // Focus the surviving cell before hiding any active descendant.
-                                    event.currentTarget.closest<HTMLElement>('[role="gridcell"]')?.focus();
-                                    gridRef.current?.setActivePosition({ rowIdx, idx: 0 }, { shouldFocus: true });
-                                    setExpanded(row, !expandedKeys.has(row.key));
-                                }}
                             />
                         ) : (
                             <span className="treeExpanderSlot" aria-hidden="true" />
                         )}
-                        {treeCellText(row, 'field')}
+                        <span className="treeFieldText">{treeCellText(row, 'field')}</span>
                     </>
                 ),
             },
@@ -97,7 +91,7 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                 renderCell: ({ row }): string => treeCellText(row, 'type'),
             },
         ],
-        [expandedKeys, setExpanded],
+        [expandedKeys],
     );
     const focusedCellText = React.useCallback(
         (rowIdx: number, columnIdx: number): string | undefined => {
@@ -192,6 +186,15 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
             rows={rows}
             getRowKey={(row): string => row.key}
             defaultColumnOptions={{ minWidth: 100, resizable: true }}
+            onCellClick={({ column, row, setActivePosition }, event): void => {
+                if (column.key !== 'field' || !row.expandable || event.defaultPrevented || event.button !== 0) {
+                    return;
+                }
+                // Focus the surviving cell before hiding any active descendant.
+                event.currentTarget.focus();
+                setActivePosition({ shouldFocus: true });
+                setExpanded(row, !expandedKeys.has(row.key));
+            }}
             onCellCopy={({ column, row }, event): void => {
                 event.preventDefault();
                 event.clipboardData.setData('text/plain', treeCellText(row, column.key));

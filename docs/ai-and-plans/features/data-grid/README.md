@@ -34,6 +34,9 @@ released extension version or completion of the remaining handover gates.
   chevron. Tree keeps cell-owned keyboard focus; Indexes keeps a normally tabbable button.
 - Each Tree depth adds Fluent's `spacingHorizontalXXL` (24 px), independent of the font; leaves
   retain the same 24 px chevron slot as branches.
+- Tree Field content is vertically centered with the other columns and uses Fluent's 2 px
+  label padding after the chevron slot. The whole expandable Field cell is a pointer target;
+  Value/Type cells and leaves do not toggle expansion.
 - After keyboard step-in, focus moves to the same root row's `_id` cell after the matching Table
   page is applied. Pointer step-in is unchanged.
 - Long Table values ellipsize without hiding the BSON type indicator or adding per-cell Tab stops.

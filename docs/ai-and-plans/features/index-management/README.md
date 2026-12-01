@@ -26,7 +26,8 @@ bar was the prerequisite for adding a second heavyweight tab at all.
 
 The index-row disclosure uses the same compact `ExpandCollapseButton` as Results Tree. Indexes
 retains a normal Tab stop and Enter/Space activation; expanded content remains a full-width detail
-card rather than a nested tree.
+card rather than a nested tree. The entire name and chevron cells also toggle the row and focus
+its disclosure button; other cells and action buttons do not toggle it. Index spacing is unchanged.
 
 ## Code map
 

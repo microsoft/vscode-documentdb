@@ -257,6 +257,15 @@ export const IndexTable = ({
                     // A delete / hide / unhide in flight shows a spinner in the
                     // status column (in place of the ready check) for this row.
                     const isBusy = busyNames?.has(idx.name) ?? false;
+                    const toggleExpanded = (event: React.MouseEvent<HTMLTableCellElement>): void => {
+                        if (event.defaultPrevented || event.button !== 0) {
+                            return;
+                        }
+                        event.currentTarget.parentElement
+                            ?.querySelector<HTMLButtonElement>('button[aria-expanded]')
+                            ?.focus();
+                        onToggleExpanded(idx.name);
+                    };
                     return (
                         <Fragment key={idx.name}>
                             <TableRow
@@ -270,7 +279,7 @@ export const IndexTable = ({
                                     }
                                 }}
                             >
-                                <TableCell className="expandCell">
+                                <TableCell className="expandCell" onClick={toggleExpanded}>
                                     <ExpandCollapseButton
                                         expanded={isExpanded}
                                         label={
@@ -278,10 +287,9 @@ export const IndexTable = ({
                                                 ? l10n.t('Collapse fields for {0}', idx.name)
                                                 : l10n.t('Expand fields for {0}', idx.name)
                                         }
-                                        onClick={() => onToggleExpanded(idx.name)}
                                     />
                                 </TableCell>
-                                <TableCell className="nameCell">
+                                <TableCell className="nameCell" onClick={toggleExpanded}>
                                     <TableCellLayout
                                         truncate
                                         media={<IndexStatusIndicator state={idx.state} busy={isBusy} />}

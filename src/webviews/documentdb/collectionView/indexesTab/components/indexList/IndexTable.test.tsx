@@ -48,6 +48,41 @@ function IndexTableHarness(): JSX.Element {
 }
 
 describe('IndexTable disclosure', (): void => {
+    it.each(['.nameCell', '.expandCell'])(
+        'toggles from the full %s and focuses the controlling button',
+        async (selector): Promise<void> => {
+            const host = document.createElement('div');
+            document.body.appendChild(host);
+            const root = createRoot(host);
+            try {
+                await act(async () => root.render(<IndexTableHarness />));
+                const cell = host.querySelector<HTMLTableCellElement>(selector);
+                const button = host.querySelector<HTMLButtonElement>('button[aria-expanded]');
+                const deleteButton = host.querySelector<HTMLButtonElement>('button[aria-label="Delete index answer_1"]');
+                if (!cell || !button || !deleteButton) {
+                    throw new Error('Missing index row controls');
+                }
+
+                await act(async () => cell.click());
+
+                expect(document.activeElement).toBe(button);
+                expect(button.getAttribute('aria-expanded')).toBe('true');
+                expect(host.textContent).toContain('Details for answer_1');
+
+                await act(async () => cell.click());
+
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+                expect(host.textContent).not.toContain('Details for answer_1');
+
+                await act(async () => deleteButton.click());
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+            } finally {
+                await act(async () => root.unmount());
+                host.remove();
+            }
+        },
+    );
+
     it('toggles its detail row with the shared button while retaining normal button focus', async (): Promise<void> => {
         const host = document.createElement('div');
         document.body.appendChild(host);

@@ -15,8 +15,25 @@
         min-block-size: 0;
         scrollbar-gutter: stable;
 
+        .treeFieldCell {
+            display: flex;
+            align-items: center;
+        }
+
+        .treeExpandableCell {
+            cursor: pointer;
+        }
+
+        .treeFieldText {
+            min-inline-size: 0;
+            padding-inline: var(--spacingHorizontalXXS, 2px);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
         .treeIndent {
             display: inline-flex;
+            flex: 0 0 auto;
             vertical-align: middle;
         }
 

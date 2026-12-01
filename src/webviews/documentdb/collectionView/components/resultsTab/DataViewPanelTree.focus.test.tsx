@@ -84,6 +84,36 @@ afterEach(async (): Promise<void> => {
 });
 
 describe('DataViewPanelTree disclosure', (): void => {
+    it('toggles from the full Field cell or its text but not from a leaf or another column', async (): Promise<void> => {
+        await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));
+        const fieldCell = gridCell(3, 1);
+        const expander = fieldCell.querySelector('button');
+        const label = fieldCell.querySelector<HTMLElement>('.treeFieldText');
+        if (!expander || !label) {
+            throw new Error('Missing Tree disclosure content');
+        }
+
+        await act(async () => fieldCell.click());
+
+        expect(expander.getAttribute('aria-expanded')).toBe('true');
+        expect(document.activeElement).toBe(fieldCell);
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
+
+        await act(async () => label.click());
+
+        expect(expander.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(fieldCell);
+
+        await act(async () => gridCell(3, 2).click());
+        expect(expander.getAttribute('aria-expanded')).toBe('false');
+
+        await act(async () => fieldCell.click());
+        await act(async () => gridCell(4, 1).click());
+
+        expect(expander.getAttribute('aria-expanded')).toBe('true');
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
+    });
+
     it('uses the shared button without adding a Tab stop and keeps Enter expansion on the Field cell', async (): Promise<void> => {
         await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));
         const fieldCell = gridCell(3, 1);
