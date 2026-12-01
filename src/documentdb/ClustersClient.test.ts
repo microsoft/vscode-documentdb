@@ -376,6 +376,90 @@ describe('regular connection startup diagnostics', () => {
         await expect(ClustersClient.resolveBoundClient(current.binding)).resolves.toBe(current);
     });
 
+    it.each([false, true])(
+        'does not create a bound session after Disconnect during startup (changed identity: %s)',
+        async (changedIdentity): Promise<void> => {
+            const original = await ClustersClient.connectInteractive(clusterId);
+            ClustersClient.reportFailure(original.binding, new MongoNotConnectedError('idle connection closed'));
+            const handshake = pauseNextConnect();
+            const opening = ClusterSession.initNewSession(clusterId, { origin: original.binding });
+            await handshake.started;
+
+            ClustersClient.latch(clusterId, 'userDisconnected');
+            ClustersClient.retireBoundViews(clusterId, 'userDisconnected');
+            await ClustersClient.deleteClient(clusterId, { alreadyInvalidated: true });
+            if (changedIdentity) {
+                CredentialCache.setAuthCredentials(
+                    clusterId,
+                    AuthMethodId.MicrosoftEntraID,
+                    'mongodb://different.test/',
+                );
+            }
+            ClustersClient.unlatch(clusterId);
+            const replacement = await ClustersClient.getClient(clusterId);
+            expect(replacement.fingerprint === original.fingerprint).toBe(!changedIdentity);
+
+            handshake.resolve();
+            await expect(opening).rejects.toMatchObject({
+                reason: changedIdentity ? 'identityChanged' : 'userDisconnected',
+            });
+            expect(ClusterSession._sessions.size).toBe(0);
+            expect(ClustersClient.getBinding(clusterId)).toBe(replacement.binding);
+        },
+    );
+
+    it('does not create a bound session while the origin is latched', async (): Promise<void> => {
+        const original = await ClustersClient.connectInteractive(clusterId);
+        ClustersClient.latch(clusterId, 'userDisconnected');
+
+        await expect(ClusterSession.initNewSession(clusterId, { origin: original.binding })).rejects.toMatchObject({
+            reason: 'userDisconnected',
+        });
+        expect(ClusterSession._sessions.size).toBe(0);
+        expect(mockConnect).toHaveBeenCalledOnce();
+    });
+
+    it('does not create a bound session against a replacement identity', async (): Promise<void> => {
+        const original = await ClustersClient.connectInteractive(clusterId);
+        await ClustersClient.deleteClient(clusterId);
+        CredentialCache.setAuthCredentials(clusterId, AuthMethodId.MicrosoftEntraID, 'mongodb://different.test/');
+        const replacement = await ClustersClient.getClient(clusterId);
+
+        await expect(ClusterSession.initNewSession(clusterId, { origin: original.binding })).rejects.toMatchObject({
+            reason: 'identityChanged',
+        });
+        expect(ClusterSession._sessions.size).toBe(0);
+        expect(ClustersClient.getBinding(clusterId)).toBe(replacement.binding);
+    });
+
+    it('creates a bound session after ordinary same-identity client replacement', async (): Promise<void> => {
+        const original = await ClustersClient.connectInteractive(clusterId);
+        ClustersClient.reportFailure(original.binding, new MongoNotConnectedError('idle connection closed'));
+
+        const sessionId = await ClusterSession.initNewSession(clusterId, { origin: original.binding });
+        const session = ClusterSession.getSession(sessionId);
+        expect(session.getBinding()).toEqual({ ...original.binding, generation: original.generation + 1 });
+        expect(() => session.assertAvailable()).not.toThrow();
+        expect(mockConnect).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not store a bound session when cancelled during client startup', async (): Promise<void> => {
+        const original = await ClustersClient.connectInteractive(clusterId);
+        await ClustersClient.deleteClient(clusterId);
+        const handshake = pauseNextConnect();
+        const controller = new AbortController();
+        const opening = ClusterSession.initNewSession(clusterId, {
+            origin: original.binding,
+            signal: controller.signal,
+        });
+        await handshake.started;
+        controller.abort();
+        handshake.resolve();
+
+        await expect(opening).rejects.toBeInstanceOf(UserCancelledError);
+        expect(ClusterSession._sessions.size).toBe(0);
+    });
+
     it('keeps session paging and schema accumulation on a same-identity replacement', async (): Promise<void> => {
         const original = await ClustersClient.connectInteractive(clusterId);
         const session = ClusterSession.getSession(await ClusterSession.initNewSession(clusterId));

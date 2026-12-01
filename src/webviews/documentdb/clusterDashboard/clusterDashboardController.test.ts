@@ -309,6 +309,35 @@ describe('cluster dashboard native context menu commands', () => {
                 collectionName: 'orders',
                 initialTab: 'tab_indexes',
             }),
+            { origin: binding },
+        );
+        expect(controller.panel.webview.postMessage).not.toHaveBeenCalled();
+
+        controller.dispose();
+    });
+
+    it('opens a collection without an initial tab using the panel origin on the host', async (): Promise<void> => {
+        const { handlers, controller } = registerAndOpen();
+
+        await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.openCollection)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
+            clusterDashboardClusterId: CLUSTER,
+            clusterDashboardSelectedDatabase: 'sales',
+            clusterDashboardDatabase: 'sales',
+            clusterDashboardCollection: 'orders',
+        });
+
+        expect(openCollectionViewInternal).toHaveBeenCalledExactlyOnceWith(
+            expect.anything(),
+            {
+                clusterId: CLUSTER,
+                clusterDisplayName: CLUSTER,
+                viewId: 'connectionsView',
+                databaseName: 'sales',
+                collectionName: 'orders',
+                initialTab: undefined,
+            },
+            { origin: binding },
         );
         expect(controller.panel.webview.postMessage).not.toHaveBeenCalled();
 

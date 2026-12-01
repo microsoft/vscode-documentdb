@@ -801,8 +801,17 @@ export class ClusterSession {
      *
      * @throws Will throw an error if the client cannot be obtained using the provided cluster ID.
      */
-    public static async initNewSession(clusterId: string): Promise<string> {
-        const client = await ClustersClient.getClient(clusterId, undefined, undefined, 'collectionView');
+    public static async initNewSession(
+        clusterId: string,
+        options?: { readonly origin?: ConnectionBinding; readonly signal?: AbortSignal },
+    ): Promise<string> {
+        const client = options?.origin
+            ? await ClustersClient.resolveBoundClient(options.origin, { trigger: 'collectionView' })
+            : await ClustersClient.getClient(clusterId, undefined, undefined, 'collectionView');
+
+        if (options?.signal?.aborted) {
+            throw new UserCancelledError('staleBoundViewOperation');
+        }
 
         const sessionId = Math.random().toString(16).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 

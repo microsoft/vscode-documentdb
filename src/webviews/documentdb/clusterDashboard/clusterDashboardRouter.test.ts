@@ -11,6 +11,7 @@ import { type initWebviewTrpc as InitWebviewTrpc } from '@microsoft/vscode-ext-w
 import { type Document, type MongoClient } from 'mongodb';
 import * as vscode from 'vscode';
 
+import { openCollectionViewInternal } from '../../../commands/openCollectionView/openCollectionView';
 import type * as ClustersClientModule from '../../../documentdb/ClustersClient';
 import { ClustersClient } from '../../../documentdb/ClustersClient';
 import { getRetiredBindingReason, retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
@@ -350,6 +351,51 @@ describe('clusterDashboardRouter create actions', () => {
             },
         });
         expect(ClustersClient.reportFailure).toHaveBeenCalledWith(binding, rejected);
+    });
+
+    it.each(['inventoryToolbar', 'emptyState', 'rowClick'] as const)(
+        'forwards the Dashboard origin and signal when opening a collection from %s',
+        async (activationSource): Promise<void> => {
+            const signal = new AbortController().signal;
+            const context = { ...createContext(), signal };
+            const caller = createCallerFactory(clusterDashboardRouter)(context);
+
+            await caller.openCollectionView({
+                databaseName: 'sales',
+                collectionName: 'orders',
+                initialTab: 'tab_indexes',
+                activationSource,
+            });
+
+            expect(openCollectionViewInternal).toHaveBeenCalledExactlyOnceWith(
+                context.actionContext,
+                {
+                    clusterId: binding.clusterId,
+                    clusterDisplayName: 'Test cluster',
+                    viewId: 'connectionsView',
+                    databaseName: 'sales',
+                    collectionName: 'orders',
+                    initialTab: 'tab_indexes',
+                },
+                { origin: binding, signal },
+            );
+        },
+    );
+
+    it('returns unavailable when bound collection opening rejects after the initial guard', async (): Promise<void> => {
+        vi.mocked(openCollectionViewInternal).mockRejectedValueOnce(new ConnectionUnavailableError('userDisconnected'));
+        const caller = createCallerFactory(clusterDashboardRouter)(createContext());
+
+        await expect(
+            caller.openCollectionView({ databaseName: 'sales', collectionName: 'orders' }),
+        ).resolves.toEqual({
+            unavailable: {
+                reason: 'userDisconnected',
+                title: 'Connection unavailable',
+                detail: 'Close this view.',
+            },
+        });
+        expect(openCollectionViewInternal).toHaveBeenCalledOnce();
     });
 
     it('opens the shell with the default database', async () => {
