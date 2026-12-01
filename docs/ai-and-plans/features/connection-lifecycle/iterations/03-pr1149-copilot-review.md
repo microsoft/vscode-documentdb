@@ -598,7 +598,17 @@ Recoverable sign-in/network failures leave the editors usable.
 **Copilot: Medium. Assessment: confirmed, Medium.**
 
 **Approved disposition: option 1.**
-**Progress:** implementation, advisor acceptance, commit/push, checks and thread reply pending.
+**Done (2026-12-01), commit [`0b81b831`](https://github.com/microsoft/vscode-documentdb/commit/0b81b83199ef0f7f47ae49cdf3ebf9241b65960a):**
+invalidated collections reads settle as interrupted without replacing rows. Manual Refresh can
+start a new request; background retry and terminal submissions stay blocked. Operator approved
+option 1 in Decision 0033. Advised (`claude-opus-5.5`): the first review found a same-key return
+navigation defect, and the first focused run exposed an unstable mocked client. `mai-code-2`
+corrected the navigation state and test harness and added five focused cases overall. The advisor
+accepted the revision at about 85% confidence. Workbench transition timing remains unverified.
+Final Case 1 (`mai-code-2-flash`): `npm run build` and focused `npx vitest run` on
+`useDatabaseCollections.test.tsx` and `useBoundViewRecovery.test.tsx` passed (14 tests, two suites).
+Pushed to [draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154).
+[Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757735541).
 
 > A recoverable failure still advances the view-wide revision, so it discards unrelated pending
 > reads without blocking submissions. If Dashboard storage refresh fails before its collections
