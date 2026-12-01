@@ -84,9 +84,9 @@ export function useBoundViewRecovery({
             }
             void commonRef.current.displayErrorMessage
                 .mutate({
-                    message: failure.detail,
+                    message: failure.title,
                     modal: false,
-                    cause: failure.reason,
+                    cause: failure.detail,
                 })
                 .catch(() => {
                     console.debug('Failed to display a recoverable connection error');
