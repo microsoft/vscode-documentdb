@@ -365,7 +365,18 @@ must work, with no orphaned session when opening is cancelled.
 **Copilot: Medium. Assessment: confirmed, Medium.**
 
 **Approved disposition: option 1.**
-**Progress:** implementation, advisor acceptance, commit/push, checks and thread reply pending.
+**Done (2026-12-01), commit [`94d6287e`](https://github.com/microsoft/vscode-documentdb/commit/94d6287e93d193e40e8fae2419eb7baf26e4e8e0):**
+Generate Query checks cancellation before resolving a client, then validates the binding before
+sampling or sending. It can recover an evicted same-identity client without another operation
+running first. The operator approved option 1 in Decision 0033. Advised (`claude-opus-5.5`),
+accepted at about 90% confidence based on the unchanged lifetime and identity checks and the
+epoch staying current across same-identity publication. If Copilot is unavailable, its existing
+notice can precede a stale-binding error; neither path sends a request. Implementation:
+`mai-code-2`, as recommended. Added four `queryGenerationCommands` regressions.
+Case 1 (`mai-code-2-flash`): `npm run build` and `npx vitest run
+src/commands/llmEnhancedCommands/queryGenerationCommands.test.ts` passed (18 tests).
+Pushed to [draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154).
+[Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757492585).
 
 > This preflight requires a cached client before the recovery path can resolve one. After a tree
 > failure evicts the client without retiring the view, Generate Query repeatedly cancels here
