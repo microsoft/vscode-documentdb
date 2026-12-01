@@ -7,14 +7,22 @@ import { UserCancelledError } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
-import { registerConnectionSurface, type ConnectionSurface } from './connectionSurfaces';
+import {
+    getBindingLifetimeSignal,
+    getRetiredBindingReason,
+    retireConnectionBindings,
+    type EndedLifetimeReason,
+} from './connectionBindingRetirement';
+import { getConnectionSurfaces, registerConnectionSurface, type ConnectionSurface } from './connectionSurfaces';
 import {
     commitTeardown,
     confirmTeardown,
+    ensureDisconnectedForEdit,
     latchForTeardown,
     teardownConnection,
     withConnectionRemoval,
 } from './connectionTeardown';
+import { type ConnectionUnavailableReason } from './ConnectionUnavailableError';
 
 const mocks = vi.hoisted(() => ({
     getSetting: vi.fn(),
@@ -24,12 +32,16 @@ const mocks = vi.hoisted(() => ({
     latch: vi.fn(),
     unlatch: vi.fn(),
     deleteClient: vi.fn(),
+    exists: vi.fn(),
+    hasPendingStartup: vi.fn(),
+    retireBoundViews: vi.fn(),
     clearLastVerifiedIdentity: vi.fn(),
     deleteCredentials: vi.fn(),
     clearEntraTokenFailure: vi.fn(),
     getRegisteredShellTerminals: vi.fn(),
     getPlaygroundEvaluators: vi.fn(),
     stopPlaygroundEvaluator: vi.fn(),
+    clearRemovedPlaygroundConnections: vi.fn(),
     event: vi.fn(),
 }));
 
@@ -55,7 +67,7 @@ vi.mock('../services/SettingsService', () => ({ SettingsService: { getSetting: m
 vi.mock('../services/taskService/taskService', () => ({
     TaskService: { getConflictingTasks: mocks.getConflictingTasks },
 }));
-vi.mock('./ClustersClient', () => ({ ClustersClient: { ...mocks, exists: () => true } }));
+vi.mock('./ClustersClient', () => ({ ClustersClient: mocks }));
 vi.mock('./CredentialCache', () => ({ CredentialCache: { deleteCredentials: mocks.deleteCredentials } }));
 vi.mock('./auth/entraErrors/entraTokenFailures', () => ({ clearEntraTokenFailure: mocks.clearEntraTokenFailure }));
 vi.mock('./shell/ShellTerminalLinkProvider', () => ({
@@ -64,12 +76,18 @@ vi.mock('./shell/ShellTerminalLinkProvider', () => ({
 vi.mock('../commands/playground/executePlaygroundCode', () => ({
     getPlaygroundEvaluators: mocks.getPlaygroundEvaluators,
     stopPlaygroundEvaluator: mocks.stopPlaygroundEvaluator,
+    clearRemovedPlaygroundConnections: mocks.clearRemovedPlaygroundConnections,
 }));
 
 const clusterId = 'example-cluster';
 const otherId = 'other-cluster';
 const refreshTree = vi.fn();
-const showWarning = vi.mocked(vscode.window.showWarningMessage);
+const showWarningMessage: (
+    message: string,
+    options: vscode.MessageOptions,
+    ...items: string[]
+) => Thenable<string | undefined> = vscode.window.showWarningMessage;
+const showWarning = vi.mocked(showWarningMessage);
 const showError = vi.mocked(vscode.window.showErrorMessage);
 const registrations: vscode.Disposable[] = [];
 
@@ -83,6 +101,9 @@ describe('connection teardown', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         mocks.getConflictingTasks.mockReturnValue([]);
+        mocks.exists.mockReturnValue(true);
+        mocks.hasPendingStartup.mockReturnValue(false);
+        mocks.retireBoundViews.mockReturnValue(1);
         mocks.getRegisteredShellTerminals.mockReturnValue([]);
         mocks.getPlaygroundEvaluators.mockReturnValue(new Map());
         vi.spyOn(vscode.l10n, 't').mockImplementation(l10n.t);
@@ -113,6 +134,7 @@ describe('connection teardown', () => {
             expect(draft.dispose).not.toHaveBeenCalled();
             expect(draft.disable).not.toHaveBeenCalled();
             expect(remove).not.toHaveBeenCalled();
+            expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
         },
     );
 
@@ -130,24 +152,40 @@ describe('connection teardown', () => {
         });
         mocks.getSetting.mockReturnValue('keepOpenDisabled');
         const draft = register('documentView', true);
+        const binding = { clusterId, fingerprint: 'same-account', generation: 1 };
+        const signal = getBindingLifetimeSignal(binding);
+        mocks.retireBoundViews.mockImplementation((id: string, reason: EndedLifetimeReason): number => {
+            retireConnectionBindings(id, binding.generation, reason);
+            return binding.generation;
+        });
         const untouchedView = register('documentView', true, otherId);
         const failedDelete = new Error('Storage write failed');
+        let fresh: ConnectionSurface | undefined;
 
         await expect(
             withConnectionRemoval([clusterId, otherId], async (remove) => {
                 await remove(clusterId, async () => {
                     expect(latches.get(otherId)).toBe('connectionRemoved');
                     expect(draft.disable).toHaveBeenCalledExactlyOnceWith('connectionRemoved');
+                    fresh = register('collectionView');
                     throw failedDelete;
                 });
             }),
         ).rejects.toBe(failedDelete);
 
         expect(latches.get(clusterId)).toBe('userDisconnected');
-        expect(draft.disable).toHaveBeenLastCalledWith('userDisconnected');
+        expect(vi.mocked(draft.disable).mock.calls).toEqual([['connectionRemoved'], ['userDisconnected']]);
+        expect(getRetiredBindingReason(binding)).toBe('userDisconnected');
+        expect(signal.aborted).toBe(true);
+        expect(getBindingLifetimeSignal(binding).aborted).toBe(true);
+        expect(getBindingLifetimeSignal({ ...binding, generation: 2 }).aborted).toBe(false);
+        expect(getConnectionSurfaces(clusterId)).toEqual([fresh]);
+        expect(fresh?.disable).not.toHaveBeenCalled();
+        expect(draft.isDirty?.()).toBe(true);
         expect(draft.dispose).not.toHaveBeenCalled();
         expect(latches.has(otherId)).toBe(false);
         expect(untouchedView.disable).not.toHaveBeenCalled();
+        expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
     });
 
     it('skips the choice modal when there are no surfaces and leaves preflight read-only', async () => {
@@ -223,6 +261,7 @@ describe('connection teardown', () => {
         expect(mocks.stopPlaygroundEvaluator).not.toHaveBeenCalled();
         expect(mocks.deleteClient).not.toHaveBeenCalled();
         expect(refreshTree).not.toHaveBeenCalled();
+        expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
         expect(mocks.event).toHaveBeenCalledExactlyOnceWith(
             'connection.disconnect',
             expect.objectContaining({ properties: expect.objectContaining({ blockedByTask: 'true' }) }),
@@ -258,6 +297,7 @@ describe('connection teardown', () => {
         expect(mocks.deleteCredentials).not.toHaveBeenCalled();
         expect(mocks.clearLastVerifiedIdentity).not.toHaveBeenCalled();
         expect(mocks.clearEntraTokenFailure).toHaveBeenCalledExactlyOnceWith(clusterId);
+        expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
         expect(refreshTree).toHaveBeenCalledOnce();
         expect(mocks.event).toHaveBeenCalledExactlyOnceWith('connection.disconnect', {
             properties: { source: 'command', surfacesChoice: 'keepOpenDisabled', blockedByTask: 'false' },
@@ -292,4 +332,397 @@ describe('connection teardown', () => {
         expect(latchForTeardown([clusterId, otherId], 'connectionRemoved')).toBe(false);
         expect(mocks.latch).not.toHaveBeenCalled();
     });
+
+    it.each([false, true])(
+        'retires and detaches the lifetime before any surface, worker or asynchronous close (already latched: %s)',
+        async (alreadyLatched): Promise<void> => {
+            const target = `ordered-teardown-${alreadyLatched}`;
+            const binding = { clusterId: target, fingerprint: 'same-account', generation: 1 };
+            const signal = getBindingLifetimeSignal(binding);
+            const draft = register('documentView', true, target);
+            if (alreadyLatched) {
+                mocks.getLatchReason.mockReturnValue('connectionRemoved');
+            }
+            mocks.retireBoundViews.mockImplementation((id: string, reason: 'connectionRemoved'): number => {
+                expect(alreadyLatched || mocks.latch.mock.calls.length === 1).toBe(true);
+                retireConnectionBindings(id, 1, reason);
+                return 1;
+            });
+            const onRetired = vi.fn((generation: number, surfaces: readonly ConnectionSurface[]): void => {
+                expect(generation).toBe(1);
+                expect(surfaces).toEqual([draft]);
+                expect(signal.aborted).toBe(true);
+                expect(getConnectionSurfaces(target)).toEqual([]);
+                expect(draft.disable).not.toHaveBeenCalled();
+            });
+            vi.mocked(draft.disable).mockImplementation((): void => {
+                expect(signal.aborted).toBe(true);
+                expect(getConnectionSurfaces(target)).toEqual([]);
+            });
+            const disconnect = vi.fn((): void => {
+                expect(signal.aborted).toBe(true);
+                expect(draft.disable).toHaveBeenCalledOnce();
+            });
+            mocks.getRegisteredShellTerminals.mockReturnValue([{ info: { clusterId: target }, disconnect }]);
+            let finishClose!: () => void;
+            mocks.deleteClient.mockImplementation((): Promise<void> => {
+                expect(signal.aborted).toBe(true);
+                return new Promise((resolve) => {
+                    finishClose = resolve;
+                });
+            });
+            const teardown = commitTeardown(target, {
+                reason: 'connectionRemoved',
+                choice: 'keepOpenDisabled',
+                alreadyLatched,
+                onRetired,
+                refreshTree,
+            });
+            expect(signal.aborted).toBe(true);
+            expect(onRetired).toHaveBeenCalledOnce();
+            expect(disconnect).toHaveBeenCalledOnce();
+            expect(refreshTree).not.toHaveBeenCalled();
+            finishClose();
+            await expect(teardown).resolves.toBe('committed');
+            expect(mocks.retireBoundViews).toHaveBeenCalledExactlyOnceWith(target, 'connectionRemoved');
+            expect(draft.isDirty?.()).toBe(true);
+        },
+    );
+
+    it.each(['userDisconnected', 'connectionRemoved'] as const)(
+        'keeps an old dirty snapshot out of the next session %s Close all, dirty confirmation and counts',
+        async (reason): Promise<void> => {
+            const draft = register('documentView', true);
+            const collection = register('collectionView');
+            mocks.getSetting.mockReturnValue('keepOpenDisabled');
+            await teardownConnection(clusterId, 'userDisconnected', refreshTree);
+            const fresh = register('collectionView');
+            mocks.getSetting.mockReturnValue('closeAll');
+            await teardownConnection(clusterId, reason, refreshTree);
+
+            expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+            expect(draft.isDirty?.()).toBe(true);
+            expect(draft.dispose).not.toHaveBeenCalled();
+            expect(collection.dispose).not.toHaveBeenCalled();
+            expect(fresh.dispose).toHaveBeenCalledOnce();
+            expect(showWarning).not.toHaveBeenCalled();
+            expect(mocks.event).toHaveBeenLastCalledWith(
+                'connection.disconnect',
+                expect.objectContaining({ measurements: expect.objectContaining({ surfaceCount: 1 }) }),
+            );
+        },
+    );
+
+    it.each(['surface', 'startup', 'evaluator', 'shell', 'heldClient'] as const)(
+        'tears down surviving %s even when the cached connection is absent or credentials are rejected',
+        async (survivor): Promise<void> => {
+            mocks.exists.mockReturnValue(survivor === 'heldClient');
+            mocks.getLatchReason.mockReturnValue('credentialsRejected');
+            const draft = survivor === 'surface' ? register('documentView', true) : undefined;
+            const disconnect = vi.fn();
+            mocks.hasPendingStartup.mockReturnValue(survivor === 'startup');
+            if (survivor === 'evaluator') {
+                mocks.getPlaygroundEvaluators.mockReturnValue(new Map([[clusterId, {}]]));
+            }
+            if (survivor === 'shell') {
+                mocks.getRegisteredShellTerminals.mockReturnValue([{ info: { clusterId }, disconnect }]);
+            }
+            await expect(
+                commitTeardown(clusterId, { reason: 'userDisconnected', choice: 'keepOpenDisabled', refreshTree }),
+            ).resolves.toBe('committed');
+            expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(clusterId, 'userDisconnected');
+            expect(mocks.retireBoundViews).toHaveBeenCalledExactlyOnceWith(clusterId, 'userDisconnected');
+            expect(mocks.deleteClient).toHaveBeenCalledOnce();
+            if (draft) {
+                expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+            }
+            if (survivor === 'shell') {
+                expect(disconnect).toHaveBeenCalledOnce();
+            }
+        },
+    );
+
+    it.each(['userDisconnected', 'connectionRemoved', 'credentialsUpdating', undefined] as const)(
+        'skips only terminal %s or a fully idle target',
+        async (reason): Promise<void> => {
+            mocks.exists.mockReturnValue(false);
+            mocks.getLatchReason.mockReturnValue(reason);
+            if (reason) {
+                register('collectionView');
+                mocks.hasPendingStartup.mockReturnValue(true);
+            }
+            await expect(
+                commitTeardown(clusterId, { reason: 'userDisconnected', choice: 'close', refreshTree }),
+            ).resolves.toBe('superseded');
+            expect(mocks.latch).not.toHaveBeenCalled();
+            expect(mocks.retireBoundViews).not.toHaveBeenCalled();
+            expect(mocks.deleteClient).not.toHaveBeenCalled();
+        },
+    );
+
+    it.each(['epoch', 'laterGeneration'] as const)(
+        'does not correct a failed Remove superseded by %s during storage deletion',
+        async (superseding): Promise<void> => {
+            const target = `superseded-removal-${superseding}`;
+            const old = { clusterId: target, fingerprint: 'same-account', generation: 1 };
+            const later = { ...old, generation: 2 };
+            let epoch = 0;
+            let latch: ConnectionUnavailableReason | undefined;
+            mocks.getEpoch.mockImplementation(() => epoch);
+            mocks.getLatchReason.mockImplementation(() => latch);
+            mocks.latch.mockImplementation((_id: string, reason: ConnectionUnavailableReason): void => {
+                latch = reason;
+                epoch++;
+            });
+            mocks.retireBoundViews.mockImplementation((id: string, reason: EndedLifetimeReason): number => {
+                retireConnectionBindings(id, old.generation, reason);
+                return old.generation;
+            });
+            mocks.getSetting.mockReturnValue('keepOpenDisabled');
+            const draft = register('documentView', true, target);
+            const oldSignal = getBindingLifetimeSignal(old);
+            let fresh: ConnectionSurface | undefined;
+            const failedDelete = new Error('Storage write failed');
+
+            await expect(
+                withConnectionRemoval([target], async (remove) => {
+                    await remove(target, async () => {
+                        fresh = register('collectionView', false, target);
+                        if (superseding === 'epoch') {
+                            epoch++;
+                        }
+                        retireConnectionBindings(target, later.generation, 'connectionRemoved');
+                        throw failedDelete;
+                    });
+                }),
+            ).rejects.toBe(failedDelete);
+
+            expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(target, 'connectionRemoved');
+            expect(latch).toBe('connectionRemoved');
+            expect(getRetiredBindingReason(old)).toBe('connectionRemoved');
+            expect(getRetiredBindingReason(later)).toBe('connectionRemoved');
+            expect(oldSignal.aborted).toBe(true);
+            expect(draft.disable).toHaveBeenCalledExactlyOnceWith('connectionRemoved');
+            expect(fresh?.disable).not.toHaveBeenCalled();
+            expect(getConnectionSurfaces(target)).toEqual([fresh]);
+        },
+    );
+
+    it.each(['disconnect', 'failedRemove', 'credentialsChanged'] as const)(
+        'restores the still-stored connection after repeated same-generation failed Removes following %s',
+        async (preceding): Promise<void> => {
+            const target = `repeated-removal-${preceding}`;
+            const binding = { clusterId: target, fingerprint: 'same-account', generation: 1 };
+            const signal = getBindingLifetimeSignal(binding);
+            const draft = register('documentView', true, target);
+            let epoch = 0;
+            let latch: ConnectionUnavailableReason | undefined;
+            mocks.getEpoch.mockImplementation((): number => epoch);
+            mocks.getLatchReason.mockImplementation((): ConnectionUnavailableReason | undefined => latch);
+            mocks.latch.mockImplementation((_id: string, reason: ConnectionUnavailableReason): void => {
+                latch = reason;
+                epoch++;
+            });
+            mocks.retireBoundViews.mockImplementation((id: string, reason: EndedLifetimeReason): number => {
+                retireConnectionBindings(id, binding.generation, reason);
+                return binding.generation;
+            });
+            mocks.getSetting.mockReturnValue('keepOpenDisabled');
+            if (preceding !== 'failedRemove') {
+                await expect(
+                    commitTeardown(target, {
+                        reason: preceding === 'disconnect' ? 'userDisconnected' : 'credentialsChanged',
+                        choice: 'keepOpenDisabled',
+                        refreshTree,
+                    }),
+                ).resolves.toBe('committed');
+            }
+            let nextSignal: AbortSignal | undefined;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const captured = register('documentView', true, target);
+                const fresh: ConnectionSurface = {
+                    clusterId: target,
+                    kind: 'collectionView',
+                    disable: vi.fn(),
+                    dispose: vi.fn(),
+                };
+                let freshRegistration: vscode.Disposable | undefined;
+                const failedDelete = new Error('Storage write failed');
+                const deleteStored = vi.fn(async (): Promise<void> => {
+                    freshRegistration = registerConnectionSurface(fresh);
+                    throw failedDelete;
+                });
+                try {
+                    await expect(
+                        withConnectionRemoval([target], async (remove) => {
+                            await remove(target, deleteStored);
+                        }),
+                    ).rejects.toBe(failedDelete);
+
+                    expect(deleteStored).toHaveBeenCalledOnce();
+                    expect(latch).toBe('userDisconnected');
+                    expect(getRetiredBindingReason(binding)).toBe(
+                        preceding === 'credentialsChanged' ? 'credentialsChanged' : 'userDisconnected',
+                    );
+                    expect(signal.aborted).toBe(true);
+                    expect(getBindingLifetimeSignal(binding).aborted).toBe(true);
+                    const currentNextSignal = getBindingLifetimeSignal({ ...binding, generation: 2 });
+                    expect(currentNextSignal.aborted).toBe(false);
+                    if (nextSignal) {
+                        expect(currentNextSignal).toBe(nextSignal);
+                    }
+                    nextSignal = currentNextSignal;
+                    expect(vi.mocked(captured.disable).mock.calls).toEqual([
+                        ['connectionRemoved'],
+                        ['userDisconnected'],
+                    ]);
+                    expect(captured.isDirty?.()).toBe(true);
+                    expect(captured.dispose).not.toHaveBeenCalled();
+                    expect(fresh.disable).not.toHaveBeenCalled();
+                    expect(getConnectionSurfaces(target)).toEqual([fresh]);
+                } finally {
+                    freshRegistration?.dispose();
+                }
+            }
+            expect(draft.isDirty?.()).toBe(true);
+            expect(draft.dispose).not.toHaveBeenCalled();
+            expect(vi.mocked(draft.disable).mock.calls).toEqual(
+                preceding === 'failedRemove'
+                    ? [['connectionRemoved'], ['userDisconnected']]
+                    : [[preceding === 'disconnect' ? 'userDisconnected' : 'credentialsChanged']],
+            );
+        },
+    );
+
+    it('leaves a successful Remove retirement unchanged and reports storage success only after deletion', async (): Promise<void> => {
+        const target = 'successful-removal';
+        const binding = { clusterId: target, fingerprint: 'same-account', generation: 1 };
+        const signal = getBindingLifetimeSignal(binding);
+        const draft = register('documentView', true, target);
+        mocks.getSetting.mockReturnValue('keepOpenDisabled');
+        mocks.getEpoch.mockReturnValue(1);
+        mocks.latch.mockImplementation((_id: string, reason: ConnectionUnavailableReason): void => {
+            mocks.getLatchReason.mockReturnValue(reason);
+        });
+        mocks.retireBoundViews.mockImplementation((id: string, reason: EndedLifetimeReason): number => {
+            retireConnectionBindings(id, binding.generation, reason);
+            return binding.generation;
+        });
+        const deleteStored = vi.fn(async (): Promise<void> => {
+            expect(getRetiredBindingReason(binding)).toBe('connectionRemoved');
+            expect(signal.aborted).toBe(true);
+            expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
+        });
+        await withConnectionRemoval([target], async (remove) => {
+            await remove(target, deleteStored);
+        });
+
+        expect(deleteStored).toHaveBeenCalledOnce();
+        expect(getRetiredBindingReason(binding)).toBe('connectionRemoved');
+        expect(draft.disable).toHaveBeenCalledExactlyOnceWith('connectionRemoved');
+        expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(target, 'connectionRemoved');
+        expect(mocks.clearRemovedPlaygroundConnections).toHaveBeenCalledExactlyOnceWith(target);
+    });
+
+    it('clears Playground selections once per successfully deleted connection', async (): Promise<void> => {
+        const targets = ['successful-removal-1', 'successful-removal-2'];
+        const latches = new Map<string, ConnectionUnavailableReason>();
+        mocks.getEpoch.mockReturnValue(1);
+        mocks.getLatchReason.mockImplementation((id: string) => latches.get(id));
+        mocks.latch.mockImplementation((id: string, reason: ConnectionUnavailableReason): void => {
+            latches.set(id, reason);
+        });
+        mocks.getSetting.mockReturnValue('closeAll');
+        const deleteStored = targets.map((_, index) =>
+            vi.fn(async (): Promise<void> => {
+                expect(mocks.clearRemovedPlaygroundConnections).toHaveBeenCalledTimes(index);
+            }),
+        );
+
+        await withConnectionRemoval(targets, async (remove) => {
+            for (const [index, target] of targets.entries()) {
+                await remove(target, deleteStored[index]);
+            }
+        });
+
+        expect(mocks.clearRemovedPlaygroundConnections.mock.calls).toEqual(targets.map((target) => [target]));
+        for (const storedDelete of deleteStored) {
+            expect(storedDelete).toHaveBeenCalledOnce();
+        }
+    });
+
+    it('returns the post-Disconnect epoch only after ordinary teardown finishes', async (): Promise<void> => {
+        let epoch = 7;
+        let latch: ConnectionUnavailableReason | undefined;
+        mocks.getEpoch.mockImplementation((): number => epoch);
+        mocks.getLatchReason.mockImplementation(() => latch);
+        mocks.latch.mockImplementation((_id: string, reason: ConnectionUnavailableReason): void => {
+            latch = reason;
+            epoch++;
+        });
+        const draft = register('documentView', true);
+        showWarning
+            .mockImplementationOnce(async (_message, _options, ...items) => items[0])
+            .mockImplementationOnce(async (_message, _options, ...items) => items[1]);
+        let finishClose!: () => void;
+        const closingStarted = new Promise<void>((resolve) => {
+            mocks.deleteClient.mockImplementationOnce((): Promise<void> => {
+                resolve();
+                return new Promise((finish) => {
+                    finishClose = finish;
+                });
+            });
+        });
+        const edited = vi.fn();
+        const disconnecting = ensureDisconnectedForEdit(clusterId, refreshTree);
+        void disconnecting.then(edited);
+        await closingStarted;
+        expect(edited).not.toHaveBeenCalled();
+        expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+        finishClose();
+        await expect(disconnecting).resolves.toBe(8);
+        expect(showWarning).toHaveBeenNthCalledWith(
+            1,
+            'Disconnect?',
+            {
+                modal: true,
+                detail: 'You can only update credentials or the connection string while disconnected.',
+            },
+            'Disconnect and update',
+        );
+        expect(refreshTree).toHaveBeenCalledOnce();
+        expect(mocks.deleteCredentials).not.toHaveBeenCalled();
+        expect(mocks.clearLastVerifiedIdentity).not.toHaveBeenCalled();
+    });
+
+    it.each(['userDisconnected', 'credentialsRejected', undefined] as const)(
+        'captures the safe-idle epoch without another teardown for %s',
+        async (reason): Promise<void> => {
+            mocks.exists.mockReturnValue(false);
+            mocks.getLatchReason.mockReturnValue(reason);
+            mocks.getEpoch.mockReturnValue(7);
+
+            await expect(ensureDisconnectedForEdit(clusterId, refreshTree)).resolves.toBe(7);
+
+            expect(showWarning).not.toHaveBeenCalled();
+            expect(mocks.latch).not.toHaveBeenCalled();
+            expect(mocks.deleteClient).not.toHaveBeenCalled();
+        },
+    );
+
+    it.each(['connectionRemoved', 'credentialsUpdating'] as const)(
+        'does not edit a %s target even without a client',
+        async (reason): Promise<void> => {
+            mocks.exists.mockReturnValue(false);
+            mocks.getLatchReason.mockReturnValue(reason);
+
+            await expect(ensureDisconnectedForEdit(clusterId, refreshTree)).rejects.toThrow(
+                'A connection is already being updated or removed. Try again when it finishes.',
+            );
+
+            expect(showWarning).not.toHaveBeenCalled();
+            expect(mocks.latch).not.toHaveBeenCalled();
+            expect(mocks.deleteClient).not.toHaveBeenCalled();
+        },
+    );
 });

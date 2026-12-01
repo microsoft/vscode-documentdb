@@ -29,6 +29,7 @@ const mockSessionTelemetry: Record<string, string | undefined>[] = [];
 const workerSignIn = vi.hoisted(() => ({
     canRecover: vi.fn(),
     recover: vi.fn(),
+    fingerprint: undefined as string | undefined,
     pin: undefined as
         | {
               kind: 'entra';
@@ -132,6 +133,9 @@ vi.mock('./ShellSessionManager', () => ({
             setActiveDatabase: mockSetActiveDatabase,
             resetAfterSignIn: mockResetAfterSignIn,
             pinnedEntraIdentity: workerSignIn.pin,
+            get fingerprint(): string | undefined {
+                return workerSignIn.fingerprint;
+            },
             isInitialized: true,
             getBlockingLatchReason: (): ReturnType<typeof ClustersClient.getLatchReason> => {
                 const reason = ClustersClient.getLatchReason(connectionInfo.clusterId);
@@ -165,6 +169,7 @@ describe('DocumentDBShellPty', () => {
         vi.clearAllMocks();
         mockSessionTelemetry.length = 0;
         workerSignIn.pin = undefined;
+        workerSignIn.fingerprint = undefined;
         workerSignIn.canRecover.mockReturnValue(false);
         written = '';
         closeCode = undefined;
@@ -216,6 +221,70 @@ describe('DocumentDBShellPty', () => {
         vi.restoreAllMocks();
     });
 
+    describe('Playground handoff origins', () => {
+        it('has no origin before the shell learns its fingerprint', (): void => {
+            expect(pty.getPlaygroundOrigin()).toEqual({ kind: 'none' });
+        });
+
+        it('keeps the original pin and live origin through host-only same-account repair', (): void => {
+            pty.close();
+            workerSignIn.pin = {
+                kind: 'entra',
+                providerId: 'microsoft',
+                accountId: 'original-account',
+                accountLabel: 'Original account',
+                tenantId: 'tenant',
+            };
+            workerSignIn.fingerprint = 'original-fingerprint';
+            pty = new DocumentDBShellPty(defaultOptions);
+            const origin = pty.getPlaygroundOrigin();
+            expect(origin).toMatchObject({
+                kind: 'shell',
+                fingerprint: 'original-fingerprint',
+                entraIdentity: workerSignIn.pin,
+            });
+            ClustersClient.invalidate(defaultOptions.connectionInfo.clusterId);
+            expect(origin.kind === 'shell' && origin.isCurrent()).toBe(true);
+            expect(pty.getTerminalInfo().getPlaygroundOrigin?.()).toMatchObject({
+                kind: 'shell',
+                fingerprint: 'original-fingerprint',
+            });
+        });
+
+        it('retires captured origins and terminal-info callbacks when the shell closes', (): void => {
+            workerSignIn.fingerprint = 'current-fingerprint';
+            const origin = pty.getPlaygroundOrigin();
+            const getPlaygroundOrigin = pty.getTerminalInfo().getPlaygroundOrigin;
+
+            expect(origin.kind === 'shell' && origin.isCurrent()).toBe(true);
+            expect(getPlaygroundOrigin?.()).toMatchObject({
+                kind: 'shell',
+                fingerprint: 'current-fingerprint',
+            });
+
+            pty.close();
+
+            expect(origin.kind === 'shell' && origin.isCurrent()).toBe(false);
+            expect(pty.getPlaygroundOrigin()).toEqual({ kind: 'none' });
+            expect(getPlaygroundOrigin?.()).toEqual({ kind: 'none' });
+        });
+
+        it('permanently retires old and newly rescanned origins after explicit disconnect without a host client', (): void => {
+            workerSignIn.fingerprint = 'password-identity-fingerprint';
+            const host = vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(undefined);
+            const origin = pty.getPlaygroundOrigin();
+            expect(origin.kind === 'shell' && origin.isCurrent()).toBe(true);
+            pty.disconnect();
+            expect(origin.kind === 'shell' && origin.isCurrent()).toBe(false);
+            expect(pty.getPlaygroundOrigin()).toEqual({ kind: 'none' });
+            // Restarting the worker cannot make this old terminal's scrollback a new origin.
+            workerSignIn.fingerprint = 'password-identity-fingerprint';
+            expect(pty.getTerminalInfo().getPlaygroundOrigin?.()).toEqual({ kind: 'none' });
+            expect(host).not.toHaveBeenCalled();
+            expect(mockKillWorker).toHaveBeenCalledOnce();
+        });
+    });
+
     describe('unauthenticated isolation', () => {
         const unauthenticated: UnauthenticatedShellEndpoint = {
             connectionString: 'mongodb://anonymous-host/',
@@ -259,6 +328,12 @@ describe('DocumentDBShellPty', () => {
             await new Promise((resolve) => setTimeout(resolve, 10));
             written = '';
         }
+
+        it('never exposes a saved-auth Playground origin from the diagnostic shell', (): void => {
+            workerSignIn.fingerprint = 'saved-auth-fingerprint';
+            expect(pty.getPlaygroundOrigin()).toEqual({ kind: 'none' });
+            expect(pty.getTerminalInfo().getPlaygroundOrigin?.()).toEqual({ kind: 'none' });
+        });
 
         it('passes the anonymous option to the session and metadata-free context to local completions', async (): Promise<void> => {
             const completions = vi.spyOn(ShellCompletionProvider.prototype, 'getCompletions');

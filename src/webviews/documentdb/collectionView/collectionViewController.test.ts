@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     getEpoch: vi.fn(() => 1),
     getLatchReason: vi.fn(),
     resolveBoundClient: vi.fn(),
+    assertBindingActive: vi.fn(),
     unlatch: vi.fn(),
     getCredentials: vi.fn(),
     postMessage: vi.fn(),
@@ -59,7 +60,6 @@ vi.mock('../../../extensionVariables', async () => {
 
 const clusterId = 'cluster';
 const originalBinding = { clusterId, fingerprint: 'identity-a', generation: 1 };
-const newerBinding = { clusterId, fingerprint: 'identity-b', generation: 2 };
 const opened: { readonly dispose: () => void }[] = [];
 let context: RouterContext;
 
@@ -120,7 +120,6 @@ it('registers the Collection View and pushes a typed unavailable payload', (): v
             reason: 'userDisconnected',
             title: expect.any(String),
             detail: expect.any(String),
-            action: 'retry',
         },
     });
 
@@ -128,38 +127,28 @@ it('registers the Collection View and pushes a typed unavailable payload', (): v
     expect(getConnectionSurfaces(clusterId)).toEqual([]);
 });
 
-it('reconnects the existing session without replaying a query', async (): Promise<void> => {
+it('detaches a kept Collection snapshot without disposing it or touching the next panel registration', (): void => {
     openPanel();
-    mocks.resolveBoundClient.mockResolvedValue({ binding: { ...originalBinding, generation: 2 } });
-
-    await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toEqual({
-        recovered: { text: 'Reconnected' },
-    });
-    expect(mocks.unlatch).not.toHaveBeenCalled();
-    expect(mocks.resolveBoundClient).toHaveBeenCalledExactlyOnceWith(originalBinding, { trigger: 'collectionView' });
+    const [snapshot] = getConnectionSurfaces(clusterId);
+    const oldDispose = vi.spyOn(opened[0], 'dispose');
+    snapshot.disable('userDisconnected');
+    expect(getConnectionSurfaces(clusterId)).toEqual([]);
+    expect(oldDispose).not.toHaveBeenCalled();
+    openPanel('fresh');
+    const [fresh] = getConnectionSurfaces(clusterId);
+    expect(fresh).not.toBe(snapshot);
+    opened[0].dispose();
+    expect(getConnectionSurfaces(clusterId)).toEqual([fresh]);
 });
 
-it('does not rebind to a different identity', async (): Promise<void> => {
-    openPanel();
-    mocks.getBinding.mockReturnValue(newerBinding);
-    mocks.resolveBoundClient.mockResolvedValue({ binding: newerBinding });
-
-    await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-        unavailable: { reason: 'identityChanged', action: 'close' },
-    });
-    expect(mocks.resolveBoundClient).toHaveBeenCalledExactlyOnceWith(originalBinding, { trigger: 'collectionView' });
-});
-
-it('does not let stale Retry clear a removal latch', async (): Promise<void> => {
+it('closes a retained view without resolving its session', (): void => {
     openPanel();
     context.describeUnavailable('userDisconnected');
-    mocks.getLatchReason.mockReturnValue('connectionRemoved');
 
-    await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-        unavailable: { reason: 'connectionRemoved', action: 'close' },
-    });
-    expect(mocks.unlatch).not.toHaveBeenCalled();
+    context.closeView();
+
     expect(mocks.resolveBoundClient).not.toHaveBeenCalled();
+    expect(getConnectionSurfaces(clusterId)).toEqual([]);
 });
 
 it('defaults to Table and uses the latest choice when opening or reopening a collection', async (): Promise<void> => {

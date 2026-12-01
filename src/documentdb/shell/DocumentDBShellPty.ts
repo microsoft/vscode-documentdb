@@ -7,6 +7,7 @@ import { callWithTelemetryAndErrorHandling, UserCancelledError } from '@microsof
 import * as l10n from '@vscode/l10n';
 import { randomUUID } from 'crypto';
 import * as vscode from 'vscode';
+import { type PlaygroundHandoffOrigin } from '../../commands/playground/newPlayground';
 import { canSignInAgainForWorker, signInAgainForWorker } from '../../commands/signInAgain/signInAgain';
 import { type DeepLinkTelemetry, trackDeepLinkTelemetry } from '../../deepLinks/deepLinkTelemetry';
 import { ext } from '../../extensionVariables';
@@ -325,6 +326,19 @@ export class DocumentDBShellPty implements vscode.Pseudoterminal {
     /**
      * Returns current shell metadata for the terminal link provider and debug stats.
      */
+    getPlaygroundOrigin(): PlaygroundHandoffOrigin {
+        const fingerprint = this._sessionManager.fingerprint;
+        if (this._closed || this._unauthenticated || !fingerprint || this._disconnectRevision > 0) {
+            return { kind: 'none' };
+        }
+        return {
+            kind: 'shell',
+            fingerprint,
+            entraIdentity: this._sessionManager.pinnedEntraIdentity,
+            isCurrent: () => !this._closed && this._disconnectRevision === 0,
+        };
+    }
+
     getTerminalInfo(): ShellTerminalInfo {
         return {
             clusterId: this._connectionInfo.clusterId,
@@ -335,6 +349,7 @@ export class DocumentDBShellPty implements vscode.Pseudoterminal {
             workerState: this._sessionManager.workerState,
             authMethod: this._sessionManager.authMethod,
             username: this._username,
+            getPlaygroundOrigin: () => this.getPlaygroundOrigin(),
         };
     }
 

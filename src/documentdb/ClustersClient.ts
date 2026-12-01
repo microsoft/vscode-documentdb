@@ -40,6 +40,7 @@ import {
     type WithId,
     type WithoutId,
 } from 'mongodb';
+import * as vscode from 'vscode';
 import { Links } from '../constants';
 import { ext } from '../extensionVariables';
 import { meterSilentCatch } from '../utils/accumulatingTelemetry';
@@ -53,7 +54,11 @@ import { getAzureHostSuffix } from './auth/oidcAllowedHosts';
 import { readJwtTimes } from './auth/tokenExpiry';
 import { emitTokenRenewal } from './auth/tokenRenewalTelemetry';
 import { QueryInsightsApis, type ExplainVerbosity } from './client/QueryInsightsApis';
-import { isRetiredConnectionBinding, retireConnectionBindings } from './connectionBindingRetirement';
+import {
+    getRetiredBindingReason,
+    retireConnectionBindings,
+    type EndedLifetimeReason,
+} from './connectionBindingRetirement';
 import { classifyConnectionFailure, type ConnectionFailure } from './connectionFailures';
 import { computeConnectionFingerprint, type ConnectionPrincipal } from './connectionFingerprint';
 import { ConnectionUnavailableError, type ConnectionUnavailableReason } from './ConnectionUnavailableError';
@@ -290,6 +295,7 @@ export class ClustersClient {
     private static readonly _generations = new Map<string, number>();
     private static readonly _epochs = new Map<string, number>();
     private static readonly _latches = new Map<string, ConnectionUnavailableReason>();
+    private static _onDidChangeLatch: vscode.EventEmitter<string> | undefined;
     private static readonly _pendingStartups = new Map<string, PendingStartup>();
     private static readonly _lastVerifiedIdentities = new Map<string, Readonly<VerifiedIdentity>>();
 
@@ -352,11 +358,18 @@ export class ClustersClient {
     public static latch(clusterId: string, reason: ConnectionUnavailableReason): void {
         ClustersClient._latches.set(clusterId, reason);
         ClustersClient.invalidate(clusterId);
+        ClustersClient._onDidChangeLatch?.fire(clusterId);
     }
 
     public static unlatch(clusterId: string): void {
         ClustersClient._latches.delete(clusterId);
         ClustersClient.invalidate(clusterId);
+        ClustersClient._onDidChangeLatch?.fire(clusterId);
+    }
+
+    public static get onDidChangeLatch(): vscode.Event<string> {
+        ClustersClient._onDidChangeLatch ??= new vscode.EventEmitter<string>();
+        return ClustersClient._onDidChangeLatch.event;
     }
 
     public static getLatchReason(clusterId: string): ConnectionUnavailableReason | undefined {
@@ -890,9 +903,7 @@ export class ClustersClient {
         binding: ConnectionBinding,
         options?: { readonly background?: boolean; readonly trigger?: ClientStartupTrigger },
     ): Promise<ClustersClient> {
-        if (isRetiredConnectionBinding(binding)) {
-            throw new ConnectionUnavailableError('credentialsChanged');
-        }
+        ClustersClient.assertBindingActive(binding);
         const client = await ClustersClient.acquireClient(
             binding.clusterId,
             undefined,
@@ -902,14 +913,25 @@ export class ClustersClient {
             options?.background === true,
             binding.fingerprint,
         );
-        if (isRetiredConnectionBinding(binding)) {
-            throw new ConnectionUnavailableError('credentialsChanged');
-        }
+        ClustersClient.assertBindingActive(binding);
         return client;
     }
 
-    public static retireBoundViews(clusterId: string): void {
-        retireConnectionBindings(clusterId, ClustersClient._generations.get(clusterId) ?? 0);
+    public static retireBoundViews(clusterId: string, reason: EndedLifetimeReason = 'credentialsChanged'): number {
+        const generation = ClustersClient._generations.get(clusterId) ?? 0;
+        retireConnectionBindings(clusterId, generation, reason);
+        return generation;
+    }
+
+    public static assertBindingActive(binding: ConnectionBinding): void {
+        const reason = getRetiredBindingReason(binding) ?? ClustersClient.getLatchReason(binding.clusterId);
+        if (reason) {
+            throw new ConnectionUnavailableError(reason);
+        }
+    }
+
+    public static hasPendingStartup(clusterId: string): boolean {
+        return ClustersClient._pendingStartups.has(clusterId);
     }
 
     /** Publish only after explicit sign-in and database startup succeed. The prior pin stays intact until then. */

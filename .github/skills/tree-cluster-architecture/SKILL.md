@@ -66,17 +66,28 @@ Rules:
 ## Connection Binding Contract
 
 A long-lived surface binds to `{ clusterId, fingerprint, generation }`, not to a `ClustersClient`
-instance. Resolve the client for every operation through the binding with
+instance. Resolve the client for every operation through that shared binding with
 `ClustersClient.resolveBoundClient()` or `runWithClient()`. Never retain a `ClustersClient` in view,
 router, shell, playground, task, or clipboard state.
 
-- A new generation with the same fingerprint is a transparent same-connection replacement.
+- A normal replacement advances the physical client generation while keeping the fingerprint.
+  An operation bound to the old generation must not attribute its late failure to the replacement,
+  but a later explicit operation may use the replacement for the same identity.
+- Explicit Disconnect, Remove or Disconnect-before-update retires the logical host lifetime once.
+  That cutoff is one-way: same-account `Reconnect` creates a new live session but does not revive
+  retained views or canceled handoffs from the retired lifetime.
 - A different fingerprint is an identity or settings change. Never rebind an existing surface.
-- Check latches and the binding again at operation and async-reply boundaries.
+- Use one shared per-operation resolution path. Assert binding/latch state after client resolution,
+  and capture the originating lifetime or cancellation signal across async handoffs. Check it
+  again immediately before external side effects, replies and Playground/model sends.
 - An operation may hold the resolved client only for the duration of that operation. A stale reply
   must not mutate the new connection or replay a failed write.
-- Shell and playground workers may keep their own connection, but pin the originating identity and
-  obey the same fingerprint and epoch checks when they respawn.
+- Shell and Playground workers may keep their own connection, but pin the originating identity and
+  use equivalent renewal, cancellation and lifetime checks when they respawn.
+- Ordinary token, sign-in or network repair is not retirement. Keep the same tab usable and show
+  an actionable error for a failed operation; require no Retry-to-unlock step and no automatic
+  replay. A retained tab after explicit teardown is permanently read-only: dismissing its notice
+  exposes only copyable contents, and closing it requires the normal dirty confirmation.
 
 The failure-row **Open shell without authentication** entry is separate from normal authenticated
 Shell startup. It binds to a sanitized endpoint and re-reads it with epoch/latch checks, without
@@ -241,7 +252,9 @@ Before approving a cluster tree change, answer yes to all:
 - [ ] `clusterId`, `treeId`, and `viewId` have documented owners.
 - [ ] Credentials and clients use `clusterId` only.
 - [ ] Long-lived surfaces retain bindings, not `ClustersClient` instances.
-- [ ] Per-operation resolution checks the fingerprint and generation.
+- [ ] Normal same-fingerprint generation replacement remains separate from one-way lifetime retirement.
+- [ ] Per-operation resolution uses the shared path and checks the binding after resolution.
+- [ ] Async handoffs fence external side effects with the captured lifetime or cancellation.
 - [ ] Every rendered layout has a reverse lookup strategy.
 - [ ] Cluster and collection lookup share one resolver.
 - [ ] Synthetic ownership is exact and isolated from stored lookup.

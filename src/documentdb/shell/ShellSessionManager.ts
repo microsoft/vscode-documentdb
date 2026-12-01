@@ -216,6 +216,10 @@ export class ShellSessionManager implements vscode.Disposable {
         return this._pin;
     }
 
+    get fingerprint(): string | undefined {
+        return this._fingerprint;
+    }
+
     /** Accept only the same verified account; the next command reconnects and runs once. */
     public resetAfterSignIn(identity: VerifiedEntraIdentity, epoch: number): void {
         this.assertConnectionAvailable();

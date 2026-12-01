@@ -25,6 +25,7 @@ import { ArrowResetRegular, SendRegular, SettingsFilled, SettingsRegular } from 
 // eslint-disable-next-line import/no-internal-modules
 import { type editor } from 'monaco-editor/esm/vs/editor/editor.api';
 import { normalizeCompletionCategory } from '../../../../../telemetry/completionCategories';
+import { isConnectionUnavailableResponse } from '../../../../_integration/connectionUnavailable';
 import { useTrpcClient } from '../../../../_integration/useTrpcClient';
 import { MonacoAutoHeight } from '../../../../components/MonacoAutoHeight';
 import { CollectionViewContext } from '../../collectionViewContext';
@@ -475,27 +476,35 @@ export const QueryEditor = ({ onExecuteRequest }: QueryEditorProps): JSX.Element
             aiGenerationAbortControllerRef.current.abort();
         }
 
-        // Create new AbortController for this request (used for client-side cancellation only)
+        // Create new AbortController for this request
         const abortController = new AbortController();
         aiGenerationAbortControllerRef.current = abortController;
 
         setIsAiActive(true);
 
         try {
-            const result = await trpcClient.mongoClusters.collectionView.generateQuery.query({
-                currentQuery: {
-                    filter: filterValue,
-                    project: projectValue,
-                    sort: sortValue,
-                    skip: skipValue,
-                    limit: limitValue,
+            const result = await trpcClient.mongoClusters.collectionView.generateQuery.query(
+                {
+                    currentQuery: {
+                        filter: filterValue,
+                        project: projectValue,
+                        sort: sortValue,
+                        skip: skipValue,
+                        limit: limitValue,
+                    },
+                    prompt: aiPromptValue,
                 },
-                prompt: aiPromptValue,
-            });
+                { signal: abortController.signal },
+            );
 
             // Check if this request was aborted while waiting for response
             if (abortController.signal.aborted || !currentContext.lifecycle.isOperationCurrent(lifecycleRevision)) {
                 return; // Ignore the response if we aborted
+            }
+
+            if (isConnectionUnavailableResponse(result)) {
+                currentContext.lifecycle.showUnavailable(result.unavailable);
+                return;
             }
 
             // Update state with generated query

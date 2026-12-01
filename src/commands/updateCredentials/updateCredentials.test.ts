@@ -3,11 +3,12 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type AzureWizard, type IActionContext } from '@microsoft/vscode-azext-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { UserCancelledError, type AzureWizard, type IActionContext } from '@microsoft/vscode-azext-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { AuthMethodId } from '../../documentdb/auth/AuthMethod';
 import { ClustersClient } from '../../documentdb/ClustersClient';
+import { registerConnectionSurface, type ConnectionSurface } from '../../documentdb/connectionSurfaces';
 import { CredentialCache } from '../../documentdb/CredentialCache';
 import { SelectEntraTokenSourceStep } from '../../documentdb/wizards/authenticate/SelectEntraTokenSourceStep';
 import { API } from '../../DocumentDBExperiences';
@@ -15,12 +16,14 @@ import { ext } from '../../extensionVariables';
 import type * as storageModule from '../../services/connectionStorageService';
 import { ItemType } from '../../services/connectionStorageService';
 import { type DocumentDBClusterItem } from '../../tree/connections-view/DocumentDBClusterItem';
+import { showConfirmationAsInSettings } from '../../utils/dialogs/showConfirmation';
 import { ExecuteStep } from './ExecuteStep';
 import { updateCredentials } from './updateCredentials';
 import { type UpdateCredentialsWizardContext } from './UpdateCredentialsWizardContext';
 
 const capturedContexts: UpdateCredentialsWizardContext[] = [];
 const mockExecute = vi.fn<(context: UpdateCredentialsWizardContext) => Promise<void>>().mockResolvedValue(undefined);
+const mockPrompt = vi.fn<() => Promise<void>>();
 const mockGet = vi.fn();
 const mockSave = vi.fn();
 const mockGetEpoch = vi.fn(() => 0);
@@ -29,6 +32,17 @@ const mockRetireBoundViews = vi.hoisted(() => vi.fn());
 const mockDeleteCredentials = vi.spyOn(CredentialCache, 'deleteCredentials');
 const mockShutdownEvaluator = vi.fn();
 const mockGetRegisteredShellTerminals = vi.fn();
+const mockGetPlaygroundEvaluators = vi.fn();
+const mockGetConflictingTasks = vi.fn();
+const showWarningMessage: (
+    message: string,
+    options: vscode.MessageOptions,
+    ...items: string[]
+) => Thenable<string | undefined> = vscode.window.showWarningMessage;
+const showWarning = vi.mocked(showWarningMessage);
+const registrations: vscode.Disposable[] = [];
+let epoch = 0;
+let latch: ReturnType<typeof ClustersClient.getLatchReason>;
 
 vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
     ...(await importOriginal<{ AzureWizard: typeof AzureWizard }>()),
@@ -37,10 +51,25 @@ vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
             capturedContexts.push(context);
         }
         public prompt(): Promise<void> {
-            return Promise.resolve();
+            return mockPrompt();
         }
         public execute(): Promise<void> {
             return mockExecute(this.context);
+        }
+    },
+    callWithTelemetryAndErrorHandling: async (
+        _name: string,
+        callback: (context: IActionContext) => Promise<void>,
+    ): Promise<void> => {
+        try {
+            await callback({
+                telemetry: { properties: {}, measurements: {} },
+                errorHandling: {},
+            } as unknown as IActionContext);
+        } catch (error) {
+            if (!(error instanceof UserCancelledError)) {
+                throw error;
+            }
         }
     },
 }));
@@ -58,6 +87,8 @@ vi.mock('../../documentdb/ClustersClient', () => ({
         getLastFailedStartupCorrelationId: (): undefined => undefined,
         getEpoch: (): number => mockGetEpoch(),
         getLatchReason: vi.fn(),
+        exists: vi.fn(),
+        hasPendingStartup: vi.fn(),
         latch: vi.fn(),
         unlatch: vi.fn(),
         retireBoundViews: mockRetireBoundViews,
@@ -67,15 +98,20 @@ vi.mock('../../documentdb/ClustersClient', () => ({
 }));
 vi.mock('../playground/executePlaygroundCode', () => ({
     stopPlaygroundEvaluator: (...args: unknown[]): unknown => mockShutdownEvaluator(...args),
+    getPlaygroundEvaluators: (): unknown => mockGetPlaygroundEvaluators(),
 }));
 vi.mock('../../documentdb/shell/ShellTerminalLinkProvider', () => ({
     getRegisteredShellTerminals: (): unknown => mockGetRegisteredShellTerminals(),
 }));
 vi.mock('../refreshView/refreshView', () => ({ refreshView: vi.fn() }));
 vi.mock('../../utils/dialogs/showConfirmation', () => ({ showConfirmationAsInSettings: vi.fn() }));
+vi.mock('../../services/SettingsService', () => ({ SettingsService: { getSetting: (): undefined => undefined } }));
+vi.mock('../../services/taskService/taskService', () => ({
+    TaskService: { getConflictingTasks: (...args: unknown[]): unknown => mockGetConflictingTasks(...args) },
+}));
 vi.mock('../../extensionVariables', () => ({
     ext: {
-        connectionsBranchDataProvider: { hasNodeErrorState: vi.fn(), resetNodeErrorState: vi.fn() },
+        connectionsBranchDataProvider: { hasNodeErrorState: vi.fn(), resetNodeErrorState: vi.fn(), refresh: vi.fn() },
         outputChannel: { error: vi.fn(), warn: vi.fn() },
     },
 }));
@@ -83,11 +119,40 @@ vi.mock('../../extensionVariables', () => ({
 beforeEach(() => {
     CredentialCache.deleteCredentials('stable-cluster-id');
     vi.clearAllMocks();
-    mockGetEpoch.mockReturnValue(0);
-    vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
+    epoch = 0;
+    latch = undefined;
+    mockGetEpoch.mockImplementation((): number => epoch);
+    vi.mocked(ClustersClient.getLatchReason).mockImplementation(() => latch);
+    vi.mocked(ClustersClient.latch).mockImplementation((_id, reason): void => {
+        latch = reason;
+        epoch++;
+    });
+    vi.mocked(ClustersClient.unlatch).mockImplementation((): void => {
+        latch = undefined;
+        epoch++;
+    });
+    vi.mocked(ClustersClient.exists).mockReturnValue(false);
+    vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(false);
+    mockDeleteClient.mockReset().mockResolvedValue(undefined);
+    mockPrompt.mockReset().mockResolvedValue(undefined);
+    mockExecute.mockReset().mockResolvedValue(undefined);
+    mockGetConflictingTasks.mockReturnValue([]);
+    mockGetPlaygroundEvaluators.mockReturnValue(new Map());
     vi.mocked(ext.connectionsBranchDataProvider.hasNodeErrorState).mockReturnValue(false);
     mockGetRegisteredShellTerminals.mockReturnValue([]);
+    showWarning.mockImplementation(
+        async (_message, _options, ...items) => items.find((item) => item === 'Keep open') ?? items[0],
+    );
+    vi.spyOn(vscode.l10n, 't').mockImplementation((message) =>
+        typeof message === 'string' ? message : message.message,
+    );
     capturedContexts.length = 0;
+});
+
+afterEach((): void => {
+    for (const registration of registrations.splice(0)) {
+        registration.dispose();
+    }
 });
 
 async function inferMethods(
@@ -232,7 +297,8 @@ describe('updateCredentials post-wizard updates', () => {
         );
     });
 
-    it('retires old views after a saved password-only edit', async (): Promise<void> => {
+    it('disconnects before prompting and saving a password-only edit', async (): Promise<void> => {
+        vi.mocked(ClustersClient.exists).mockReturnValue(true);
         let storedConnection: storageModule.ConnectionItem = originalConnection;
         const newCredentials = { connectionUser: 'old-user', connectionPassword: 'new-password' };
         mockGet.mockImplementation(async () => structuredClone(storedConnection));
@@ -251,15 +317,20 @@ describe('updateCredentials post-wizard updates', () => {
         expect(storedConnection.secrets.nativeAuthConfig).toEqual(newCredentials);
         expect(CredentialCache.getCredentials(node.cluster.clusterId)?.nativeAuthConfig).toEqual(newCredentials);
         expect(capturedContexts[0].credentialsSaved).toBe(true);
-        expect(mockRetireBoundViews).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId);
+        expect(mockRetireBoundViews).toHaveBeenNthCalledWith(1, node.cluster.clusterId, 'userDisconnected');
+        expect(mockRetireBoundViews).toHaveBeenNthCalledWith(2, node.cluster.clusterId, 'credentialsChanged');
         expect(mockDeleteClient).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId, { alreadyInvalidated: true });
         expect(mockShutdownEvaluator).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId);
+        expect(mockDeleteClient).toHaveBeenCalledBefore(mockPrompt);
+        expect(mockDeleteClient).toHaveBeenCalledBefore(mockSave);
+        expect(ClustersClient.latch).toHaveBeenLastCalledWith(node.cluster.clusterId, 'userDisconnected');
     });
 
     it.each([true, false])(
         'only clears rejection and refreshes the recovery node when an unchanged edit saves (%s)',
         async (saved) => {
-            vi.mocked(ClustersClient.getLatchReason).mockReturnValue('credentialsRejected');
+            latch = 'credentialsRejected';
+            vi.mocked(ClustersClient.exists).mockReturnValue(true);
             vi.mocked(ext.connectionsBranchDataProvider.hasNodeErrorState).mockReturnValue(true);
             mockExecute.mockImplementationOnce((wizardContext) => {
                 wizardContext.reconnectAfterError = true;
@@ -269,19 +340,24 @@ describe('updateCredentials post-wizard updates', () => {
 
             await updateCredentials(context, node);
 
-            expect(mockRetireBoundViews).not.toHaveBeenCalled();
+            expect(mockRetireBoundViews).toHaveBeenNthCalledWith(1, node.cluster.clusterId, 'userDisconnected');
+            expect(mockRetireBoundViews).toHaveBeenNthCalledWith(2, node.cluster.clusterId, 'credentialsChanged');
+            expect(ClustersClient.latch).toHaveBeenLastCalledWith(node.cluster.clusterId, 'userDisconnected');
             if (saved) {
                 expect(ClustersClient.unlatch).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId);
+                expect(ClustersClient.unlatch).toHaveBeenCalledBefore(
+                    vi.mocked(ext.connectionsBranchDataProvider.resetNodeErrorState),
+                );
                 expect(ext.connectionsBranchDataProvider.resetNodeErrorState).toHaveBeenCalledExactlyOnceWith(node.id);
             } else {
-                expect(ClustersClient.latch).toHaveBeenLastCalledWith(node.cluster.clusterId, 'credentialsRejected');
                 expect(ClustersClient.unlatch).not.toHaveBeenCalled();
                 expect(ext.connectionsBranchDataProvider.resetNodeErrorState).not.toHaveBeenCalled();
             }
         },
     );
 
-    it('retires old views if the secret write persisted but the edit reported failure', async (): Promise<void> => {
+    it('keeps the ended session disconnected if a secret write persists but metadata fails', async (): Promise<void> => {
+        vi.mocked(ClustersClient.exists).mockReturnValue(true);
         const stored = structuredClone(originalConnection);
         mockGet.mockImplementation(async () => structuredClone(stored));
         mockExecute.mockImplementationOnce(async (wizardContext): Promise<void> => {
@@ -298,8 +374,12 @@ describe('updateCredentials post-wizard updates', () => {
         await updateCredentials(context, node);
 
         expect(capturedContexts[0].credentialsSaved).not.toBe(true);
-        expect(mockRetireBoundViews).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId);
-        expect(vscode.window.showWarningMessage).toHaveBeenCalledOnce();
+        expect(mockRetireBoundViews).toHaveBeenNthCalledWith(1, node.cluster.clusterId, 'userDisconnected');
+        expect(mockRetireBoundViews).toHaveBeenNthCalledWith(2, node.cluster.clusterId, 'credentialsChanged');
+        expect(vscode.window.showWarningMessage).toHaveBeenCalledWith(
+            'The connection update may be incomplete. Check the saved settings before reconnecting.',
+        );
+        expect(showConfirmationAsInSettings).not.toHaveBeenCalled();
     });
 
     it.each<{ authMethod: AuthMethodId; secrets: Partial<storageModule.ConnectionSecrets> }>([
@@ -318,7 +398,7 @@ describe('updateCredentials post-wizard updates', () => {
         },
         { authMethod: AuthMethodId.NoAuth, secrets: {} },
     ])(
-        'caches the saved $authMethod credentials and shuts down the old client and playground',
+        'caches the saved $authMethod credentials without redundantly tearing down an idle connection',
         async ({ authMethod, secrets }) => {
             const savedConnection: storageModule.ConnectionItemInput = {
                 ...originalConnection,
@@ -352,10 +432,8 @@ describe('updateCredentials post-wizard updates', () => {
             });
             expect(CredentialCache.hasCredentials(node.cluster.treeId)).toBe(false);
             expect(mockDeleteCredentials).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId);
-            expect(mockDeleteClient).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId, {
-                alreadyInvalidated: true,
-            });
-            expect(mockShutdownEvaluator).toHaveBeenCalledExactlyOnceWith(node.cluster.clusterId);
+            expect(mockDeleteClient).not.toHaveBeenCalled();
+            expect(mockShutdownEvaluator).not.toHaveBeenCalled();
         },
     );
 
@@ -392,7 +470,7 @@ describe('updateCredentials post-wizard updates', () => {
         expect(CredentialCache.getCredentials(node.cluster.clusterId)).toBeUndefined();
     });
 
-    it('offers to disconnect only shells using the previous connection settings', async () => {
+    it('stops only matching shells before editing without a post-save shell modal', async () => {
         const disconnect = vi.fn();
         const disconnectOther = vi.fn();
         mockGet
@@ -408,15 +486,6 @@ describe('updateCredentials post-wizard updates', () => {
         mockExecute.mockImplementationOnce(async (wizardContext) => {
             wizardContext.credentialsSaved = true;
         });
-        vi.spyOn(vscode.l10n, 't').mockImplementation((message) =>
-            typeof message === 'string' ? message : message.message,
-        );
-        const showInformation: (
-            message: string,
-            options: vscode.MessageOptions,
-            ...items: string[]
-        ) => Thenable<string | undefined> = vscode.window.showInformationMessage;
-        vi.mocked(showInformation).mockResolvedValueOnce('Disconnect');
         mockGetRegisteredShellTerminals.mockReturnValue([
             { info: { clusterId: 'another-cluster-id' }, disconnect: disconnectOther },
             { info: { clusterId: node.cluster.clusterId }, disconnect },
@@ -424,16 +493,11 @@ describe('updateCredentials post-wizard updates', () => {
 
         await updateCredentials(context, node);
 
-        expect(vscode.window.showInformationMessage).toHaveBeenCalledExactlyOnceWith(
-            'Open shells are still using the previous connection settings.',
-            { modal: true },
-            'Disconnect',
-        );
+        expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
         expect(disconnect).toHaveBeenCalledOnce();
         expect(disconnectOther).not.toHaveBeenCalled();
-        const modalCallOrder = vi.mocked(vscode.window.showInformationMessage).mock.invocationCallOrder[0];
-        expect(mockDeleteClient.mock.invocationCallOrder[0]).toBeLessThan(modalCallOrder);
-        expect(mockShutdownEvaluator.mock.invocationCallOrder[0]).toBeLessThan(modalCallOrder);
+        expect(disconnect).toHaveBeenCalledBefore(mockPrompt);
+        expect(mockShutdownEvaluator).toHaveBeenCalledBefore(mockPrompt);
     });
 
     it.each([
@@ -449,5 +513,120 @@ describe('updateCredentials post-wizard updates', () => {
         await updateCredentials(context, node);
 
         expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
+    });
+
+    it.each(['cancel offer', 'cancel tabs', 'active transfer', 'dirty close refusal', 'close failure'] as const)(
+        'does not begin the wizard or save after %s',
+        async (outcome): Promise<void> => {
+            vi.mocked(ClustersClient.exists).mockReturnValue(true);
+            const draft: ConnectionSurface = {
+                clusterId: node.cluster.clusterId,
+                kind: 'documentView',
+                isDirty: (): boolean => true,
+                disable: vi.fn(),
+                dispose: vi.fn(),
+            };
+            registrations.push(registerConnectionSurface(draft));
+            const task = { taskName: 'Copy orders', taskType: 'copy', cancel: vi.fn() };
+            if (outcome === 'active transfer') {
+                mockGetConflictingTasks.mockReturnValue([task]);
+            } else if (outcome === 'cancel offer') {
+                showWarning.mockResolvedValueOnce(undefined);
+            } else if (outcome === 'cancel tabs') {
+                showWarning
+                    .mockImplementationOnce(async (_message, _options, ...items) => items[0])
+                    .mockResolvedValueOnce(undefined);
+            } else if (outcome === 'dirty close refusal') {
+                showWarning
+                    .mockImplementationOnce(async (_message, _options, ...items) => items[0])
+                    .mockImplementationOnce(async (_message, _options, ...items) => items[0])
+                    .mockResolvedValueOnce(undefined);
+            } else {
+                mockDeleteClient.mockRejectedValueOnce(new Error('private driver connection details'));
+            }
+
+            const pending = updateCredentials(context, node);
+            if (outcome === 'close failure') {
+                await expect(pending).rejects.toThrow('Could not finish closing the connection.');
+                expect(latch).toBe('userDisconnected');
+            } else {
+                await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
+                expect(draft.disable).not.toHaveBeenCalled();
+                expect(draft.dispose).not.toHaveBeenCalled();
+                expect(mockDeleteClient).not.toHaveBeenCalled();
+                expect(mockShutdownEvaluator).not.toHaveBeenCalled();
+            }
+            expect(mockPrompt).not.toHaveBeenCalled();
+            expect(mockGet).not.toHaveBeenCalled();
+            expect(mockSave).not.toHaveBeenCalled();
+            expect(task.cancel).not.toHaveBeenCalled();
+        },
+    );
+
+    it('keeps the connection disconnected when the edit wizard is cancelled', async (): Promise<void> => {
+        vi.mocked(ClustersClient.exists).mockReturnValue(true);
+        mockPrompt.mockRejectedValueOnce(new UserCancelledError());
+
+        await expect(updateCredentials(context, node)).rejects.toBeInstanceOf(UserCancelledError);
+
+        expect(latch).toBe('userDisconnected');
+        expect(mockDeleteClient).toHaveBeenCalledOnce();
+        expect(mockSave).not.toHaveBeenCalled();
+        expect(ClustersClient.unlatch).not.toHaveBeenCalled();
+    });
+
+    it.each(['idle', 'userDisconnected', 'held client', 'evicted surface', 'pending startup'] as const)(
+        'edits %s without overlooking surviving connection work',
+        async (state): Promise<void> => {
+            latch = state === 'userDisconnected' ? 'userDisconnected' : 'credentialsRejected';
+            vi.mocked(ClustersClient.exists).mockReturnValue(state === 'held client');
+            vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(state === 'pending startup');
+            const draft: ConnectionSurface = {
+                clusterId: node.cluster.clusterId,
+                kind: 'documentView',
+                isDirty: (): boolean => true,
+                disable: vi.fn(),
+                dispose: vi.fn(),
+            };
+            if (state === 'evicted surface') {
+                registrations.push(registerConnectionSurface(draft));
+            }
+            mockExecute.mockImplementationOnce(async (wizardContext): Promise<void> => {
+                wizardContext.nativeAuthConfig = { connectionUser: 'old-user', connectionPassword: 'new-password' };
+                await new ExecuteStep().execute(wizardContext);
+            });
+
+            await updateCredentials(context, node);
+
+            expect(mockSave).toHaveBeenCalledOnce();
+            if (state === 'idle' || state === 'userDisconnected') {
+                expect(mockDeleteClient).not.toHaveBeenCalled();
+                expect(mockShutdownEvaluator).not.toHaveBeenCalled();
+                expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+            } else {
+                expect(mockDeleteClient).toHaveBeenCalledBefore(mockPrompt);
+                expect(mockShutdownEvaluator).toHaveBeenCalledBefore(mockPrompt);
+                expect(latch).toBe('userDisconnected');
+            }
+            if (state === 'evicted surface') {
+                expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+                expect(draft.dispose).not.toHaveBeenCalled();
+            }
+        },
+    );
+
+    it('does not save an ordinary edit superseded while the wizard is open', async (): Promise<void> => {
+        mockPrompt.mockImplementationOnce(async (): Promise<void> => {
+            epoch++;
+        });
+
+        await updateCredentials(context, node);
+
+        expect(mockExecute).not.toHaveBeenCalled();
+        expect(mockSave).not.toHaveBeenCalled();
+        expect(mockDeleteCredentials).not.toHaveBeenCalled();
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+            'This connection changed. Refresh the tree and try again.',
+        );
     });
 });

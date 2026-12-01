@@ -14,7 +14,7 @@ import { getDataAtPath } from '../utils/slickgrid/mongo/toSlickGridTable';
 import { toSlickGridTree, type TreeData } from '../utils/slickgrid/mongo/toSlickGridTree';
 import { type QueryInsightsStage2Response } from '../webviews/documentdb/collectionView/types/queryInsights';
 import { ClustersClient, type ConnectionBinding, type FindQueryParams } from './ClustersClient';
-import { isRetiredConnectionBinding } from './connectionBindingRetirement';
+import { getRetiredBindingReason, isRetiredConnectionBinding } from './connectionBindingRetirement';
 import { classifyConnectionFailure } from './connectionFailures';
 import { ConnectionUnavailableError } from './ConnectionUnavailableError';
 import { runWithClient } from './runWithClient';
@@ -109,9 +109,7 @@ export class ClusterSession {
         if (signal?.aborted) {
             throw new UserCancelledError('staleCollectionViewOperation');
         }
-        const reason = isRetiredConnectionBinding(this.binding)
-            ? 'credentialsChanged'
-            : ClustersClient.getLatchReason(this.binding.clusterId);
+        const reason = getRetiredBindingReason(this.binding) ?? ClustersClient.getLatchReason(this.binding.clusterId);
         if (reason) {
             throw new ConnectionUnavailableError(reason);
         }
@@ -803,8 +801,17 @@ export class ClusterSession {
      *
      * @throws Will throw an error if the client cannot be obtained using the provided cluster ID.
      */
-    public static async initNewSession(clusterId: string): Promise<string> {
-        const client = await ClustersClient.getClient(clusterId, undefined, undefined, 'collectionView');
+    public static async initNewSession(
+        clusterId: string,
+        options?: { readonly origin?: ConnectionBinding; readonly signal?: AbortSignal },
+    ): Promise<string> {
+        const client = options?.origin
+            ? await ClustersClient.resolveBoundClient(options.origin, { trigger: 'collectionView' })
+            : await ClustersClient.getClient(clusterId, undefined, undefined, 'collectionView');
+
+        if (options?.signal?.aborted) {
+            throw new UserCancelledError('staleBoundViewOperation');
+        }
 
         const sessionId = Math.random().toString(16).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 

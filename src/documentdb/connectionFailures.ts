@@ -96,7 +96,7 @@ export function classifyConnectionFailure(error: unknown, authMethod?: AuthMetho
                     ? { kind: 'signInRequired', generation: 'replaceOnRecovery' }
                     : OTHER;
             case 'EntraIdentityMismatchError':
-                return { kind: 'identityChanged', generation: 'evict' };
+                return { kind: 'signInRequired', generation: 'replaceOnRecovery' };
             case 'TokenCallbackError':
                 return { kind: 'transient', generation: 'replaceOnNextForeground' };
             case 'MongoOIDCError':

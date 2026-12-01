@@ -5,9 +5,6 @@
 
 import { type ConnectionUnavailableReason } from '../../documentdb/ConnectionUnavailableError';
 
-export const connectionRecoveryActions = ['retry', 'close'] as const;
-export type ConnectionRecoveryAction = (typeof connectionRecoveryActions)[number];
-
 export const connectionUnavailableReasons = [
     'signInRequired',
     'credentialsRejected',
@@ -20,25 +17,21 @@ export const connectionUnavailableReasons = [
     'unreachable',
 ] as const satisfies readonly ConnectionUnavailableReason[];
 
+export const terminalUnavailableReasons = [
+    'userDisconnected',
+    'connectionRemoved',
+    'credentialsChanged',
+    'identityChanged',
+] as const satisfies readonly ConnectionUnavailableReason[];
+
 export interface ConnectionUnavailableDetails {
     readonly reason: ConnectionUnavailableReason;
     readonly title: string;
     readonly detail: string;
-    readonly action: ConnectionRecoveryAction;
 }
 
 export interface ConnectionUnavailableResponse {
     readonly unavailable: ConnectionUnavailableDetails;
-}
-
-export interface ConnectionRecoveryRequest {
-    readonly action: ConnectionRecoveryAction;
-}
-
-export interface ConnectionRecoveryResponse {
-    readonly recovered: {
-        readonly text: string;
-    };
 }
 
 export interface ConnectionUnavailableMessage {
@@ -58,9 +51,12 @@ function isConnectionUnavailableDetails(value: unknown): value is ConnectionUnav
     return (
         connectionUnavailableReasons.some((reason) => reason === candidate.reason) &&
         typeof candidate.title === 'string' &&
-        typeof candidate.detail === 'string' &&
-        connectionRecoveryActions.some((action) => action === candidate.action)
+        typeof candidate.detail === 'string'
     );
+}
+
+export function isTerminalUnavailable(details: ConnectionUnavailableDetails): boolean {
+    return terminalUnavailableReasons.some((reason) => reason === details.reason);
 }
 
 export function isConnectionUnavailableResponse(value: unknown): value is ConnectionUnavailableResponse {

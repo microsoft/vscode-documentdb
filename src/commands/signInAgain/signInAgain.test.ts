@@ -95,11 +95,10 @@ describe('signInAgain', () => {
         );
     });
 
-    it.each([
-        { id: pin.accountId, label: pin.accountLabel },
-        { id: 'different-account', label: 'Explicitly selected in VS Code' },
-    ])('requests one pinned forced session and forwards the accepted account', async (account): Promise<void> => {
-        vi.mocked(getEntraSession).mockResolvedValueOnce({ account } as vscode.AuthenticationSession);
+    it('requests one pinned forced session and forwards the repaired account', async (): Promise<void> => {
+        vi.mocked(getEntraSession).mockResolvedValueOnce({
+            account: { id: pin.accountId, label: pin.accountLabel },
+        } as vscode.AuthenticationSession);
         vi.mocked(ClustersClient.startAfterSignIn).mockResolvedValueOnce({} as ClustersClient);
 
         await signInAgain(actionContext(), { clusterId });
@@ -116,9 +115,39 @@ describe('signInAgain', () => {
             clusterId,
             1,
             CredentialCache.getCredentials(clusterId),
-            { verifiedIdentity: expect.objectContaining({ accountId: account.id }) },
+            { verifiedIdentity: pin },
         );
     });
+
+    it.each([pin.accountLabel, 'Explicitly selected in VS Code'])(
+        'rejects a different account with label %s without changing the repair pin or hold',
+        async (label): Promise<void> => {
+            const credentials = CredentialCache.getCredentials(clusterId);
+            vi.mocked(getEntraSession).mockResolvedValueOnce({
+                account: { id: 'different-account', label },
+            } as vscode.AuthenticationSession);
+
+            await expect(signInAgain(actionContext(), { clusterId })).rejects.toBeInstanceOf(
+                EntraIdentityMismatchError,
+            );
+
+            expect(getEntraSession).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({
+                    mode: 'forceNew',
+                    tenantId: pin.tenantId,
+                    providerId: pin.providerId,
+                    account: { id: pin.accountId, label: pin.accountLabel },
+                }),
+            );
+            expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
+            expect(CredentialCache.getCredentials(clusterId)).toBe(credentials);
+            expect(ClustersClient.getLastVerifiedIdentity(clusterId)).toBe(pin);
+            expect(ClustersClient.getLatchReason(clusterId)).toBe('credentialsRejected');
+            expect(showClusterConnectFailure).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ error: expect.any(EntraIdentityMismatchError) }),
+            );
+        },
+    );
 
     it('observes renewal only for the client established by this sign-in', async (): Promise<void> => {
         vi.mocked(getEntraSession).mockResolvedValueOnce({

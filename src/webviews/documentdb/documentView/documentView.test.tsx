@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
     configuration: undefined as DocumentsViewWebviewConfigurationType | undefined,
     getDocumentById: vi.fn(),
     saveDocument: vi.fn<(request: { documentId: string }) => Promise<unknown>>(),
-    recoverUnavailable: vi.fn(),
+    closeView: vi.fn(),
     explainOperationFailure: vi.fn(),
     displayErrorMessage: vi.fn(),
     reportEvent: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('../../_integration/useTrpcClient', () => ({
             documentView: {
                 getDocumentById: { query: mocks.getDocumentById },
                 saveDocument: { mutate: mocks.saveDocument },
-                recoverUnavailable: { mutate: mocks.recoverUnavailable },
+                closeView: { mutate: mocks.closeView },
                 reportDirty: { mutate: mocks.reportDirty },
             },
         },
@@ -70,9 +70,11 @@ vi.mock('../../components/MonacoEditor', () => ({
         value,
         onChange,
         onMount,
+        options,
     }: {
         value: string;
         onChange: (value: string) => void;
+        options?: { readOnly?: boolean };
         onMount: (editor: {
             getValue(): string;
             setValue(value: string): void;
@@ -100,6 +102,7 @@ vi.mock('../../components/MonacoEditor', () => ({
             <textarea
                 aria-label="Document"
                 value={text}
+                readOnly={options?.readOnly}
                 onChange={(event) => {
                     textRef.current = event.target.value;
                     setText(event.target.value);
@@ -235,8 +238,7 @@ it('ignores a load reply after disable and leaves an edit-mode placeholder unsav
                     unavailable: {
                         reason: 'userDisconnected',
                         title: 'Disconnected',
-                        detail: 'Connect from the connection tree, then click Retry.',
-                        action: 'retry',
+                        detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
                     },
                 },
             }),
@@ -250,6 +252,44 @@ it('ignores a load reply after disable and leaves an edit-mode placeholder unsav
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
         'Closing this view discards unsaved changes.',
     );
+    await act(async () =>
+        document
+            .querySelector<HTMLButtonElement>('button[aria-label="Dismiss notice"]')
+            ?.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+    );
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(host.querySelector('textarea')?.readOnly).toBe(true);
+    expect([...host.querySelectorAll('button')].find((button) => button.textContent === 'Save')?.disabled).toBe(true);
+});
+
+it('keeps the same tab usable for the next explicit save after a recoverable failure', async (): Promise<void> => {
+    mocks.saveDocument
+        .mockResolvedValueOnce({
+            unavailable: {
+                reason: 'signInRequired',
+                title: 'Sign-in required',
+                detail: 'Sign in from the connection tree.',
+            },
+        })
+        .mockResolvedValueOnce({
+            documentId: '{"$oid":"000000000000000000000002"}',
+            documentStringified: '{"field":"saved"}',
+        });
+    await render(config('add'));
+    await edit('{"field":"draft"}');
+    await save();
+
+    expect(mocks.displayErrorMessage).toHaveBeenCalledExactlyOnceWith({
+        message: 'Sign-in required',
+        modal: false,
+        cause: 'Sign in from the connection tree.',
+    });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(host.querySelector('textarea')?.readOnly).toBe(false);
+
+    await save();
+    expect(mocks.saveDocument).toHaveBeenCalledTimes(2);
+    expect(mocks.closeView).not.toHaveBeenCalled();
 });
 
 it('shows the Save fallback when explanation rejects and reports the bounded failure', async (): Promise<void> => {

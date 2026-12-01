@@ -47,6 +47,7 @@ vi.mock('../../../documentdb/ClustersClient', () => ({
         getEpoch: vi.fn(),
         getLatchReason: vi.fn(),
         resolveBoundClient: vi.fn(),
+        assertBindingActive: vi.fn(),
         unlatch: vi.fn(),
     },
 }));
@@ -61,12 +62,13 @@ import * as vscode from 'vscode';
 import { copyNamespaceReference } from '../../../commands/copyReference/copyReference';
 import { openCollectionViewInternal } from '../../../commands/openCollectionView/openCollectionView';
 import { ClustersClient } from '../../../documentdb/ClustersClient';
+import { retireConnectionBindings } from '../../../documentdb/connectionBindingRetirement';
 import { getConnectionSurfaces } from '../../../documentdb/connectionSurfaces';
-import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { CredentialCache } from '../../../documentdb/CredentialCache';
 import { openAppWebview } from '../../_integration/openAppWebview';
 import { CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS } from './clusterDashboardContextMenu';
 import {
+    getOpenClusterDashboardSessionId,
     openClusterDashboardWebview,
     registerClusterDashboardContextMenuCommands,
     type ClusterDashboardWebviewConfigurationType,
@@ -110,7 +112,7 @@ function createFakeController(): FakeController {
 const CLUSTER = 'cluster-under-test';
 const binding = { clusterId: CLUSTER, fingerprint: 'host-only-dashboard-fingerprint', generation: 1 };
 
-function open(clusterId: string, selectedDatabaseName?: string): FakeController {
+function open(clusterId: string, selectedDatabaseName?: string, generation = 1): FakeController {
     return openClusterDashboardWebview(
         {
             clusterId,
@@ -120,7 +122,7 @@ function open(clusterId: string, selectedDatabaseName?: string): FakeController 
             showDashboardOnConnect: false,
             selectedDatabaseName,
         },
-        { ...binding, clusterId },
+        { ...binding, clusterId, generation },
     ) as unknown as FakeController;
 }
 
@@ -164,33 +166,40 @@ describe('openClusterDashboardWebview panel lifecycle', () => {
     });
 
     it.each([
-        ['userDisconnected', binding, true, true],
-        ['userDisconnected', { ...binding, fingerprint: 'other-identity' }, true, false],
-        ['credentialsChanged', binding, true, false],
-        ['userDisconnected', binding, false, false],
+        ['userDisconnected', binding, true],
+        ['userDisconnected', { ...binding, fingerprint: 'other-identity' }, true],
+        ['credentialsChanged', binding, true],
+        ['userDisconnected', binding, false],
     ] as const)(
-        'resumes only the auto-opened Dashboard after an explicit same-identity reconnect (%s, %j, %s)',
-        (reason, connectedBinding, autoOpen, resumes): void => {
+        'opens fresh work without revealing or auto-retrying an ended Dashboard (%s, %j, %s)',
+        (reason, connectedBinding, autoOpen): void => {
             vi.clearAllMocks();
-            const panel = open(CLUSTER);
-            const { context, config } = vi.mocked(openAppWebview).mock.calls[0][0];
-            (context as RouterContext).describeUnavailable(reason);
+            const clusterId = `ended-dashboard-${reason}-${connectedBinding.fingerprint}-${autoOpen}`;
+            const panel = open(clusterId);
+            const { config } = vi.mocked(openAppWebview).mock.calls[0][0];
+            const [surface] = getConnectionSurfaces(clusterId);
+            retireConnectionBindings(clusterId, 1, reason);
+            surface.disable(reason);
+            expect(getOpenClusterDashboardSessionId(clusterId)).toBeUndefined();
 
-            openClusterDashboardWebview(
+            const fresh = openClusterDashboardWebview(
                 config as ClusterDashboardWebviewConfigurationType,
-                { ...connectedBinding, generation: 2 },
+                { ...connectedBinding, clusterId, generation: 2 },
                 undefined,
                 autoOpen,
             );
 
-            expect(panel.revealToForeground).toHaveBeenCalledOnce();
-            if (resumes) {
-                expect(panel.panel.webview.postMessage).toHaveBeenCalledExactlyOnceWith({
-                    type: 'clusterDashboard.retryAfterReconnect',
-                });
-            } else {
-                expect(panel.panel.webview.postMessage).not.toHaveBeenCalled();
-            }
+            expect(fresh).not.toBe(panel);
+            expect(panel.revealToForeground).not.toHaveBeenCalled();
+            expect(panel.panel.webview.postMessage).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ type: 'clusterDashboard.connectionUnavailable' }),
+            );
+            const freshSession = getOpenClusterDashboardSessionId(clusterId);
+            surface.disable(reason);
+            expect(getOpenClusterDashboardSessionId(clusterId)).toBe(freshSession);
+            const [freshSurface] = getConnectionSurfaces(clusterId);
+            freshSurface.dispose();
+            expect(panel.isDisposed).toBe(false);
             panel.dispose();
         },
     );
@@ -231,7 +240,6 @@ describe('openClusterDashboardWebview panel lifecycle', () => {
                 reason: 'userDisconnected',
                 title: expect.any(String),
                 detail: expect.any(String),
-                action: 'retry',
             },
         });
 
@@ -251,85 +259,25 @@ describe('cluster dashboard unavailable recovery', () => {
         return { controller, context: options?.context as RouterContext };
     }
 
-    it('resumes the same identity without reloading the dashboard', async () => {
+    it('closes a retained dashboard without resolving its retired binding', () => {
         const { controller, context } = openRecoveryContext();
-        vi.mocked(ClustersClient.resolveBoundClient).mockResolvedValue({
-            binding: { ...binding, generation: 2 },
-        } as never);
+        vi.mocked(ClustersClient.getLatchReason).mockReturnValue('connectionRemoved');
 
-        context.describeUnavailable('userDisconnected');
-        await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toEqual({
-            recovered: { text: 'Reconnected' },
-        });
-        expect(context.binding).toEqual(binding);
-        expect(ClustersClient.unlatch).not.toHaveBeenCalled();
-        expect(ClustersClient.resolveBoundClient).toHaveBeenCalledExactlyOnceWith(binding, {
-            trigger: 'clusterDashboard',
-        });
-        expect(controller.panel.webview.postMessage).not.toHaveBeenCalled();
-        controller.dispose();
-    });
+        context.closeView();
 
-    it('does not clear a newer removal or credential rejection latch', async () => {
-        for (const latchReason of ['connectionRemoved', 'credentialsRejected'] as const) {
-            const { controller, context } = openRecoveryContext();
-            context.describeUnavailable('userDisconnected');
-            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(latchReason);
-
-            await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-                unavailable: { reason: latchReason, action: latchReason === 'connectionRemoved' ? 'close' : 'retry' },
-            });
-            expect(ClustersClient.unlatch).not.toHaveBeenCalled();
-            expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
-            controller.dispose();
-        }
-    });
-
-    it('keeps a latch that appears while Retry is resolving', async () => {
-        const { controller, context } = openRecoveryContext();
-        let latchReason: 'connectionRemoved' | undefined;
-        vi.mocked(ClustersClient.getLatchReason).mockImplementation(() => latchReason);
-        vi.mocked(ClustersClient.resolveBoundClient).mockImplementation(async () => {
-            latchReason = 'connectionRemoved';
-            return { binding } as never;
-        });
-        context.describeUnavailable('userDisconnected');
-
-        await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-            unavailable: { reason: 'connectionRemoved', action: 'close' },
-        });
-        expect(context.binding).toEqual(binding);
-        controller.dispose();
-    });
-
-    it('keeps the overlay if sign-in is needed or the connection identity changes', async () => {
-        const { controller, context } = openRecoveryContext();
-        vi.mocked(ClustersClient.resolveBoundClient).mockRejectedValueOnce(
-            new ConnectionUnavailableError('signInRequired'),
-        );
-
-        const described = context.describeUnavailable('signInRequired');
-        await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toEqual(described);
-
-        const replacement = { ...binding, fingerprint: 'identity-b', generation: 2 };
-        vi.mocked(ClustersClient.getBinding).mockReturnValue(replacement);
-        vi.mocked(ClustersClient.resolveBoundClient).mockResolvedValue({ binding: replacement } as never);
-        await expect(context.recoverUnavailable({ action: 'retry' })).resolves.toMatchObject({
-            unavailable: { reason: 'identityChanged', action: 'close' },
-        });
-        expect(context.binding).toEqual(binding);
-        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
-        controller.dispose();
+        expect(controller.isDisposed).toBe(true);
+        expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
+        expect(getConnectionSurfaces(CLUSTER)).toEqual([]);
     });
 });
 
 describe('cluster dashboard native context menu commands', () => {
-    function registerAndOpen(): {
+    function registerAndOpen(clusterId = CLUSTER): {
         handlers: Map<string, (context: unknown) => Promise<void>>;
         controller: FakeController;
     } {
         vi.clearAllMocks();
-        vi.mocked(ClustersClient.getBinding).mockReturnValue(binding);
+        vi.mocked(ClustersClient.getBinding).mockReturnValue({ ...binding, clusterId });
         vi.mocked(ClustersClient.getEpoch).mockReturnValue(0);
         vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
         const handlers = new Map<string, (context: unknown) => Promise<void>>();
@@ -339,13 +287,14 @@ describe('cluster dashboard native context menu commands', () => {
         });
         registerClusterDashboardContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
 
-        return { handlers, controller: open(CLUSTER, 'sales') };
+        return { handlers, controller: open(clusterId, 'sales') };
     }
 
     it('opens the collection view on the host rather than relaying through the webview', async () => {
         const { handlers, controller } = registerAndOpen();
 
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.manageIndexes)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
             clusterDashboardClusterId: CLUSTER,
             clusterDashboardSelectedDatabase: 'sales',
             clusterDashboardDatabase: 'sales',
@@ -360,6 +309,35 @@ describe('cluster dashboard native context menu commands', () => {
                 collectionName: 'orders',
                 initialTab: 'tab_indexes',
             }),
+            { origin: binding },
+        );
+        expect(controller.panel.webview.postMessage).not.toHaveBeenCalled();
+
+        controller.dispose();
+    });
+
+    it('opens a collection without an initial tab using the panel origin on the host', async (): Promise<void> => {
+        const { handlers, controller } = registerAndOpen();
+
+        await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.openCollection)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
+            clusterDashboardClusterId: CLUSTER,
+            clusterDashboardSelectedDatabase: 'sales',
+            clusterDashboardDatabase: 'sales',
+            clusterDashboardCollection: 'orders',
+        });
+
+        expect(openCollectionViewInternal).toHaveBeenCalledExactlyOnceWith(
+            expect.anything(),
+            {
+                clusterId: CLUSTER,
+                clusterDisplayName: CLUSTER,
+                viewId: 'connectionsView',
+                databaseName: 'sales',
+                collectionName: 'orders',
+                initialTab: undefined,
+            },
+            { origin: binding },
         );
         expect(controller.panel.webview.postMessage).not.toHaveBeenCalled();
 
@@ -370,6 +348,7 @@ describe('cluster dashboard native context menu commands', () => {
         const { handlers, controller } = registerAndOpen();
 
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteCollection)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
             clusterDashboardClusterId: CLUSTER,
             clusterDashboardSelectedDatabase: 'sales',
             clusterDashboardDatabase: 'sales',
@@ -413,6 +392,7 @@ describe('cluster dashboard native context menu commands', () => {
         });
 
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteCollection)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
             clusterDashboardClusterId: CLUSTER,
             clusterDashboardSelectedDatabase: 'sales',
             clusterDashboardDatabase: 'sales',
@@ -426,7 +406,6 @@ describe('cluster dashboard native context menu commands', () => {
                 reason: 'userDisconnected',
                 title: expect.any(String),
                 detail: expect.any(String),
-                action: 'retry',
             },
         });
         controller.dispose();
@@ -439,12 +418,13 @@ describe('cluster dashboard native context menu commands', () => {
         controller.dispose();
     });
 
-    it('keeps only local reference copying available in this panel until Retry succeeds', async () => {
-        const { handlers, controller } = registerAndOpen();
-        const other = open(CLUSTER, 'inventory');
+    it('leaves ordinary failures live without Retry, but keeps an explicitly disconnected panel copy-only', async () => {
+        const clusterId = 'native-recovery-and-disconnect';
+        const { handlers, controller } = registerAndOpen(clusterId);
         const dashboardContext = vi.mocked(openAppWebview).mock.calls[0][0].context as RouterContext;
         const row = {
-            clusterDashboardClusterId: CLUSTER,
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(clusterId, 'sales'),
+            clusterDashboardClusterId: clusterId,
             clusterDashboardSelectedDatabase: 'sales',
             clusterDashboardDatabase: 'sales',
             clusterDashboardCollection: 'orders',
@@ -453,38 +433,47 @@ describe('cluster dashboard native context menu commands', () => {
         dashboardContext.describeUnavailable('unreachable');
 
         await exportRow?.(row);
+        expect(vscode.commands.executeCommand).toHaveBeenCalledOnce();
+        expect(controller.panel.webview.postMessage).not.toHaveBeenCalled();
+        vi.mocked(ClustersClient.getBinding).mockReturnValueOnce(undefined);
+        await exportRow?.(row);
+        expect(vscode.commands.executeCommand).toHaveBeenCalledOnce();
+        expect(controller.panel.webview.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ unavailable: expect.objectContaining({ reason: 'unreachable' }) }),
+        );
+        await exportRow?.(row);
+        expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(2);
+
+        const [surface] = getConnectionSurfaces(clusterId);
+        retireConnectionBindings(clusterId, 1, 'userDisconnected');
+        surface.disable('userDisconnected');
+        vi.mocked(resolveNamespaceNode).mockClear();
+        await exportRow?.(row);
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.copyReference)?.(row);
         expect(copyNamespaceReference).toHaveBeenCalledWith(expect.anything(), 'sales', 'orders');
         expect(resolveNamespaceNode).not.toHaveBeenCalled();
-        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
-        expect(controller.panel.webview.postMessage).toHaveBeenCalledExactlyOnceWith({
-            type: 'clusterDashboard.connectionUnavailable',
-            unavailable: expect.objectContaining({ reason: 'unreachable' }),
-        });
-
-        vi.mocked(ClustersClient.resolveBoundClient).mockRejectedValueOnce(
-            new ConnectionUnavailableError('unreachable'),
-        );
-        await expect(dashboardContext.recoverUnavailable({ action: 'retry' })).resolves.toHaveProperty('unavailable');
-        await exportRow?.(row);
-        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
-
-        await exportRow?.({ ...row, clusterDashboardSelectedDatabase: 'inventory' });
-        expect(vscode.commands.executeCommand).toHaveBeenCalledOnce();
-
-        vi.mocked(ClustersClient.resolveBoundClient).mockResolvedValueOnce({ binding } as ClustersClient);
-        await expect(dashboardContext.recoverUnavailable({ action: 'retry' })).resolves.toHaveProperty('recovered');
-        expect(vscode.commands.executeCommand).toHaveBeenCalledOnce(); // No replay.
-        await exportRow?.(row);
         expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(2);
+
+        const other = open(clusterId, 'inventory', 2);
+        vi.mocked(ClustersClient.getBinding).mockReturnValue({ ...binding, clusterId, generation: 2 });
+        await exportRow?.({
+            ...row,
+            clusterDashboardSelectedDatabase: 'inventory',
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(clusterId, 'inventory'),
+        });
+        expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(3);
+        dashboardContext.closeView();
+        expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
+        expect(controller.isDisposed).toBe(true);
+        expect(other.isDisposed).toBe(false);
         other.dispose();
-        controller.dispose();
     });
 
     it('refreshes inventory after import returns, since it changes the figures on screen', async () => {
         const { handlers, controller } = registerAndOpen();
 
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.importDocuments)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
             clusterDashboardClusterId: CLUSTER,
             clusterDashboardSelectedDatabase: 'sales',
             clusterDashboardDatabase: 'sales',
@@ -509,6 +498,7 @@ describe('cluster dashboard native context menu commands', () => {
         const { handlers, controller } = registerAndOpen();
 
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.exportDocuments)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
             clusterDashboardClusterId: CLUSTER,
             clusterDashboardSelectedDatabase: 'sales',
             clusterDashboardDatabase: 'sales',
@@ -531,6 +521,7 @@ describe('cluster dashboard native context menu commands', () => {
         vi.mocked(resolveNamespaceNode).mockResolvedValueOnce(undefined);
 
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteDatabase)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
             clusterDashboardClusterId: CLUSTER,
             clusterDashboardSelectedDatabase: 'sales',
             clusterDashboardDatabase: 'sales',
@@ -544,11 +535,12 @@ describe('cluster dashboard native context menu commands', () => {
         controller.dispose();
     });
 
-    it('restores the recovery dialog for a row action when its client is no longer cached', async () => {
+    it('reports a missing client without freezing the next manual row action', async () => {
         const { handlers, controller } = registerAndOpen();
         vi.mocked(ClustersClient.getBinding).mockReturnValueOnce(undefined);
 
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.exportDocuments)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
             clusterDashboardClusterId: CLUSTER,
             clusterDashboardSelectedDatabase: 'sales',
             clusterDashboardDatabase: 'sales',
@@ -557,17 +549,95 @@ describe('cluster dashboard native context menu commands', () => {
 
         expect(controller.panel.webview.postMessage).toHaveBeenCalledWith({
             type: 'clusterDashboard.connectionUnavailable',
-            unavailable: expect.objectContaining({ reason: 'unreachable', action: 'retry' }),
+            unavailable: expect.objectContaining({ reason: 'unreachable' }),
         });
         expect(resolveNamespaceNode).not.toHaveBeenCalled();
         expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+        await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.exportDocuments)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
+            clusterDashboardClusterId: CLUSTER,
+            clusterDashboardSelectedDatabase: 'sales',
+            clusterDashboardDatabase: 'sales',
+            clusterDashboardCollection: 'orders',
+        });
+        expect(vscode.commands.executeCommand).toHaveBeenCalledOnce();
         controller.dispose();
     });
+
+    it.each([undefined, 'unknown-session', 42])(
+        'rejects native context with missing or unknown session %s rather than routing to the live panel',
+        async (sessionId): Promise<void> => {
+            const { handlers, controller } = registerAndOpen();
+            await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteCollection)?.({
+                clusterDashboardSessionId: sessionId,
+                clusterDashboardClusterId: CLUSTER,
+                clusterDashboardSelectedDatabase: 'sales',
+                clusterDashboardDatabase: 'sales',
+                clusterDashboardCollection: 'orders',
+            });
+            expect(resolveNamespaceNode).not.toHaveBeenCalled();
+            expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+            expect(controller.panel.webview.postMessage).not.toHaveBeenCalled();
+            controller.dispose();
+        },
+    );
+
+    it.each([
+        CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteCollection,
+        CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteDatabase,
+    ])(
+        'keeps an old native %s scoped to its frozen snapshot while a fresh same-cluster action works once',
+        async (commandId): Promise<void> => {
+            const clusterId = `frozen-native-${commandId}`;
+            const { handlers, controller } = registerAndOpen(clusterId);
+            const row = {
+                clusterDashboardSessionId: getOpenClusterDashboardSessionId(clusterId, 'sales'),
+                clusterDashboardClusterId: clusterId,
+                clusterDashboardSelectedDatabase: 'sales',
+                clusterDashboardDatabase: 'sales',
+                clusterDashboardCollection:
+                    commandId === CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteCollection ? 'orders' : undefined,
+            };
+            const [surface] = getConnectionSurfaces(clusterId);
+            retireConnectionBindings(clusterId, 1, 'userDisconnected');
+            surface.disable('userDisconnected');
+            const fresh = open(clusterId, 'sales', 2);
+            const freshBinding = { ...binding, clusterId, generation: 2 };
+            vi.mocked(ClustersClient.getBinding).mockReturnValue(freshBinding);
+            const database = vi.fn(async (): Promise<void> => {});
+            vi.mocked(vscode.commands.executeCommand).mockImplementation(database);
+
+            await handlers.get(commandId)?.(row);
+            expect(database).not.toHaveBeenCalled();
+            expect(resolveNamespaceNode).not.toHaveBeenCalled();
+            expect(fresh.panel.webview.postMessage).not.toHaveBeenCalled();
+            surface.disable('userDisconnected');
+            const freshSession = getOpenClusterDashboardSessionId(clusterId, 'sales');
+            expect(freshSession).not.toBe(row.clusterDashboardSessionId);
+            expect(freshSession).toBeDefined();
+            await handlers.get(commandId)?.({ ...row, clusterDashboardSessionId: freshSession });
+            expect(database).toHaveBeenCalledOnce();
+            expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
+                commandId === CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteCollection
+                    ? 'vscode-documentdb.command.dropCollection'
+                    : 'vscode-documentdb.command.dropDatabase',
+                { id: 'tree-node' },
+                null,
+                { source: 'webview;clusterDashboard', binding: freshBinding },
+            );
+            controller.dispose();
+            await handlers.get(commandId)?.(row);
+            expect(database).toHaveBeenCalledOnce();
+            expect(getOpenClusterDashboardSessionId(clusterId, 'sales')).toBe(freshSession);
+            fresh.dispose();
+        },
+    );
 
     it('asks the panel to step into a database, the one action the host cannot take', async () => {
         const { handlers, controller } = registerAndOpen();
 
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.viewCollections)?.({
+            clusterDashboardSessionId: getOpenClusterDashboardSessionId(CLUSTER, 'sales'),
             clusterDashboardClusterId: CLUSTER,
             clusterDashboardSelectedDatabase: 'sales',
             clusterDashboardDatabase: 'inventory',

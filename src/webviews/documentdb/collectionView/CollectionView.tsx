@@ -168,6 +168,7 @@ export const CollectionView = (): JSX.Element => {
     const currentContextRef = useRef(currentContext);
     const queryRequestRef = useRef(0);
     const pageRequestRef = useRef(0);
+    const indexPollPausedRef = useRef(false);
 
     const onShowUnavailable = useCallback((): void => {
         setCurrentContext((prev) => ({
@@ -183,17 +184,13 @@ export const CollectionView = (): JSX.Element => {
         revisionRef: lifecycleRevisionRef,
         disposedRef,
         recovering,
-        recoveryFailure,
-        retryOffered,
-        recoveryAnnouncement,
         showUnavailable,
         isOperationCurrent,
-        handleUnavailableAction,
+        closeView,
     } = useBoundViewRecovery({
-        recovery: trpcClient.mongoClusters.collectionView.recoverUnavailable,
+        close: trpcClient.mongoClusters.collectionView.closeView,
         common: trpcClient.common,
         onShowUnavailable,
-        advanceRevisionAfterRecovery: true,
     });
 
     const beginOperation = useCallback((revealUnavailable = true): number | undefined => {
@@ -823,17 +820,16 @@ export const CollectionView = (): JSX.Element => {
         <DisconnectedOverlay
             unavailable={unavailable}
             onDismiss={() => setUnavailable(undefined)}
-            onAction={handleUnavailableAction}
+            onClose={() => void closeView()}
             recovering={recovering}
-            retryFailure={recoveryFailure}
-            retryOffered={retryOffered}
         >
             <CollectionViewContext.Provider
                 value={[
                     {
                         ...currentContext,
                         lifecycle: {
-                            unavailable,
+                            unavailable: unavailableRef.current,
+                            indexPollPausedRef,
                             beginOperation,
                             isOperationCurrent,
                             showUnavailable,
@@ -1024,7 +1020,6 @@ export const CollectionView = (): JSX.Element => {
                     </div>
                 </div>
             </CollectionViewContext.Provider>
-            <Announcer when={recoveryAnnouncement !== undefined} message={recoveryAnnouncement ?? ''} />
         </DisconnectedOverlay>
     );
 };

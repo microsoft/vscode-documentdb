@@ -2435,8 +2435,7 @@ const saveDocumentPath = 'mongoClusters.documentView.saveDocument';
 const disconnectedDocument = {
     reason: 'userDisconnected',
     title: 'Disconnected',
-    detail: 'Reconnect from the connection tree, then click Retry.',
-    action: 'retry',
+    detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
 } as const;
 const documentEditorName = 'Document Editor: Edit the document in JSON format';
 const firstDocumentEdit = {
@@ -2489,16 +2488,17 @@ const documentViewScenarios = {
                 holdReply: true,
                 results: [{ documentId: '"stage0-1"', documentStringified: '{"name":"Old save reply"}' }],
             },
-            'mongoClusters.documentView.recoverUnavailable': {
-                type: 'mutation',
-                results: [{ recovered: { text: 'Reconnected' } }],
-            },
             'common.reportEvent': { type: 'mutation', results: [], undefinedResult: true },
+            'mongoClusters.documentView.closeView': {
+                type: 'mutation',
+                results: [],
+                undefinedResult: true,
+            },
         },
         assertions: [
             {
                 kind: 'attribute',
-                name: 'recovery does not discard the editor',
+                name: 'a terminal notice preserves the editor and its draft',
                 selector: '.disconnectedOverlayBackground',
                 attribute: 'inert',
                 expected: null,
@@ -2506,20 +2506,15 @@ const documentViewScenarios = {
                     firstDocumentEdit,
                     saveDocumentStep,
                     {
+                        ...firstDocumentEdit,
+                        value: '{"_id":"stage0-1","name":"Newer unsaved edit"}',
+                    },
+                    {
                         action: 'post',
                         name: 'disable Document View',
                         message: { type: 'documentView.connectionUnavailable', unavailable: disconnectedDocument },
                     },
-                    { action: 'click', role: 'button', name: 'Retry' },
-                    {
-                        action: 'waitFor',
-                        name: 'the editor to be enabled after reconnect',
-                        selector: '.disconnectedOverlayBackground:not([inert])',
-                    },
-                    {
-                        ...firstDocumentEdit,
-                        value: '{"_id":"stage0-1","name":"Newer unsaved edit"}',
-                    },
+                    { action: 'click', role: 'button', name: 'Dismiss notice' },
                 ],
             },
             {
@@ -2530,10 +2525,26 @@ const documentViewScenarios = {
             },
             {
                 kind: 'attribute',
-                name: 'the newer edit stays dirty and can be saved',
+                name: 'the newer edit stays dirty and terminal Save stays disabled',
                 selector: 'button[aria-label="Save to the database"]',
                 attribute: 'disabled',
-                expected: null,
+                expected: '',
+            },
+            {
+                kind: 'calls',
+                name: 'the terminal tab never calls recovery or submits the newer draft',
+                path: saveDocumentPath,
+                count: 1,
+                checkInput: false,
+                steps: [],
+            },
+            {
+                kind: 'calls',
+                name: 'the terminal tab never calls the close RPC without confirmation',
+                path: 'mongoClusters.documentView.closeView',
+                count: 0,
+                checkInput: false,
+                steps: [],
             },
         ],
     },
@@ -2541,7 +2552,66 @@ const documentViewScenarios = {
 
 const clusterDashboardBase = defaultScenario('clusterDashboard');
 const clusterDashboardScenarios = {
-    default: clusterDashboardBase,
+    default: {
+        ...clusterDashboardBase,
+        assertions: [
+            ...(clusterDashboardBase.assertions ?? []),
+            {
+                kind: 'text',
+                name: 'a healthy poll keeps the Dashboard connected',
+                selector: '.dashboardConnectionStatus',
+                includes: ['Connected'],
+                excludes: ['Disconnected'],
+            },
+        ],
+    },
+    'recoverable-health-polls': {
+        ...clusterDashboardBase,
+        config: { ...fixtures.clusterDashboard.config, refreshIntervalMs: 25 },
+        readiness: { ...clusterDashboardBase.readiness, content: ['Disconnected'] },
+        rpc: {
+            ...clusterDashboardBase.rpc,
+            'clusterDashboard.measureRtt': {
+                ...fixtures.clusterDashboard.rpc['clusterDashboard.measureRtt'],
+                afterFirst: {
+                    results: [
+                        {
+                            unavailable: {
+                                reason: 'unreachable',
+                                title: 'Connection lost',
+                                detail: 'Check the network or server.',
+                            },
+                        },
+                    ],
+                },
+            },
+            'common.displayErrorMessage': { type: 'mutation', results: [], undefinedResult: true },
+        },
+        assertions: [
+            {
+                kind: 'text',
+                name: 'repeated failures are recorded in the connection status',
+                selector: '.dashboardConnectionStatus',
+                includes: ['Disconnected'],
+                excludes: [],
+            },
+            {
+                kind: 'attribute',
+                name: 'recoverable poll failures do not show the terminal notice',
+                selector: '.disconnectedOverlayBackground',
+                attribute: 'inert',
+                expected: null,
+            },
+            {
+                kind: 'calls',
+                name: 'background recoverable poll failures do not toast',
+                path: 'common.displayErrorMessage',
+                count: 0,
+                checkInput: false,
+                steps: [],
+            },
+        ],
+    },
     disconnected: {
         ...clusterDashboardBase,
         config: { ...fixtures.clusterDashboard.config, refreshIntervalMs: 2000 },
@@ -2552,10 +2622,7 @@ const clusterDashboardScenarios = {
                 ...fixtures.clusterDashboard.rpc['clusterDashboard.measureRtt'],
                 holdReply: true,
             },
-            'clusterDashboard.recoverUnavailable': {
-                type: 'mutation',
-                results: [{ recovered: { text: 'Reconnected' } }],
-            },
+            'clusterDashboard.closeView': { type: 'mutation', results: [], undefinedResult: true },
         },
         assertions: [
             {
@@ -2602,24 +2669,20 @@ const clusterDashboardScenarios = {
                 expected: 'stage0',
             },
             {
+                kind: 'attribute',
+                name: 'dismissing the notice exposes the retained inventory for copying only',
+                selector: '.disconnectedOverlayBackground',
+                attribute: 'inert',
+                expected: null,
+                steps: [{ action: 'click', role: 'button', name: 'Dismiss notice' }],
+            },
+            {
                 kind: 'calls',
-                name: 'tree reconnect resumes the retained Dashboard through Retry',
-                path: 'clusterDashboard.recoverUnavailable',
-                count: 1,
-                checkInput: true,
-                input: { action: 'retry' },
-                steps: [
-                    {
-                        action: 'post',
-                        name: 'reveal the Dashboard after reconnecting in the tree',
-                        message: { type: 'clusterDashboard.retryAfterReconnect' },
-                    },
-                    {
-                        action: 'waitFor',
-                        name: 'Dashboard is enabled again',
-                        selector: '.disconnectedOverlayBackground:not([inert])',
-                    },
-                ],
+                name: 'the retained Dashboard never calls close after reconnect',
+                path: 'clusterDashboard.closeView',
+                count: 0,
+                checkInput: false,
+                steps: [],
             },
         ],
     },
@@ -2644,8 +2707,7 @@ const runCollectionQuery = {
 const collectionSignInRequired = {
     reason: 'signInRequired',
     title: 'Sign-in required',
-    detail: 'Sign in from the connection tree, then click Retry.',
-    action: 'retry',
+    detail: 'Sign in from the connection tree.',
 } as const;
 const collectionViewScenarios = {
     default: collectionViewBase,
@@ -2657,28 +2719,34 @@ const collectionViewScenarios = {
                 ...fixtures.collectionView.rpc[collectionQueryPath],
                 afterFirst: { results: [{ unavailable: collectionSignInRequired }] },
             },
-            'mongoClusters.collectionView.recoverUnavailable': {
+            'mongoClusters.collectionView.closeView': {
                 type: 'mutation',
-                results: [{ recovered: { text: 'Reconnected' } }],
+                results: [],
+                undefinedResult: true,
             },
             'mongoClusters.collectionView.copyQueryToClipboard': {
                 type: 'mutation',
                 results: [null],
             },
             'common.confirm': { type: 'mutation', results: [{ confirmed: false }] },
+            'common.displayErrorMessage': { type: 'mutation', results: [], undefinedResult: true },
             'common.reportEvent': { type: 'mutation', results: [], undefinedResult: true },
         },
         assertions: [
             {
                 kind: 'attribute',
-                name: 'keeps the query and results mounted but disables their controls',
+                name: 'a recoverable failure keeps the same query and controls live',
                 selector: '.disconnectedOverlayBackground',
                 attribute: 'inert',
-                expected: '',
+                expected: null,
                 steps: [
                     collectionFilter,
                     runCollectionQuery,
-                    { action: 'waitFor', name: 'sign-in overlay', selector: '.disconnectedOverlay' },
+                    {
+                        action: 'waitFor',
+                        name: 'actionable sign-in error reaches the host',
+                        selector: '.collectionView',
+                    },
                 ],
             },
             {
@@ -2689,27 +2757,17 @@ const collectionViewScenarios = {
                 excludes: [],
             },
             {
-                kind: 'text',
-                name: 'offers Retry and Close view while sign-in stays in the tree',
-                selector: '.disconnectedOverlay',
-                includes: ['Sign-in required', 'Sign in from the connection tree, then click Retry.', 'Close view'],
-                excludes: ['Reconnect', 'Retry sign-in'],
-            },
-            {
                 kind: 'calls',
-                name: 'the query shortcut while disconnected does not run another query',
-                path: collectionQueryPath,
-                count: 2,
-                checkInput: false,
-                steps: [{ action: 'press', role: 'button', name: 'Retry', key: 'Control+Enter' }],
-            },
-            {
-                kind: 'attribute',
-                name: 'dismissing the dialog makes the existing view accessible',
-                selector: '.disconnectedOverlayBackground',
-                attribute: 'inert',
-                expected: null,
-                steps: [{ action: 'click', role: 'button', name: 'Dismiss dialog to access view contents' }],
+                name: 'the failed query surfaces one actionable repair error',
+                path: 'common.displayErrorMessage',
+                count: 1,
+                checkInput: true,
+                input: {
+                    message: 'Sign-in required',
+                    modal: false,
+                    cause: 'Sign in from the connection tree.',
+                },
+                steps: [],
             },
             {
                 kind: 'text',
@@ -2728,22 +2786,19 @@ const collectionViewScenarios = {
             },
             {
                 kind: 'calls',
-                name: 'Find Query after dismissal shows the dialog without submitting another query',
+                name: 'the next explicit query runs once in the same tab after repair',
                 path: collectionQueryPath,
-                count: 2,
+                count: 3,
                 checkInput: false,
-                steps: [
-                    runCollectionQuery,
-                    { action: 'waitFor', name: 'sign-in overlay returns', selector: '.disconnectedOverlay' },
-                ],
+                steps: [runCollectionQuery],
             },
             {
                 kind: 'calls',
-                name: 'Close view requests confirmation through the host',
-                path: 'common.confirm',
-                count: 1,
+                name: 'recoverable failures never call the close RPC',
+                path: 'mongoClusters.collectionView.closeView',
+                count: 0,
                 checkInput: false,
-                steps: [{ action: 'click', role: 'button', name: 'Close view' }],
+                steps: [],
             },
         ],
     },
@@ -2791,7 +2846,10 @@ const collectionViewScenarios = {
                 kind: 'text',
                 name: 'the late reply does not change the displayed disconnect reason',
                 selector: '.disconnectedOverlay',
-                includes: ['Disconnected', 'Retry'],
+                includes: [
+                    'Disconnected',
+                    'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+                ],
                 excludes: ['Retry sign-in'],
             },
         ],

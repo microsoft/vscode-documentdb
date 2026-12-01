@@ -9,13 +9,14 @@ import {
     type IActionContext,
     type callWithTelemetryAndErrorHandling,
 } from '@microsoft/vscode-azext-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { API, DocumentDBExperience } from '../../DocumentDBExperiences';
 import { ClustersClient } from '../../documentdb/ClustersClient';
 import { CredentialCache } from '../../documentdb/CredentialCache';
 import { AuthMethodId } from '../../documentdb/auth/AuthMethod';
 import { EntraDestinationRejectedError } from '../../documentdb/auth/oidcAllowedHosts';
+import { registerConnectionSurface } from '../../documentdb/connectionSurfaces';
 import { type AuthenticateWizardContext } from '../../documentdb/wizards/authenticate/AuthenticateWizardContext';
 import { ChooseAuthMethodStep } from '../../documentdb/wizards/authenticate/ChooseAuthMethodStep';
 import { ext } from '../../extensionVariables';
@@ -36,10 +37,22 @@ import { ExecuteStep } from './ExecuteStep';
 import { type UpdateCSWizardContext } from './UpdateCSWizardContext';
 import { updateConnectionString } from './updateConnectionString';
 
-const { capturedContexts, showInputBox, showQuickPick } = vi.hoisted(() => ({
+const {
+    capturedContexts,
+    showInputBox,
+    showQuickPick,
+    getConflictingTasks,
+    getPlaygroundEvaluators,
+    getRegisteredShellTerminals,
+    stopPlaygroundEvaluator,
+} = vi.hoisted(() => ({
     capturedContexts: [] as UpdateCSWizardContext[],
     showInputBox: vi.fn(),
     showQuickPick: vi.fn(),
+    getConflictingTasks: vi.fn(),
+    getPlaygroundEvaluators: vi.fn(),
+    getRegisteredShellTerminals: vi.fn(),
+    stopPlaygroundEvaluator: vi.fn(),
 }));
 
 vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
@@ -73,9 +86,13 @@ vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
         _name: string,
         callback: (context: IActionContext) => Promise<unknown>,
     ): Promise<unknown> => {
+        const context = makeContext();
         try {
-            return await callback(makeContext());
-        } catch {
+            return await callback(context);
+        } catch (error) {
+            if (context.errorHandling.rethrow && !(error instanceof UserCancelledError)) {
+                throw error;
+            }
             return undefined;
         }
     },
@@ -90,6 +107,7 @@ vi.mock('../../documentdb/ClustersClient', () => ({
         connectInteractive: vi.fn(),
         deleteClient: vi.fn(),
         exists: vi.fn(),
+        hasPendingStartup: vi.fn(),
         getEpoch: vi.fn(() => 0),
         getLatchReason: vi.fn(),
         getExistingClient: vi.fn(),
@@ -107,6 +125,9 @@ vi.mock('../../services/SettingsService', () => ({
     SettingsService: { getSetting: vi.fn(() => false) },
 }));
 vi.mock('../../utils/dialogs/showConfirmation', () => ({ showConfirmationAsInSettings: vi.fn() }));
+vi.mock('../../services/taskService/taskService', () => ({ TaskService: { getConflictingTasks } }));
+vi.mock('../playground/executePlaygroundCode', () => ({ getPlaygroundEvaluators, stopPlaygroundEvaluator }));
+vi.mock('../../documentdb/shell/ShellTerminalLinkProvider', () => ({ getRegisteredShellTerminals }));
 vi.mock('../../extensionVariables', () => ({
     ext: {
         outputChannel: { appendLine: vi.fn(), append: vi.fn(), debug: vi.fn(), info: vi.fn(), error: vi.fn() },
@@ -119,6 +140,13 @@ vi.mock('../../tree/connections-view/LocalQuickStart/LocalQuickStartItem', () =>
 const originalUri = 'mongodb://old.example.com/';
 const approvedUri = 'mongodb://new.mongocluster.cosmos.azure.com/';
 const deleteCredentials = vi.spyOn(CredentialCache, 'deleteCredentials');
+const showWarningMessage: (
+    message: string,
+    options: vscode.MessageOptions,
+    ...items: string[]
+) => Thenable<string | undefined> = vscode.window.showWarningMessage;
+const showWarning = vi.mocked(showWarningMessage);
+const registrations: vscode.Disposable[] = [];
 
 function makeContext(): IActionContext {
     return {
@@ -158,10 +186,35 @@ describe('updateConnectionString rejected-destination recovery', () => {
     let provider: ConnectionsBranchDataProvider;
     let storedConnection: ConnectionItem;
     let item: DocumentDBClusterItem;
+    let epoch: number;
+    let latch: ReturnType<typeof ClustersClient.getLatchReason>;
 
     beforeEach((): void => {
         CredentialCache.deleteCredentials('stable-id');
         vi.resetAllMocks();
+        epoch = 0;
+        latch = undefined;
+        vi.mocked(ClustersClient.getEpoch).mockImplementation(() => epoch);
+        vi.mocked(ClustersClient.getLatchReason).mockImplementation(() => latch);
+        vi.mocked(ClustersClient.latch).mockImplementation((_id, reason): void => {
+            latch = reason;
+            epoch++;
+        });
+        vi.mocked(ClustersClient.unlatch).mockImplementation((): void => {
+            latch = undefined;
+            epoch++;
+        });
+        vi.mocked(ClustersClient.exists).mockReturnValue(false);
+        vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(false);
+        getConflictingTasks.mockReturnValue([]);
+        getPlaygroundEvaluators.mockReturnValue(new Map());
+        getRegisteredShellTerminals.mockReturnValue([]);
+        showWarning.mockImplementation(
+            async (_message, _options, ...items) => items.find((item) => item === 'Keep open') ?? items[0],
+        );
+        vi.spyOn(vscode.l10n, 't').mockImplementation((message) =>
+            typeof message === 'string' ? message : message.message,
+        );
         capturedContexts.length = 0;
         provider = new ConnectionsBranchDataProvider();
         ext.connectionsBranchDataProvider = provider;
@@ -184,6 +237,12 @@ describe('updateConnectionString rejected-destination recovery', () => {
         );
     });
 
+    afterEach((): void => {
+        for (const registration of registrations.splice(0)) {
+            registration.dispose();
+        }
+    });
+
     it.each([
         [approvedUri, AuthMethodId.ManagedIdentity],
         ['mongodb://new.example.com/', AuthMethodId.NoAuth],
@@ -193,11 +252,12 @@ describe('updateConnectionString rejected-destination recovery', () => {
             const failedChildren = await provider.getChildren(item);
             expect(provider.hasNodeErrorState(item.id)).toBe(true);
             expect(item.lastConnectionFailureReason).toBe('entraDestinationRejected');
+            vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(true);
             const resetError = vi.spyOn(provider, 'resetNodeErrorState');
             const refresh = vi.spyOn(provider, 'refresh');
             showInputBox.mockResolvedValue(newUri);
             vi.mocked(ClustersClient.deleteClient).mockImplementation(async (): Promise<void> => {
-                expect(storedConnection.secrets.connectionString).toBe(newUri);
+                expect(storedConnection.secrets.connectionString).toBe(originalUri);
                 expect(provider.hasNodeErrorState(item.id)).toBe(true);
                 expect(CredentialCache.hasCredentials('stable-id')).toBe(true);
             });
@@ -214,11 +274,12 @@ describe('updateConnectionString rejected-destination recovery', () => {
             expect(CredentialCache.hasCredentials('stable-id')).toBe(false);
             expect(item.lastConnectionFailureReason).toBeUndefined();
             expect(item.lastConnectionOutcome).toBeUndefined();
-            expect(vi.mocked(ConnectionStorageService.save).mock.invocationCallOrder[0]).toBeLessThan(
-                vi.mocked(ClustersClient.deleteClient).mock.invocationCallOrder[0],
-            );
+            expect(ClustersClient.deleteClient).toHaveBeenCalledBefore(showInputBox);
+            expect(ClustersClient.deleteClient).toHaveBeenCalledBefore(vi.mocked(ConnectionStorageService.save));
             expect(deleteCredentials.mock.invocationCallOrder[0]).toBeLessThan(resetError.mock.invocationCallOrder[0]);
-            expect(resetError.mock.invocationCallOrder[0]).toBeLessThan(refresh.mock.invocationCallOrder[0]);
+            expect(resetError.mock.invocationCallOrder[0]).toBeLessThan(
+                refresh.mock.invocationCallOrder[refresh.mock.invocationCallOrder.length - 1],
+            );
             const client = { listDatabases: vi.fn().mockResolvedValue([]), connectionCorrelationId: 'retry' };
             vi.mocked(ClustersClient.connectInteractive).mockImplementation(
                 async (clusterId): Promise<ClustersClient> => {
@@ -231,6 +292,7 @@ describe('updateConnectionString rejected-destination recovery', () => {
                 },
             );
 
+            ClustersClient.unlatch('stable-id');
             const retriedChildren = await provider.getChildren(item);
 
             expect(retriedChildren).not.toEqual(failedChildren);
@@ -280,38 +342,142 @@ describe('updateConnectionString rejected-destination recovery', () => {
         },
     );
 
-    it('retires the old client and bindings after an ordinary saved edit', async (): Promise<void> => {
+    it('ends the old session before an ordinary saved edit', async (): Promise<void> => {
         const resetError = vi.spyOn(provider, 'resetNodeErrorState');
         const refresh = vi.spyOn(provider, 'refresh');
         item.lastConnectionOutcome = 'connected';
+        vi.mocked(ClustersClient.exists).mockReturnValue(true);
 
         await updateConnectionString(makeContext(), item);
 
         expect(capturedContexts[0].connectionStringSaved).toBe(true);
         expect(storedConnection.secrets.connectionString).toBe(approvedUri);
-        expect(ClustersClient.retireBoundViews).toHaveBeenCalledExactlyOnceWith('stable-id');
+        expect(ClustersClient.retireBoundViews).toHaveBeenNthCalledWith(1, 'stable-id', 'userDisconnected');
+        expect(ClustersClient.retireBoundViews).toHaveBeenNthCalledWith(2, 'stable-id', 'credentialsChanged');
         expect(ClustersClient.deleteClient).toHaveBeenCalledExactlyOnceWith('stable-id', { alreadyInvalidated: true });
         expect(deleteCredentials).toHaveBeenCalledExactlyOnceWith('stable-id');
         expect(resetError).not.toHaveBeenCalled();
         expect(CredentialCache.getCredentials('stable-id')).toBeUndefined();
         expect(item.lastConnectionOutcome).toBe('connected');
-        expect(refresh).toHaveBeenCalledOnce();
+        expect(refresh).toHaveBeenCalledTimes(2);
+        expect(latch).toBe('userDisconnected');
     });
 
-    it('saves an ordinary edit when the epoch changes while the input is open', async (): Promise<void> => {
+    it('does not save an ordinary edit superseded while the input is open', async (): Promise<void> => {
         const refresh = vi.spyOn(provider, 'refresh');
         item.lastConnectionOutcome = 'connected';
         showInputBox.mockImplementationOnce(async (): Promise<string> => {
-            vi.mocked(ClustersClient.getEpoch).mockReturnValue(1);
+            epoch++;
             return approvedUri;
         });
 
         await updateConnectionString(makeContext(), item);
 
-        expect(storedConnection.secrets.connectionString).toBe(approvedUri);
-        expect(capturedContexts[0].connectionStringSaved).toBe(true);
-        expect(ClustersClient.retireBoundViews).toHaveBeenCalledExactlyOnceWith('stable-id');
-        expect(deleteCredentials).toHaveBeenCalledExactlyOnceWith('stable-id');
-        expect(refresh).toHaveBeenCalledOnce();
+        expect(storedConnection.secrets.connectionString).toBe(originalUri);
+        expect(capturedContexts[0].connectionStringSaved).toBe(false);
+        expect(ConnectionStorageService.save).not.toHaveBeenCalled();
+        expect(deleteCredentials).not.toHaveBeenCalled();
+        expect(refresh).not.toHaveBeenCalled();
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+            'This connection changed. Refresh the tree and try again.',
+        );
     });
+
+    it.each(['cancel offer', 'cancel tabs', 'active transfer', 'dirty close refusal', 'close failure'] as const)(
+        'does not begin the wizard or save after %s',
+        async (outcome): Promise<void> => {
+            vi.mocked(ClustersClient.exists).mockReturnValue(true);
+            const draft = {
+                clusterId: 'stable-id',
+                kind: 'documentView' as const,
+                isDirty: (): boolean => true,
+                disable: vi.fn(),
+                dispose: vi.fn(),
+            };
+            registrations.push(registerConnectionSurface(draft));
+            const task = { taskName: 'Copy orders', taskType: 'copy', cancel: vi.fn() };
+            if (outcome === 'active transfer') {
+                getConflictingTasks.mockReturnValue([task]);
+            } else if (outcome === 'cancel offer') {
+                showWarning.mockResolvedValueOnce(undefined);
+            } else if (outcome === 'cancel tabs') {
+                showWarning
+                    .mockImplementationOnce(async (_message, _options, ...items) => items[0])
+                    .mockResolvedValueOnce(undefined);
+            } else if (outcome === 'dirty close refusal') {
+                showWarning
+                    .mockImplementationOnce(async (_message, _options, ...items) => items[0])
+                    .mockImplementationOnce(async (_message, _options, ...items) => items[0])
+                    .mockResolvedValueOnce(undefined);
+            } else {
+                vi.mocked(ClustersClient.deleteClient).mockRejectedValueOnce(
+                    new Error('private driver connection details'),
+                );
+            }
+
+            const pending = updateConnectionString(makeContext(), item);
+            if (outcome === 'close failure') {
+                await expect(pending).rejects.toThrow('Could not finish closing the connection.');
+                expect(latch).toBe('userDisconnected');
+            } else {
+                await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
+                expect(draft.disable).not.toHaveBeenCalled();
+                expect(draft.dispose).not.toHaveBeenCalled();
+                expect(ClustersClient.deleteClient).not.toHaveBeenCalled();
+                expect(stopPlaygroundEvaluator).not.toHaveBeenCalled();
+            }
+            expect(showInputBox).not.toHaveBeenCalled();
+            expect(ConnectionStorageService.get).not.toHaveBeenCalled();
+            expect(ConnectionStorageService.save).not.toHaveBeenCalled();
+            expect(task.cancel).not.toHaveBeenCalled();
+        },
+    );
+
+    it('keeps the connection disconnected when the edit wizard is cancelled', async (): Promise<void> => {
+        vi.mocked(ClustersClient.exists).mockReturnValue(true);
+        showInputBox.mockRejectedValueOnce(new UserCancelledError());
+
+        await expect(updateConnectionString(makeContext(), item)).rejects.toBeInstanceOf(UserCancelledError);
+
+        expect(latch).toBe('userDisconnected');
+        expect(ClustersClient.deleteClient).toHaveBeenCalledOnce();
+        expect(ConnectionStorageService.save).not.toHaveBeenCalled();
+        expect(ClustersClient.unlatch).not.toHaveBeenCalled();
+    });
+
+    it.each(['idle', 'userDisconnected', 'held client', 'evicted surface', 'pending startup'] as const)(
+        'edits %s without overlooking surviving connection work',
+        async (state): Promise<void> => {
+            latch = state === 'userDisconnected' ? 'userDisconnected' : 'credentialsRejected';
+            vi.mocked(ClustersClient.exists).mockReturnValue(state === 'held client');
+            vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(state === 'pending startup');
+            const draft = {
+                clusterId: 'stable-id',
+                kind: 'documentView' as const,
+                isDirty: (): boolean => true,
+                disable: vi.fn(),
+                dispose: vi.fn(),
+            };
+            if (state === 'evicted surface') {
+                registrations.push(registerConnectionSurface(draft));
+            }
+
+            await updateConnectionString(makeContext(), item);
+
+            expect(ConnectionStorageService.save).toHaveBeenCalledOnce();
+            if (state === 'idle' || state === 'userDisconnected') {
+                expect(ClustersClient.deleteClient).not.toHaveBeenCalled();
+                expect(stopPlaygroundEvaluator).not.toHaveBeenCalled();
+                expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+            } else {
+                expect(ClustersClient.deleteClient).toHaveBeenCalledBefore(showInputBox);
+                expect(stopPlaygroundEvaluator).toHaveBeenCalledBefore(showInputBox);
+                expect(latch).toBe('userDisconnected');
+            }
+            if (state === 'evicted surface') {
+                expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+                expect(draft.dispose).not.toHaveBeenCalled();
+            }
+        },
+    );
 });

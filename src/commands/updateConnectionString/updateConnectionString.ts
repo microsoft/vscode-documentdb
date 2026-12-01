@@ -5,7 +5,9 @@
 
 import { AzureWizard, type IActionContext } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
+import { window } from 'vscode';
 import { ClustersClient } from '../../documentdb/ClustersClient';
+import { canSaveEdit, ensureDisconnectedForEdit } from '../../documentdb/connectionTeardown';
 import { maskSensitiveValuesInTelemetry } from '../../documentdb/utils/connectionStringHelpers';
 import { DocumentDBConnectionString } from '../../documentdb/utils/DocumentDBConnectionString';
 import { Views } from '../../documentdb/Views';
@@ -14,7 +16,7 @@ import { ConnectionStorageService } from '../../services/connectionStorageServic
 import { type DocumentDBClusterItem } from '../../tree/connections-view/DocumentDBClusterItem';
 import { resolveStorageZone } from '../../tree/connections-view/models/ConnectionClusterModel';
 import { refreshView } from '../refreshView/refreshView';
-import { offerShellDisconnect, saveConnectionEdit } from '../saveConnectionEdit';
+import { saveConnectionEdit } from '../saveConnectionEdit';
 import { ConnectionStringStep } from './ConnectionStringStep';
 import { ExecuteStep } from './ExecuteStep';
 import { type UpdateCSWizardContext } from './UpdateCSWizardContext';
@@ -23,13 +25,13 @@ import { type UpdateCSWizardContext } from './UpdateCSWizardContext';
  * Updates the connection string (hosts, ports, etc.) for a cluster connection.
  *
  * Architecture:
- * 1. Loads the current connection string with credentials masked
+ * 1. Ends the old session, then loads the current connection string with credentials masked
  * 2. Runs wizard to collect new connection string:
  *    - ConnectionStringStep: Enter new connection string
  * 3. ExecuteStep: Saves updated connection string to storage
  * 4. Post-wizard: Refreshes the view
  *
- * A changed value retires views tied to the previous settings.
+ * Tabs kept during Disconnect remain read-only, even if the edit is cancelled.
  */
 export async function updateConnectionString(context: IActionContext, node: DocumentDBClusterItem): Promise<void> {
     if (!node) {
@@ -37,8 +39,8 @@ export async function updateConnectionString(context: IActionContext, node: Docu
     }
     const recoveringRejectedDestination = node.lastConnectionFailureReason === 'entraDestinationRejected';
     const clusterId = node.cluster.clusterId;
-    const epoch = ClustersClient.getEpoch(clusterId);
     const recoveringRejectedCredentials = ClustersClient.getLatchReason(clusterId) === 'credentialsRejected';
+    const epoch = await ensureDisconnectedForEdit(clusterId, () => ext.connectionsBranchDataProvider.refresh());
     const recovering = recoveringRejectedDestination || recoveringRejectedCredentials;
     const isRecoveryCurrent = recovering ? (): boolean => ClustersClient.getEpoch(clusterId) === epoch : undefined;
 
@@ -50,7 +52,7 @@ export async function updateConnectionString(context: IActionContext, node: Docu
 
     const resourceType = resolveStorageZone(node.cluster);
     const connection = await ConnectionStorageService.get(node.storageId, resourceType);
-    if (isRecoveryCurrent?.() === false) {
+    if (ClustersClient.getEpoch(clusterId) !== epoch) {
         return;
     }
     const connectionString = connection?.secrets?.connectionString || '';
@@ -80,7 +82,8 @@ export async function updateConnectionString(context: IActionContext, node: Docu
     });
 
     await wizard.prompt();
-    if (isRecoveryCurrent?.() === false) {
+    if (!canSaveEdit(clusterId, epoch)) {
+        void window.showErrorMessage(l10n.t('This connection changed. Refresh the tree and try again.'));
         return;
     }
     const changed =
@@ -93,7 +96,7 @@ export async function updateConnectionString(context: IActionContext, node: Docu
                       await wizard.execute();
                       return wizardContext.connectionStringSaved === true;
                   },
-                  { canStart: isRecoveryCurrent },
+                  { canStart: () => canSaveEdit(clusterId, epoch) },
               )
             : false;
     if (recovering && changed && wizardContext.connectionStringSaved) {
@@ -103,7 +106,4 @@ export async function updateConnectionString(context: IActionContext, node: Docu
     }
 
     await refreshView(context, Views.ConnectionsView);
-    if (changed) {
-        await offerShellDisconnect(node);
-    }
 }

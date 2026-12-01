@@ -141,7 +141,8 @@ type ModalState = { kind: 'none' } | { kind: 'create' };
 export const IndexesTab = (): JSX.Element => {
     const trpcClient = useTrpcClient();
     const [currentContext] = useContext(CollectionViewContext);
-    const { beginOperation, isOperationCurrent, showUnavailable, unavailable } = currentContext.lifecycle;
+    const { beginOperation, indexPollPausedRef, isOperationCurrent, showUnavailable, unavailable } =
+        currentContext.lifecycle;
 
     // Whether the index list's filter box and Hidden / Unused toggles are used, and on how many indexes.
     const [listState, setListState] = useState<IndexListState | undefined>(undefined);
@@ -245,6 +246,14 @@ export const IndexesTab = (): JSX.Element => {
     const [fieldSuggestions, setFieldSuggestions] = useState<ReadonlyArray<string>>([]);
     const [documentCount, setDocumentCount] = useState<number>(0);
     const [pollGeneration, setPollGeneration] = useState(0);
+    const [pollPaused, setPollPaused] = useState(() => indexPollPausedRef.current);
+    const updatePollPaused = useCallback(
+        (paused: boolean): void => {
+            indexPollPausedRef.current = paused;
+            setPollPaused(paused);
+        },
+        [indexPollPausedRef],
+    );
 
     /** Surface an error for a failed tRPC call, as a toast or (opt-in) a modal. */
     const showError = useCallback(
@@ -313,6 +322,7 @@ export const IndexesTab = (): JSX.Element => {
                     return;
                 }
                 if (isConnectionUnavailableResponse(rows)) {
+                    updatePollPaused(true);
                     showUnavailable(rows.unavailable);
                     return;
                 }
@@ -320,6 +330,9 @@ export const IndexesTab = (): JSX.Element => {
                 setLastUpdatedAt(Date.now());
                 hasLoadedRef.current = true;
                 setLoadFailed(false);
+                if (source === 'manual') {
+                    updatePollPaused(false);
+                }
                 if (shouldAnnounce) {
                     announce(l10n.t('Indexes updated.'));
                 }
@@ -348,7 +361,7 @@ export const IndexesTab = (): JSX.Element => {
                 }
             }
         },
-        [trpcClient, showError, announce, beginOperation, isOperationCurrent, showUnavailable],
+        [trpcClient, showError, announce, beginOperation, isOperationCurrent, showUnavailable, updatePollPaused],
     );
 
     // Initial load. `refresh` is stable across renders because its only
@@ -449,6 +462,9 @@ export const IndexesTab = (): JSX.Element => {
     // build resolves to "ready" without the user hitting refresh. The effect
     // re-arms after each fetch and stops as soon as nothing is active.
     useEffect(() => {
+        if (pollPaused) {
+            return;
+        }
         const active = displayIndexes.some((i) => i.state === 'building' || i.state === 'creating');
         if (!active) {
             return;
@@ -465,7 +481,7 @@ export const IndexesTab = (): JSX.Element => {
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [displayIndexes, pollGeneration, refresh, beginOperation]);
+    }, [displayIndexes, pollGeneration, pollPaused, refresh, beginOperation]);
 
     /**
      * Submit handler for the Create Index dialog.

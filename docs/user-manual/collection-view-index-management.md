@@ -39,7 +39,8 @@ An index can have one of these states:
 | Creating | The create request has been sent and the extension is waiting for the server result. |
 | Building | The server reports that the index build is still in progress.                        |
 
-The tab refreshes while an index is creating or building. You can also select **Refresh** at any time.
+The tab refreshes while an index is creating or building. If a recoverable connection error pauses
+automatic refresh, restore the connection and select **Refresh** to resume it.
 
 ## Create an index
 

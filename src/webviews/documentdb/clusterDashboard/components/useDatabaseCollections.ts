@@ -56,6 +56,7 @@ export function useDatabaseCollections(
         lastUpdatedAt?: number;
         error: string | null;
     } | null>(null);
+    const [interruptedKey, setInterruptedKey] = useState<string | null>(null);
 
     const trpcClient = useTrpcClient();
     const key = `${request.attempt}\u0000${databaseName ?? ''}`;
@@ -71,6 +72,7 @@ export function useDatabaseCollections(
             return;
         }
 
+        setInterruptedKey((current) => (current === key ? null : current));
         let disposed = false;
 
         // State is written only from the callbacks: `isLoading` below is derived from the key
@@ -78,32 +80,42 @@ export function useDatabaseCollections(
         trpcClient.clusterDashboard.getDatabaseCollections
             .query({ databaseName, loadReason: request.source })
             .then((result) => {
-                if (!disposed && isOperationCurrent(revision)) {
-                    if (isConnectionUnavailableResponse(result)) {
-                        setEntry((current) => ({
-                            key,
-                            databaseName,
-                            result: current?.databaseName === databaseName ? current.result : null,
-                            lastUpdatedAt: current?.databaseName === databaseName ? current.lastUpdatedAt : undefined,
-                            error: result.unavailable.detail,
-                        }));
-                        onUnavailable(result.unavailable);
-                        return;
-                    }
-                    abandonedKeys.current.delete(key);
-                    setEntry({ key, databaseName, result, lastUpdatedAt: Date.now(), error: null });
+                if (disposed) {
+                    return;
                 }
-            })
-            .catch((reason: unknown) => {
-                if (!disposed && isOperationCurrent(revision)) {
+                if (!isOperationCurrent(revision)) {
+                    setInterruptedKey(key);
+                    return;
+                }
+                if (isConnectionUnavailableResponse(result)) {
                     setEntry((current) => ({
                         key,
                         databaseName,
                         result: current?.databaseName === databaseName ? current.result : null,
                         lastUpdatedAt: current?.databaseName === databaseName ? current.lastUpdatedAt : undefined,
-                        error: reason instanceof Error ? reason.message : String(reason),
+                        error: result.unavailable.detail,
                     }));
+                    onUnavailable(result.unavailable);
+                    return;
                 }
+                abandonedKeys.current.delete(key);
+                setEntry({ key, databaseName, result, lastUpdatedAt: Date.now(), error: null });
+            })
+            .catch((reason: unknown) => {
+                if (disposed) {
+                    return;
+                }
+                if (!isOperationCurrent(revision)) {
+                    setInterruptedKey(key);
+                    return;
+                }
+                setEntry((current) => ({
+                    key,
+                    databaseName,
+                    result: current?.databaseName === databaseName ? current.result : null,
+                    lastUpdatedAt: current?.databaseName === databaseName ? current.lastUpdatedAt : undefined,
+                    error: reason instanceof Error ? reason.message : String(reason),
+                }));
             });
 
         return () => {
@@ -118,18 +130,18 @@ export function useDatabaseCollections(
             if (startOperation(source === 'manual') === undefined || isSubmissionBlocked()) {
                 return;
             }
-            if (source === 'background' && abandonedKeys.current.has(key)) {
+            if (source === 'background' && (abandonedKeys.current.has(key) || interruptedKey === key)) {
                 return;
             }
             setRequest((current) => ({ attempt: current.attempt + 1, source }));
         },
-        [isSubmissionBlocked, key, startOperation],
+        [interruptedKey, isSubmissionBlocked, key, startOperation],
     );
 
     const isCurrent = entry !== null && entry.key === key;
     const isSameDatabase = entry !== null && entry.databaseName === databaseName;
-    const isLoading = databaseName !== null && !isCurrent && !abandonedKeys.current.has(key);
-    const wasAbandoned = abandonedKeys.current.has(key);
+    const wasAbandoned = abandonedKeys.current.has(key) || interruptedKey === key;
+    const isLoading = databaseName !== null && !isCurrent && !wasAbandoned;
 
     return {
         result: isSameDatabase ? entry.result : null,

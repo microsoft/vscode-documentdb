@@ -6,18 +6,22 @@
 import { expect, it } from 'vitest';
 import { describeUnavailableConnection } from './describeUnavailableConnection';
 
-it.each(['signInRequired', 'credentialsRejected', 'credentialsMissing'] as const)(
-    'directs credential repair to the tree before retrying %s',
+it.each(['signInRequired', 'credentialsRejected', 'credentialsMissing', 'credentialsUpdating', 'unreachable'] as const)(
+    'directs repair without a Retry workflow for %s',
     (reason): void => {
         const { unavailable } = describeUnavailableConnection(reason);
-        expect(unavailable).toMatchObject({ reason, action: 'retry' });
-        expect(unavailable.detail).toContain('tree');
+        expect(unavailable).toMatchObject({ reason });
+        expect(unavailable.detail).not.toContain('then click Retry');
     },
 );
 
-it.each(['identityChanged', 'credentialsChanged', 'connectionRemoved'] as const)(
-    'offers only Close view for %s',
+it.each(['userDisconnected', 'identityChanged', 'credentialsChanged', 'connectionRemoved'] as const)(
+    'permanently describes ended sessions for %s',
     (reason): void => {
-        expect(describeUnavailableConnection(reason).unavailable.action).toBe('close');
+        expect(describeUnavailableConnection(reason).unavailable).toEqual({
+            reason,
+            title: 'Disconnected',
+            detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+        });
     },
 );

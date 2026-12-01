@@ -28,13 +28,13 @@ Severity is assessed independently of Copilot: **High** is a plausible cross-ide
 **Medium** is a concrete write or wrong-target risk with a constrained trigger; **Low** affects
 recovery guidance or telemetry. No actual disclosure or database write was observed.
 
-| Item | Finding | Verdict | Severity | Proposed direction |
-| ---- | ------- | ------- | -------- | ------------------ |
-| [C01](#c01-create-commands-can-start-after-a-credential-update-latch) | Create after credential-update latch | Confirmed | Medium | Fence the bound command immediately before its operation |
-| [C02](#c02-query-generation-can-sample-and-send-the-replacement-identitys-schema) | Replacement schema sent to Copilot | Confirmed | High | Bind and cancel the host generation path |
-| [C03](#c03-playground-handoffs-can-adopt-a-replacement-identity) | Playground adopts a replacement identity | Confirmed | Medium | Carry and validate the originating binding and pin |
-| [C04](#c04-provider-changes-are-explained-as-expired-sign-in) | Provider change reported as expiry | Confirmed | Low | Use reason-aware, truthful recovery guidance |
-| [C05](#c05-stage-3-unavailability-is-recorded-as-cancellation) | Stage 3 unavailability recorded as cancellation | Confirmed | Low | Set the bounded outcome before the terminal yield |
+| Item                                                                              | Finding                                         | Verdict   | Severity | Proposed direction                                       |
+| --------------------------------------------------------------------------------- | ----------------------------------------------- | --------- | -------- | -------------------------------------------------------- |
+| [C01](#c01-create-commands-can-start-after-a-credential-update-latch)             | Create after credential-update latch            | Confirmed | Medium   | Fence the bound command immediately before its operation |
+| [C02](#c02-query-generation-can-sample-and-send-the-replacement-identitys-schema) | Replacement schema sent to Copilot              | Confirmed | High     | Bind and cancel the host generation path                 |
+| [C03](#c03-playground-handoffs-can-adopt-a-replacement-identity)                  | Playground adopts a replacement identity        | Confirmed | Medium   | Carry and validate the originating binding and pin       |
+| [C04](#c04-provider-changes-are-explained-as-expired-sign-in)                     | Provider change reported as expiry              | Confirmed | Low      | Use reason-aware, truthful recovery guidance             |
+| [C05](#c05-stage-3-unavailability-is-recorded-as-cancellation)                    | Stage 3 unavailability recorded as cancellation | Confirmed | Low      | Set the bounded outcome before the terminal yield        |
 
 The active [feature intent](../README.md#intent) says open surfaces must not move to a different
 identity and saved edits lock old views. C02 and C03 expose gaps between that intent and the code.
@@ -261,7 +261,7 @@ unavailable event and immediately closed the iterator. It observed `outcome=canc
 `aborted=true` and no `unavailableReason`. This is a telemetry error, not evidence of a failed
 recovery dialog.
 
-**Related edge found during verification:** the generator also sets `success` only *after*
+**Related edge found during verification:** the generator also sets `success` only _after_
 yielding `complete`. Immediate iterator closure after that event likewise recorded cancellation
 in the probe. This is the same terminal-yield ordering problem, not another Copilot thread.
 

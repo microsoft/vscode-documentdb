@@ -14,8 +14,7 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                 unavailable: {
                     reason,
                     title: l10n.t('Sign-in required'),
-                    detail: l10n.t('Sign in from the connection tree, then click Retry.'),
-                    action: 'retry',
+                    detail: l10n.t('Sign in from the connection tree.'),
                 },
             };
         case 'credentialsRejected':
@@ -23,21 +22,15 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                 unavailable: {
                     reason,
                     title: l10n.t('Authentication failed'),
-                    detail: l10n.t('Repair the connection in the tree, then click Retry.'),
-                    action: 'retry',
+                    detail: l10n.t('Repair the connection in the tree.'),
                 },
             };
         case 'credentialsMissing':
-        case 'userDisconnected':
             return {
                 unavailable: {
                     reason,
                     title: l10n.t('Disconnected'),
-                    detail:
-                        reason === 'userDisconnected'
-                            ? l10n.t('Reconnect from the connection tree, then click Retry.')
-                            : l10n.t('Connect from the connection tree, then click Retry.'),
-                    action: 'retry',
+                    detail: l10n.t('Connect from the connection tree.'),
                 },
             };
         case 'credentialsUpdating':
@@ -45,29 +38,20 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                 unavailable: {
                     reason,
                     title: l10n.t('Connection update in progress'),
-                    detail: l10n.t('Wait for the update to finish, then click Retry.'),
-                    action: 'retry',
+                    detail: l10n.t('Wait for the update to finish.'),
                 },
             };
+        case 'userDisconnected':
         case 'identityChanged':
         case 'credentialsChanged':
-            return {
-                unavailable: {
-                    reason,
-                    title: l10n.t('Connection changed'),
-                    detail: l10n.t(
-                        'This view is tied to the previous connection settings. Close it and reopen it from the tree.',
-                    ),
-                    action: 'close',
-                },
-            };
         case 'connectionRemoved':
             return {
                 unavailable: {
                     reason,
-                    title: l10n.t('Connection removed'),
-                    detail: l10n.t('This connection is no longer in the tree. Close this view.'),
-                    action: 'close',
+                    title: l10n.t('Disconnected'),
+                    detail: l10n.t(
+                        'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+                    ),
                 },
             };
         case 'unreachable':
@@ -75,8 +59,7 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                 unavailable: {
                     reason,
                     title: l10n.t('Connection lost'),
-                    detail: l10n.t('Check the network or server, then click Retry.'),
-                    action: 'retry',
+                    detail: l10n.t('Check the network or server.'),
                 },
             };
     }

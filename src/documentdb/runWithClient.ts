@@ -54,6 +54,7 @@ export async function runWithClient<T>(
     }
 
     try {
+        ClustersClient.assertBindingActive(binding);
         return await op(client);
     } catch (error) {
         // Resolution can advance the generation without changing the surface's identity.

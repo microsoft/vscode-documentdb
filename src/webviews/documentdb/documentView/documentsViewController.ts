@@ -12,7 +12,6 @@ import { ext } from '../../../extensionVariables';
 import { type ConnectionUnavailableMessage } from '../../_integration/connectionUnavailable';
 import { describeUnavailableConnection } from '../../_integration/describeUnavailableConnection';
 import { type AppWebviewController, openAppWebview } from '../../_integration/openAppWebview';
-import { recoverBoundView } from '../boundViewOperations';
 import { type RouterContext } from './documentsViewRouter';
 
 export type DocumentsViewWebviewConfigurationType = {
@@ -52,6 +51,7 @@ export function openDocumentWebview(
     let dirty = initialData.mode === 'add';
 
     const postUnavailable = (reason: ConnectionUnavailableReason): void => {
+        registration.dispose();
         const message: ConnectionUnavailableMessage = {
             type: 'documentView.connectionUnavailable',
             unavailable: describeUnavailableConnection(reason).unavailable,
@@ -74,7 +74,7 @@ export function openDocumentWebview(
             dirty = value;
         },
         describeUnavailable: describeUnavailableConnection,
-        recoverUnavailable: (request) => recoverBoundView(binding, 'documentView', () => controller.dispose(), request),
+        closeView: () => controller.dispose(),
         viewPanelTitleSetter: (title: string) => {
             if (handle.controller && !handle.controller.isDisposed) {
                 handle.controller.panel.title = title;

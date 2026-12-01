@@ -5,8 +5,14 @@
 
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
 import { EJSON, ObjectId } from 'bson';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { type ClustersClient } from '../../../documentdb/ClustersClient';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ClustersClientModule from '../../../documentdb/ClustersClient';
+import { type ClustersClient, type ConnectionBinding } from '../../../documentdb/ClustersClient';
+import {
+    correctFailedRemovalRetirement,
+    getRetiredBindingReason,
+    retireConnectionBindings,
+} from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { API } from '../../../DocumentDBExperiences';
 import { recordSurveyActivity } from '../../../services/survey/SurveyService';
@@ -16,6 +22,7 @@ import { documentsViewRouter, type RouterContext } from './documentsViewRouter';
 
 const mocks = vi.hoisted(() => ({
     resolveBoundClient: vi.fn(),
+    assertBindingActive: vi.fn(),
     getBinding: vi.fn(),
     getEpoch: vi.fn(),
     getLatchReason: vi.fn(),
@@ -38,9 +45,9 @@ const pointRead = vi.fn<ClustersClient['pointRead']>();
 const viewPanelTitleSetter = vi.fn();
 const setDirty = vi.fn();
 const describeUnavailable = vi.fn((reason: ConnectionUnavailableError['reason']) => ({
-    unavailable: { reason, title: 'Connection unavailable', detail: 'Close this view.', action: 'close' as const },
+    unavailable: { reason, title: 'Connection unavailable', detail: 'Close this view.' },
 }));
-const recoverUnavailable = vi.fn();
+const closeView = vi.fn();
 const id = new ObjectId('000000000000000000000001');
 const document = { _id: id, field: 'value' };
 const serializedId = EJSON.stringify(id);
@@ -48,19 +55,19 @@ const input = { documentContent: EJSON.stringify(document) };
 
 const callDocumentView = createCallerFactory(documentsViewRouter);
 
-function createCaller(signal?: AbortSignal): ReturnType<typeof callDocumentView> {
+function createCaller(signal?: AbortSignal, capturedBinding = binding): ReturnType<typeof callDocumentView> {
     const context: RouterContext = {
         dbExperience: API.DocumentDB,
         webviewName: 'documentView',
-        clusterId: binding.clusterId,
+        clusterId: capturedBinding.clusterId,
         viewId: 'connectionsView',
         databaseName: 'database',
         collectionName: 'collection',
         documentId: 'id',
-        binding,
+        binding: capturedBinding,
         setDirty,
         describeUnavailable,
-        recoverUnavailable,
+        closeView,
         signal,
         viewPanelTitleSetter,
     };
@@ -68,6 +75,10 @@ function createCaller(signal?: AbortSignal): ReturnType<typeof callDocumentView>
 }
 
 describe('Document View bound operations', () => {
+    afterEach((): void => {
+        vi.restoreAllMocks();
+    });
+
     beforeEach(() => {
         vi.resetAllMocks();
         describeUnavailable.mockImplementation((reason: ConnectionUnavailableError['reason']) => ({
@@ -75,7 +86,6 @@ describe('Document View bound operations', () => {
                 reason,
                 title: 'Connection unavailable',
                 detail: 'Close this view.',
-                action: 'close' as const,
             },
         }));
         mocks.getBinding.mockReturnValue(newerBinding);
@@ -96,6 +106,17 @@ describe('Document View bound operations', () => {
         await view.reportDirty(false);
         expect(setDirty.mock.calls).toEqual([[true], [false]]);
         expect(mocks.resolveBoundClient).not.toHaveBeenCalled();
+    });
+
+    it('closes a retired view without resolving a connection', async () => {
+        const retiredBinding = { ...binding, clusterId: 'document-close-retired' };
+        retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation, 'userDisconnected');
+
+        await createCaller(undefined, retiredBinding).closeView();
+
+        expect(closeView).toHaveBeenCalledOnce();
+        expect(mocks.resolveBoundClient).not.toHaveBeenCalled();
+        expect(getRetiredBindingReason(retiredBinding)).toBe('userDisconnected');
     });
 
     it('uses the captured identity and preserves the successful save and read shapes', async () => {
@@ -137,7 +158,6 @@ describe('Document View bound operations', () => {
                 reason: 'identityChanged',
                 title: 'Connection unavailable',
                 detail: 'Close this view.',
-                action: 'close',
             },
         });
         expect(upsertDocument).not.toHaveBeenCalled();
@@ -153,7 +173,6 @@ describe('Document View bound operations', () => {
                 reason: 'credentialsRejected',
                 title: 'Connection unavailable',
                 detail: 'Close this view.',
-                action: 'close',
             },
         });
         expect(mocks.reportFailure).toHaveBeenCalledExactlyOnceWith(newerBinding, failure);
@@ -170,7 +189,6 @@ describe('Document View bound operations', () => {
                 reason: 'signInRequired',
                 title: 'Connection unavailable',
                 detail: 'Close this view.',
-                action: 'close',
             },
         });
     });
@@ -183,7 +201,6 @@ describe('Document View bound operations', () => {
                 reason: 'userDisconnected',
                 title: 'Connection unavailable',
                 detail: 'Close this view.',
-                action: 'close',
             },
         });
         expect(upsertDocument).not.toHaveBeenCalled();
@@ -208,5 +225,87 @@ describe('Document View bound operations', () => {
         upsertDocument.mockRejectedValueOnce(failure);
         await expect(createCaller().saveDocument(input)).rejects.toMatchObject({ cause: failure });
         expect(upsertDocument).toHaveBeenCalledOnce();
+    });
+
+    it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged'] as const)(
+        'blocks an old Document RPC after %s before acquisition or driver calls; a fresh panel saves once',
+        async (reason): Promise<void> => {
+            const { ClustersClient: actualClient } = await vi.importActual<typeof ClustersClientModule>(
+                '../../../documentdb/ClustersClient',
+            );
+            const old: ConnectionBinding = { ...binding, clusterId: `document-ended-${reason}` };
+            const fresh = { ...old, generation: 2 };
+            const acquisition = vi
+                .spyOn(actualClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
+                .mockResolvedValue({ binding: fresh, pointRead, upsertDocument } as unknown as ClustersClient);
+            mocks.resolveBoundClient.mockImplementation(actualClient.resolveBoundClient);
+            mocks.getBinding.mockReturnValue(fresh);
+            const snapshot = createCaller(undefined, old);
+            await snapshot.reportDirty(true);
+            retireConnectionBindings(old.clusterId, old.generation, reason);
+
+            await expect(snapshot.saveDocument(input)).resolves.toMatchObject({ unavailable: { reason } });
+            await expect(snapshot.getDocumentById(serializedId)).resolves.toMatchObject({ unavailable: { reason } });
+            expect(acquisition).not.toHaveBeenCalled();
+            expect(upsertDocument).not.toHaveBeenCalled();
+            expect(pointRead).not.toHaveBeenCalled();
+            expect(setDirty).toHaveBeenCalledExactlyOnceWith(true);
+            expect(viewPanelTitleSetter).not.toHaveBeenCalled();
+            expect(showConfirmationAsInSettings).not.toHaveBeenCalled();
+
+            upsertDocument.mockResolvedValue({ documentId: id, document });
+            await expect(createCaller(undefined, fresh).saveDocument(input)).resolves.toMatchObject({
+                documentId: serializedId,
+            });
+            expect(acquisition).toHaveBeenCalledOnce();
+            expect(upsertDocument).toHaveBeenCalledOnce();
+            expect(showConfirmationAsInSettings).toHaveBeenCalledOnce();
+        },
+    );
+
+    it('reports a failed Remove as disconnected through an old RPC without acquiring or writing to the replacement', async (): Promise<void> => {
+        const { ClustersClient: actualClient } = await vi.importActual<typeof ClustersClientModule>(
+            '../../../documentdb/ClustersClient',
+        );
+        const old = { ...binding, clusterId: 'document-failed-removal' };
+        const fresh = { ...old, generation: 2 };
+        const acquisition = vi
+            .spyOn(actualClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
+            .mockResolvedValue({ binding: fresh, pointRead, upsertDocument } as unknown as ClustersClient);
+        mocks.resolveBoundClient.mockImplementation(actualClient.resolveBoundClient);
+        mocks.getBinding.mockReturnValue(fresh);
+        const snapshot = createCaller(undefined, old);
+        await snapshot.reportDirty(true);
+        retireConnectionBindings(old.clusterId, old.generation, 'connectionRemoved');
+        expect(correctFailedRemovalRetirement(old.clusterId, old.generation)).toBe(true);
+
+        await expect(snapshot.saveDocument(input)).resolves.toMatchObject({
+            unavailable: { reason: 'userDisconnected' },
+        });
+        await expect(snapshot.getDocumentById(serializedId)).resolves.toMatchObject({
+            unavailable: { reason: 'userDisconnected' },
+        });
+        expect(acquisition).not.toHaveBeenCalled();
+        expect(upsertDocument).not.toHaveBeenCalled();
+        expect(pointRead).not.toHaveBeenCalled();
+        expect(setDirty).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('keeps the draft and drops an already-sent save reply when the old lifetime ends without replay', async (): Promise<void> => {
+        const old = { ...binding, clusterId: 'document-ended-save-reply' };
+        mocks.getBinding.mockReturnValue({ ...old, generation: 2 });
+        upsertDocument.mockImplementationOnce(async () => {
+            retireConnectionBindings(old.clusterId, old.generation, 'userDisconnected');
+            return { documentId: id, document };
+        });
+        const caller = createCaller(undefined, old);
+        await caller.reportDirty(true);
+        await expect(caller.saveDocument(input)).resolves.toMatchObject({
+            unavailable: { reason: 'userDisconnected' },
+        });
+        expect(upsertDocument).toHaveBeenCalledOnce();
+        expect(setDirty).toHaveBeenCalledExactlyOnceWith(true);
+        expect(viewPanelTitleSetter).not.toHaveBeenCalled();
+        expect(showConfirmationAsInSettings).not.toHaveBeenCalled();
     });
 });

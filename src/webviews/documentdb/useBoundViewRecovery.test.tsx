@@ -8,362 +8,192 @@
 import { act, useEffect, type JSX } from 'react';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import {
-    isConnectionUnavailableMessage,
-    type ConnectionRecoveryRequest,
-    type ConnectionRecoveryResponse,
-    type ConnectionUnavailableDetails,
-    type ConnectionUnavailableResponse,
-} from '../_integration/connectionUnavailable';
+import { type ConnectionUnavailableDetails } from '../_integration/connectionUnavailable';
+import { describeUnavailableConnection } from '../_integration/describeUnavailableConnection';
 import { useBoundViewRecovery } from './useBoundViewRecovery';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type RecoveryResponse = ConnectionUnavailableResponse | ConnectionRecoveryResponse;
-
-interface Deferred<T> {
-    readonly promise: Promise<T>;
-    resolve(value: T): void;
+interface Deferred {
+    readonly promise: Promise<void>;
+    resolve(): void;
     reject(reason: unknown): void;
 }
 
-function deferred<T>(): Deferred<T> {
-    let resolve!: (value: T) => void;
+function deferred(): Deferred {
+    let resolve!: () => void;
     let reject!: (reason: unknown) => void;
-    const promise = new Promise<T>((complete, fail) => {
+    const promise = new Promise<void>((complete, fail) => {
         resolve = complete;
         reject = fail;
     });
     return { promise, resolve, reject };
 }
 
-interface TestOptions {
-    resetRecoveringOnUnavailable?: boolean;
-    advanceRevisionAfterRecovery?: boolean;
-}
-
-const recoverUnavailable = vi.fn<(input: ConnectionRecoveryRequest) => Promise<RecoveryResponse>>();
+const close = vi.fn<() => Promise<unknown>>();
 const explainOperationFailure = vi.fn<(input: { message: string }) => Promise<string | null>>();
 const reportEvent = vi.fn<(input: { eventName: string }) => Promise<unknown>>();
 const displayErrorMessage = vi.fn<(input: { message: string; modal: false; cause: string }) => Promise<unknown>>();
 const onShowUnavailable = vi.fn<() => void>();
-const unavailable: ConnectionUnavailableDetails = {
+const terminal: ConnectionUnavailableDetails = {
     reason: 'userDisconnected',
     title: 'Disconnected',
-    detail: 'Connect from the connection tree, then click Retry.',
-    action: 'retry',
+    detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
 };
-const newerUnavailable: ConnectionUnavailableDetails = {
+const newerTerminal: ConnectionUnavailableDetails = {
+    ...terminal,
     reason: 'connectionRemoved',
-    title: 'Connection removed',
-    detail: 'Reopen it from the tree.',
-    action: 'close',
 };
-const recovered: ConnectionRecoveryResponse = { recovered: { text: 'Connection recovered.' } };
-const retryFailure = 'Unable to recover the connection. Try Retry again, or close this view.';
 
 let state: ReturnType<typeof useBoundViewRecovery>;
 let host: HTMLDivElement;
 let root: Root;
-let mounted: boolean;
 
-function TestView(options: TestOptions): JSX.Element | null {
+function TestView(): JSX.Element | null {
     const recovery = useBoundViewRecovery({
-        recovery: { mutate: recoverUnavailable },
+        close: { mutate: close },
         common: {
             explainOperationFailure: { query: explainOperationFailure },
             reportEvent: { mutate: reportEvent },
             displayErrorMessage: { mutate: displayErrorMessage },
         },
         onShowUnavailable,
-        ...options,
     });
     useEffect(() => {
         state = recovery;
     }, [recovery]);
-    const { showUnavailable, disposedRef } = recovery;
-    useEffect(() => {
-        const handleMessage = (event: MessageEvent<unknown>): void => {
-            if (isConnectionUnavailableMessage(event.data)) {
-                showUnavailable(event.data.unavailable);
-            }
-        };
-        window.addEventListener('message', handleMessage);
-        return () => {
-            window.removeEventListener('message', handleMessage);
-            disposedRef.current = true;
-        };
-    }, [showUnavailable]);
     return null;
 }
 
-async function render(options: TestOptions = {}): Promise<void> {
-    await act(async () => root.render(<TestView {...options} />));
-}
-
-async function show(failure: ConnectionUnavailableDetails = unavailable): Promise<void> {
-    await act(async () =>
-        window.dispatchEvent(
-            new MessageEvent('message', {
-                data: { type: 'documentView.connectionUnavailable', unavailable: failure },
-            }),
-        ),
-    );
+async function render(): Promise<void> {
+    await act(async () => root.render(<TestView />));
 }
 
 beforeEach((): void => {
     vi.resetAllMocks();
+    close.mockResolvedValue(undefined);
     explainOperationFailure.mockResolvedValue(null);
     reportEvent.mockResolvedValue(undefined);
     displayErrorMessage.mockResolvedValue(undefined);
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
-    mounted = true;
 });
 
 afterEach(async (): Promise<void> => {
-    if (mounted) {
-        await act(async () => root.unmount());
-    }
+    await act(async () => root.unmount());
     host.remove();
 });
 
-it('dismisses only the render state and keeps the listener and operation block across renders', async (): Promise<void> => {
-    await render();
-    const showUnavailable = state.showUnavailable;
-    await show();
-    const revision = state.revisionRef.current;
-    await act(async () => state.setUnavailable(undefined));
-    await render();
+it.each(['signInRequired', 'credentialsRejected', 'credentialsMissing', 'credentialsUpdating', 'unreachable'] as const)(
+    'reports recoverable %s with user-facing text without blocking the next explicit operation or closing',
+    async (reason): Promise<void> => {
+        const recoverable = describeUnavailableConnection(reason).unavailable;
+        await render();
+        const failedRevision = state.revisionRef.current;
 
-    expect(state.unavailable).toBeUndefined();
-    expect(state.unavailableRef.current).toBe(unavailable);
-    expect(state.retryOffered).toBe(true);
-    expect(state.isOperationCurrent(revision)).toBe(false);
-    expect(state.showUnavailable).toBe(showUnavailable);
-    expect(state.disposedRef.current).toBe(false);
+        await act(async () => state.showUnavailable(recoverable));
 
-    await act(async () => state.setUnavailable(state.unavailableRef.current));
-    expect(state.unavailable).toBe(unavailable);
-    expect(state.retryOffered).toBe(true);
-    await show(newerUnavailable);
-    expect(state.unavailable).toBe(newerUnavailable);
-    expect(state.retryOffered).toBe(true);
-    expect(onShowUnavailable).toHaveBeenCalledTimes(2);
-});
-
-it.each([false, true])(
-    'ignores stale retry success after another unavailable message (dashboard policy: %s)',
-    async (resetRecoveringOnUnavailable): Promise<void> => {
-        const retry = deferred<RecoveryResponse>();
-        recoverUnavailable.mockReturnValueOnce(retry.promise);
-        await render({ resetRecoveringOnUnavailable });
-        await show();
-        await act(async () => state.handleUnavailableAction('retry'));
-        expect(state.recovering).toBe(true);
-
-        await show(newerUnavailable);
-        expect(state.recovering).toBe(!resetRecoveringOnUnavailable);
-        await act(async () => retry.resolve(recovered));
-
-        expect(state.unavailable).toBe(newerUnavailable);
-        expect(state.unavailableRef.current).toBe(newerUnavailable);
-        expect(state.recoveryAnnouncement).toBeUndefined();
-        expect(state.recovering).toBe(false);
-        expect(explainOperationFailure).not.toHaveBeenCalled();
-    },
-);
-
-it.each([false, true])(
-    'clears and announces an accepted retry without replay (extra collection revision: %s)',
-    async (advanceRevisionAfterRecovery): Promise<void> => {
-        recoverUnavailable.mockResolvedValueOnce(recovered);
-        await render({ advanceRevisionAfterRecovery });
-        await show();
-        const revision = state.revisionRef.current;
-        await act(async () => state.handleUnavailableAction('retry'));
-
-        expect(recoverUnavailable).toHaveBeenCalledExactlyOnceWith({ action: 'retry' });
         expect(state.unavailable).toBeUndefined();
         expect(state.unavailableRef.current).toBeUndefined();
-        expect(state.retryOffered).toBe(false);
-        expect(state.recoveryAnnouncement).toBe(recovered.recovered.text);
-        expect(state.recovering).toBe(false);
-        expect(state.revisionRef.current).toBe(revision + 1 + Number(advanceRevisionAfterRecovery));
-        expect(state.isOperationCurrent(revision)).toBe(false);
+        expect(state.isOperationCurrent(failedRevision)).toBe(false);
         expect(state.isOperationCurrent(state.revisionRef.current)).toBe(true);
+        expect(displayErrorMessage).toHaveBeenCalledExactlyOnceWith({
+            message: recoverable.title,
+            modal: false,
+            cause: recoverable.detail,
+        });
+        const [displayed] = displayErrorMessage.mock.calls[0];
+        const displayedText = `${displayed.message} (${displayed.cause})`;
+        expect(displayedText).not.toContain(reason);
+        expect(close).not.toHaveBeenCalled();
         expect(onShowUnavailable).toHaveBeenCalledOnce();
-
-        await show();
-        expect(state.recoveryAnnouncement).toBeUndefined();
     },
 );
 
-it('updates different typed retry details while retaining an offered retry', async (): Promise<void> => {
-    recoverUnavailable.mockResolvedValueOnce({ unavailable: newerUnavailable });
-    await render();
-    await show();
-    await act(async () => state.handleUnavailableAction('retry'));
-
-    expect(recoverUnavailable).toHaveBeenCalledExactlyOnceWith({ action: 'retry' });
-    expect(state.unavailable).toBe(newerUnavailable);
-    expect(state.unavailableRef.current).toBe(newerUnavailable);
-    expect(state.recoveryFailure).toBe(retryFailure);
-    expect(state.retryOffered).toBe(true);
-    expect(state.recoveryAnnouncement).toBeUndefined();
-    expect(state.recovering).toBe(false);
-    expect(onShowUnavailable).toHaveBeenCalledOnce();
-    expect(explainOperationFailure).not.toHaveBeenCalled();
-    expect(displayErrorMessage).not.toHaveBeenCalled();
-});
-
-it('preserves persistent details for a typed retry failure with the same reason and action', async (): Promise<void> => {
-    const replacement = {
-        ...unavailable,
-        title: 'Replacement title',
-        detail: 'Replacement detail',
-    };
-    recoverUnavailable.mockResolvedValueOnce({ unavailable: replacement });
-    await render();
-    await show();
-    await act(async () => state.handleUnavailableAction('retry'));
-
-    expect(state.unavailable).toBe(unavailable);
-    expect(state.unavailableRef.current).toBe(unavailable);
-    expect(state.recoveryFailure).toBe(retryFailure);
-    expect(state.retryOffered).toBe(true);
-});
-
-it('does not clear or announce a close reply', async (): Promise<void> => {
-    recoverUnavailable.mockResolvedValueOnce(recovered);
-    await render();
-    await show();
-    await act(async () => state.handleUnavailableAction('close'));
-
-    expect(recoverUnavailable).toHaveBeenCalledExactlyOnceWith({ action: 'close' });
-    expect(state.unavailableRef.current).toBe(unavailable);
-    expect(state.unavailable).toBe(unavailable);
-    expect(state.recoveryAnnouncement).toBeUndefined();
-    expect(state.recovering).toBe(false);
-});
-
-it('ignores retry settlement after host disposal', async (): Promise<void> => {
-    const retry = deferred<RecoveryResponse>();
-    recoverUnavailable.mockReturnValueOnce(retry.promise);
-    await render();
-    await show();
-    await act(async () => state.handleUnavailableAction('retry'));
-    const unavailableRef = state.unavailableRef;
-    const disposedRef = state.disposedRef;
-    await act(async () => root.unmount());
-    mounted = false;
-    await act(async () => retry.resolve(recovered));
-
-    expect(disposedRef.current).toBe(true);
-    expect(unavailableRef.current).toBe(unavailable);
-    expect(explainOperationFailure).not.toHaveBeenCalled();
-    expect(displayErrorMessage).not.toHaveBeenCalled();
-});
-
-it('does not let an older dashboard retry finally clear a newer retry', async (): Promise<void> => {
-    const firstRetry = deferred<RecoveryResponse>();
-    const secondRetry = deferred<RecoveryResponse>();
-    recoverUnavailable.mockReturnValueOnce(firstRetry.promise).mockReturnValueOnce(secondRetry.promise);
-    await render({ resetRecoveringOnUnavailable: true });
-    await show();
-    await act(async () => state.handleUnavailableAction('retry'));
-    await show();
-    await act(async () => state.handleUnavailableAction('retry'));
-    await act(async () => firstRetry.resolve(recovered));
-
-    expect(state.recovering).toBe(true);
-    expect(state.unavailable).toBe(unavailable);
-    expect(state.recoveryAnnouncement).toBeUndefined();
-    await act(async () => secondRetry.resolve(recovered));
-    expect(state.recovering).toBe(false);
-    expect(state.recoveryAnnouncement).toBe(recovered.recovered.text);
-});
-
-it.each([new Error('driver failure'), 'driver failure'])(
-    'reports a thrown retry failure in view without host feedback (%s)',
-    async (failure): Promise<void> => {
-        recoverUnavailable.mockRejectedValueOnce(failure);
+it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged', 'identityChanged'] as const)(
+    'keeps a view permanently blocked for %s after its notice is dismissed',
+    async (reason): Promise<void> => {
         await render();
-        await show();
-        await act(async () => state.handleUnavailableAction('retry'));
+        const failure = { ...terminal, reason };
+        await act(async () => state.showUnavailable(failure));
+        const terminalRevision = state.revisionRef.current;
 
-        expect(state.recoveryFailure).toBe(retryFailure);
-        expect(state.unavailableRef.current).toBe(unavailable);
-        expect(state.recovering).toBe(false);
-        expect(explainOperationFailure).not.toHaveBeenCalled();
-        expect(reportEvent).not.toHaveBeenCalled();
+        await act(async () => state.setUnavailable(undefined));
+
+        expect(state.unavailable).toBeUndefined();
+        expect(state.unavailableRef.current).toBe(failure);
+        expect(state.isOperationCurrent(terminalRevision)).toBe(false);
         expect(displayErrorMessage).not.toHaveBeenCalled();
     },
 );
 
-it('resets retry failure for another attempt so each failure can be announced again', async (): Promise<void> => {
-    const nextRetry = deferred<RecoveryResponse>();
-    recoverUnavailable.mockResolvedValueOnce({ unavailable: newerUnavailable }).mockReturnValueOnce(nextRetry.promise);
+it('submits exactly one close request while closing', async (): Promise<void> => {
+    const pending = deferred();
+    close.mockReturnValueOnce(pending.promise);
     await render();
-    await show();
-    await act(async () => state.handleUnavailableAction('retry'));
-    expect(state.recoveryFailure).toBe(retryFailure);
+    await act(async () => state.showUnavailable(terminal));
 
-    await act(async () => state.handleUnavailableAction('retry'));
-    expect(state.recoveryFailure).toBeUndefined();
+    await act(async () => {
+        void state.closeView();
+        void state.closeView();
+    });
+
+    expect(close).toHaveBeenCalledOnce();
     expect(state.recovering).toBe(true);
-    await act(async () => nextRetry.resolve({ unavailable: newerUnavailable }));
-
-    expect(state.recoveryFailure).toBe(retryFailure);
-    expect(state.retryOffered).toBe(true);
+    await act(async () => pending.resolve());
     expect(state.recovering).toBe(false);
-    expect(state.unavailable).toBe(newerUnavailable);
-
-    await show(newerUnavailable);
-    expect(state.recoveryFailure).toBeUndefined();
-    expect(state.unavailable).toBe(newerUnavailable);
 });
 
-it('keeps retry offered across host updates and a dismissed dialog until recovery succeeds', async (): Promise<void> => {
-    recoverUnavailable.mockResolvedValueOnce(recovered);
+it('keeps stale close failures quiet after a newer terminal notice', async (): Promise<void> => {
+    const pending = deferred();
+    close.mockReturnValueOnce(pending.promise);
     await render();
-    await show();
-    expect(state.retryOffered).toBe(true);
-    await act(async () => state.setUnavailable(undefined));
-    await act(async () => state.setUnavailable(state.unavailableRef.current));
-    await show(newerUnavailable);
-    expect(state.retryOffered).toBe(true);
-    expect(state.unavailable).toBe(newerUnavailable);
+    await act(async () => state.showUnavailable(terminal));
+    await act(async () => state.closeView());
+    await act(async () => state.showUnavailable(newerTerminal));
+    await act(async () => pending.reject(new Error('driver failure')));
 
-    await act(async () => state.handleUnavailableAction('retry'));
-    expect(state.retryOffered).toBe(false);
-    expect(state.unavailable).toBeUndefined();
-    await show(newerUnavailable);
-    expect(state.retryOffered).toBe(false);
+    expect(state.unavailable).toBe(newerTerminal);
+    expect(state.unavailableRef.current).toBe(newerTerminal);
+    expect(explainOperationFailure).not.toHaveBeenCalled();
+    expect(displayErrorMessage).not.toHaveBeenCalled();
+    expect(state.recovering).toBe(false);
+
+    await act(async () => state.closeView());
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenLastCalledWith();
 });
 
-it('does not offer retry in a new close-only episode', async (): Promise<void> => {
+it('translates and displays a current close failure', async (): Promise<void> => {
+    close.mockRejectedValueOnce(new Error('driver failure'));
+    explainOperationFailure.mockResolvedValueOnce('Explained close failure');
     await render();
-    await show(newerUnavailable);
+    await act(async () => state.showUnavailable(terminal));
+    await act(async () => state.closeView());
 
-    expect(state.unavailable).toBe(newerUnavailable);
-    expect(state.retryOffered).toBe(false);
+    expect(explainOperationFailure).toHaveBeenCalledExactlyOnceWith({ message: 'driver failure' });
+    expect(displayErrorMessage).toHaveBeenCalledExactlyOnceWith({
+        message: 'Explained close failure',
+        modal: false,
+        cause: 'driver failure',
+    });
+    expect(state.unavailableRef.current).toBe(terminal);
+    expect(state.recovering).toBe(false);
 });
 
-it('preserves close failure explanation and host feedback', async (): Promise<void> => {
+it('uses a close fallback when explanation transport fails', async (): Promise<void> => {
     const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
     try {
-        recoverUnavailable.mockRejectedValueOnce(new Error('driver failure'));
+        close.mockRejectedValueOnce(new Error('driver failure'));
         explainOperationFailure.mockRejectedValueOnce(new Error('explanation transport failure'));
         reportEvent.mockRejectedValueOnce(new Error('telemetry transport failure'));
         await render();
-        await show();
-        await act(async () => state.handleUnavailableAction('close'));
+        await act(async () => state.showUnavailable(terminal));
+        await act(async () => state.closeView());
 
-        expect(explainOperationFailure).toHaveBeenCalledExactlyOnceWith({ message: 'driver failure' });
         expect(displayErrorMessage).toHaveBeenCalledExactlyOnceWith({
-            message: 'Unable to recover the connection',
+            message: 'Unable to close the view. Try again.',
             modal: false,
             cause: 'driver failure',
         });
@@ -372,65 +202,4 @@ it('preserves close failure explanation and host feedback', async (): Promise<vo
     } finally {
         debug.mockRestore();
     }
-});
-
-it('drops a close failure invalidated while its explanation is in flight', async (): Promise<void> => {
-    const explanation = deferred<string | null>();
-    recoverUnavailable.mockRejectedValueOnce(new Error('driver failure'));
-    explainOperationFailure.mockReturnValueOnce(explanation.promise);
-    await render();
-    await show();
-    await act(async () => state.handleUnavailableAction('close'));
-    await show(newerUnavailable);
-    await act(async () => explanation.resolve('Explained failure'));
-
-    expect(displayErrorMessage).not.toHaveBeenCalled();
-    expect(state.unavailable).toBe(newerUnavailable);
-    expect(state.recoveryAnnouncement).toBeUndefined();
-    expect(state.recovering).toBe(false);
-});
-
-it.each(['typed', 'thrown'])('keeps an obsolete %s retry failure quiet', async (failureType): Promise<void> => {
-    const retry = deferred<RecoveryResponse>();
-    recoverUnavailable.mockReturnValueOnce(retry.promise);
-    await render();
-    await show();
-    await act(async () => state.handleUnavailableAction('retry'));
-    await show(newerUnavailable);
-
-    await act(async () => {
-        if (failureType === 'typed') {
-            retry.resolve({ unavailable });
-        } else {
-            retry.reject(new Error('driver failure'));
-        }
-    });
-
-    expect(state.unavailable).toBe(newerUnavailable);
-    expect(state.unavailableRef.current).toBe(newerUnavailable);
-    expect(state.recoveryFailure).toBeUndefined();
-    expect(state.retryOffered).toBe(true);
-    expect(state.recoveryAnnouncement).toBeUndefined();
-    expect(explainOperationFailure).not.toHaveBeenCalled();
-    expect(displayErrorMessage).not.toHaveBeenCalled();
-});
-
-it('keeps same-render retry submissions state-gated rather than ref-locked', async (): Promise<void> => {
-    const firstRetry = deferred<RecoveryResponse>();
-    const secondRetry = deferred<RecoveryResponse>();
-    recoverUnavailable.mockReturnValueOnce(firstRetry.promise).mockReturnValueOnce(secondRetry.promise);
-    await render();
-    await show();
-    await act(async () => {
-        state.handleUnavailableAction('retry');
-        state.handleUnavailableAction('retry');
-    });
-
-    expect(recoverUnavailable).toHaveBeenCalledTimes(2);
-    await act(async () => firstRetry.resolve(recovered));
-    expect(state.unavailable).toBe(unavailable);
-    expect(state.recoveryAnnouncement).toBeUndefined();
-    await act(async () => secondRetry.resolve(recovered));
-    expect(state.unavailable).toBeUndefined();
-    expect(state.recoveryAnnouncement).toBe(recovered.recovered.text);
 });

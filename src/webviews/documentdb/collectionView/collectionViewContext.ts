@@ -333,6 +333,7 @@ export type CollectionViewContextType = {
     queryInsights: QueryInsightsState;
     readonly lifecycle: {
         readonly unavailable?: ConnectionUnavailableDetails;
+        readonly indexPollPausedRef: { current: boolean };
         readonly beginOperation: () => number | undefined;
         readonly isOperationCurrent: (revision: number) => boolean;
         readonly showUnavailable: (unavailable: ConnectionUnavailableDetails) => void;
@@ -370,6 +371,7 @@ export const DefaultCollectionViewContext: CollectionViewContextType = {
     // signal the QueryInsightsTab fallback fetch uses to short-circuit.
     queryInsights: { kind: 'idle' },
     lifecycle: {
+        indexPollPausedRef: { current: false },
         beginOperation: () => 0,
         isOperationCurrent: () => true,
         showUnavailable: () => undefined,

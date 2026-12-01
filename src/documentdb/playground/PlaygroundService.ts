@@ -94,6 +94,12 @@ export class PlaygroundService implements vscode.Disposable {
             }),
         );
 
+        this._disposables.push(
+            ClustersClient.onDidChangeLatch(() => {
+                this._onDidChangeState.fire();
+            }),
+        );
+
         // Clean up connection when a playground document is closed.
         this._disposables.push(
             vscode.workspace.onDidCloseTextDocument((doc) => {
@@ -233,6 +239,24 @@ export class PlaygroundService implements vscode.Disposable {
         this._onDidChangeState.fire();
     }
 
+    public removeConnectionsForCluster(clusterId: string): void {
+        let clearedSelection = false;
+        for (const [key, connection] of this._connections) {
+            if (connection.clusterId === clusterId) {
+                this._connections.delete(key);
+                clearedSelection = true;
+            }
+        }
+        for (const [key, connection] of this._lastBindingByPath) {
+            if (connection.clusterId === clusterId) {
+                this._lastBindingByPath.delete(key);
+            }
+        }
+        if (clearedSelection) {
+            this._onDidChangeState.fire();
+        }
+    }
+
     /**
      * Re-key a connection onto a freshly saved `file:` playground.
      *
@@ -309,6 +333,11 @@ export class PlaygroundService implements vscode.Disposable {
     }
     getConnection(uri: vscode.Uri): PlaygroundConnection | undefined {
         return this._connections.get(uri.toString());
+    }
+
+    isUserDisconnected(uri: vscode.Uri): boolean {
+        const connection = this.getConnection(uri);
+        return connection !== undefined && ClustersClient.getLatchReason(connection.clusterId) === 'userDisconnected';
     }
 
     /**
@@ -416,7 +445,13 @@ export class PlaygroundService implements vscode.Disposable {
         }
 
         const displayName = this.getDisplayName(editor.document.uri);
-        if (displayName) {
+        if (this.isUserDisconnected(editor.document.uri)) {
+            this._statusBarItem.command = PlaygroundCommandIds.showConnectionInfo;
+            this._statusBarItem.text = `$(warning) ${l10n.t('Disconnected')}`;
+            this._statusBarItem.tooltip = l10n.t(
+                'This connection is disconnected. Reconnect from the tree, then run the script again.',
+            );
+        } else if (displayName) {
             this._statusBarItem.command = PlaygroundCommandIds.showConnectionInfo;
             this._statusBarItem.text = `$(plug) ${displayName}`;
             this._statusBarItem.tooltip = l10n.t('Query Playground connected to {0}', displayName);

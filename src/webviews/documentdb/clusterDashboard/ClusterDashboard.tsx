@@ -41,6 +41,7 @@ import { type ClusterHealthSample, type ClusterStorageStats } from '../../../doc
 import {
     isConnectionUnavailableMessage,
     isConnectionUnavailableResponse,
+    isTerminalUnavailable,
 } from '../../_integration/connectionUnavailable';
 import { type ViewFirstDataOutcome } from '../../_integration/observability/viewLoadTelemetry';
 import { useTrpcClient } from '../../_integration/useTrpcClient';
@@ -128,17 +129,13 @@ export const ClusterDashboard = (): JSX.Element => {
         revisionRef: operationRevisionRef,
         disposedRef,
         recovering,
-        recoveryFailure,
-        retryOffered,
-        recoveryAnnouncement,
         showUnavailable,
         isOperationCurrent,
-        handleUnavailableAction,
+        closeView,
     } = useBoundViewRecovery({
-        recovery: trpcClient.clusterDashboard.recoverUnavailable,
+        close: trpcClient.clusterDashboard.closeView,
         common: trpcClient.common,
         onShowUnavailable,
-        resetRecoveringOnUnavailable: true,
     });
     const startOperation = useCallback((revealUnavailable = false): number | undefined => {
         if (unavailableRef.current !== undefined) {
@@ -368,7 +365,11 @@ export const ClusterDashboard = (): JSX.Element => {
                         return;
                     }
                     if (isConnectionUnavailableResponse(sample)) {
-                        showUnavailable(sample.unavailable);
+                        if (isTerminalUnavailable(sample.unavailable)) {
+                            showUnavailable(sample.unavailable);
+                        } else {
+                            setConsecutiveFailures((failures) => failures + 1);
+                        }
                         return;
                     }
                     setLatestSample(sample);
@@ -725,23 +726,6 @@ export const ClusterDashboard = (): JSX.Element => {
         ],
     );
 
-    useEffect(() => {
-        const retryAfterReconnect = ({ data }: MessageEvent<unknown>): void => {
-            if (
-                unavailableRef.current?.reason === 'userDisconnected' &&
-                typeof data === 'object' &&
-                data !== null &&
-                'type' in data &&
-                data.type === 'clusterDashboard.retryAfterReconnect'
-            ) {
-                handleUnavailableAction('retry');
-            }
-        };
-
-        window.addEventListener('message', retryAfterReconnect);
-        return () => window.removeEventListener('message', retryAfterReconnect);
-    }, [handleUnavailableAction]);
-
     const connectionState: ConnectionState =
         consecutiveFailures >= FAILURE_THRESHOLD
             ? 'disconnected'
@@ -764,10 +748,8 @@ export const ClusterDashboard = (): JSX.Element => {
         <DisconnectedOverlay
             unavailable={recoveryDialogDismissed ? undefined : unavailable}
             onDismiss={() => setRecoveryDialogDismissed(true)}
-            onAction={handleUnavailableAction}
+            onClose={() => void closeView()}
             recovering={recovering}
-            retryFailure={recoveryFailure}
-            retryOffered={retryOffered}
         >
             <div className="clusterDashboard">
                 {isBusy && <ProgressBar thickness="large" shape="square" className="progressBar" aria-hidden={true} />}
@@ -950,7 +932,6 @@ export const ClusterDashboard = (): JSX.Element => {
                         onChange={(_event, data) => void updateShowDashboardOnConnect(data.checked === true)}
                     />
                 </footer>
-                <Announcer when={recoveryAnnouncement !== undefined} message={recoveryAnnouncement ?? ''} />
             </div>
         </DisconnectedOverlay>
     );

@@ -9,14 +9,19 @@ import {
     type IActionContext,
 } from '@microsoft/vscode-azext-utils';
 import * as vscode from 'vscode';
-import { getPlaygroundEvaluators, stopPlaygroundEvaluator } from '../commands/playground/executePlaygroundCode';
+import {
+    clearRemovedPlaygroundConnections,
+    getPlaygroundEvaluators,
+    stopPlaygroundEvaluator,
+} from '../commands/playground/executePlaygroundCode';
 import { SettingsService } from '../services/SettingsService';
 import { checkCanProceedAndInformUser } from '../services/taskService/resourceUsageHelper';
 import { TaskService } from '../services/taskService/taskService';
 import { settingsKeys } from '../settingsKeys';
 import { clearEntraTokenFailure } from './auth/entraErrors/entraTokenFailures';
 import { ClustersClient } from './ClustersClient';
-import { getConnectionSurfaces } from './connectionSurfaces';
+import { correctFailedRemovalRetirement } from './connectionBindingRetirement';
+import { getConnectionSurfaces, takeConnectionSurfaces, type ConnectionSurface } from './connectionSurfaces';
 import { CredentialCache } from './CredentialCache';
 import { getRegisteredShellTerminals } from './shell/ShellTerminalLinkProvider';
 
@@ -33,6 +38,7 @@ export interface TeardownOptions {
     readonly dropCredentials?: boolean;
     /** A caller that fenced a batch or a save must still hold the matching latch. */
     readonly alreadyLatched?: boolean;
+    readonly onRetired?: (generation: number, surfaces: readonly ConnectionSurface[]) => void;
     readonly refreshTree: () => void;
 }
 
@@ -49,6 +55,56 @@ function operationName(intent: TeardownReason): string {
         case 'userDisconnected':
             return vscode.l10n.t('disconnect this connection');
     }
+}
+
+function isConnectionIdle(clusterId: string): boolean {
+    return (
+        !ClustersClient.exists(clusterId) &&
+        !ClustersClient.hasPendingStartup(clusterId) &&
+        getConnectionSurfaces(clusterId).length === 0 &&
+        !getPlaygroundEvaluators().has(clusterId) &&
+        !getRegisteredShellTerminals().some((shell) => shell.info.clusterId === clusterId)
+    );
+}
+
+export function canSaveEdit(clusterId: string, epoch: number): boolean {
+    return (
+        ClustersClient.getEpoch(clusterId) === epoch &&
+        (ClustersClient.getLatchReason(clusterId) === 'userDisconnected' || isConnectionIdle(clusterId))
+    );
+}
+
+export async function ensureDisconnectedForEdit(clusterId: string, refreshTree: () => void): Promise<number> {
+    const reason = ClustersClient.getLatchReason(clusterId);
+    if (reason === 'connectionRemoved' || reason === 'credentialsUpdating') {
+        throw new Error(vscode.l10n.t('A connection is already being updated or removed. Try again when it finishes.'));
+    }
+    if (TaskService.getConflictingTasks({ clusterId }).length > 0) {
+        await checkCanProceedAndInformUser({ clusterId }, operationName('userDisconnected'));
+        throw new UserCancelledError();
+    }
+    const epoch = ClustersClient.getEpoch(clusterId);
+    if (canSaveEdit(clusterId, epoch)) {
+        return epoch;
+    }
+
+    const disconnectAndUpdate = vscode.l10n.t('Disconnect and update');
+    const selected = await vscode.window.showWarningMessage(
+        vscode.l10n.t('Disconnect?'),
+        {
+            modal: true,
+            detail: vscode.l10n.t('You can only update credentials or the connection string while disconnected.'),
+        },
+        disconnectAndUpdate,
+    );
+    if (selected !== disconnectAndUpdate || ClustersClient.getEpoch(clusterId) !== epoch) {
+        throw new UserCancelledError();
+    }
+    await teardownConnection(clusterId, 'userDisconnected', refreshTree);
+    if (ClustersClient.getLatchReason(clusterId) !== 'userDisconnected') {
+        throw new UserCancelledError();
+    }
+    return ClustersClient.getEpoch(clusterId);
 }
 
 /** Read-only preflight. A folder can ask once for all its descendants. */
@@ -122,15 +178,19 @@ export async function commitTeardown(
     clusterId: string,
     options: TeardownOptions,
 ): Promise<'committed' | 'blockedByTask' | 'superseded'> {
-    const { reason, choice, dropCredentials, alreadyLatched, refreshTree } = options;
+    const { reason, choice, dropCredentials, alreadyLatched, onRetired, refreshTree } = options;
     if (alreadyLatched) {
         if (ClustersClient.getLatchReason(clusterId) !== reason) {
             return 'superseded';
         }
     } else {
+        const latch = ClustersClient.getLatchReason(clusterId);
         if (
             reason === 'userDisconnected' &&
-            (!ClustersClient.exists(clusterId) || ClustersClient.getLatchReason(clusterId))
+            (latch === 'userDisconnected' ||
+                latch === 'connectionRemoved' ||
+                latch === 'credentialsUpdating' ||
+                isConnectionIdle(clusterId))
         ) {
             return 'superseded';
         }
@@ -141,7 +201,10 @@ export async function commitTeardown(
     }
 
     try {
-        for (const surface of getConnectionSurfaces(clusterId)) {
+        const generation = ClustersClient.retireBoundViews(clusterId, reason);
+        const surfaces = takeConnectionSurfaces(clusterId);
+        onRetired?.(generation, surfaces);
+        for (const surface of surfaces) {
             if (choice === 'close') {
                 surface.dispose();
             } else {
@@ -195,7 +258,16 @@ async function removeConnections(
     properties.surfacesChoice = confirmed.choice;
 
     const targets = new Map(
-        clusterIds(ids).map((id) => [id, { previous: ClustersClient.getLatchReason(id), epoch: 0, started: false }]),
+        clusterIds(ids).map((id) => [
+            id,
+            {
+                previous: ClustersClient.getLatchReason(id),
+                epoch: 0,
+                started: false,
+                generation: undefined as number | undefined,
+                surfaces: [] as readonly ConnectionSurface[],
+            },
+        ]),
     );
     if (
         [...targets.values()].some(
@@ -229,12 +301,17 @@ async function removeConnections(
                 choice: confirmed.choice,
                 dropCredentials: true,
                 alreadyLatched: true,
+                onRetired: (generation, surfaces): void => {
+                    target.generation = generation;
+                    target.surfaces = surfaces;
+                },
                 refreshTree: () => {},
             });
             if (result !== 'committed' || ClustersClient.getEpoch(id) !== target.epoch) {
                 throw new Error(vscode.l10n.t('The connections to remove changed. Refresh the tree and try again.'));
             }
             await deleteStored();
+            clearRemovedPlaygroundConnections(id);
             targets.delete(id);
         });
     } finally {
@@ -247,10 +324,12 @@ async function removeConnections(
             }
             if (target.started) {
                 // A failed storage delete must not leave the surviving connection locked as removed.
-                ClustersClient.latch(id, 'userDisconnected');
-                if (confirmed.choice === 'keepOpenDisabled') {
-                    for (const surface of getConnectionSurfaces(id)) {
-                        surface.disable('userDisconnected');
+                if (target.generation !== undefined && correctFailedRemovalRetirement(id, target.generation)) {
+                    ClustersClient.latch(id, 'userDisconnected');
+                    if (confirmed.choice === 'keepOpenDisabled') {
+                        for (const surface of target.surfaces) {
+                            surface.disable('userDisconnected');
+                        }
                     }
                 }
             } else if (target.previous) {

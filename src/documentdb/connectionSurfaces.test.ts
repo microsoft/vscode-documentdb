@@ -4,7 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { expect, it, vi } from 'vitest';
-import { getConnectionSurfaces, registerConnectionSurface, type ConnectionSurface } from './connectionSurfaces';
+import {
+    getConnectionSurfaces,
+    registerConnectionSurface,
+    takeConnectionSurfaces,
+    type ConnectionSurface,
+} from './connectionSurfaces';
 
 it('keeps teardown scoped to the current registered surfaces for one cluster', (): void => {
     const makeSurface = (clusterId: string, kind: ConnectionSurface['kind']): ConnectionSurface => ({
@@ -13,6 +18,7 @@ it('keeps teardown scoped to the current registered surfaces for one cluster', (
         disable: vi.fn(),
         dispose: vi.fn(),
     });
+
     const document = makeSurface('cluster-a', 'documentView');
     const dashboard = makeSurface('cluster-a', 'clusterDashboard');
     const otherCluster = makeSurface('cluster-b', 'collectionView');
@@ -33,4 +39,30 @@ it('keeps teardown scoped to the current registered surfaces for one cluster', (
 
     expect(getConnectionSurfaces('cluster-a')).toEqual([]);
     expect(getConnectionSurfaces('cluster-b')).toEqual([]);
+});
+
+it('detaches ended surfaces without disposing snapshots or letting their registrations remove fresh surfaces', (): void => {
+    const old: ConnectionSurface = {
+        clusterId: 'detached-cluster',
+        kind: 'documentView',
+        isDirty: () => true,
+        disable: vi.fn(),
+        dispose: vi.fn(),
+    };
+    const fresh: ConnectionSurface = { ...old, dispose: vi.fn() };
+    const oldRegistration = registerConnectionSurface(old);
+    expect(takeConnectionSurfaces(old.clusterId)).toEqual([old]);
+    expect(getConnectionSurfaces(old.clusterId)).toEqual([]);
+    expect(takeConnectionSurfaces(old.clusterId)).toEqual([]);
+    const freshRegistration = registerConnectionSurface(fresh);
+    try {
+        oldRegistration.dispose();
+        expect(getConnectionSurfaces(old.clusterId)).toEqual([fresh]);
+        expect(old.isDirty?.()).toBe(true);
+        expect(old.dispose).not.toHaveBeenCalled();
+        expect(old.disable).not.toHaveBeenCalled();
+    } finally {
+        oldRegistration.dispose();
+        freshRegistration.dispose();
+    }
 });

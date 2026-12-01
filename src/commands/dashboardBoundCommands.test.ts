@@ -48,6 +48,7 @@ vi.mock('../documentdb/ClustersClient', () => ({
         getEpoch: vi.fn(() => 0),
         getLatchReason: vi.fn(),
         resolveBoundClient: vi.fn(),
+        assertBindingActive: vi.fn(),
         reportFailure: vi.fn(),
     },
 }));

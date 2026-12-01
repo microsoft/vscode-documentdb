@@ -22,6 +22,7 @@ vi.mock('../../documentdb/ClustersClient', () => ({
         getClient: vi.fn(),
         getLatchReason: vi.fn(),
         resolveBoundClient: vi.fn(),
+        assertBindingActive: vi.fn(),
         reportFailure: vi.fn(),
     },
     isBulkWriteError: vi.fn(() => false),

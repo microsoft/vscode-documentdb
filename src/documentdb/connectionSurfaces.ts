@@ -27,7 +27,7 @@ export function registerConnectionSurface(surface: ConnectionSurface): Disposabl
     surfaces.add(surface);
     return {
         dispose(): void {
-            if (surfaces.delete(surface) && surfaces.size === 0) {
+            if (surfaces.delete(surface) && surfaces.size === 0 && surfacesByCluster.get(clusterId) === surfaces) {
                 surfacesByCluster.delete(clusterId);
             }
         },
@@ -36,4 +36,10 @@ export function registerConnectionSurface(surface: ConnectionSurface): Disposabl
 
 export function getConnectionSurfaces(clusterId: string): readonly ConnectionSurface[] {
     return [...(surfacesByCluster.get(clusterId) ?? [])];
+}
+
+export function takeConnectionSurfaces(clusterId: string): readonly ConnectionSurface[] {
+    const surfaces = getConnectionSurfaces(clusterId);
+    surfacesByCluster.delete(clusterId);
+    return surfaces;
 }

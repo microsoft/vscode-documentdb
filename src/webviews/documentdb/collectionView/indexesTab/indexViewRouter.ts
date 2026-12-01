@@ -39,8 +39,9 @@
 
 import * as l10n from '@vscode/l10n';
 import { z } from 'zod';
-import { type IndexItemModel } from '../../../../documentdb/ClustersClient';
+import { ClustersClient, type IndexItemModel } from '../../../../documentdb/ClustersClient';
 import { ClusterSession } from '../../../../documentdb/ClusterSession';
+import { getBindingLifetimeSignal } from '../../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../../documentdb/ConnectionUnavailableError';
 import { PlaygroundCommandIds } from '../../../../documentdb/playground/constants';
 import { SchemaStore } from '../../../../documentdb/SchemaStore';
@@ -343,6 +344,8 @@ export const indexViewRouter = router({
             return runCollectionViewOperation(myCtx, async () => {
                 await session.getClient();
                 session.assertCurrent(epoch, myCtx.signal);
+                const binding = session.getBinding();
+                const identity = ClustersClient.getLastVerifiedIdentity(myCtx.clusterId);
                 const vscode = await import('vscode');
                 await vscode.commands.executeCommand(PlaygroundCommandIds.newWithContent, {
                     clusterId: myCtx.clusterId,
@@ -350,6 +353,12 @@ export const indexViewRouter = router({
                     databaseName: myCtx.databaseName,
                     content,
                     viewId: myCtx.viewId,
+                    origin: {
+                        kind: 'binding',
+                        binding,
+                        entraIdentity: identity?.kind === 'entra' ? identity : undefined,
+                        signal: getBindingLifetimeSignal(binding),
+                    },
                 });
                 return { ok: true };
             });
