@@ -239,7 +239,16 @@ An ordinary same-account recovery without an edit must still permit a valid hand
 **Copilot: High. Assessment: confirmed, Medium.**
 
 **Approved disposition: option 1.**
-**Progress:** implementation, advisor acceptance, commit/push, checks and thread reply pending.
+**Done (2026-12-01), commit [`2e01db69`](https://github.com/microsoft/vscode-documentdb/commit/2e01db6951268337eb3804424bf82b36f2d9f320):**
+closed Shells no longer supply a Playground origin, and previously captured callbacks reject
+the handoff after closure. Disconnect and authentication behavior are unchanged. The operator
+approved option 1 in Decision 0033. Advised (`claude-opus-5.5`), accepted at about 90% confidence
+after tracing both close paths and the final handoff guard. Implementation: `mai-code-2`, as
+recommended. Added one `DocumentDBShellPty` regression covering both lookups and the captured
+callback. Case 1 (`mai-code-2-flash`): `npm run build` and focused `npx vitest run` on
+`DocumentDBShellPty`, `ShellTerminalLinkProvider` and `newPlayground` passed (208 tests, three
+suites). Pushed to [draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154).
+[Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757418958).
 
 > Closing the terminal sets `_closed` and unregisters the Shell, but this captured origin still
 > reports itself current. If a Playground handoff is waiting during closure and a later
