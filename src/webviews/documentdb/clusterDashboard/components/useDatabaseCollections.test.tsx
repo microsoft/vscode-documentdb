@@ -99,22 +99,20 @@ function TestView({ databaseName }: { databaseName: string | null }): JSX.Elemen
         },
         onShowUnavailable: mocks.onShowUnavailable,
     });
+    const { unavailableRef, revisionRef } = recovery;
     const startOperation = useCallback(
         (revealUnavailable = false): number | undefined => {
-            if (recovery.unavailableRef.current !== undefined) {
+            if (unavailableRef.current !== undefined) {
                 if (revealUnavailable) {
                     mocks.onShowUnavailable();
                 }
                 return undefined;
             }
-            return recovery.revisionRef.current;
+            return revisionRef.current;
         },
-        [recovery.revisionRef, recovery.unavailableRef],
+        [revisionRef, unavailableRef],
     );
-    const isSubmissionBlocked = useCallback(
-        (): boolean => recovery.unavailableRef.current !== undefined,
-        [recovery.unavailableRef],
-    );
+    const isSubmissionBlocked = useCallback((): boolean => unavailableRef.current !== undefined, [unavailableRef]);
     const collections = useDatabaseCollections(
         databaseName,
         isSubmissionBlocked,
