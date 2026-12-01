@@ -32,8 +32,8 @@ export async function diagnoseConnection(
 ): Promise<void> {
     context.telemetry.maskEntireErrorMessage = true;
     let entryPoint: DiagnosticsEntryPoint = node ? 'contextMenu' : 'commandPalette';
-    if (node && entryPointHint === 'errorNode') {
-        entryPoint = 'errorNode';
+    if (node && (entryPointHint === 'errorNode' || entryPointHint === 'clusterDashboard')) {
+        entryPoint = entryPointHint;
     }
     const sourceView = node ? (node.cluster.viewId ?? inferViewIdFromTreeId(node.cluster.treeId)) : 'commandPalette';
     context.telemetry.properties.entryPoint = entryPoint;
