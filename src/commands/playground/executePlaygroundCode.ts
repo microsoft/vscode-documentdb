@@ -60,6 +60,10 @@ export function stopPlaygroundEvaluator(clusterId: string): void {
     evaluator?.dispose();
 }
 
+export function clearRemovedPlaygroundConnections(clusterId: string): void {
+    PlaygroundService.getInstance().removeConnectionsForCluster(clusterId);
+}
+
 /**
  * Shut down all evaluators that have no remaining open playground documents.
  * Called when playground documents close or state changes.

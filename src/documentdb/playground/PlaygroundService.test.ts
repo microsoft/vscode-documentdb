@@ -107,6 +107,48 @@ describe('PlaygroundService', () => {
             expect(service.getConnection(mockUri)).toBeUndefined();
         });
 
+        it('clears only removed-cluster selections and remembered bindings with one state change', () => {
+            const matchingUri = { toString: () => 'untitled:playground-2.documentdb.js' } as vscode.Uri;
+            const otherUri = { toString: () => 'untitled:playground-3.documentdb.js' } as vscode.Uri;
+            const otherConnection: PlaygroundConnection = {
+                clusterId: 'cluster-456',
+                clusterDisplayName: 'OtherCluster',
+                databaseName: 'products',
+            };
+            const doc = {
+                uri: mockUri,
+                languageId: PLAYGROUND_LANGUAGE_ID,
+                getText: () => 'db.orders.find({})',
+            } as vscode.TextDocument;
+            Object.assign(vscode.window, { activeTextEditor: { document: doc } as vscode.TextEditor });
+            service.setConnection(mockUri, connection);
+            service.setConnection(matchingUri, connection);
+            service.setConnection(otherUri, otherConnection);
+            getCloseDocHandler()({ uri: matchingUri, languageId: PLAYGROUND_LANGUAGE_ID });
+            const listener = vi.fn();
+            service.onDidChangeState(listener);
+            const statusBar = vi.mocked(vscode.window.createStatusBarItem).mock.results.at(-1)
+                ?.value as vscode.StatusBarItem;
+            hasCredentialsMock.mockReturnValue(true);
+            hasCredentialsMock.mockClear();
+
+            service.removeConnectionsForCluster(connection.clusterId);
+
+            expect(service.getConnection(mockUri)).toBeUndefined();
+            expect(service.getConnection(matchingUri)).toBeUndefined();
+            expect(service.getConnection(otherUri)).toBe(otherConnection);
+            expect(listener).toHaveBeenCalledTimes(1);
+            expect(statusBar.command).toBe(PlaygroundCommandIds.connect);
+            expect(statusBar.text).toBe('$(warning) Connect database');
+            expect(statusBar.tooltip).toBe('This playground has no connection. Click to connect it to a database.');
+            expect(doc.getText()).toBe('db.orders.find({})');
+
+            getOpenDocHandler()({ uri: matchingUri, languageId: PLAYGROUND_LANGUAGE_ID });
+
+            expect(service.getConnection(matchingUri)).toBeUndefined();
+            expect(hasCredentialsMock).not.toHaveBeenCalled();
+        });
+
         it('fires onDidChangeState on setConnection', () => {
             const listener = vi.fn();
             service.onDidChangeState(listener);
