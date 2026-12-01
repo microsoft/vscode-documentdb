@@ -620,6 +620,12 @@ Final Case 1 (`mai-code-2-flash`): `npm run build` and focused `npx vitest run` 
 Pushed to [draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154).
 [Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757735541).
 
+**Integration follow-up [`269d371f`](https://github.com/microsoft/vscode-documentdb/commit/269d371f7bda21aa828ecd5bf3cee9938c02619b):**
+the Dashboard regression now depends on the stable ref objects to satisfy React Compiler lint.
+Advised (`claude-opus-5.5`), about 85% confidence in the final correction; implemented by
+`mai-code-2`. No runtime or assertion changes. Final lint, test type-check, affected tests and
+the full runtime suite passed.
+
 > A recoverable failure still advances the view-wide revision, so it discards unrelated pending
 > reads without blocking submissions. If Dashboard storage refresh fails before its collections
 > read returns, `useDatabaseCollections` drops that reply but never settles its request key,
@@ -944,6 +950,27 @@ handoff; Playground removal and file preservation; Generate Query with a genuine
 and live Copilot; wrong-account Entra rejection and explicit original-account recovery; index poll
 pause/resume and Create with polling paused; localized notification in the workbench; token expiry
 and sleep/wake. Mocked cases and static scenario tests do not certify these.
+
+## Final integration evidence
+
+The Flash runner confirmed all twelve original Copilot discussions have one reply from this round.
+Case 1 and Case 2 ran on the integrated candidate. The formatting-only commit was `754098c83`.
+Initial Case 2 lint failed on the Dashboard collections test harness; after the test-only
+correction, the affected checks passed on `269d371f`. The later changes were the test and review,
+decision, and manual documentation; production build, package, and localization inputs did not
+change. No new or changed localization source strings required generation.
+
+| Check                         | Result                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run prettier-fix`        | Passed in a detached worktree; round-only formatting applied. Targeted Prettier also passed after the test and author-record updates. |
+| `npm run l10n:check`          | Passed (3,732 keys); `npm run l10n` not needed.                                                                                       |
+| `npm run lint`                | Passed after the test-only correction; focused ESLint had zero errors and 20 existing warnings.                                       |
+| `npm run build`               | Passed; this also supplies the integrated Case 1 build.                                                                               |
+| `npm run typecheck:tests`     | Passed on the corrected candidate.                                                                                                    |
+| Integrated focused Vitest     | 939 passed across 26 suites; after correction, 18 passed across the two affected suites.                                              |
+| Static browser scenario tests | 47 passed; did not run the rendered journeys.                                                                                         |
+| Full `npx vitest run`         | 10,541 passed, 1 skipped across 461 files on the corrected candidate.                                                                 |
+| `npm run package`             | Passed; generated `vscode-documentdb-1.1.1-alpha.4.vsix` (9,270,193 bytes). The VSIX was not installed or exercised in the workbench. |
 
 ## Approval-update outcome
 
