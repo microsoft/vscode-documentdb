@@ -168,6 +168,7 @@ export const CollectionView = (): JSX.Element => {
     const currentContextRef = useRef(currentContext);
     const queryRequestRef = useRef(0);
     const pageRequestRef = useRef(0);
+    const indexPollPausedRef = useRef(false);
 
     const onShowUnavailable = useCallback((): void => {
         setCurrentContext((prev) => ({
@@ -828,6 +829,7 @@ export const CollectionView = (): JSX.Element => {
                         ...currentContext,
                         lifecycle: {
                             unavailable: unavailableRef.current,
+                            indexPollPausedRef,
                             beginOperation,
                             isOperationCurrent,
                             showUnavailable,
