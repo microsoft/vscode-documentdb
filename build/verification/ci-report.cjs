@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// The one PR comment for a CI run (decision 0002): which layers ran and why, then code quality and build size.
+// The one PR comment for a CI run (decision 0002): layers, code quality, PR changes and build size.
 const MARKER = '<!-- ci-report -->';
 const OLD_MARKERS = ['<!-- code-quality-report -->', '<!-- build-size-report -->'];
 const FULL_LABEL = 'ci:full-requested';
@@ -172,6 +172,8 @@ function ciReport(input) {
             const fix = outcome === 'failure' ? hint : outcome === 'success' ? FIX.success : FIX.missing;
             return `| ${name} | ${status} | ${fix} |`;
         }),
+        '',
+        input.changeStatsSection ?? '### PR change stats\n\nUnavailable; see the PR report job log.',
         '',
         size,
         '',
