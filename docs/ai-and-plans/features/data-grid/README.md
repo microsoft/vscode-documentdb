@@ -30,6 +30,8 @@ released extension version or completion of the remaining handover gates.
   React components do not depend on database documents directly.
 - The Table supports nested-object step-in. The Tree flattens visible descendants from an
   arbitrary-depth document model rather than using RDG's `TreeDataGrid`.
+- Results Tree and Indexes share `ExpandCollapseButton`, a compact Fluent-tree-style rotating
+  chevron. Tree keeps cell-owned keyboard focus; Indexes keeps a normally tabbable button.
 - After keyboard step-in, focus moves to the same root row's `_id` cell after the matching Table
   page is applied. Pointer step-in is unchanged.
 - Long Table values ellipsize without hiding the BSON type indicator or adding per-cell Tab stops.

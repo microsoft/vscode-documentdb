@@ -20,15 +20,10 @@ import {
     type TableColumnDefinition,
     type TableColumnId,
 } from '@fluentui/react-components';
-import {
-    ChevronDownRegular,
-    ChevronRightRegular,
-    DeleteRegular,
-    EyeOffRegular,
-    EyeRegular,
-} from '@fluentui/react-icons';
+import { DeleteRegular, EyeOffRegular, EyeRegular } from '@fluentui/react-icons';
 import * as l10n from '@vscode/l10n';
 import { Fragment, useEffect, useRef, type JSX } from 'react';
+import { ExpandCollapseButton } from '../../../../../components/ExpandCollapseButton';
 import { type IndexRow } from '../../types';
 import { formatBytes, formatOps } from '../../utils/format';
 import { classifyIndex } from '../../utils/indexType';
@@ -276,21 +271,13 @@ export const IndexTable = ({
                                 }}
                             >
                                 <TableCell className="expandCell">
-                                    {/*
-                                     * Per-row expand toggle. Mirrors the Results-tab tree-view
-                                     * chevron so users get a familiar interaction for drilling
-                                     * into the index's underlying field/direction list.
-                                     */}
-                                    <Button
-                                        appearance="subtle"
-                                        size="small"
-                                        aria-label={
+                                    <ExpandCollapseButton
+                                        expanded={isExpanded}
+                                        label={
                                             isExpanded
                                                 ? l10n.t('Collapse fields for {0}', idx.name)
                                                 : l10n.t('Expand fields for {0}', idx.name)
                                         }
-                                        aria-expanded={isExpanded}
-                                        icon={isExpanded ? <ChevronDownRegular /> : <ChevronRightRegular />}
                                         onClick={() => onToggleExpanded(idx.name)}
                                     />
                                 </TableCell>

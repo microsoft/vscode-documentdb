@@ -83,6 +83,39 @@ afterEach(async (): Promise<void> => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
 });
 
+describe('DataViewPanelTree disclosure', (): void => {
+    it('uses the shared button without adding a Tab stop and keeps Enter expansion on the Field cell', async (): Promise<void> => {
+        await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));
+        const fieldCell = gridCell(3, 1);
+        const expander = fieldCell.querySelector('button');
+        if (!expander) {
+            throw new Error('Missing Tree root expander');
+        }
+        expect(expander.classList.contains('expandCollapseButton')).toBe(true);
+        expect(expander.tabIndex).toBe(-1);
+        await act(async () => gridCell(3, 2).focus());
+        const mouseDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+        await act(async () => {
+            expander.dispatchEvent(mouseDown);
+            expander.click();
+        });
+
+        expect(mouseDown.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(fieldCell);
+        expect(expander.getAttribute('aria-expanded')).toBe('true');
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
+
+        await act(async () => {
+            fieldCell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        });
+
+        expect(document.activeElement).toBe(fieldCell);
+        expect(expander.getAttribute('aria-expanded')).toBe('false');
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(6);
+    });
+});
+
 describe('DataViewPanelTree replacement focus', (): void => {
     it('restores a removed descendant to its sorted root Value cell after a delayed refresh without stealing outside focus', async (): Promise<void> => {
         await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));

@@ -132,9 +132,13 @@ summaries show localized direct field/element counts; empty containers show `{}`
 Arrays expand only up to the existing ten-element bound. The Tree uses RDG's `DataGrid` with `role="treegrid"`,
 per-row `aria-level` and `aria-expanded`; it does not offer row selection. Enter on an expandable
 Field cell toggles it without moving focus. The named chevron button provides the pointer action.
-The 24 px expander and matching leaf slot align field names. The Fluent chevron rotates 90 degrees
-over 100 ms when motion is allowed; reduced-motion preference removes the transition. The Tree
-fills the results area and reserves a stable scrollbar gutter.
+The 24 px expander and matching leaf slot align field names. `ExpandCollapseButton` is shared with
+the Indexes table; it renders the public Fluent 12 px chevron rather than depending on Fluent
+Tree's internal, context-bound chevron component. It rotates downward when expanded and points
+left when collapsed in RTL. Rotation takes 100 ms when motion is allowed; reduced-motion preference
+or VS Code's reduce-motion class removes the transition. The Tree passes `tabIndex={-1}` and owns
+its pointer/focus handling; Indexes keeps normal button keyboard behavior. The Tree fills the
+results area and reserves a stable scrollbar gutter.
 
 A replacement Tree page starts collapsed. If that removes the focused descendant, focus returns
 to its root row in the same column, or to the first row in that column if the root key is absent.

@@ -3,13 +3,13 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ChevronRight12Regular } from '@fluentui/react-icons';
 import * as l10n from '@vscode/l10n';
 import * as React from 'react';
 import { Cell, DataGrid, Row, type Column, type DataGridHandle } from 'react-data-grid';
 // eslint-disable-next-line import/no-internal-modules -- beta.64 explicitly exports this public stylesheet subpath.
 import 'react-data-grid/lib/styles.css';
 import { type TreeNode } from '../../../../../utils/documentGrid/types';
+import { ExpandCollapseButton } from '../../../../components/ExpandCollapseButton';
 import { bsonStringToDisplayString } from '../../../../utils/documentGrid/typeToDisplayString';
 import './dataGridTheme.scss';
 import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
@@ -54,16 +54,14 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                     <>
                         <span aria-hidden="true">{'\u00a0\u00a0'.repeat(row.depth)}</span>
                         {row.expandable ? (
-                            <button
-                                className="treeExpanderButton"
-                                type="button"
+                            <ExpandCollapseButton
+                                expanded={expandedKeys.has(row.key)}
                                 tabIndex={-1}
-                                aria-label={
+                                label={
                                     expandedKeys.has(row.key)
                                         ? l10n.t('Collapse fields for {0}', row.field)
                                         : l10n.t('Expand fields for {0}', row.field)
                                 }
-                                aria-expanded={expandedKeys.has(row.key)}
                                 onMouseDown={(event): void => {
                                     event.preventDefault();
                                     event.stopPropagation();
@@ -75,9 +73,7 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                                     gridRef.current?.setActivePosition({ rowIdx, idx: 0 }, { shouldFocus: true });
                                     setExpanded(row, !expandedKeys.has(row.key));
                                 }}
-                            >
-                                <ChevronRight12Regular className="treeExpanderIcon" aria-hidden="true" />
-                            </button>
+                            />
                         ) : (
                             <span className="treeExpanderSlot" aria-hidden="true" />
                         )}
