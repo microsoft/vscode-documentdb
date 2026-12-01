@@ -176,7 +176,18 @@ unused connection retain their intended behavior.
 
 **Approved disposition: option 1.** Implement existing lifetime retirement at the common edit
 boundary, including idle edits, without reintroducing C01's rejected completion-tracking design.
-**Progress:** implementation, advisor acceptance, commit/push, checks and thread reply pending.
+**Done (2026-12-01), commit [`d0132088`](https://github.com/microsoft/vscode-documentdb/commit/d0132088cbcf21ee56333c9668197c8d1409a076):**
+the shared save boundary retires the prior lifetime after acquiring the update latch and before
+storage changes, including idle edits. Earlier Disconnect retirement keeps its reason; eviction
+alone does not retire. The operator approved option 1 in Decision 0033. Advised
+(`claude-opus-5.5`), accepted at about 85% confidence based on the latch ordering and idempotent
+retirement. Implementation: `mai-code-2`, as recommended. Added two `saveConnectionEdit` cases.
+The exact-call assertions now pin both retirement reasons in order and retain the existing
+Disconnect-before-prompt assertion; the advisor's optional extra call-count assertion was not needed.
+Case 1 (`mai-code-2-flash`): `npm run build` and focused `npx vitest run` on `saveConnectionEdit`,
+`updateCredentials`, `updateConnectionString` and `newPlayground` passed (105 tests, four suites).
+Pushed to [draft #1154](https://github.com/microsoft/vscode-documentdb/pull/1154).
+[Original-thread reply](https://github.com/microsoft/vscode-documentdb/pull/1149#discussion_r4757355849).
 
 > The idle shortcut checks registered resources but does not account for pending handoffs. A
 > tree-to-Playground handoff can be waiting when credential rejection evicts the last client;
