@@ -19,6 +19,12 @@ interface DataViewPanelTreeProps {
     readonly nodes: readonly TreeNode[];
 }
 
+interface TreeFocusRecord {
+    readonly key: string;
+    readonly idx: number;
+    readonly rowIdx: number;
+}
+
 function treeCellText(row: TreeNode, key: Column<TreeNode>['key']): string {
     switch (key) {
         case 'field':
@@ -34,6 +40,8 @@ function treeCellText(row: TreeNode, key: Column<TreeNode>['key']): string {
 
 export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.Element => {
     const gridRef = React.useRef<DataGridHandle>(null);
+    const focusedCellRef = React.useRef<TreeFocusRecord | undefined>(undefined);
+    const previousNodesRef = React.useRef(nodes);
     const { rows, expandedKeys, setExpanded } = useTreeRows(nodes);
     const columns = React.useMemo<readonly Column<TreeNode>[]>(
         (): readonly Column<TreeNode>[] => [
@@ -98,6 +106,49 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
     );
     useFocusedCellCopyFallback(gridRef, focusedCellText);
 
+    React.useLayoutEffect(() => {
+        if (previousNodesRef.current === nodes) {
+            return;
+        }
+        previousNodesRef.current = nodes;
+        const focusedCell = focusedCellRef.current;
+        focusedCellRef.current = undefined;
+        if (!focusedCell || rows.length === 0 || rows.some((row) => row.key === focusedCell.key)) {
+            return;
+        }
+        const grid = gridRef.current?.element;
+        if (!grid) {
+            return;
+        }
+        const ownerDocument = grid.ownerDocument;
+        const activeElement = ownerDocument.activeElement;
+        if (activeElement !== ownerDocument.body && !grid.contains(activeElement)) {
+            return;
+        }
+        let rootKey: string | undefined;
+        try {
+            const segments: unknown = JSON.parse(focusedCell.key);
+            if (
+                Array.isArray(segments) &&
+                typeof segments[0] === 'number' &&
+                Number.isInteger(segments[0]) &&
+                segments[0] >= 0
+            ) {
+                rootKey = JSON.stringify([segments[0]]);
+            }
+        } catch {
+            // A key without a positional root falls back to the first visible row.
+        }
+        const rowIdx = Math.max(0, rows.findIndex((row) => row.key === rootKey));
+        gridRef.current?.setActivePosition({ rowIdx, idx: focusedCell.idx }, { shouldFocus: true });
+        if (rowIdx === focusedCell.rowIdx) {
+            // RDG beta.64 does not refocus when the active coordinates are unchanged.
+            grid.querySelector<HTMLElement>(
+                `[role="row"][aria-rowindex="${rowIdx + 2}"] [role="gridcell"][aria-colindex="${focusedCell.idx + 1}"]`,
+            )?.focus();
+        }
+    }, [nodes, rows]);
+
     function onTreeKeyDown(
         row: TreeNode,
         rowIdx: number,
@@ -149,6 +200,11 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                         onFocusCapture={(event): void => {
                             props.onFocusCapture?.(event);
                             if (!event.defaultPrevented && event.target === event.currentTarget) {
+                                focusedCellRef.current = {
+                                    key: props.row.key,
+                                    idx: props.column.idx,
+                                    rowIdx: props.rowIdx,
+                                };
                                 // Native Tab exit uses the remembered position, not the focused DOM cell.
                                 props.setActivePosition({ rowIdx: props.rowIdx, idx: props.column.idx });
                             }
