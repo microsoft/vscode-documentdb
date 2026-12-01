@@ -22,7 +22,6 @@ export class DnsStubServer {
     public address = '';
     private readonly udp = dgram.createSocket('udp4');
     private readonly tcp = net.createServer();
-    private udpBound = false;
     private closed = false;
 
     private constructor(private readonly handler: (request: StubRequest) => void) {
@@ -69,7 +68,6 @@ export class DnsStubServer {
                     stub.udp.once('error', reject);
                     // UDP and TCP reservations differ; random candidates avoid walking a reserved block.
                     stub.udp.bind(crypto.randomInt(49152, 65536), '127.0.0.1', (): void => {
-                        stub.udpBound = true;
                         stub.udp.removeListener('error', reject);
                         resolve();
                     });
@@ -109,11 +107,9 @@ export class DnsStubServer {
             socket.destroy();
         }
         await Promise.all([
-            this.udpBound
-                ? new Promise<void>((resolve): void => {
-                      this.udp.close((): void => resolve());
-                  })
-                : Promise.resolve(),
+            new Promise<void>((resolve): void => {
+                this.udp.close((): void => resolve());
+            }),
             this.tcp.listening
                 ? new Promise<void>((resolve, reject): void => {
                       this.tcp.close((error): void => {
