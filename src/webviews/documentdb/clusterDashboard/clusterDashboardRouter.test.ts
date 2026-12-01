@@ -386,9 +386,7 @@ describe('clusterDashboardRouter create actions', () => {
         vi.mocked(openCollectionViewInternal).mockRejectedValueOnce(new ConnectionUnavailableError('userDisconnected'));
         const caller = createCallerFactory(clusterDashboardRouter)(createContext());
 
-        await expect(
-            caller.openCollectionView({ databaseName: 'sales', collectionName: 'orders' }),
-        ).resolves.toEqual({
+        await expect(caller.openCollectionView({ databaseName: 'sales', collectionName: 'orders' })).resolves.toEqual({
             unavailable: {
                 reason: 'userDisconnected',
                 title: 'Connection unavailable',

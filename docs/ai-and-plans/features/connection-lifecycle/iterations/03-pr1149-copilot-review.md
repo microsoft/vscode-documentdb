@@ -34,20 +34,20 @@ recommended options except for C01, C06, C08 and C10, as recorded below and in
 These dispositions take precedence over the original recommendations and acceptance criteria
 later in this document. The original findings and evidence are retained, not reclassified.
 
-| Item | Approved disposition | Scope |
-| ---- | -------------------- | ----- |
-| C01 | Option 3: retain the existing latch/idle check | Accepted edge case; no completion-tracking fix |
-| C02 | Option 1 | Retire the prior lifetime at the common edit boundary, including idle edits |
-| C03 | Option 1 | Reject closed Shell origins, including previously captured callbacks |
-| C04 | Option 1 | Carry the Dashboard origin through bound session creation and panel publication |
-| C05 | Option 1 | Defer the full binding guard until after client resolution |
-| C06 | Option 2 direction | Clear a removed connection's Playground selection; reuse the existing Connect path |
-| C07 | Option 1 | Treat rejected Entra accounts as explicit same-account sign-in recovery, not binding retirement |
-| C08 | Won't fix | Keep the overlay and database guards; accept local query editing after dismissal |
-| C09 | Option 1 | Settle an invalidated current collections read as interrupted; enable manual Refresh |
-| C10 | Option 2 | Stop polling after a recoverable failure; only explicit manual Refresh can resume it |
-| C11 | Option 1 | Send localized title and detail through the existing notification contract |
-| C12 | Option 1 | No standalone retained-state refactor |
+| Item | Approved disposition                           | Scope                                                                                           |
+| ---- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| C01  | Option 3: retain the existing latch/idle check | Accepted edge case; no completion-tracking fix                                                  |
+| C02  | Option 1                                       | Retire the prior lifetime at the common edit boundary, including idle edits                     |
+| C03  | Option 1                                       | Reject closed Shell origins, including previously captured callbacks                            |
+| C04  | Option 1                                       | Carry the Dashboard origin through bound session creation and panel publication                 |
+| C05  | Option 1                                       | Defer the full binding guard until after client resolution                                      |
+| C06  | Option 2 direction                             | Clear a removed connection's Playground selection; reuse the existing Connect path              |
+| C07  | Option 1                                       | Treat rejected Entra accounts as explicit same-account sign-in recovery, not binding retirement |
+| C08  | Won't fix                                      | Keep the overlay and database guards; accept local query editing after dismissal                |
+| C09  | Option 1                                       | Settle an invalidated current collections read as interrupted; enable manual Refresh            |
+| C10  | Option 2                                       | Stop polling after a recoverable failure; only explicit manual Refresh can resume it            |
+| C11  | Option 1                                       | Send localized title and detail through the existing notification contract                      |
+| C12  | Option 1                                       | No standalone retained-state refactor                                                           |
 
 This authorizes **nine code fixes**: C02, C03, C04, C05, C06, C07, C09, C10 and C11.
 C01, C08 and C12 are approved no-code dispositions. All twelve still need their original
@@ -78,20 +78,20 @@ or thread resolutions have been performed by this document update.**
 High, seven Medium and one Low ratings. This assessment assigns **one High, six Medium, four Low
 and one non-blocking optional item**:
 
-| Item | Finding | Copilot | Reassessed | Verdict |
-| ---- | ------- | ------- | ---------- | ------- |
-| [C01](#c01-editing-can-start-before-teardown-finishes-or-after-it-fails) | Edit admitted before teardown succeeds | High | Medium | Confirmed |
-| [C02](#c02-idle-edits-do-not-retire-pending-playground-origins) | Idle edit leaves a pending Playground origin valid | High | Medium | Confirmed |
-| [C03](#c03-closing-a-shell-does-not-invalidate-its-captured-handoff-origin) | Closed Shell origin remains current | High | Medium | Confirmed |
-| [C04](#c04-dashboard-navigation-can-create-a-session-for-a-replacement-identity) | Dashboard opens a view on a replacement identity | High | High | Confirmed |
-| [C05](#c05-query-generation-cannot-be-the-first-operation-to-recover-an-evicted-client) | Generate Query cancels before client recovery | Medium | Medium | Confirmed |
-| [C06](#c06-removed-playground-connections-are-presented-as-connected) | Removed Playground connection shown as connected | Medium | Low | Confirmed |
-| [C07](#c07-a-rejected-entra-account-is-mistaken-for-a-permanently-ended-binding) | Wrong-account token freezes an otherwise recoverable tab | Medium | Medium | Confirmed |
-| [C08](#c08-retained-collection-queries-remain-editable-after-notice-dismissal) | Copy-only Collection View still permits query edits | Medium | Low | Confirmed |
-| [C09](#c09-a-recoverable-failure-can-leave-an-independent-dashboard-read-loading-forever) | Invalidated Dashboard read never settles its loading state | Medium | Medium | Confirmed |
-| [C10](#c10-index-build-polling-can-repeat-recoverable-error-notifications) | Background index poll repeats notifications | Medium | Low | Confirmed |
-| [C11](#c11-recovery-notifications-display-an-internal-reason-and-omit-the-title) | Notification exposes reason code instead of localized context | Medium | Low | Confirmed |
-| [C12](#c12-persistent-retained-state-would-clarify-rendering-but-no-rendering-defect-was-demonstrated) | Render persistent retention from state rather than a ref | Low, optional | Optional | No current functional defect demonstrated |
+| Item                                                                                                   | Finding                                                       | Copilot       | Reassessed | Verdict                                   |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ------------- | ---------- | ----------------------------------------- |
+| [C01](#c01-editing-can-start-before-teardown-finishes-or-after-it-fails)                               | Edit admitted before teardown succeeds                        | High          | Medium     | Confirmed                                 |
+| [C02](#c02-idle-edits-do-not-retire-pending-playground-origins)                                        | Idle edit leaves a pending Playground origin valid            | High          | Medium     | Confirmed                                 |
+| [C03](#c03-closing-a-shell-does-not-invalidate-its-captured-handoff-origin)                            | Closed Shell origin remains current                           | High          | Medium     | Confirmed                                 |
+| [C04](#c04-dashboard-navigation-can-create-a-session-for-a-replacement-identity)                       | Dashboard opens a view on a replacement identity              | High          | High       | Confirmed                                 |
+| [C05](#c05-query-generation-cannot-be-the-first-operation-to-recover-an-evicted-client)                | Generate Query cancels before client recovery                 | Medium        | Medium     | Confirmed                                 |
+| [C06](#c06-removed-playground-connections-are-presented-as-connected)                                  | Removed Playground connection shown as connected              | Medium        | Low        | Confirmed                                 |
+| [C07](#c07-a-rejected-entra-account-is-mistaken-for-a-permanently-ended-binding)                       | Wrong-account token freezes an otherwise recoverable tab      | Medium        | Medium     | Confirmed                                 |
+| [C08](#c08-retained-collection-queries-remain-editable-after-notice-dismissal)                         | Copy-only Collection View still permits query edits           | Medium        | Low        | Confirmed                                 |
+| [C09](#c09-a-recoverable-failure-can-leave-an-independent-dashboard-read-loading-forever)              | Invalidated Dashboard read never settles its loading state    | Medium        | Medium     | Confirmed                                 |
+| [C10](#c10-index-build-polling-can-repeat-recoverable-error-notifications)                             | Background index poll repeats notifications                   | Medium        | Low        | Confirmed                                 |
+| [C11](#c11-recovery-notifications-display-an-internal-reason-and-omit-the-title)                       | Notification exposes reason code instead of localized context | Medium        | Low        | Confirmed                                 |
+| [C12](#c12-persistent-retained-state-would-clarify-rendering-but-no-rendering-defect-was-demonstrated) | Render persistent retention from state rather than a ref      | Low, optional | Optional   | No current functional defect demonstrated |
 
 Severity reflects demonstrated impact, not just the presence of a race:
 
@@ -683,8 +683,7 @@ This replaces the original option 1 acceptance criteria below.
 **Done (2026-12-01), commit [`700c6d1f`](https://github.com/microsoft/vscode-documentdb/commit/700c6d1f91960a4a4f17f3e19ad7d5c287192256):**
 the first recoverable poll failure pauses periodic index loads, even through repair and
 switching tabs within the same Collection View. Only a successful manual Refresh resumes polling;
-failed Refresh and terminal blocking are unchanged. The operator approved option 2 in Decision
-0033. Advised (`claude-opus-5.5`): the first review surfaced a pause lost on remount. The advisor
+failed Refresh and terminal blocking are unchanged. The operator approved option 2 in Decision 0033. Advised (`claude-opus-5.5`): the first review surfaced a pause lost on remount. The advisor
 accepted the per-view correction with high confidence. Implementation: `mai-code-2`, as
 recommended; five fake-timer regressions include the remount case. Final Case 1
 (`mai-code-2-flash`): `npm run build` and focused `npx vitest run` on `IndexesTab.test.tsx`

@@ -70,7 +70,10 @@ describe('classifyConnectionFailure', (): void => {
     it('requires explicit recovery for a rejected Entra account without an auth-method gate', (): void => {
         for (const authMethod of [undefined, entra, native, AuthMethodId.ManagedIdentity]) {
             expect(
-                classifyConnectionFailure(new Error('Wrapper', { cause: new EntraIdentityMismatchError() }), authMethod),
+                classifyConnectionFailure(
+                    new Error('Wrapper', { cause: new EntraIdentityMismatchError() }),
+                    authMethod,
+                ),
             ).toEqual({
                 kind: 'signInRequired',
                 generation: 'replaceOnRecovery',

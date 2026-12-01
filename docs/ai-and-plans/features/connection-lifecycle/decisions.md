@@ -43,7 +43,7 @@ created: 2026-11-19
 | 0029 | Land the simplification inside #1136 before 1.2.0                                                          | Accepted                         | Operator: before 1.2.0, as part of the feature PR                                  | 2026-11-29 | —                                                                   |
 | 0030 | Offer Disconnect and update, performing the ordinary Disconnect flow before editing                        | Accepted (modified by 0033)      | A2 remains; 0033 accepts C01's concurrent teardown/edit edge case                  | 2026-11-30 | Modifies 0026; pinned-account rule and pre-release timing remain    |
 | 0031 | Choose package P: A2, B2, C-balanced, D2 and guarded handoffs                                              | Accepted (modified by 0033)      | 0033 records the review dispositions and bounded complexity tradeoffs              | 2026-11-30 | Lifecycle and worker guards remain; see C01/C08 exceptions          |
-| 0032 | Keep tabs live through same-account recovery; X on a frozen tab dismisses only its notice                  | Accepted (modified by 0033)      | 0033 permits local Collection View query editing after notice dismissal            | 2026-11-30 | Database access stays permanently disabled on retained views       |
+| 0032 | Keep tabs live through same-account recovery; X on a frozen tab dismisses only its notice                  | Accepted (modified by 0033)      | 0033 permits local Collection View query editing after notice dismissal            | 2026-11-30 | Database access stays permanently disabled on retained views        |
 | 0033 | Approve the PR1149 review dispositions with explicit complexity tradeoffs                                  | Accepted                         | C01 option 3; C06 option 2 direction; C08 won't fix; C10 option 2                  | 2026-12-01 | Nine code fixes; C01/C08/C12 are no-code dispositions               |
 
 > Entries below are **semantically** immutable: append new entries rather than rewriting old ones,
@@ -847,20 +847,20 @@ The source is the [PR #1149 Copilot evaluation](./iterations/03-pr1149-copilot-r
 The operator approved its recommended options except for C01, C06, C08 and C10. This records
 the choices and their stated reasoning; it does not claim that the fixes have been implemented.
 
-| Item | Approved choice |
-| ---- | --------------- |
-| C01 | Option 3: retain the existing latch/idle eligibility check; accept the edge case |
-| C02 | Option 1: retire the prior lifetime at the common edit boundary, including idle edits |
-| C03 | Option 1: reject closed Shell origins, including callbacks captured before closure |
-| C04 | Option 1: carry the Dashboard binding/lifetime through session creation and panel publication |
-| C05 | Option 1: defer the full binding guard until after bound-client resolution |
-| C06 | Option 2 direction: clear the removed connection's Playground selection and reuse Connect |
-| C07 | Option 1: make a rejected Entra account recoverable through explicit same-account sign-in |
-| C08 | Won't fix: retain the overlay and database guards without adding local query read-only gates |
-| C09 | Option 1: settle an invalidated current collections read as interrupted |
-| C10 | Option 2: stop failed index-build polling; require explicit manual Refresh to resume |
-| C11 | Option 1: use the localized title and detail in the existing notification contract |
-| C12 | Option 1: no standalone retained-state refactor |
+| Item | Approved choice                                                                               |
+| ---- | --------------------------------------------------------------------------------------------- |
+| C01  | Option 3: retain the existing latch/idle eligibility check; accept the edge case              |
+| C02  | Option 1: retire the prior lifetime at the common edit boundary, including idle edits         |
+| C03  | Option 1: reject closed Shell origins, including callbacks captured before closure            |
+| C04  | Option 1: carry the Dashboard binding/lifetime through session creation and panel publication |
+| C05  | Option 1: defer the full binding guard until after bound-client resolution                    |
+| C06  | Option 2 direction: clear the removed connection's Playground selection and reuse Connect     |
+| C07  | Option 1: make a rejected Entra account recoverable through explicit same-account sign-in     |
+| C08  | Won't fix: retain the overlay and database guards without adding local query read-only gates  |
+| C09  | Option 1: settle an invalidated current collections read as interrupted                       |
+| C10  | Option 2: stop failed index-build polling; require explicit manual Refresh to resume          |
+| C11  | Option 1: use the localized title and detail in the existing notification contract            |
+| C12  | Option 1: no standalone retained-state refactor                                               |
 
 ### Accepted exceptions and rejected alternatives
 

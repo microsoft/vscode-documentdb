@@ -633,11 +633,10 @@ describe('connection teardown', () => {
             latches.set(id, reason);
         });
         mocks.getSetting.mockReturnValue('closeAll');
-        const deleteStored = targets.map(
-            (_, index) =>
-                vi.fn(async (): Promise<void> => {
-                    expect(mocks.clearRemovedPlaygroundConnections).toHaveBeenCalledTimes(index);
-                }),
+        const deleteStored = targets.map((_, index) =>
+            vi.fn(async (): Promise<void> => {
+                expect(mocks.clearRemovedPlaygroundConnections).toHaveBeenCalledTimes(index);
+            }),
         );
 
         await withConnectionRemoval(targets, async (remove) => {

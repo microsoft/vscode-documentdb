@@ -37,13 +37,11 @@ function deferred<T>(): Deferred<T> {
 }
 
 const mocks = vi.hoisted(() => {
-    const getDatabaseCollections =
-        vi.fn<(input: CollectionsQueryInput) => Promise<DatabaseCollectionsResult>>();
+    const getDatabaseCollections = vi.fn<(input: CollectionsQueryInput) => Promise<DatabaseCollectionsResult>>();
     const close = vi.fn<() => Promise<unknown>>();
     const explainOperationFailure = vi.fn<(input: { message: string }) => Promise<string | null>>();
     const reportEvent = vi.fn<(input: { eventName: string }) => Promise<unknown>>();
-    const displayErrorMessage =
-        vi.fn<(input: { message: string; modal: false; cause: string }) => Promise<unknown>>();
+    const displayErrorMessage = vi.fn<(input: { message: string; modal: false; cause: string }) => Promise<unknown>>();
     const onShowUnavailable = vi.fn<() => void>();
     const trpcClient = {
         clusterDashboard: {
@@ -113,9 +111,10 @@ function TestView({ databaseName }: { databaseName: string | null }): JSX.Elemen
         },
         [recovery.revisionRef, recovery.unavailableRef],
     );
-    const isSubmissionBlocked = useCallback((): boolean => recovery.unavailableRef.current !== undefined, [
-        recovery.unavailableRef,
-    ]);
+    const isSubmissionBlocked = useCallback(
+        (): boolean => recovery.unavailableRef.current !== undefined,
+        [recovery.unavailableRef],
+    );
     const collections = useDatabaseCollections(
         databaseName,
         isSubmissionBlocked,
@@ -221,9 +220,7 @@ it.each(['resolve', 'reject'] as const)(
 it('isolates an older database response from the current database key', async (): Promise<void> => {
     const firstDatabase = deferred<DatabaseCollectionsResult>();
     const secondDatabase = deferred<DatabaseCollectionsResult>();
-    mocks.getDatabaseCollections
-        .mockReturnValueOnce(firstDatabase.promise)
-        .mockReturnValueOnce(secondDatabase.promise);
+    mocks.getDatabaseCollections.mockReturnValueOnce(firstDatabase.promise).mockReturnValueOnce(secondDatabase.promise);
 
     await render('orders');
     await render('inventory');
