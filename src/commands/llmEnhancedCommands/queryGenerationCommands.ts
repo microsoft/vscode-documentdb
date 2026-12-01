@@ -177,7 +177,9 @@ export async function generateQuery(
     // Check if Copilot is available
     const copilotAvailable = await CopilotService.isAvailable();
     const assertCurrent = guardBoundViewOperation(queryContext.binding, queryContext.signal);
-    assertCurrent();
+    if (queryContext.signal.aborted) {
+        throw new UserCancelledError('staleBoundViewOperation');
+    }
     if (!copilotAvailable) {
         throw new Error(
             l10n.t(

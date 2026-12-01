@@ -117,6 +117,63 @@ it('preserves request cancellation during availability without sampling', async 
     expect(CopilotService.sendMessage).not.toHaveBeenCalled();
 });
 
+it('recovers an unretired same-identity binding with no cached client', async (): Promise<void> => {
+    const recoveredBinding = { ...binding, generation: 2 };
+    const recoveredSamples = vi.fn<ClustersClient['getSampleDocuments']>().mockResolvedValue([{ active: true }]);
+    let currentBinding: ConnectionBinding | undefined;
+    vi.mocked(ClustersClient.getBinding).mockImplementation(() => currentBinding);
+    vi.mocked(ClustersClient.resolveBoundClient).mockImplementationOnce(async () => {
+        currentBinding = recoveredBinding;
+        return {
+            binding: recoveredBinding,
+            getSampleDocuments: recoveredSamples,
+        } as unknown as ClustersClient;
+    });
+
+    await expect(generateQuery(context, queryContext)).resolves.toMatchObject({ explanation: 'Generated' });
+    expect(ClustersClient.resolveBoundClient).toHaveBeenCalledExactlyOnceWith(binding, {
+        trigger: 'collectionView',
+    });
+    expect(recoveredSamples).toHaveBeenCalledExactlyOnceWith('database', 'collection', 10);
+    expect(CopilotService.sendMessage).toHaveBeenCalledOnce();
+});
+
+it('does not resolve or sample for a pre-aborted request with no cached client', async (): Promise<void> => {
+    const controller = new AbortController();
+    controller.abort();
+    vi.mocked(ClustersClient.getBinding).mockReturnValue(undefined);
+
+    await expect(generateQuery(context, { ...queryContext, signal: controller.signal })).rejects.toBeInstanceOf(
+        UserCancelledError,
+    );
+    expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
+    expect(sampleDocuments).not.toHaveBeenCalled();
+    expect(CopilotService.sendMessage).not.toHaveBeenCalled();
+});
+
+it('does not sample or send for a retired binding with no cached client', async (): Promise<void> => {
+    vi.mocked(ClustersClient.getBinding).mockReturnValue(undefined);
+    retireConnectionBindings(binding.clusterId, binding.generation, 'userDisconnected');
+
+    await expect(generateQuery(context, queryContext)).rejects.toBeInstanceOf(UserCancelledError);
+    expect(sampleDocuments).not.toHaveBeenCalled();
+    expect(CopilotService.sendMessage).not.toHaveBeenCalled();
+});
+
+it('does not sample or send when recovery resolves to a different identity', async (): Promise<void> => {
+    vi.mocked(ClustersClient.getBinding).mockReturnValue(undefined);
+    vi.mocked(ClustersClient.resolveBoundClient).mockRejectedValueOnce(
+        new ConnectionUnavailableError('identityChanged'),
+    );
+
+    await expect(generateQuery(context, queryContext)).rejects.toMatchObject({ reason: 'identityChanged' });
+    expect(ClustersClient.resolveBoundClient).toHaveBeenCalledExactlyOnceWith(binding, {
+        trigger: 'collectionView',
+    });
+    expect(sampleDocuments).not.toHaveBeenCalled();
+    expect(CopilotService.sendMessage).not.toHaveBeenCalled();
+});
+
 it('samples and sends once after same-account physical replacement during availability', async (): Promise<void> => {
     const availability = deferred<boolean>();
     vi.mocked(CopilotService.isAvailable).mockReturnValueOnce(availability.promise);
