@@ -13,7 +13,7 @@ import { fieldColumnKey, ROOT_ID_COLUMN_KEY, type ColumnKey, type TablePage } fr
 import { CollectionView } from './CollectionView';
 import { Views } from './collectionViewContext';
 import { type DataViewPanelTableFocusRequest } from './components/resultsTab/DataViewPanelTable';
-import { type ColumnWidthCache } from './components/resultsTab/useStableColumnWidths';
+import { type ColumnWidthCache, type ColumnWidthScope } from './components/resultsTab/useStableColumnWidths';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,6 +30,7 @@ interface TableHostProps {
     readonly onSelectedRowKeysChange: (rowKeys: readonly string[]) => void;
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
     readonly columnWidthCache: ColumnWidthCache;
+    readonly widthScope?: ColumnWidthScope;
 }
 
 const rootPage: TablePage = {
@@ -471,6 +472,31 @@ describe('CollectionView column width cache', (): void => {
         await click(button('Table view'));
         expect(tableWidthCache()).toBe(cache);
         expect(cache.byPath.size).toBe(0);
+    });
+
+    it('scopes each table page to its executed query and path when the page arrives', async (): Promise<void> => {
+        await render();
+        const rootScope = boundaries.latestTableProps?.widthScope;
+        expect(rootScope?.pathKey).toBe('[]');
+
+        const request = await keyboardStepIn();
+        expect(boundaries.latestTableProps?.widthScope).toBe(rootScope);
+        await act(async () => request.resolve(nestedPage));
+        await flush();
+        const nestedScope = boundaries.latestTableProps?.widthScope;
+        expect(nestedScope).toEqual({ queryKey: rootScope?.queryKey, pathKey: '["details"]' });
+
+        await click(button('JSON view'));
+        await click(button('Run other query'));
+        await click(button('Table view'));
+        expect(boundaries.latestTableProps?.widthScope).toBe(nestedScope);
+
+        client.tableResults.push(rootPage);
+        await click(button('Root'));
+        expect(boundaries.latestTableProps?.widthScope).toEqual({
+            queryKey: expect.stringContaining('{ query: 2 }') as unknown,
+            pathKey: '[]',
+        });
     });
 });
 

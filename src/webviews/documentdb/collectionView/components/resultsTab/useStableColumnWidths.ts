@@ -14,6 +14,12 @@ export interface ColumnWidthCache {
     readonly byPath: Map<string, ReadonlyMap<string, ColumnWidth>>;
 }
 
+/** The executed query and the path a Table page was loaded for. Widths reset when it changes. */
+export interface ColumnWidthScope {
+    readonly queryKey: string;
+    readonly pathKey: string;
+}
+
 export interface StableColumnWidths {
     readonly columnWidths: ColumnWidths;
     readonly onColumnWidthsChange: (widths: ColumnWidths) => void;
@@ -31,11 +37,23 @@ interface WidthState {
     readonly fill: ReadonlyMap<string, number>;
 }
 
+type HoldGesture = 'pointer' | 'keyboard' | 'doubleClick';
+
 interface ResizeHold {
     readonly columnKey: string;
     readonly activeWidth: number;
     readonly widths: ReadonlyMap<string, number>;
+    readonly gesture: HoldGesture;
 }
+
+// RDG ends each kind of resize in a root-delegated React handler for these events and does not stop
+// their propagation, so a document listener in the bubble phase runs after RDG reported the widths.
+const holdReleaseEvents: Readonly<Record<HoldGesture, readonly string[]>> = {
+    pointer: ['lostpointercapture'],
+    keyboard: ['keyup', 'focusout'],
+    doubleClick: ['dblclick'],
+};
+const releaseEventTypes = Object.values(holdReleaseEvents).flat();
 
 const emptyColumnWidths: ColumnWidths = new Map();
 const emptyFill: ReadonlyMap<string, number> = new Map();
@@ -57,6 +75,13 @@ export function columnWidthQueryKey(query: {
     return JSON.stringify([query.filter, query.project, query.sort, query.skip, query.limit]);
 }
 
+export function columnWidthScope(
+    query: Parameters<typeof columnWidthQueryKey>[0],
+    path: readonly string[],
+): ColumnWidthScope {
+    return { queryKey: columnWidthQueryKey(query), pathKey: JSON.stringify(path) };
+}
+
 export function resetColumnWidthCache(cache: ColumnWidthCache, queryKey: string): void {
     if (cache.queryKey === queryKey) {
         return;
@@ -65,8 +90,13 @@ export function resetColumnWidthCache(cache: ColumnWidthCache, queryKey: string)
     cache.byPath.clear();
 }
 
-function restoredWidths(cache: ColumnWidthCache, queryKey: string, pathKey: string): ColumnWidths {
-    return cache.queryKey === queryKey ? (cache.byPath.get(pathKey) ?? emptyColumnWidths) : emptyColumnWidths;
+function initialWidthState(cache: ColumnWidthCache, queryKey: string, pathKey: string): WidthState {
+    return {
+        queryKey,
+        pathKey,
+        widths: cache.queryKey === queryKey ? (cache.byPath.get(pathKey) ?? emptyColumnWidths) : emptyColumnWidths,
+        fill: emptyFill,
+    };
 }
 
 function innerInlineSize(element: HTMLElement): number {
@@ -108,22 +138,17 @@ export function useStableColumnWidths(
     pathKey: string,
     attached: boolean,
 ): StableColumnWidths {
-    const [state, setState] = React.useState<WidthState>({
-        queryKey,
-        pathKey,
-        widths: restoredWidths(cache, queryKey, pathKey),
-        fill: emptyFill,
-    });
+    const [state, setState] = React.useState(() => initialWidthState(cache, queryKey, pathKey));
+    if (state.queryKey !== queryKey || state.pathKey !== pathKey) {
+        // Reset while rendering, so no effect or callback ever sees the previous scope's widths.
+        setState(initialWidthState(cache, queryKey, pathKey));
+    }
     const [hold, setHold] = React.useState<ResizeHold | undefined>(undefined);
-    const releaseTimerRef = React.useRef<number | undefined>(undefined);
     const holdRef = React.useRef<ResizeHold | undefined>(undefined);
     const gridElementRef = React.useRef<HTMLDivElement | undefined>(undefined);
     const pendingFillRef = React.useRef(false);
     const columnKeySet = React.useMemo(() => new Set(columnKeys), [columnKeys]);
-    const stateWidths =
-        state.queryKey === queryKey && state.pathKey === pathKey
-            ? state.widths
-            : restoredWidths(cache, queryKey, pathKey);
+    const stateWidths = state.widths;
     const columnWidths = React.useMemo<ColumnWidths>(() => {
         const active = hold;
         const activeEntry = active === undefined ? undefined : stateWidths.get(active.columnKey);
@@ -137,7 +162,7 @@ export function useStableColumnWidths(
         });
         return widths;
     }, [hold, stateWidths]);
-    const fill = state.queryKey === queryKey && state.pathKey === pathKey ? state.fill : emptyFill;
+    const fill = state.fill;
 
     React.useLayoutEffect(() => {
         const grid = gridRef.current?.element;
@@ -146,38 +171,12 @@ export function useStableColumnWidths(
             if (pendingFillRef.current) {
                 pendingFillRef.current = false;
                 setState((current) => {
-                    if (current.queryKey !== queryKey || current.pathKey !== pathKey) {
-                        return current;
-                    }
                     const nextFill = computeFill(current.widths, columnKeys, innerInlineSize(grid));
                     return nextFill === undefined ? current : { ...current, fill: nextFill };
                 });
             }
         }
     });
-
-    React.useEffect(() => {
-        setState((current) =>
-            current.queryKey === queryKey && current.pathKey === pathKey
-                ? current
-                : {
-                      queryKey,
-                      pathKey,
-                      widths: restoredWidths(cache, queryKey, pathKey),
-                      fill: emptyFill,
-                  },
-        );
-        if (releaseTimerRef.current !== undefined) {
-            clearTimeout(releaseTimerRef.current);
-            releaseTimerRef.current = undefined;
-        }
-        holdRef.current = undefined;
-        pendingFillRef.current = false;
-        setHold(undefined);
-        return () => {
-            pendingFillRef.current = false;
-        };
-    }, [cache, pathKey, queryKey]);
 
     const onColumnWidthsChange = React.useCallback(
         (widths: ColumnWidths): void => {
@@ -197,9 +196,8 @@ export function useStableColumnWidths(
                           ),
                       );
             setState((current) => {
-                const sameScope = current.queryKey === queryKey && current.pathKey === pathKey;
-                const nextWidths = new Map(sameScope ? current.widths : restoredWidths(cache, queryKey, pathKey));
-                let changed = !sameScope;
+                const nextWidths = new Map(current.widths);
+                let changed = false;
                 let measuredChanged = false;
                 for (const [key, width] of widths) {
                     if (!columnKeySet.has(key)) {
@@ -224,7 +222,7 @@ export function useStableColumnWidths(
                         }
                     }
                 }
-                let nextFill = sameScope ? current.fill : emptyFill;
+                let nextFill = current.fill;
                 if (gestureColumnKey === undefined && measuredChanged) {
                     if (innerWidth === undefined) {
                         pendingFillRef.current = true;
@@ -235,10 +233,10 @@ export function useStableColumnWidths(
                 if (!changed && nextFill === current.fill) {
                     return current;
                 }
-                return { queryKey, pathKey, widths: nextWidths, fill: nextFill };
+                return { ...current, widths: nextWidths, fill: nextFill };
             });
         },
-        [cache, columnKeySet, columnKeys, gridRef, pathKey, queryKey],
+        [columnKeySet, columnKeys, gridRef],
     );
 
     const overrideFor = React.useCallback(
@@ -284,18 +282,13 @@ export function useStableColumnWidths(
 
     React.useEffect(() => {
         if (!attached) {
-            if (releaseTimerRef.current !== undefined) {
-                clearTimeout(releaseTimerRef.current);
-                releaseTimerRef.current = undefined;
-            }
             holdRef.current = undefined;
             pendingFillRef.current = false;
             setHold(undefined);
             return;
         }
         const grid = gridRef.current?.element;
-        const ownerWindow = grid?.ownerDocument.defaultView;
-        if (!grid || !ownerWindow) {
+        if (!grid) {
             return;
         }
 
@@ -307,14 +300,7 @@ export function useStableColumnWidths(
             return columnKeys[columnIndex];
         }
 
-        function clearReleaseTimer(): void {
-            if (releaseTimerRef.current !== undefined) {
-                ownerWindow?.clearTimeout(releaseTimerRef.current);
-                releaseTimerRef.current = undefined;
-            }
-        }
-
-        function startHold(target: EventTarget | null): void {
+        function startHold(target: EventTarget | null, gesture: HoldGesture): void {
             if (!(target instanceof Element)) {
                 return;
             }
@@ -326,7 +312,6 @@ export function useStableColumnWidths(
             if (resizingColumnKey === undefined) {
                 return;
             }
-            clearReleaseTimer();
             const heldWidths = new Map<string, number>();
             for (const renderedHeader of grid.querySelectorAll<HTMLElement>('[role="columnheader"]')) {
                 const key = columnKeyForHeader(renderedHeader);
@@ -338,6 +323,7 @@ export function useStableColumnWidths(
                 columnKey: resizingColumnKey,
                 activeWidth: header.getBoundingClientRect().width,
                 widths: heldWidths,
+                gesture,
             };
             holdRef.current = nextHold;
             flushSync(() => {
@@ -345,63 +331,59 @@ export function useStableColumnWidths(
             });
         }
 
-        function releaseHold(): void {
-            if (holdRef.current === undefined) {
+        function releaseHold(event: Event): void {
+            const gesture = holdRef.current?.gesture;
+            if (gesture === undefined || !holdReleaseEvents[gesture].includes(event.type)) {
                 return;
             }
-            clearReleaseTimer();
-            releaseTimerRef.current = ownerWindow?.setTimeout(() => {
-                holdRef.current = undefined;
-                setHold(undefined);
-                releaseTimerRef.current = undefined;
-            }, 0);
+            holdRef.current = undefined;
+            setHold(undefined);
         }
 
-        function onPointerDown(event: PointerEvent): void {
-            if (
+        function isResizeHandlePress(event: MouseEvent): boolean {
+            return (
                 event.button === 0 &&
                 event.target instanceof Element &&
                 event.target.closest('.rdg-resize-handle') !== null
-            ) {
-                startHold(event.target);
+            );
+        }
+
+        function onPointerDown(event: PointerEvent): void {
+            if (isResizeHandlePress(event)) {
+                startHold(event.target, 'pointer');
             }
         }
 
         function onDoubleClick(event: MouseEvent): void {
-            if (
-                event.button === 0 &&
-                event.target instanceof Element &&
-                event.target.closest('.rdg-resize-handle') !== null
-            ) {
-                startHold(event.target);
-                releaseHold();
+            if (isResizeHandlePress(event)) {
+                startHold(event.target, 'doubleClick');
             }
         }
 
         function onKeyDown(event: KeyboardEvent): void {
             if ((event.ctrlKey || event.metaKey) && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-                startHold(event.target);
+                startHold(event.target, 'keyboard');
             }
         }
 
-        const eventOptions = { capture: true };
+        // Holds start in the capture phase, before RDG re-measures the other columns, and end in
+        // the bubble phase, after RDG has handled the same event.
         const ownerDocument = grid.ownerDocument;
-        ownerDocument.addEventListener('pointerdown', onPointerDown, eventOptions);
-        ownerDocument.addEventListener('pointerup', releaseHold, eventOptions);
-        ownerDocument.addEventListener('pointercancel', releaseHold, eventOptions);
-        ownerDocument.addEventListener('dblclick', onDoubleClick, eventOptions);
-        ownerDocument.addEventListener('keydown', onKeyDown, eventOptions);
-        ownerWindow.addEventListener('keyup', releaseHold, true);
+        ownerDocument.addEventListener('pointerdown', onPointerDown, true);
+        ownerDocument.addEventListener('dblclick', onDoubleClick, true);
+        ownerDocument.addEventListener('keydown', onKeyDown, true);
+        for (const type of releaseEventTypes) {
+            ownerDocument.addEventListener(type, releaseHold);
+        }
         return () => {
-            clearReleaseTimer();
             holdRef.current = undefined;
             setHold(undefined);
-            ownerDocument.removeEventListener('pointerdown', onPointerDown, eventOptions);
-            ownerDocument.removeEventListener('pointerup', releaseHold, eventOptions);
-            ownerDocument.removeEventListener('pointercancel', releaseHold, eventOptions);
-            ownerDocument.removeEventListener('dblclick', onDoubleClick, eventOptions);
-            ownerDocument.removeEventListener('keydown', onKeyDown, eventOptions);
-            ownerWindow.removeEventListener('keyup', releaseHold, true);
+            ownerDocument.removeEventListener('pointerdown', onPointerDown, true);
+            ownerDocument.removeEventListener('dblclick', onDoubleClick, true);
+            ownerDocument.removeEventListener('keydown', onKeyDown, true);
+            for (const type of releaseEventTypes) {
+                ownerDocument.removeEventListener(type, releaseHold);
+            }
         };
     }, [attached, columnKeys, gridRef]);
 
@@ -423,15 +405,11 @@ export function useStableColumnWidths(
                 }
                 if (previousInlineSize !== undefined && Math.abs(inlineSize - previousInlineSize) > 0.5) {
                     setState((current) => {
-                        if (current.queryKey !== queryKey || current.pathKey !== pathKey) {
-                            return current;
-                        }
                         const widths = new Map([...current.widths].filter(([, width]) => width.type === 'resized'));
-                        return widths.size === current.widths.size
-                            ? current.fill.size === 0
-                                ? current
-                                : { ...current, fill: emptyFill }
-                            : { queryKey, pathKey, widths, fill: emptyFill };
+                        if (widths.size === current.widths.size) {
+                            return current.fill.size === 0 ? current : { ...current, fill: emptyFill };
+                        }
+                        return { ...current, widths, fill: emptyFill };
                     });
                 }
                 previousInlineSize = inlineSize;
@@ -439,7 +417,7 @@ export function useStableColumnWidths(
         });
         observer.observe(grid);
         return () => observer.disconnect();
-    }, [attached, gridRef, pathKey, queryKey]);
+    }, [attached, gridRef]);
 
     return { columnWidths, onColumnWidthsChange, overrideFor };
 }

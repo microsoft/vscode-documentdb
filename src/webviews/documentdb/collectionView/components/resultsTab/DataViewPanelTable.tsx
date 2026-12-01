@@ -15,7 +15,7 @@ import './dataViewPanelTable.scss';
 import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
 import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
-import { columnWidthQueryKey, useStableColumnWidths, type ColumnWidthCache } from './useStableColumnWidths';
+import { useStableColumnWidths, type ColumnWidthCache, type ColumnWidthScope } from './useStableColumnWidths';
 
 interface DataViewPanelTableProps {
     readonly page: TablePage | undefined;
@@ -23,13 +23,9 @@ interface DataViewPanelTableProps {
     readonly onSelectedRowKeysChange: (rowKeys: readonly string[]) => void;
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
     readonly columnWidthCache: ColumnWidthCache;
+    /** Decided when the page was accepted; without it, widths are neither restored nor remembered. */
+    readonly widthScope?: ColumnWidthScope;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
-}
-
-interface ColumnWidthScope {
-    readonly page: TablePage | undefined;
-    readonly queryKey: string;
-    readonly pathKey: string;
 }
 
 export interface DataViewPanelTableFocusRequest {
@@ -51,6 +47,7 @@ export function DataViewPanelTable({
     onSelectedRowKeysChange,
     onStepIn,
     columnWidthCache,
+    widthScope,
     focusRequest,
 }: DataViewPanelTableProps): React.JSX.Element {
     const [currentContext] = React.useContext(CollectionViewContext);
@@ -61,24 +58,14 @@ export function DataViewPanelTable({
         query: currentContext.activeQuery,
         path: page?.path,
     });
-    const createScope = (): ColumnWidthScope => ({
-        page,
-        queryKey: columnWidthQueryKey(currentContext.activeQuery),
-        pathKey: JSON.stringify(page?.path ?? []),
-    });
-    const [storedScope, setStoredScope] = React.useState(createScope);
-    let widthScope = storedScope;
-    if (storedScope.page !== page) {
-        widthScope = createScope();
-        setStoredScope(widthScope);
-    }
     const columnKeys = React.useMemo(() => (page?.columns ?? []).map((column) => column.key), [page?.columns]);
     const stableColumnWidths = useStableColumnWidths(
         gridRef,
         columnKeys,
         columnWidthCache,
-        widthScope.queryKey,
-        widthScope.pathKey,
+        // An empty query key never matches the cache, so nothing is restored or written.
+        widthScope?.queryKey ?? '',
+        widthScope?.pathKey ?? '[]',
         !currentContext.isFirstTimeLoad,
     );
     const { overrideFor } = stableColumnWidths;

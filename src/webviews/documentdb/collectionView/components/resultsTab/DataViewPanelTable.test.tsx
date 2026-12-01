@@ -36,9 +36,11 @@ import {
 import { DataViewPanelTable, type DataViewPanelTableFocusRequest } from './DataViewPanelTable';
 import {
     columnWidthQueryKey,
+    columnWidthScope,
     createColumnWidthCache,
     resetColumnWidthCache,
     type ColumnWidthCache,
+    type ColumnWidthScope,
 } from './useStableColumnWidths';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -167,6 +169,7 @@ async function render(
     ) => void = vi.fn(),
     onSelectedRowKeysChange: (rowKeys: readonly string[]) => void = vi.fn(),
     contextOverride: Partial<CollectionViewContextType> = {},
+    widthScope: ColumnWidthScope = columnWidthScope(DefaultCollectionViewContext.activeQuery, currentPage.path),
 ): Promise<void> {
     await act(async () => {
         root.render(
@@ -179,6 +182,7 @@ async function render(
                     onSelectedRowKeysChange={onSelectedRowKeysChange}
                     onStepIn={onStepIn}
                     columnWidthCache={columnWidthCache}
+                    widthScope={widthScope}
                     focusRequest={focusRequest}
                 />
             </CollectionViewContext.Provider>,
@@ -427,7 +431,7 @@ describe('DataViewPanelTable copy', (): void => {
 });
 
 describe('DataViewPanelTable column widths', (): void => {
-    it('preserves manual widths for query edits on the same page and clears them for a new page', async (): Promise<void> => {
+    it('restores manual widths for the supplied scope, not the edited query, and clears them for another scope', async (): Promise<void> => {
         const currentPage = page([firstRow]);
         const manualWidths = new Map<string, ColumnWidth>([[detailsColumn.key, { type: 'resized', width: 320 }]]);
         columnWidthCache.byPath.set(JSON.stringify(currentPage.path), manualWidths);
@@ -435,16 +439,18 @@ describe('DataViewPanelTable column widths', (): void => {
         await render(currentPage);
         expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 320 });
 
-        const changedQueryContext: Partial<CollectionViewContextType> = {
-            activeQuery: {
-                ...DefaultCollectionViewContext.activeQuery,
-                filter: '{ "status": "active" }',
-            },
-        };
-        await render(currentPage, undefined, vi.fn(), vi.fn(), changedQueryContext);
+        const changedQuery = { ...DefaultCollectionViewContext.activeQuery, filter: '{ "status": "active" }' };
+        await render(currentPage, undefined, vi.fn(), vi.fn(), { activeQuery: changedQuery });
         expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 320 });
 
-        await render(page(currentPage.rows, currentPage.path), undefined, vi.fn(), vi.fn(), changedQueryContext);
+        await render(
+            page(currentPage.rows, currentPage.path),
+            undefined,
+            vi.fn(),
+            vi.fn(),
+            { activeQuery: changedQuery },
+            columnWidthScope(changedQuery, currentPage.path),
+        );
         expect(rdg.columnWidths?.size).toBe(0);
     });
 });

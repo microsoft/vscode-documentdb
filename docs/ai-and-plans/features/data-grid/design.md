@@ -100,7 +100,10 @@ The Table controls RDG's width map and distinguishes automatic measurements from
 resizes. Content-fit measurements use a 320 px cap; spare pane space is then shared
 equally as extra width among automatic columns. Their final allocated width may exceed that
 cap. Manual widths are never stretched. During a resize gesture, numeric neighbor widths
-and matching minimum/maximum bounds hold the layout still, including at release. A real pane
+and matching minimum/maximum bounds hold the layout still, including at release. The hold
+ends in a document bubble-phase listener for the event that ends the gesture in RDG (lost
+pointer capture, key-up or focus loss, double-click), after RDG has reported the final width;
+this relies on RDG not stopping their propagation (see #1151). A real pane
 inline-size change clears automatic measurements and fill while preserving manual widths.
 An intentional narrowing can leave a gap until the next pane-width change; an all-manual
 layout may also leave unused space.
@@ -109,6 +112,8 @@ Collection View owns an in-memory cache of manual widths per executed query and 
 Returning to a path restores its manual widths, including after Tree/JSON view switches.
 Paging and an identical-query rerun retain them; changing filter/project/sort/skip/limit or
 closing the panel resets them. Automatic layouts and query text are not persisted.
+Each Table page carries the executed query and path it was loaded for, so a page still on
+screen after a new query runs neither restores nor saves widths.
 The operator accepted the [iteration 07](./iterations/07-rdg-ux-execution-plan.md) combined
 F5 checks and 320 px content-fit cap. These changes remain on the feature branch, not shipped.
 

@@ -104,6 +104,13 @@ function resizeHandle(key: string): HTMLElement {
     return handle;
 }
 
+/** RDG ends a pointer resize when the handle loses pointer capture, which follows pointerup. */
+function endPointerResize(handle: HTMLElement): void {
+    act(() => {
+        handle.dispatchEvent(new Event('lostpointercapture', { bubbles: true }));
+    });
+}
+
 function report(widths: ColumnWidths): void {
     act(() => latest.onColumnWidthsChange(widths));
 }
@@ -134,7 +141,6 @@ function notifyResize(observer: ResizeObserverMock, inlineSize: number, blockSiz
 }
 
 beforeEach(() => {
-    vi.useFakeTimers();
     host = document.createElement('div');
     document.body.appendChild(host);
     grid = document.createElement('div');
@@ -161,11 +167,10 @@ afterEach(async () => {
     host.remove();
     grid.remove();
     vi.unstubAllGlobals();
-    vi.useRealTimers();
 });
 
 describe('useStableColumnWidths', () => {
-    it('holds rendered neighbors with numeric widths until after the main-button pointer release', async () => {
+    it('holds rendered neighbors with numeric widths until the pointer resize ends', async () => {
         await render();
         addHeader('first', 90);
         addHeader('middle', 180);
@@ -196,9 +201,7 @@ describe('useStableColumnWidths', () => {
             handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
         });
         expect(latest.overrideFor('first').width).toBe(90);
-        act(() => {
-            vi.runOnlyPendingTimers();
-        });
+        endPointerResize(handle);
         expect(latest.overrideFor('first').width).toBeUndefined();
     });
 
@@ -217,10 +220,7 @@ describe('useStableColumnWidths', () => {
                 ['middle', { type: 'resized', width: 480 }],
             ]),
         );
-        act(() => {
-            handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-            vi.runOnlyPendingTimers();
-        });
+        endPointerResize(handle);
 
         expect(latest.overrideFor('first').maxWidth).toBe(AUTO_COLUMN_MAX_WIDTH);
         expect(latest.overrideFor('middle')).toEqual({
@@ -240,42 +240,58 @@ describe('useStableColumnWidths', () => {
         expect(latest.columnWidths.size).toBe(0);
     });
 
-    it.each(['pointerup', 'pointercancel'])(
-        'delays release after %s so RDG can record the final width',
-        async (releaseEvent) => {
-            await render();
-            addHeader('first', 80);
-            addHeader('middle', 100);
-            const handle = resizeHandle('middle');
-            act(() => {
-                handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-                handle.dispatchEvent(new MouseEvent(releaseEvent, { bubbles: true, button: 0 }));
-            });
+    it('keeps a pointer hold through pointerup, pointercancel, keyup and focusout, then releases it after RDG records the width', async () => {
+        await render();
+        addHeader('first', 80);
+        addHeader('middle', 100);
+        const handle = resizeHandle('middle');
+        // Stands in for RDG's root-delegated lost-capture handler, which reports the final widths.
+        grid.addEventListener('lostpointercapture', () => {
+            latest.onColumnWidthsChange(new Map([['middle', { type: 'resized', width: 260 }]]));
+        });
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+            handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+            handle.dispatchEvent(new MouseEvent('pointercancel', { bubbles: true, button: 0 }));
+            handle.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Shift' }));
+            handle.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        });
+        expect(latest.overrideFor('first').width).toBe(80);
 
-            expect(latest.overrideFor('first').width).toBe(80);
-            act(() => {
-                vi.runOnlyPendingTimers();
-            });
-            expect(latest.overrideFor('first').width).toBeUndefined();
-        },
-    );
+        endPointerResize(handle);
 
-    it('releases a double-click hold and a Ctrl or Cmd keyboard hold', async () => {
+        expect(latest.columnWidths.get('middle')).toEqual({ type: 'resized', width: 260 });
+        expect(latest.overrideFor('first').width).toBeUndefined();
+    });
+
+    it('releases double-click and Ctrl or Cmd keyboard holds after RDG records the width', async () => {
         await render();
         const first = addHeader('first', 75);
         addHeader('middle', 115);
         const handle = resizeHandle('middle');
+        let keyboardWidth = 200;
+        // Stand-ins for RDG's root-delegated handlers, which report the resized column as the gesture ends.
+        grid.addEventListener('dblclick', () => {
+            latest.onColumnWidthsChange(new Map([['middle', { type: 'resized', width: 300 }]]));
+        });
+        for (const type of ['keyup', 'focusout']) {
+            grid.addEventListener(type, () => {
+                keyboardWidth += 10;
+                latest.onColumnWidthsChange(new Map([['first', { type: 'resized', width: keyboardWidth }]]));
+            });
+        }
 
         act(() => {
             handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, button: 0 }));
         });
-        expect(latest.overrideFor('first').width).toBe(75);
-        act(() => {
-            vi.runOnlyPendingTimers();
-        });
+        expect(latest.columnWidths.get('middle')).toEqual({ type: 'resized', width: 300 });
         expect(latest.overrideFor('first').width).toBeUndefined();
 
-        for (const modifier of ['ctrlKey', 'metaKey'] as const) {
+        for (const [modifier, releaseEvent] of [
+            ['ctrlKey', new KeyboardEvent('keyup', { bubbles: true, key: 'ArrowRight', ctrlKey: true })],
+            ['metaKey', new KeyboardEvent('keyup', { bubbles: true, key: 'ArrowRight', metaKey: true })],
+            ['ctrlKey', new FocusEvent('focusout', { bubbles: true })],
+        ] as const) {
             act(() => {
                 first.dispatchEvent(
                     new KeyboardEvent('keydown', {
@@ -287,9 +303,9 @@ describe('useStableColumnWidths', () => {
             });
             expect(latest.overrideFor('middle').width).toBe(115);
             act(() => {
-                window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', [modifier]: true }));
-                vi.runOnlyPendingTimers();
+                first.dispatchEvent(releaseEvent);
             });
+            expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: keyboardWidth });
             expect(latest.overrideFor('middle').width).toBeUndefined();
         }
     });
@@ -310,10 +326,7 @@ describe('useStableColumnWidths', () => {
                 ['middle', { type: 'resized', width: 440 }],
             ]),
         );
-        act(() => {
-            handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-            vi.runOnlyPendingTimers();
-        });
+        endPointerResize(handle);
         grid.querySelector('[data-measuring-cell-key="last"]')?.remove();
         notifyResize(observers[0], 600);
         notifyResize(observers[0], 650);
@@ -372,20 +385,19 @@ describe('useStableColumnWidths', () => {
         expect(latest.columnWidths.get('middle')).toEqual({ type: 'measured', width: 160 });
     });
 
-    it('clears a pending hold when the listener lifecycle changes', async () => {
+    it('clears an active hold when the listener lifecycle changes', async () => {
         await render();
         addHeader('first', 80);
         addHeader('middle', 100);
         act(() => {
             resizeHandle('middle').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-            document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
         });
+        expect(latest.overrideFor('first').width).toBe(80);
 
         await render({ keys: [...columnKeys] });
 
         expect(latest.overrideFor('first').width).toBeUndefined();
         expect(latest.overrideFor('middle').maxWidth).toBe(AUTO_COLUMN_MAX_WIDTH);
-        expect(vi.getTimerCount()).toBe(0);
     });
 
     it('restores only manual widths for each visited path', async () => {
@@ -402,10 +414,7 @@ describe('useStableColumnWidths', () => {
                 ['middle', { type: 'resized', width: 480 }],
             ]),
         );
-        act(() => {
-            rootHandle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
-            vi.runOnlyPendingTimers();
-        });
+        endPointerResize(rootHandle);
 
         await render({ pathKey: '["details"]' });
         expect([...latest.columnWidths]).toEqual([]);
@@ -419,10 +428,7 @@ describe('useStableColumnWidths', () => {
                 ['middle', { type: 'resized', width: 360 }],
             ]),
         );
-        act(() => {
-            rootHandle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
-            vi.runOnlyPendingTimers();
-        });
+        endPointerResize(rootHandle);
 
         await render();
         expect([...latest.columnWidths]).toEqual([['middle', { type: 'resized', width: 480 }]]);
@@ -545,7 +551,7 @@ describe('useStableColumnWidths', () => {
         expect(latest.overrideFor(hundredKeys[99]).minWidth).toBeUndefined();
     });
 
-    it('does not fill during a delayed resize release and leaves the active resizer uncapped', async () => {
+    it('does not fill while a resize is held after pointerup and leaves the active resizer uncapped', async () => {
         await render();
         setGridMetrics(1000);
         for (const key of columnKeys) {
@@ -650,9 +656,7 @@ describe('useStableColumnWidths', () => {
             handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
         });
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 668 });
-        act(() => {
-            vi.runOnlyPendingTimers();
-        });
+        endPointerResize(handle);
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 668 });
         expect(latest.overrideFor('first').maxWidth).toBeUndefined();
     });
@@ -679,9 +683,7 @@ describe('useStableColumnWidths', () => {
             handle.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
         });
         report(new Map<string, ColumnWidth>([['first', { type: 'measured', width: 320 }]]));
-        act(() => {
-            vi.runOnlyPendingTimers();
-        });
+        endPointerResize(handle);
 
         expect(latest.columnWidths.get('first')).toEqual({ type: 'measured', width: 320 });
         expect(latest.overrideFor('first')).toEqual({
@@ -718,10 +720,7 @@ describe('useStableColumnWidths', () => {
         report(new Map<string, ColumnWidth>([['first', { type: 'resized', width: 500 }]]));
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 500 });
         act(() => {
-            window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', ctrlKey: true }));
-        });
-        act(() => {
-            vi.runOnlyPendingTimers();
+            header.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'ArrowRight', ctrlKey: true }));
         });
         expect(latest.columnWidths.get('first')).toEqual({ type: 'resized', width: 500 });
     });
@@ -776,19 +775,12 @@ describe('useStableColumnWidths', () => {
         expect(latest.overrideFor('left').minWidth).toBeUndefined();
     });
 
-    it('disconnects and cancels release timers when unmounted', async () => {
+    it('disconnects the pane observer when unmounted', async () => {
         await render();
-        addHeader('first', 80);
-        addHeader('middle', 100);
-        act(() => {
-            resizeHandle('middle').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-            document.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
-        });
 
-        expect(vi.getTimerCount()).toBe(1);
         await act(async () => root.unmount());
+
         expect(observers[0].disconnect).toHaveBeenCalledOnce();
-        expect(vi.getTimerCount()).toBe(0);
         root = createRoot(host);
     });
 });

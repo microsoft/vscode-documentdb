@@ -44,8 +44,10 @@ import { DataViewPanelTable, type DataViewPanelTableFocusRequest } from './compo
 import { DataViewPanelTree } from './components/resultsTab/DataViewPanelTree';
 import {
     columnWidthQueryKey,
+    columnWidthScope,
     createColumnWidthCache,
     resetColumnWidthCache,
+    type ColumnWidthScope,
 } from './components/resultsTab/useStableColumnWidths';
 import { CollectionQueryActionBar } from './components/toolbar/CollectionQueryActionBar';
 import { ToolbarDocumentManipulation } from './components/toolbar/ToolbarDocumentManipulation';
@@ -59,6 +61,8 @@ import { extractErrorCode } from './utils/errorCodeExtractor';
 
 interface QueryResults {
     tablePage?: TablePage;
+    /** The executed query and path that `tablePage` was loaded for; column widths are remembered per scope. */
+    tableWidthScope?: ColumnWidthScope;
     treeNodes?: TreeNode[];
     jsonDocuments?: string[];
 
@@ -426,6 +430,7 @@ export const CollectionView = (): JSX.Element => {
         const isCurrentRequest = (): boolean => request === dataRequestRef.current;
         switch (selectedView) {
             case Views.TABLE: {
+                const requestQuery = currentContextRef.current.activeQuery;
                 trpcClient.mongoClusters.collectionView.getCurrentPageAsTable
                     .query(path)
                     .then((result) => {
@@ -449,10 +454,16 @@ export const CollectionView = (): JSX.Element => {
                             disposePendingTableFocusIntent();
                         }
                         tablePageRequestRef.current = request;
-                        currentQueryResultsRef.current = { ...currentQueryResultsRef.current, tablePage: result };
+                        const tableWidthScope = columnWidthScope(requestQuery, result.path);
+                        currentQueryResultsRef.current = {
+                            ...currentQueryResultsRef.current,
+                            tablePage: result,
+                            tableWidthScope,
+                        };
                         setCurrentQueryResults((prev) => ({
                             ...prev,
                             tablePage: result,
+                            tableWidthScope,
                         }));
                         if (completesFocusRequest && claimedFocusIntent !== undefined) {
                             setTableFocusRequest({ page: result, rowKey: claimedFocusIntent.rowKey });
@@ -1074,6 +1085,7 @@ export const CollectionView = (): JSX.Element => {
                                                 onSelectedRowKeysChange={handleSelectedRowKeysChange}
                                                 onStepIn={handleStepInRequest}
                                                 columnWidthCache={columnWidthCacheRef.current}
+                                                widthScope={currentQueryResults?.tableWidthScope}
                                                 focusRequest={tableFocusRequest}
                                             />
                                         ),

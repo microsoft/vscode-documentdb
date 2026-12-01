@@ -18,6 +18,7 @@ implementation remains subject to the planned work items and later gates.
 | 0004 | RDG migration review outcomes                     | Accepted | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
 | 0005 | Object `_id` values with integer-like keys        | Accepted | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
 | 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
+| 0007 | Column-width hold release and width scope         | Accepted | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -268,3 +269,45 @@ Use RDG's native copy event for active-cell display text, including menu Copy
 and platform copy shortcuts such as Ctrl+Insert, rather than restricting the
 implementation to a remembered Ctrl/Cmd+C keydown. This clarifies O3's input
 route; typed copy and range selection remain out of scope.
+
+## 0007 - Column-width hold release and width scope
+
+**Status:** Accepted · **Date:** 2026-12-01
+
+### Question
+
+An over-engineering review of #1142 found that `useStableColumnWidths` released the resize
+hold with `setTimeout(0)` after `pointerup`, and checked the width scope in three places:
+a page-identity snapshot in the Table, a reset effect, and `sameScope` guards in callbacks.
+Can both be simpler without changing the accepted G-F5 behavior?
+
+### Decision
+
+- **Gesture-specific release.** A hold records the gesture that started it. A document
+  bubble-phase listener releases it on the event that ends that gesture in RDG: lost pointer
+  capture for a drag, `keyup` or `focusout` for keyboard resizing, and `dblclick` for
+  autosize. React's delegated handlers run first, so RDG has reported the final width.
+  `setTimeout(0)` was replaced because it depended on timing, not on RDG's event order.
+- **Scope set when the page is accepted.** Collection View attaches the executed query and
+  path to each Table page when it accepts the page. The hook resets its state during render
+  when that scope changes. The page-identity snapshot, reset effect and `sameScope` guards
+  were removed: the scope logic had been in three places.
+
+Rejected alternative:
+
+- Remounting the grid with `key` set to the scope: simpler state, but it loses the scroll
+  position and the focused cell.
+
+Deferred: freezing measured automatic widths as numbers.
+
+The release depends on RDG not stopping the propagation of those events, and on RDG calling
+`onColumnWidthsChange` before them. Recheck both on any RDG upgrade; see
+[#1151](https://github.com/microsoft/vscode-documentdb/issues/1151). If lost pointer capture
+never fires, the hold stays until the next gesture or column change.
+
+### Evidence
+
+- Ordering tests in `useStableColumnWidths.test.tsx` fail when the release listener is
+  registered in the capture phase instead.
+- `CollectionView.test.tsx` checks that each Table page keeps the query and path it was
+  loaded for, through step-in, view switches and a new query.
