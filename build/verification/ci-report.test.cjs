@@ -4,6 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { test } = require('node:test');
 const {
     MARKER,
@@ -14,6 +18,7 @@ const {
     runningBody,
     withLastFull,
 } = require('./ci-report.cjs');
+const { prChangeStats } = require('./pr-change-stats.cjs');
 
 const headSha = 'abcdef0123456789abcdef0123456789abcdef01';
 const passedSteps = {
@@ -83,6 +88,7 @@ test('A draft PR runs static checks and unit tests only, and says why every othe
         ),
     );
     assert.ok(body.includes('| Prettier formatting | ✅ Passed | Nothing to fix |'));
+    assert.ok(body.includes('### PR change stats\n\nUnavailable; see the PR report job log.'));
     assert.ok(body.includes('### Build size\n\nNot measured: draft PR; runs once the PR is marked ready.'));
     assert.ok(OLD_MARKERS.every((marker) => !body.includes(marker)));
 });
@@ -204,15 +210,93 @@ test('Packaging that failed while the other jobs passed leaves the VSIX checks n
 });
 
 test('A failed unit test run fails the report and leaves the code quality table as it was', () => {
-    const { body, result } = ciReport(input({ jobs: { ...allJobs('success'), unit: 'failure', packages: 'skipped' } }));
+    const changeStatsSection = '### PR change stats\n\nNo files changed since the merge base.';
+    const { body, result } = ciReport(
+        input({ jobs: { ...allJobs('success'), unit: 'failure', packages: 'skipped' }, changeStatsSection }),
+    );
     assert.equal(result, 'failed');
     assert.deepEqual(rows(body).slice(0, 2), [
         '| Static checks | ✅ passed | every push |',
         '| Unit tests | ❌ failed | every push |',
     ]);
     assert.ok(body.includes('| ESLint | ✅ Passed | Nothing to fix |'));
+    assert.ok(body.includes(`\n${changeStatsSection}\n\n${size}\n`));
     const missing = ciReport(input({ jobs: { ...allJobs('success'), static: 'cancelled' }, steps: {} })).body;
     assert.ok(missing.includes('| ESLint | ⏭️ Not run | Did not run; see the Static checks row above |'));
+});
+
+test('PR stats use the whole diff from the merge base and keep unrelated churn out of code totals', (context) => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-report-test-'));
+    context.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+    const git = (...args) =>
+        execFileSync(
+            'git',
+            [
+                '-c',
+                'user.name=CI Report Test',
+                '-c',
+                'user.email=ci-report@example.test',
+                '-c',
+                'commit.gpgsign=false',
+                '-c',
+                `core.hooksPath=${path.join(cwd, 'disabled-hooks')}`,
+                ...args,
+            ],
+            { cwd, encoding: 'utf8' },
+        ).trim();
+    const write = (file, contents) => {
+        const absolute = path.join(cwd, file);
+        fs.mkdirSync(path.dirname(absolute), { recursive: true });
+        fs.writeFileSync(absolute, contents);
+    };
+    const commit = (message) => {
+        git('add', '--all');
+        git('commit', '-qm', message);
+        return git('rev-parse', 'HEAD');
+    };
+
+    git('init', '-q');
+    git('symbolic-ref', 'HEAD', 'refs/heads/main');
+    write('main.ts', 'alpha\nbeta\ngamma\n');
+    write('packages/pkg/src/move.ts', 'move this\nand this\n');
+    write('api/src/remove.ts', 'remove\nthese\nlines\n');
+    write('src/rename.ts', 'rename without edits\nstill production code\n');
+    commit('Common ancestor');
+    git('branch', 'pr');
+    write('src/base-only.ts', 'not in this PR\n');
+    const base = commit('Base branch advances');
+
+    git('switch', '-q', 'pr');
+    write('main.ts', 'alpha\ndelta\nepsilon\ngamma\n');
+    git('mv', 'src/rename.ts', 'src/renamed.ts');
+    fs.unlinkSync(path.join(cwd, 'api/src/remove.ts'));
+    commit('First PR commit');
+    fs.mkdirSync(path.join(cwd, 'packages/pkg/test'));
+    git('mv', 'packages/pkg/src/move.ts', 'packages/pkg/test/move.ts');
+    write('src/note[&].test.ts', 'test\n'.repeat(4));
+    for (const suffix of ['a', 'b', 'c']) write(`src/small-${suffix}.test.ts`, 'test\n');
+    write('packages/pkg/type-tests/small.ts', 'type assertion\n');
+    write('docs/user-manual/guide.md', 'guide\n');
+    write('docs/ai-and-plans/notes.md', 'plan\n'.repeat(10));
+    write('packages/pkg/package-lock.json', '{}\n');
+    write('l10n/bundle.l10n.json', '{}\n');
+    write('resources/picture.png', Buffer.from([0, 1, 2]));
+    const head = commit('Second PR commit');
+
+    const section = prChangeStats(base, head, cwd);
+    assert.match(section, /\| Production code \| 4 \| 2 \| 6 \| -4 \|/);
+    assert.match(section, /\| Tests and fixtures \| 6 \| 10 \| 0 \| \+10 \|/);
+    assert.match(section, /\| Other Markdown \| 1 \| 1 \| 0 \| \+1 \|/);
+    assert.match(section, /\| Planning and review notes \| 1 \| 10 \| 0 \| \+10 \|/);
+    assert.match(section, /\| Generated files and lockfiles \| 2 \| 2 \| 0 \| \+2 \|/);
+    assert.match(section, /\| Other files \| 1 \| 0 \| 0 \| 0 \|/);
+    assert.match(section, /1 binary file\(s\) counted as files only/);
+    assert.match(section, /<summary>Review hotspots.*<\/summary>\n\n- <code>src\/note&#91;&#38;&#93;.test.ts/);
+    assert.equal(section.match(/^- <code>/gm).length, 5);
+    assert.ok(section.includes('<code>api/src/remove.ts</code>: +0 / -3'));
+    assert.doesNotMatch(section, /base-only|\/move\.ts|renamed\.ts|notes\.md/);
+    assert.match(prChangeStats(base, base, cwd), /No files changed since the merge base/);
+    assert.throws(() => prChangeStats('--HEAD', head, cwd), /require full base and head commit SHAs/);
 });
 
 test('A cancelled run reports cancelled layers', () => {

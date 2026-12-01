@@ -52,7 +52,18 @@ Manual fast runs use a different gate name and cannot satisfy the required check
 
 Same-repository PRs get one `<!-- ci-report -->` comment, updated in place and composed by
 [`ci-report.cjs`](./ci-report.cjs): every check under its job or step name, with its result or the
-reason it was skipped, then code quality and the [build size section](#size-report-warning-only).
+reason it was skipped, then code quality, PR change stats and the [build size section](#size-report-warning-only).
+PR change stats are informational in every PR tier, even when a check fails or the VSIX build
+is skipped. They compare the event's PR head to its merge base and show files changed, lines
+added/removed and net lines. Production code covers JS, TS and CSS/SCSS in `src/`, workspace
+package sources and `api/src/`, plus `main.ts`. Tests and fixtures, Markdown, planning and review
+notes (`docs/ai-and-plans/`), generated files (npm lockfiles, localization bundles and `generated.ts`)
+and other files each get their own row. Git-detected renames within an area contribute only their
+edits; moves across areas count as a removal and an addition. Binary changes count as files only.
+The collapsed hotspots list shows up to five code and test files by added plus removed lines,
+excluding unchanged lines from moves. These are Git line counts, not a measure of test coverage
+or review difficulty; formatting changes still count.
+
 Adding `ci:full-requested` starts one full run on the current commit, including for a PR targeting
 `dev/**`; the workflow removes the label, and the comment keeps the last full run's commit and result.
 

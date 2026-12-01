@@ -42,6 +42,8 @@ one-shot `ci:full-requested` label on any PR target, including personal developm
 and owns manual dispatch. Both call [`ci-checks.yml`](../../../../.github/workflows/ci-checks.yml)
 through `workflow_call`; checks, artifact dependencies and PR reporting have one implementation.
 PR checkouts continue to test GitHub's synthetic merge ref, not just the head branch.
+The PR report measures source changes separately, from the merge base to the event's PR head,
+in every PR tier. These stats are informational and don't depend on packaging or feed the merge gate.
 
 The shared pipeline validates the selected tier and returns its gate result. Each caller posts
 the exact top-level `Merge gate` check required by the ruleset and fails if that result is absent

@@ -72,7 +72,9 @@ A ready PR and a push to `main` or `release/**` use the standard tier. The one-s
 `dev/**`. Automatic and requested runs call the same reusable pipeline; only the automatic entry
 point filters target branches. Each caller retains a top-level `Merge gate` job so extracting the
 pipeline does not change the ruleset's required check name. The workflow report lists every layer
-and why it ran or was skipped.
+and why it ran or was skipped. The same comment includes
+[informational PR change stats](../../../../build/verification/README.md#ci) in every PR tier,
+separate from the packaged build sizes.
 
 L2-dev is a development tool, not a CI layer. `npm run watch:views` serves typed source scenarios at
 `http://localhost:18080/scenarios/`; browser tools drive `/scenarios/run-all.js`. Screenshots are
