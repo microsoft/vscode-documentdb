@@ -607,6 +607,7 @@ rationale is inferred.
 ## 0024. Classify explicit stale recovery clicks and explain only failed actions
 
 **Accepted** by the operator on 2026-11-27: F5 option C.
+The reason-specific modal copy below was superseded by [0036](#0036-simplify-obsolete-actions-and-ended-bindings-without-cutting-useful-features); the quiet paths still apply.
 
 Refresh current tree state and explain actually failed explicit clicks using their real reason:
 **This connection was removed. Choose another connection.** or

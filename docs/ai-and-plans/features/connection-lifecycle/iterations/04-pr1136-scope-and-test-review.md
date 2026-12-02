@@ -124,6 +124,11 @@ These are actual Vitest cases, counting parameterized rows, not 86 hand-written 
 
 ### WI-2. Unify feedback for stale explicit recovery actions
 
+**Done (2026-12-02), commit `0159d11dc`:** Retry, Reconnect, Disconnect and tree sign-in share one translated modal for obsolete actions. Kept each caller's existing refresh eligibility, refresh-before-feedback order, cancellation and worker/background silence, and specific guidance for real failures. No credential, startup or command fence moved.
+
+- Decisions: scope and wording accepted by the operator in 0036 and proposal 2. Advised (`claude-opus-5.5`): preserve each caller's view predicate, and centralize the text and eligibility without moving refresh. Advisor approved guard and ordering equivalence (85%). Kept one scenario for each distinct race instead of testing every wording permutation. Recommended and actual coding model: `gpt-6.1-sol` for cross-command lifecycle logic.
+- Verification: 76/76 tests passed across Retry, Disconnect/Reconnect and sign-in after the review trims. Coverage includes an obsolete key read (success or failure), client close, deferred sign-in and startup, genuine errors, and unsupported or cancelled work. `npx tsc --noEmit -p .` (before the test-only trims) and `git diff --check` passed.
+
 ### WI-3. Use one terminal outcome for retired bindings
 
 The operator approved a bundled `sessionEnded` reason, including the bounded `unavailableReason` telemetry value, with title **Session ended** and detail **Copy what you need and open a new tab.** Current-connection reasons and guidance remain unchanged.

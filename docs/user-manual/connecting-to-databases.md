@@ -28,6 +28,10 @@ The actions available depend on the connection and the failure:
 Retry is always last. These shorter labels apply to the recovery rows under a failed cluster;
 context-menu and Command Palette titles can differ.
 
+If a recovery action can no longer act on the original connection, refresh the tree and choose
+the action available for the current connection. Actual sign-in and credential failures still
+show their specific repair instructions.
+
 The normal context-menu Shell still uses the connection's saved authentication. The diagnostic
 Shell keeps local commands, methods, operators and history suggestions, but does not borrow
 database, collection or field suggestions from an authenticated shared client. If the endpoint is
