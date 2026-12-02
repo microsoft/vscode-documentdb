@@ -13,6 +13,31 @@ style the production collection, document, and query views that people use every
 Its sibling, [`@microsoft/vscode-ext-webview`](https://github.com/microsoft/vscode-documentdb/blob/main/packages/vscode-ext-webview/README.md), carries the
 transport (tRPC over `postMessage`). Neither package in this pairing depends on the other.
 
+## Migrating to 2.0.0
+
+On `StatusList`, replace `highlightRowsOnHover` and `disableHighlightOnHover` with `rowHighlight`.
+If you never passed either prop, no change to row highlighting is needed.
+
+| Old `highlightRowsOnHover` | Old `disableHighlightOnHover` | New `rowHighlight`   |
+| -------------------------- | ----------------------------- | -------------------- |
+| Omitted or `false`         | Any value                     | Omit it, or `"none"` |
+| `true`                     | Omitted or `false`            | `"hover-and-focus"`  |
+| `true`                     | `true`                        | `"focus"`            |
+
+If a preference controls hover, keep the preference and change only how you pass it to the list:
+
+```diff
+-<StatusList ariaLabel="Checks" highlightRowsOnHover disableHighlightOnHover={disableHover}>
++<StatusList ariaLabel="Checks" rowHighlight={disableHover ? 'focus' : 'hover-and-focus'}>
+```
+
+Use `rowHighlight="hover"` if you want pointer-only row shading. It has no equivalent in the old
+API. In every mode, buttons and links inside the row keep their own focus indicators.
+
+Remove any `role` prop from `StatusList` or `StatusListItem`. They always render `role="list"`
+and `role="listitem"`, respectively. If another role belongs to the surrounding UI, put it on
+a separate element instead of replacing the list semantics.
+
 ## Theming
 
 Two theming layers derive from the same live VS Code theme: **Fluent theming**, for every Fluent UI

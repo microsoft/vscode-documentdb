@@ -94,9 +94,9 @@ export const StatusList = ({
                     (rowHighlight === 'focus' || rowHighlight === 'hover-and-focus') && styles.focusHighlight,
                     className,
                 )}
-                role="list"
                 aria-label={ariaLabel}
                 {...rest}
+                role="list"
             >
                 {children}
             </div>

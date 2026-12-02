@@ -222,7 +222,7 @@ export const StatusListItem = ({
     const hasAside = aside !== undefined && aside !== null && aside !== false && aside !== '';
 
     return (
-        <div className={mergeClasses(styles.row, className)} role="listitem" {...rest}>
+        <div className={mergeClasses(styles.row, className)} {...rest} role="listitem">
             <span className={styles.icon}>{icon}</span>
             <div
                 className={mergeClasses(

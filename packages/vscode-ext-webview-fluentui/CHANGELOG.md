@@ -4,6 +4,8 @@
 
 - **Breaking:** `StatusList` replaces `highlightRowsOnHover` and `disableHighlightOnHover` with [`rowHighlight`](./src/components/StatusList/README.md#rowhighlight). Migrate `highlightRowsOnHover` to `rowHighlight="hover-and-focus"`, or to `"focus"` if both booleans were true. If highlighting was off, omit the prop (the default is `"none"`). Use `"hover"` for pointer-only row highlighting; controls keep their own focus indicators in every mode.
 - Pointer colours and transition read `--status-list-row-hover-background`, `--status-list-row-hover-outline`, and `--status-list-row-hover-transition`, allowing consumers to apply a live reduced-motion state.
+- **Breaking:** `StatusList` and `StatusListItem` no longer accept a `role` prop. Remove overrides; their roles are always `list` and `listitem`.
+- Exported the `StatusListRowHighlight` type from `@microsoft/vscode-ext-webview-fluentui/components` for consumers that expose the same highlight modes.
 
 ## 1.3.0
 

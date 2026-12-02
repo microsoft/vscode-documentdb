@@ -55,6 +55,19 @@ describe('StatusList', () => {
         expect(rows[1]?.textContent).toBe('Abbild, pending');
     });
 
+    test('forwarded DOM props cannot replace the list or item role', async () => {
+        const forwarded = { role: 'presentation', title: 'Checks' };
+        const { root } = await renderSurface(
+            <StatusList ariaLabel="Connection checks" {...forwarded}>
+                <StatusListItem label="Authentication" status="done" {...forwarded} />
+            </StatusList>,
+        );
+
+        expect(root.getAttribute('role')).toBe('list');
+        expect(root.firstElementChild?.getAttribute('role')).toBe('listitem');
+        expect(root.firstElementChild?.getAttribute('title')).toBe('Checks');
+    });
+
     test('detail renders arbitrary content, and interactive content inside it stays reachable', async () => {
         const { root } = await renderSurface(
             <StatusList ariaLabel="Setup progress">

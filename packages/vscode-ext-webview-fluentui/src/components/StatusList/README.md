@@ -172,7 +172,10 @@ the far end of a wide list is hard to match to its row; use `rowHighlight` to he
 
 ## `rowHighlight`
 
-Set on `StatusList` to choose when to highlight a whole row:
+Replacing `highlightRowsOnHover` or `disableHighlightOnHover`? See [Migrating to 2.0.0](../../../README.md#migrating-to-200).
+
+Set on `StatusList` to choose when to highlight a whole row. To type the same choice in a wrapper,
+use `import type { StatusListRowHighlight } from '@microsoft/vscode-ext-webview-fluentui/components'`.
 
 | Value                 | Pointer over the row | Visible keyboard focus inside the row |
 | --------------------- | -------------------- | ------------------------------------- |
@@ -399,7 +402,7 @@ lists and secondary notes), see the DocumentDB extension's Diagnose connection p
 
 ## Accessibility
 
-- The list is `role="list"`, each row `role="listitem"`.
+- The list owns `role="list"` and each row owns `role="listitem"`; neither role can be overridden.
 - **A row carries no `aria-label`.** The status is a visually-hidden word appended to the label
   instead. A row-level label would make anything interactive inside `detail` unreachable, and
   `detail` takes arbitrary content, so that is a guarantee rather than an observation.

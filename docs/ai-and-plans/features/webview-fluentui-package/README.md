@@ -159,7 +159,8 @@ details-content components, an aside slot and optional row highlighting. It also
 `@fluentui/react-components` peer to `~9.74 || ~9.75.1`. See the
 [package changelog](../../../../packages/vscode-ext-webview-fluentui/CHANGELOG.md#130).
 The prepared `2.0.0` replaces the row-highlight booleans with `StatusList.rowHighlight`: hover and
-visible keyboard focus can each be enabled without the other. It also adds neutral custom properties
+visible keyboard focus can each be enabled without the other. The mode type is exported as
+`StatusListRowHighlight`, and the list and its items own their ARIA roles. It also adds neutral custom properties
 for pointer-only row hover colors and transition. See the
 [package changelog](../../../../packages/vscode-ext-webview-fluentui/CHANGELOG.md#200).
 

@@ -14,7 +14,10 @@ import { type ComponentPropsWithoutRef, type ReactNode, type Ref } from 'react';
  */
 export type StatusListItemStatus = 'pending' | 'active' | 'done' | 'error' | 'warning' | 'skipped';
 
-export interface StatusListProps extends ComponentPropsWithoutRef<'div'> {
+/** Which interactions highlight a whole status row, independently of its controls' focus indicators. */
+export type StatusListRowHighlight = 'none' | 'hover' | 'focus' | 'hover-and-focus';
+
+export interface StatusListProps extends Omit<ComponentPropsWithoutRef<'div'>, 'role'> {
     /** Accessible name of the list. */
     readonly ariaLabel: string;
     /**
@@ -27,12 +30,12 @@ export interface StatusListProps extends ComponentPropsWithoutRef<'div'> {
      * focus, or on either trigger. Defaults to `none`. Controls keep their own focus indicators
      * in every mode.
      */
-    readonly rowHighlight?: 'none' | 'hover' | 'focus' | 'hover-and-focus';
+    readonly rowHighlight?: StatusListRowHighlight;
     /** `StatusListItem` rows. */
     readonly children: ReactNode;
 }
 
-export interface StatusListItemProps extends ComponentPropsWithoutRef<'div'> {
+export interface StatusListItemProps extends Omit<ComponentPropsWithoutRef<'div'>, 'role'> {
     readonly label: ReactNode;
     readonly status: StatusListItemStatus;
     /**
