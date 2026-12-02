@@ -35,7 +35,7 @@ created: 2026-11-19
 | 0021 | Key the in-memory connection fingerprint per extension host                                                | Accepted                         | Operator: use HMAC and verify CodeQL without dismissing a remaining alert          | 2026-11-26 | Yes; replaces unkeyed SHA-256 without changing identity rules       |
 | 0022 | Offer a separately unauthenticated Shell from failure rows only                                            | Accepted                         | Operator approved the bounded F1 policy in the iteration 2 lead run                | 2026-11-27 | Modifies 0015 only for this explicit anonymous entry                |
 | 0023 | Keep retained-view Retry failure feedback inside the unavailable dialog                                    | Superseded by 0031               | D2 removes the retained-view Retry episode                                         | 2026-11-27 | No automatic operation replay                                       |
-| 0024 | Classify explicit stale recovery clicks and explain only failed actions                                    | Accepted                         | Operator selected F5 option C                                                      | 2026-11-27 | Cancellation, disposed work and obsolete replies remain quiet       |
+| 0024 | Classify explicit stale recovery clicks and explain only failed actions                                    | Accepted (modified by 0036)      | Operator selected F5 option C; 0036 simplifies stale-click feedback                | 2026-11-27 | Cancellation, disposed work and obsolete replies remain quiet       |
 | 0025 | Tree-origin failures use modals; webview-origin command feedback stays unchanged                           | Accepted                         | Operator confirmed F3 scope                                                        | 2026-11-27 | Shared command registrations must preserve origin                   |
 | 0026 | Update Credentials and Update Connection String require a closed connection; Sign in again keeps the pin   | Accepted (modified by 0030)      | Operator initially chose A1; 0030 replaces it with A2                              | 2026-11-29 | Yes; removes the edit-while-connected path                          |
 | 0027 | Views kept open after Disconnect are permanently disabled; Disconnect still asks Close or Keep open        | Accepted                         | Operator chose B2 over B1 (always close): "still ask the user"                     | 2026-11-29 | Yes; no rebinding or revival of retained views                      |
@@ -47,6 +47,7 @@ created: 2026-11-19
 | 0033 | Approve the PR1149 review dispositions with explicit complexity tradeoffs                                  | Accepted                         | C01 option 3; C06 option 2 direction; C08 won't fix; C10 option 2                  | 2026-12-01 | Nine code fixes; C01/C08/C12 are no-code dispositions               |
 | 0034 | Keep manual Refresh as the only way to resume paused index polling after Create                            | Accepted                         | Document the workaround; no code change                                            | 2026-12-01 | Clarifies 0033 for pre-review finding N01                           |
 | 0035 | Keep Dashboard Connection Diagnostics available in disconnected views                                      | Accepted                         | Not gated like the other tree-command actions                                      | 2026-12-02 | Exception to 0031/0032: diagnosis opens a separate, read-only view  |
+| 0036 | Simplify obsolete actions and ended bindings without cutting useful features                               | Accepted                         | Operator accepted #2/#3 and duplicate-test trimming, not broad feature cuts        | 2026-12-02 | Isolated Shell extraction or panel placement remains open           |
 
 > Entries below are **semantically** immutable: append new entries rather than rewriting old ones,
 > and record reversals as a new entry plus a status change above. Heading text is frozen once
@@ -919,3 +920,14 @@ procedure and button are therefore not bound to the view's connection lifetime; 
 existing diagnose command against the current saved node. If the connection was removed, the
 missing-node error applies. This does not restore database access to a retained view, and the other
 Dashboard tree-command actions keep their guards.
+
+## 0036. Simplify obsolete actions and ended bindings without cutting useful features
+
+**Accepted direction, not implemented by this decision.** In the [#1136 scope review](./iterations/04-pr1136-scope-and-test-review.md), the operator agreed to proposals 2 and 3 and to trimming duplicate tests. Their criterion was to keep beneficial features that are cheap to maintain.
+
+- Use one actionable explanation for an obsolete explicit recovery action. Keep real repair instructions specific, and keep cancellation and obsolete background work quiet.
+- An old binding need only say that its session ended, not preserve each historical reason. Keep the current connection's precise state, cancellation before side effects, dirty-data protection, and recovery after failed removal. No particular replacement data structure was approved.
+- Consolidate repeated command-state and dismissal matrices. Retain tests that prove different safety boundaries: wrong identity, command replay, stale work or lost drafts.
+- Keep Azure Discovery/ARM in #1136: the operator considers it a good solution already in place. Reject #4 (always closing views) as too aggressive; preserve Close/Keep/Cancel. Reject #5: Show Connection Stats stays because it is useful for debugging.
+
+**Open, not a reversal of 0022:** the operator asked to evaluate extracting the isolated Shell as future work and exposing it in Connection Diagnostics, either instead of or alongside the tree entry. They see diagnostic value but substantial cost for an edge case. No removal, additional entry point or deletion of isolation tests is approved.
