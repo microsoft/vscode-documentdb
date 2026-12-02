@@ -88,18 +88,14 @@ Shell terminal accessibility pass is still tracked by
 
 ## Known limitations and reporting
 
-The following accessibility limitations remain:
-
-- Collection grid and tree keyboard interaction and contrast work for
-  [#383](https://github.com/microsoft/vscode-documentdb/issues/383),
-  [#775](https://github.com/microsoft/vscode-documentdb/issues/775),
-  [#776](https://github.com/microsoft/vscode-documentdb/issues/776),
-  [#382](https://github.com/microsoft/vscode-documentdb/issues/382), and
-  [#771](https://github.com/microsoft/vscode-documentdb/issues/771) remains open. The focused
-  table-row symptom from [#778](https://github.com/microsoft/vscode-documentdb/issues/778) is
-  included in the open contrast work.
-- [#769](https://github.com/microsoft/vscode-documentdb/issues/769) (F6 focus into the New
-  Document webview) remains under investigation.
+- See [Collection View navigation](./collection-view-querying#navigating-nested-results)
+  for Table and Tree keyboard controls, including **Enter** to step into an object
+  and **Backspace** to step out in Table. The grid and contrast changes in
+  [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147) await accessibility-tester verification.
+- If **F6** or **Shift+F6** stays in a webview instead of moving to another VS Code
+  area, **switch to another editor tab and back**, then retry. This VS Code behavior
+  also occurs in the built-in Markdown Preview; the extension does not override F6.
+  See the [reproduction and explanation on #769](https://github.com/microsoft/vscode-documentdb/issues/769#issuecomment-7361365705).
 - The native Quick Pick contrast symptoms in
   [#767](https://github.com/microsoft/vscode-documentdb/issues/767) and
   [#778](https://github.com/microsoft/vscode-documentdb/issues/778) are tracked upstream in

@@ -29,13 +29,14 @@ before relying on them.
 One PR per work item keeps each fix independently verifiable by the TCS/C+AI testers,
 who close the issues. Items 5 and 6 are small enough to share a PR if preferred.
 
-**Current status (2026-12-02).** The work was bundled into #1147. Items 3, 5,
-6 and 7 and item 4's #770 portion are implemented; #769 remains deferred pending
-installed-workbench reproduction. Real workbench and screen-reader verification
-remain pending for those items. After grid update #1142 merged, #1147 also implemented
-non-drag column sizing, the contrast changes, and Table Backspace step-up (`88e281a44`).
-The [feature tracker](../README.md#work-items) records which checks ran and which
-installed-workbench and accessibility-tester checks remain, including Document editor F6.
+**Current status (2026-12-03).** Items 3, 5, 6 and 7 and item 4's #770 fix are
+implemented in #1147. After #1142 merged, #1147 also added non-drag column sizing,
+the contrast changes and Table Backspace step-up (`88e281a44`). The
+[F6 investigation](./02-f6-webview-trap-investigation.md) resolved WI4b/G4:
+#769 is VS Code-owned, with no extension fix planned (`b14b82296`).
+The [feature tracker](../README.md#work-items) lists the remaining installed-workbench
+and tester checks. The deferred items in the November snapshots below describe that
+stage of the work, not the current backlog.
 
 **Implementation dispatch (2026-11-27).** The operator requested implementation
 on this branch and allowed bundling simple work. Opus (`claude-opus-5.5`) is the

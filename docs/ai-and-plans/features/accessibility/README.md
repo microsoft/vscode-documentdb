@@ -8,10 +8,16 @@ prs: [1147]
 
 # Accessibility work items
 
-Issue-based grouping of all **13 open issues labelled `a11y`** as of 2026-11-27.
-The initial grouping came from issue bodies and comments, not a code inspection.
-Implementation and verification progress are recorded below and inline in the
-work-item plan. "Available" means available to start, not implemented or verified.
+**Triage outcome (2026-12-03): all 13 original `a11y` reports have a disposition.
+No extension implementation is outstanding in the agreed scope.** All 13 issues
+are still open; implementation, tester verification and issue closure are separate.
+
+- **10 addressed on the extension side:** #382, #383, #768, #770, #771, #772,
+  #773, #774, #775 and #776.
+- **1 split by surface:** #778's focused Table-row text met the threshold in the
+  four-theme calculation without a code change; its native Quick Pick belongs to VS Code.
+- **2 with no extension fix:** #767 (native Quick Pick placeholder) and #769
+  (native F6 navigation). See [upstream tracking](#upstream-tracking).
 
 ## Scope and sequencing
 
@@ -25,17 +31,15 @@ The plan for work items 3-6 is in
 operator's decisions are in [decisions.md](./decisions.md).
 
 Implementation is published in [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147),
-targeting `main` with milestone `1.2.0`. As of 2026-12-02 at `98d38161e`, the PR is
+targeting `main` with milestone `1.2.0`. At the 2026-12-03 triage (`b14b82296`), the PR is
 open, not merged. Its description records the checks for each change; those checks
 do not replace installed-workbench or accessibility-tester verification.
 
-The grid update is documented under [data-grid](../data-grid/README.md). The two
-VS Code-owned reports remain a separate upstream-tracking bucket, not presumed fixes
-for this branch.
+The grid update is documented under [data-grid](../data-grid/README.md).
 
 ## Work items
 
-Status as of 2026-12-02, based on the branch commits, PR scope and session history.
+Status as of 2026-12-03, checked against the branch commits and issue records.
 "Addressed in PR" means implemented, **not** verified by accessibility testers.
 
 | Item                              | Issues                            | Status in #1147                                    | Remaining work                                                                                                             |
@@ -135,7 +139,7 @@ result focus (decisions 0002-0004).
 - Cover initial opening and subsequent F6, Tab, and Shift+Tab navigation together.
 
 No F6 redirect or focus-bumper change was made. Installed-workbench traces in VS Code
-1.147.0 showed that F6 is trapped in **any** webview tab, including the built-in Markdown
+1.147.0 showed that F6 can be trapped in a webview tab, including the built-in Markdown
 Preview: VS Code's overlay sometimes loses its link to the editor area, so F6 refocuses the
 same webview. Re-showing the tab repairs it. Evidence, the quick check and the ruled-out
 causes (Monaco, Tabster, the focus-trap bumper) are in
@@ -174,21 +178,25 @@ installed-workbench or screen-reader verification gates have passed.
 
 ## Upstream tracking
 
-Both reports below are open with the `wontfix` label. @tnaum-ms identifies the native
-VS Code Quick Pick colors as outside extension control; @kapilvaishna links the
-corresponding upstream reports:
+The Quick Pick is native VS Code UI. Both local reports below are open; their linked
+upstream reports are closed as of 2026-12-03. Upstream closure is not verification
+of either symptom in this extension.
 
 | Local issue                                                       | Report                                | Upstream                                                                     |
 | ----------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
 | [#767](https://github.com/microsoft/vscode-documentdb/issues/767) | Quick Pick placeholder text contrast  | [microsoft/vscode#321135](https://github.com/microsoft/vscode/issues/321135) |
 | [#778](https://github.com/microsoft/vscode-documentdb/issues/778) | Quick Pick focused-item text contrast | [microsoft/vscode#325289](https://github.com/microsoft/vscode/issues/325289) |
 
-Upstream issue status was not checked. Keep the focused table-row symptom from #778
-under work item 2 rather than assuming an upstream Quick Pick fix covers it.
+[microsoft/vscode#321135](https://github.com/microsoft/vscode/issues/321135) was replaced by
+[microsoft/vscode#338627](https://github.com/microsoft/vscode/issues/338627), also closed.
+The focused Table-row symptom of #778 was assessed separately under work item 2.
 
 [#769](https://github.com/microsoft/vscode-documentdb/issues/769) (F6 trapped in webview
 tabs) is also VS Code-owned ([decision 0013](./decisions.md#0013--keep-native-f6-no-extension-workaround-for-the-vs-code-webview-f6-trap)).
-No upstream VS Code issue was found or filed as of 2026-12-02.
+The local issue is open and labelled `wontfix`. The [research and Markdown Preview
+reproduction](https://github.com/microsoft/vscode-documentdb/issues/769#issuecomment-7361365705)
+were posted and [tester closure was requested](https://github.com/microsoft/vscode-documentdb/issues/769#issuecomment-7361399528).
+No upstream VS Code issue was identified in the investigation.
 
 ## Verification and closure
 
