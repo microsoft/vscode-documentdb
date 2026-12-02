@@ -64,8 +64,9 @@ released extension version or completion of the remaining handover gates.
   Table arrays retain `array[N]`. Tree containers show direct field/element counts.
 - Native platform Copy copies the active cell's display text, including a preview, without
   type decorations. Read-only cells do not offer substring selection; typed copy is future work.
-- The hover opt-out setting or effective reduced motion suppresses Table/Tree hover highlights,
-  retaining focus and selection. A polite Escape hint is frozen once per confirmed grid entry.
+- The hover opt-out setting or effective reduced motion suppresses hover-only row/item feedback
+  in the owned grid, Indexes, dashboard and status-list surfaces, retaining keyboard feedback and
+  Results selection. A polite Escape hint is frozen once per confirmed grid entry.
 
 The exact VS Code support declaration is `^1.123.0` in the root `package.json` (minimum
 `1.123.0`). A9's isolated VSIX install and activation on VS Code 1.123.0 passed, but did not

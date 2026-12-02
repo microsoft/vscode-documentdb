@@ -26,6 +26,11 @@ vi.mock('../../../extensionVariables', () => ({
     ext: { context: { extensionUri: { scheme: 'file', path: '/extension' } } },
 }));
 
+const settings = vi.hoisted(() => new Map<string, unknown>());
+vi.mock('../../../services/SettingsService', () => ({
+    SettingsService: { getSetting: vi.fn((key: string) => settings.get(key)) },
+}));
+
 vi.mock('../../_integration/openAppWebview', () => ({
     openAppWebview: vi.fn(() => createFakeController()),
 }));
@@ -41,6 +46,7 @@ vi.mock('./resolveNamespaceNode', () => ({
 
 import * as vscode from 'vscode';
 import { openCollectionViewInternal } from '../../../commands/openCollectionView/openCollectionView';
+import { settingsKeys } from '../../../settingsKeys';
 import { openAppWebview } from '../../_integration/openAppWebview';
 import { CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS } from './clusterDashboardContextMenu';
 import { openClusterDashboardWebview, registerClusterDashboardContextMenuCommands } from './clusterDashboardController';
@@ -93,6 +99,20 @@ function open(clusterId: string, selectedDatabaseName?: string): FakeController 
 }
 
 describe('openClusterDashboardWebview panel lifecycle', () => {
+    it('passes the hover-highlight opt-out read when the panel opens', (): void => {
+        settings.set(settingsKeys.disableHighlightOnHover, true);
+
+        const controller = open('hover-disabled');
+
+        expect(openAppWebview).toHaveBeenCalledWith(
+            expect.objectContaining({
+                config: expect.objectContaining({ disableHighlightOnHover: true }),
+            }),
+        );
+        controller.dispose();
+        settings.clear();
+    });
+
     it('attributes the original session without retagging it when another URL reuses the panel', (): void => {
         vi.clearAllMocks();
         const config = {

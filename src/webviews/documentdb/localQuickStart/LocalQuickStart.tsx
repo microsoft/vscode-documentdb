@@ -2301,7 +2301,11 @@ export const LocalQuickStart = (): JSX.Element => {
 
     const setup = (
         <>
-            <StatusList ariaLabel={l10n.t('Setup progress')} statusLabels={stageStatusLabels} highlightRowsOnHover>
+            <StatusList
+                ariaLabel={l10n.t('Setup progress')}
+                statusLabels={stageStatusLabels}
+                highlightRowsOnHover={configuration.disableHighlightOnHover !== true}
+            >
                 {PROVISION_STAGES.map((stage) => (
                     <SetupStageRow
                         key={stage}
@@ -2371,7 +2375,7 @@ export const LocalQuickStart = (): JSX.Element => {
             <StatusList
                 ariaLabel={l10n.t('Completed setup steps')}
                 statusLabels={stageStatusLabels}
-                highlightRowsOnHover
+                highlightRowsOnHover={configuration.disableHighlightOnHover !== true}
             >
                 {PROVISION_STAGES.map((stage) => (
                     <SetupStageRow

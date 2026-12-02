@@ -35,9 +35,15 @@ const useStyles = makeStyles({
         },
         // `:focus-visible`, not `:focus-within`: a mouse click on a row's control must not leave that
         // row shaded while the pointer shades another one.
-        '& > [role="listitem"]:hover, & > [role="listitem"]:has(:focus-visible)': {
+        '& > [role="listitem"]:has(:focus-visible)': {
             backgroundColor: tokens.colorNeutralBackground2,
             outlineColor: tokens.colorTransparentStrokeInteractive,
+        },
+    },
+    highlightRowsOnHover: {
+        '& > [role="listitem"]:hover:not(:has(:focus-visible))': {
+            backgroundColor: `var(--documentdb-status-list-hover-background, ${tokens.colorNeutralBackground2})`,
+            outlineColor: `var(--documentdb-status-list-hover-outline, ${tokens.colorTransparentStrokeInteractive})`,
         },
     },
 });
@@ -80,7 +86,8 @@ export const StatusList = ({
             <div
                 className={mergeClasses(
                     styles.list,
-                    highlightRowsOnHover === true ? styles.highlightRows : undefined,
+                    highlightRowsOnHover !== undefined ? styles.highlightRows : undefined,
+                    highlightRowsOnHover === true ? styles.highlightRowsOnHover : undefined,
                     className,
                 )}
                 role="list"

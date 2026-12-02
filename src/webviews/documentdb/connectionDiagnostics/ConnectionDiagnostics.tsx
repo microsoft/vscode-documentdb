@@ -554,7 +554,7 @@ export const ConnectionDiagnostics = (): JSX.Element => {
                             id={CHECKS_LIST_ID}
                             ariaLabel={l10n.t('Connection checks')}
                             statusLabels={words}
-                            highlightRowsOnHover
+                            highlightRowsOnHover={configuration.disableHighlightOnHover !== true}
                         >
                             {panelRowIds.map((id) => (
                                 <CheckRow

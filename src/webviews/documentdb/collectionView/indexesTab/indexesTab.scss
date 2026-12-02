@@ -225,9 +225,11 @@
         }
 
         /* Adaptive list hover, on the cells so primary and detail rows respond evenly. */
-        .rowEven:hover > td,
-        .rowOdd:hover > td {
-            background-color: var(--vscode-list-hoverBackground, var(--colorSubtleBackgroundHover));
+        body:not(.vscode-reduce-motion) .collectionView:not(.disableHighlightOnHover) & {
+            .rowEven:hover > td,
+            .rowOdd:hover > td {
+                background-color: var(--vscode-list-hoverBackground, var(--colorSubtleBackgroundHover));
+            }
         }
 
         /* Pressed fill; must stay after hover, both selectors have equal specificity. */

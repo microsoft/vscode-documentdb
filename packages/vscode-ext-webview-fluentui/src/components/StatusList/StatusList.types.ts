@@ -25,8 +25,9 @@ export interface StatusListProps extends ComponentPropsWithoutRef<'div'> {
     /**
      * Shade the row under the pointer, and the row whose control has keyboard focus, with Fluent's
      * subtle `colorNeutralBackground2` (VS Code's alternating-row colour). Turn it on when rows carry
-     * an `aside` far from their label, so the eye can follow a row across a wide list. Off by
-     * default; the layout is the same either way.
+     * an `aside` far from their label, so the eye can follow a row across a wide list. An explicit
+     * `false` keeps the row layout and keyboard-focus feedback while omitting pointer tracking.
+     * `undefined` omits both behaviours.
      */
     readonly highlightRowsOnHover?: boolean;
     /** `StatusListItem` rows. */

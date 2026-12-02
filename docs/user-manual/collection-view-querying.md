@@ -273,9 +273,11 @@ view picker immediately; in Tree View it exits immediately as well. A popup that
 A brief polite Escape hint is announced once on entry to Table or Tree, not on each cell move.
 Switching windows alone does not repeat the hint.
 
-To suppress row hover highlights in Table and Tree, enable
-`documentDB.accessibility.disableHighlightOnHover` and reopen Collection View. Reduced motion
-also suppresses these highlights, even when the setting is off. Focus and selection remain visible.
+To suppress hover-only row or item highlights in Collection View, enable
+`documentDB.accessibility.disableHighlightOnHover` and reopen the affected view. The preference
+also applies to Indexes, Cluster Dashboard namespace rows, Connection Diagnostics check rows and
+Local Quick Start status rows. Reduced motion suppresses these highlights immediately, even when
+the setting is off. Focus, selection, actionable controls and keyboard feedback remain visible.
 
 ### Table Column Widths
 

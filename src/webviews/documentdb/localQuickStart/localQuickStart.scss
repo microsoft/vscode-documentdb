@@ -9,3 +9,8 @@
 body {
     padding: 0;
 }
+
+body.vscode-reduce-motion {
+    --documentdb-status-list-hover-background: transparent;
+    --documentdb-status-list-hover-outline: transparent;
+}

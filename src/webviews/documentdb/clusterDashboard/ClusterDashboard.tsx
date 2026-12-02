@@ -598,7 +598,11 @@ export const ClusterDashboard = (): JSX.Element => {
         isCreatingNamespace;
 
     return (
-        <div className="clusterDashboard">
+        <div
+            className={`clusterDashboard${
+                configuration.disableHighlightOnHover === true ? ' disableHighlightOnHover' : ''
+            }`}
+        >
             {isBusy && <ProgressBar thickness="large" shape="square" className="progressBar" aria-hidden={true} />}
 
             {/*
