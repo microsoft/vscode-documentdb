@@ -493,26 +493,18 @@ export const ClusterDashboard = (): JSX.Element => {
         }
     }, [isOperationCurrent, showUnavailable, startOperation, trpcClient]);
 
+    // Not gated by the connection lifetime: diagnosis stays available in a disconnected view.
     const openConnectionDiagnostics = useCallback(async (): Promise<void> => {
-        const revision = startOperation(true);
-        if (revision === undefined) {
-            return;
-        }
         try {
-            const response = await trpcClient.clusterDashboard.openConnectionDiagnostics.mutate();
-            if (isOperationCurrent(revision) && isConnectionUnavailableResponse(response)) {
-                showUnavailable(response.unavailable);
-            }
+            await trpcClient.clusterDashboard.openConnectionDiagnostics.mutate();
         } catch (error) {
-            if (isOperationCurrent(revision)) {
-                void trpcClient.common.displayErrorMessage.mutate({
-                    message: l10n.t('Failed to open Connection Diagnostics.'),
-                    modal: false,
-                    cause: error instanceof Error ? error.message : String(error),
-                });
-            }
+            void trpcClient.common.displayErrorMessage.mutate({
+                message: l10n.t('Failed to open Connection Diagnostics.'),
+                modal: false,
+                cause: error instanceof Error ? error.message : String(error),
+            });
         }
-    }, [isOperationCurrent, showUnavailable, startOperation, trpcClient]);
+    }, [trpcClient]);
 
     const updateShowDashboardOnConnect = useCallback(
         async (checked: boolean): Promise<void> => {

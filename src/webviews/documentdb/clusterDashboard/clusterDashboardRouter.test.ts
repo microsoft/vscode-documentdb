@@ -441,25 +441,40 @@ describe('clusterDashboardRouter create actions', () => {
         expect(mockUpdateGlobalSetting).toHaveBeenCalledWith('documentDB.userInterface.showDashboardOnConnect', true);
     });
 
-    it.each(['copyConnectionString', 'openConnectionDiagnostics'] as const)(
-        'does not forward %s when the tree lookup returns under a changed identity',
-        async (procedure) => {
-            mockResolveClusterNode.mockImplementationOnce(async () => {
-                vi.mocked(ClustersClient.getBinding).mockReturnValue({ ...binding, fingerprint: 'replacement' });
-                return { id: 'cluster-tree-id' };
-            });
-            const caller = createCallerFactory(clusterDashboardRouter)(createContext());
+    it('does not forward a command when the tree lookup returns under a changed identity', async () => {
+        mockResolveClusterNode.mockImplementationOnce(async () => {
+            vi.mocked(ClustersClient.getBinding).mockReturnValue({ ...binding, fingerprint: 'replacement' });
+            return { id: 'cluster-tree-id' };
+        });
+        const caller = createCallerFactory(clusterDashboardRouter)(createContext());
 
-            await expect(caller[procedure]()).resolves.toEqual({
-                unavailable: {
-                    reason: 'identityChanged',
-                    title: 'Connection unavailable',
-                    detail: 'Close this view.',
-                },
-            });
-            expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
-        },
-    );
+        await expect(caller.copyConnectionString()).resolves.toEqual({
+            unavailable: {
+                reason: 'identityChanged',
+                title: 'Connection unavailable',
+                detail: 'Close this view.',
+            },
+        });
+        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+    });
+
+    it('opens connection diagnostics from a disconnected dashboard', async () => {
+        const clusterNode = { id: 'cluster-tree-id' };
+        mockResolveClusterNode.mockResolvedValue(clusterNode);
+        const retiredBinding = { ...binding, clusterId: 'dashboard-diagnose-retired' };
+        retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation, 'userDisconnected');
+
+        await createCallerFactory(clusterDashboardRouter)(
+            createContext(undefined, undefined, retiredBinding),
+        ).openConnectionDiagnostics();
+
+        expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
+            'vscode-documentdb.command.diagnoseConnection',
+            clusterNode,
+            undefined,
+            'clusterDashboard',
+        );
+    });
 
     it('runs the existing copy-connection-string command against the resolved cluster node', async () => {
         const clusterNode = { id: 'cluster-tree-id' };

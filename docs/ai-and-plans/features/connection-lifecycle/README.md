@@ -107,6 +107,8 @@ entries are unpublished drafts and do not represent a shipped release.
   protections remain unchanged (0033).
   **Sign in again** accepts only the pinned account and tenant. Credential repair stays in the tree.
   **Close view** closes directly unless a dirty Document View needs an unsaved-changes warning.
+  Dashboard **Connection Diagnostics** stays available in a retained view; it opens a separate,
+  read-only diagnosis and restores no database access (0035).
   On an ordinary recoverable operation failure, keep the
   tab usable, retain its query, results or draft, and show a translated actionable error. After
   repairing the cause, the user explicitly runs the operation again. There is no separate

@@ -46,6 +46,7 @@ created: 2026-11-19
 | 0032 | Keep tabs live through same-account recovery; X on a frozen tab dismisses only its notice                  | Accepted (modified by 0033)      | 0033 permits local Collection View query editing after notice dismissal            | 2026-11-30 | Database access stays permanently disabled on retained views        |
 | 0033 | Approve the PR1149 review dispositions with explicit complexity tradeoffs                                  | Accepted                         | C01 option 3; C06 option 2 direction; C08 won't fix; C10 option 2                  | 2026-12-01 | Nine code fixes; C01/C08/C12 are no-code dispositions               |
 | 0034 | Keep manual Refresh as the only way to resume paused index polling after Create                            | Accepted                         | Document the workaround; no code change                                            | 2026-12-01 | Clarifies 0033 for pre-review finding N01                           |
+| 0035 | Keep Dashboard Connection Diagnostics available in disconnected views                                      | Accepted                         | Not gated like the other tree-command actions                                      | 2026-12-02 | Exception to 0031/0032: diagnosis opens a separate, read-only view  |
 
 > Entries below are **semantically** immutable: append new entries rather than rewriting old ones,
 > and record reversals as a new entry plus a status change above. Heading text is frozen once
@@ -904,3 +905,17 @@ If polling was paused before a successful Create, its row can still say **Creati
 
 The operator did not select either resuming polling on successful Create or adding a
 localized pause indicator. No runtime change or exception to Decision 0033 was approved.
+
+## 0035. Keep Dashboard Connection Diagnostics available in disconnected views
+
+**Accepted** by the operator on 2026-12-02 while merging `main` into the feature branch, which brought
+the Dashboard **Connection Diagnostics** action from [#1150](https://github.com/microsoft/vscode-documentdb/pull/1150).
+The merge initially guarded it like **Copy Connection String** and **Data Migration**, so a
+retained or identity-changed Dashboard returned an unavailable response instead of diagnosing.
+The operator rejected that: "connection diagnostics should not be blocked."
+
+Diagnosis is read-only and is most useful when the connection is unavailable. The Dashboard
+procedure and button are therefore not bound to the view's connection lifetime; they run the tree's
+existing diagnose command against the current saved node. If the connection was removed, the
+missing-node error applies. This does not restore database access to a retained view, and the other
+Dashboard tree-command actions keep their guards.

@@ -400,30 +400,25 @@ export const clusterDashboardRouter = router({
     ),
 
     /** Opens the existing connection-diagnostics workflow for this cluster. */
-    openConnectionDiagnostics: publicProcedureWithTelemetry.mutation(
-        async ({ ctx }): Promise<void | ConnectionUnavailableResponse> => {
-            const myCtx = dashboardContext(ctx);
-            myCtx.actionContext.telemetry.properties.activationSource = 'clusterDashboard:clusterToolbar';
-            return runDashboardViewOperation(myCtx, async (binding) => {
-                const assertCurrent = guardBoundViewOperation(binding, myCtx.signal);
-                assertCurrent();
-                const clusterNode = await resolveClusterNode(myCtx.viewId, myCtx.clusterId);
-                assertCurrent();
+    // Diagnosis is read-only and most useful when the connection is unavailable, so it is not
+    // bound to this view's connection lifetime. The tree command resolves the current saved node.
+    openConnectionDiagnostics: publicProcedureWithTelemetry.mutation(async ({ ctx }): Promise<void> => {
+        const myCtx = dashboardContext(ctx);
+        myCtx.actionContext.telemetry.properties.activationSource = 'clusterDashboard:clusterToolbar';
+        const clusterNode = await resolveClusterNode(myCtx.viewId, myCtx.clusterId);
 
-                if (!clusterNode) {
-                    myCtx.actionContext.telemetry.properties.failureReason = 'clusterNodeNotFound';
-                    throw new Error(describeMissingNamespace(myCtx.clusterDisplayName));
-                }
+        if (!clusterNode) {
+            myCtx.actionContext.telemetry.properties.failureReason = 'clusterNodeNotFound';
+            throw new Error(describeMissingNamespace(myCtx.clusterDisplayName));
+        }
 
-                await vscode.commands.executeCommand(
-                    'vscode-documentdb.command.diagnoseConnection',
-                    clusterNode,
-                    undefined,
-                    'clusterDashboard',
-                );
-            });
-        },
-    ),
+        await vscode.commands.executeCommand(
+            'vscode-documentdb.command.diagnoseConnection',
+            clusterNode,
+            undefined,
+            'clusterDashboard',
+        );
+    }),
 
     /** Runs the tree's existing create-database command for this cluster. */
     createDatabase: publicProcedureWithTelemetry
