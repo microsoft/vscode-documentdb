@@ -202,31 +202,26 @@ describe('StatusList', () => {
         expect(labelLine?.textContent).toBe('Authentication, warningDetails4.38 s');
     });
 
-    test('highlightRowsOnHover never changes the markup of its rows', async () => {
-        // The shade is CSS on the list (Griffel classes, which this renderer does not emit); the rows'
-        // structure, and so their layout and accessible text, stay the same.
-        const rowsMarkup = async (highlight: boolean): Promise<string | undefined> => {
-            const { root } = await renderSurface(
-                <StatusList ariaLabel="Connection checks" highlightRowsOnHover={highlight}>
-                    <StatusListItem label="Authentication" status="done" />
-                </StatusList>,
-            );
-            return root.querySelector('[role="list"]')?.innerHTML;
-        };
+    test.each([
+        ['none', false, false],
+        ['hover', true, false],
+        ['focus', false, true],
+        ['hover-and-focus', true, true],
+    ] as const)('rowHighlight="%s" preserves rows and enables the requested triggers', async (mode, hover, focus) => {
+        const row = <StatusListItem label="Authentication" status="done" detail={<button type="button">Details</button>} />;
+        const { root, rerender } = await renderSurface(<StatusList ariaLabel="Connection checks">{row}</StatusList>);
+        const markup = root.innerHTML;
+        expect(stylesFor(root)).not.toMatch(/:hover|:focus-visible/);
 
-        expect(await rowsMarkup(true)).toBe(await rowsMarkup(false));
-    });
-
-    test('disableHighlightOnHover removes pointer styles but keeps keyboard-focus styles', async () => {
-        const { root } = await renderSurface(
-            <StatusList ariaLabel="Connection checks" highlightRowsOnHover disableHighlightOnHover>
-                <StatusListItem label="Authentication" status="done" />
+        await rerender(
+            <StatusList ariaLabel="Connection checks" rowHighlight={mode}>
+                {row}
             </StatusList>,
         );
-
         const styles = stylesFor(root);
-        expect(styles).toContain(':has(:focus-visible)');
-        expect(styles).not.toContain(':hover');
+        expect(styles.includes(':hover')).toBe(hover);
+        expect(styles.includes(':has(:focus-visible)')).toBe(focus);
+        expect(root.innerHTML).toBe(markup);
     });
 
     describe('disclosure', () => {

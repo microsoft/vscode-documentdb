@@ -23,17 +23,11 @@ export interface StatusListProps extends ComponentPropsWithoutRef<'div'> {
      */
     readonly statusLabels?: Partial<Record<StatusListItemStatus, string>>;
     /**
-     * Shade the row under the pointer, and the row whose control has keyboard focus, with Fluent's
-     * subtle `colorNeutralBackground2` (VS Code's alternating-row colour). Turn it on when rows carry
-     * an `aside` far from their label, so the eye can follow a row across a wide list. Off by
-     * default; the layout and focus feedback are omitted with it.
+     * When to highlight a row: on pointer hover, when a control inside it has visible keyboard
+     * focus, or on either trigger. Defaults to `none`. Controls keep their own focus indicators
+     * in every mode.
      */
-    readonly highlightRowsOnHover?: boolean;
-    /**
-     * Suppress pointer-only row highlighting while retaining the row layout and keyboard-focus
-     * feedback from `highlightRowsOnHover`.
-     */
-    readonly disableHighlightOnHover?: boolean;
+    readonly rowHighlight?: 'none' | 'hover' | 'focus' | 'hover-and-focus';
     /** `StatusListItem` rows. */
     readonly children: ReactNode;
 }
@@ -63,7 +57,7 @@ export interface StatusListItemProps extends ComponentPropsWithoutRef<'div'> {
      * A short value at the end of the label line, for example a duration in a `Badge`. It stays on
      * one line and the label wraps before it does. Named after `TreeItemLayout`'s `aside` slot. The
      * package formats nothing: units, rounding and locale belong to the consumer. In a wide list,
-     * pair it with `StatusList`'s `highlightRowsOnHover`.
+     * pair it with `StatusList`'s `rowHighlight` to help readers follow the row.
      */
     readonly aside?: ReactNode;
 }

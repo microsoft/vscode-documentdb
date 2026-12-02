@@ -33,6 +33,8 @@ const useStyles = makeStyles({
             transitionTimingFunction: tokens.curveEasyEase,
             '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0.01ms' },
         },
+    },
+    focusHighlight: {
         // `:focus-visible`, not `:focus-within`: a mouse click on a row's control must not leave that
         // row shaded while the pointer shades another one.
         '& > [role="listitem"]:has(:focus-visible)': {
@@ -40,8 +42,9 @@ const useStyles = makeStyles({
             outlineColor: tokens.colorTransparentStrokeInteractive,
         },
     },
-    highlightRowsOnHover: {
-        '& > [role="listitem"]:hover:not(:has(:focus-visible))': {
+    hoverHighlight: {
+        // Let the focus cue win when both triggers match, even if hover colours are transparent.
+        '& > [role="listitem"]:where(:hover)': {
             backgroundColor: `var(--status-list-row-hover-background, ${tokens.colorNeutralBackground2})`,
             outlineColor: `var(--status-list-row-hover-outline, ${tokens.colorTransparentStrokeInteractive})`,
         },
@@ -69,8 +72,7 @@ const useStyles = makeStyles({
 export const StatusList = ({
     ariaLabel,
     statusLabels,
-    highlightRowsOnHover,
-    disableHighlightOnHover,
+    rowHighlight = 'none',
     children,
     className,
     ...rest
@@ -87,10 +89,9 @@ export const StatusList = ({
             <div
                 className={mergeClasses(
                     styles.list,
-                    highlightRowsOnHover === true ? styles.highlightRows : undefined,
-                    highlightRowsOnHover === true && disableHighlightOnHover !== true
-                        ? styles.highlightRowsOnHover
-                        : undefined,
+                    rowHighlight !== 'none' && styles.highlightRows,
+                    (rowHighlight === 'hover' || rowHighlight === 'hover-and-focus') && styles.hoverHighlight,
+                    (rowHighlight === 'focus' || rowHighlight === 'hover-and-focus') && styles.focusHighlight,
                     className,
                 )}
                 role="list"

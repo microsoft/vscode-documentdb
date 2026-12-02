@@ -2310,8 +2310,7 @@ export const LocalQuickStart = (): JSX.Element => {
             <StatusList
                 ariaLabel={l10n.t('Setup progress')}
                 statusLabels={stageStatusLabels}
-                highlightRowsOnHover
-                disableHighlightOnHover={configuration.disableHighlightOnHover === true}
+                rowHighlight={configuration.disableHighlightOnHover === true ? 'focus' : 'hover-and-focus'}
             >
                 {PROVISION_STAGES.map((stage) => (
                     <SetupStageRow
@@ -2382,8 +2381,7 @@ export const LocalQuickStart = (): JSX.Element => {
             <StatusList
                 ariaLabel={l10n.t('Completed setup steps')}
                 statusLabels={stageStatusLabels}
-                highlightRowsOnHover
-                disableHighlightOnHover={configuration.disableHighlightOnHover === true}
+                rowHighlight={configuration.disableHighlightOnHover === true ? 'focus' : 'hover-and-focus'}
             >
                 {PROVISION_STAGES.map((stage) => (
                     <SetupStageRow

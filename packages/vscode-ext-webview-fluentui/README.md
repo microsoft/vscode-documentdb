@@ -171,7 +171,8 @@ content, over a footer pinned to the bottom. `StepList` is a step indicator that
 overflow menu and never hides the current step. `StatusList` is a bordered list of stages, each
 with a status glyph and a line of evidence, an optional short value (such as a duration) at the end
 of its label line, and optional expandable details whose content follows a
-documented type scale. `Wizard` is all three of those assembled into a
+documented type scale. Its [`rowHighlight`](./src/components/StatusList/README.md#rowhighlight)
+prop selects pointer hover, visible keyboard focus, both, or neither. `Wizard` is all three of those assembled into a
 complete wizard surface, for the common case where you do not want to wire them yourself.
 `MetricGrid` and `MetricCard` are a dashboard strip: one measurement per card, told apart from
 "loading" and "unavailable" without the layout moving, in a grid that goes from one column to four.
