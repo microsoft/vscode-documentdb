@@ -141,8 +141,11 @@ export async function deleteCollection(
 
 `start()` resolves after initialization, not after the task finishes. Initialization failures
 resolve `start()` with the task in `Failed` state; inspect `getStatus().error`. An invalid start
-state rejects. Use `whenTerminal()` to wait for `Completed`, `Failed`, or `Stopped`, and check
-the resulting status.
+state rejects. Cancellation requested during initialization ends as `Stopped` without entering
+`doWork`, and the framework rechecks cancellation immediately before dispatching work. A
+successful `start()` therefore still means only that initialization finished, not that work
+completed or necessarily started after initialization. Use `whenTerminal()` to wait for
+`Completed`, `Failed`, or `Stopped`, and check the resulting status.
 
 ## API and host responsibilities
 
@@ -159,7 +162,9 @@ the resulting status.
   state, so `whenTerminal()` can still observe it after deletion.
 - `stop()` requests cancellation and returns before a running or initializing task reaches
   `Stopped`; use `whenTerminal()` to wait for it. An unstarted task stops immediately. Subclasses
-  should check the supplied signal and release task-owned resources in `onDelete` when needed.
+  should check the supplied signal and own their resource cleanup. Cancellation prevents
+  post-initialization work from starting, but the task lifecycle does not add an awaited cleanup
+  hook or redefine deletion ordering.
 - Supply `TaskOptions` for the logger, telemetry runner, and localized task strings. The default
   logger is a no-op and default strings are English. Registry, progress, and conflict strings
   are supplied separately; `showOutput` controls whether failures offer an output button.
