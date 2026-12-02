@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldColumnKey, ROOT_ID_COLUMN_KEY, type ColumnKey, type TablePage } from '../../../utils/documentGrid/types';
 import { CollectionView } from './CollectionView';
 import { Views } from './collectionViewContext';
-import { type DataViewPanelTableFocusRequest } from './components/resultsTab/DataViewPanelTable';
+import type * as DataViewPanelTableModule from './components/resultsTab/DataViewPanelTable';
 import { type ColumnWidthCache, type ColumnWidthScope } from './components/resultsTab/useStableColumnWidths';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,7 +25,7 @@ interface DeferredTableRequest {
 
 interface TableHostProps {
     readonly page: TablePage | undefined;
-    readonly focusRequest?: DataViewPanelTableFocusRequest;
+    readonly focusRequest?: DataViewPanelTableModule.DataViewPanelTableFocusRequest;
     readonly selectedRowKeys: readonly string[];
     readonly onSelectedRowKeysChange: (rowKeys: readonly string[]) => void;
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
@@ -196,7 +196,7 @@ vi.mock('./components/queryEditor/QueryEditor', () => ({
 vi.mock('./components/resultsTab/DataViewPanelTable', async (importOriginal) => {
     const { useContext } = await import('react');
     const { CollectionViewContext: ActualContext } = await import('./collectionViewContext');
-    const { DataViewPanelTable } = await importOriginal<typeof import('./components/resultsTab/DataViewPanelTable')>();
+    const { DataViewPanelTable } = await importOriginal<typeof DataViewPanelTableModule>();
     return {
         DataViewPanelTable: (props: Parameters<typeof DataViewPanelTable>[0]): React.JSX.Element => {
             boundaries.latestTableProps = props;
@@ -423,7 +423,7 @@ async function keyboardStepIn(): Promise<DeferredTableRequest> {
     return request;
 }
 
-function focusRequests(): readonly DataViewPanelTableFocusRequest[] {
+function focusRequests(): readonly DataViewPanelTableModule.DataViewPanelTableFocusRequest[] {
     return boundaries.latestTableProps?.focusRequest ? [boundaries.latestTableProps.focusRequest] : [];
 }
 
