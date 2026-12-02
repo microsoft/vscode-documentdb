@@ -16,6 +16,7 @@ type ConfigurationNode = {
         string,
         {
             order?: number;
+            type?: string;
             default?: unknown;
             markdownDeprecationMessage?: string;
             scope?: string;
@@ -213,6 +214,13 @@ describe('settings contributions', () => {
                 expect(actualKey).toBe(expectedKey);
                 expect(properties[actualKey]?.default).toBe(expectedDefault);
             }
+        });
+
+        it('contributes the hover highlight opt-out as a boolean defaulting to false', () => {
+            const properties = Object.fromEntries(nodes.flatMap((node) => Object.entries(node.properties)));
+
+            expect(properties[settingsKeys.disableHighlightOnHover]?.type).toBe('boolean');
+            expect(properties[settingsKeys.disableHighlightOnHover]?.default).toBe(false);
         });
     });
 

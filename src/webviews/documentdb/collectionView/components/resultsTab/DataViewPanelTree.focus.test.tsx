@@ -1,0 +1,210 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+// @vitest-environment jsdom
+
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type TreeNode } from '../../../../../utils/documentGrid/types';
+import { DataViewPanelTree } from './DataViewPanelTree';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+vi.mock('@vscode/l10n', () => ({ t: (message: string): string => message }));
+
+const nodes: readonly TreeNode[] = [
+    {
+        key: '[0]',
+        parentKey: null,
+        depth: 0,
+        field: '"zulu"',
+        value: { display: '{ 1 field }', type: 'object' },
+        expandable: true,
+    },
+    {
+        key: '[0,"answer"]',
+        parentKey: '[0]',
+        depth: 1,
+        field: 'answer',
+        value: { display: '42', type: 'int32' },
+        expandable: false,
+    },
+    {
+        key: '[1]',
+        parentKey: null,
+        depth: 0,
+        field: '"alpha"',
+        value: { display: '{}', type: 'object' },
+        expandable: false,
+    },
+];
+
+let host: HTMLDivElement;
+let root: Root;
+
+function gridCell(rowIndex: number, columnIndex: number): HTMLElement {
+    const cell = host.querySelector<HTMLElement>(
+        `[role="row"][aria-rowindex="${rowIndex}"] [role="gridcell"][aria-colindex="${columnIndex}"]`,
+    );
+    if (!cell) {
+        throw new Error(`Missing Tree cell at row ${rowIndex}, column ${columnIndex}`);
+    }
+    return cell;
+}
+
+beforeEach((): void => {
+    vi.stubGlobal('CSS', { escape: (value: string): string => value });
+    const querySelector = Element.prototype.querySelector;
+    vi.spyOn(Element.prototype, 'querySelector').mockImplementation(function (
+        this: Element,
+        selector: string,
+    ): Element | null {
+        // jsdom's selector engine does not support RDG's nesting selector.
+        return Reflect.apply<Element, [string], Element | null>(querySelector, this, [
+            selector.replace(/^&/, ':scope'),
+        ]);
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+});
+
+afterEach(async (): Promise<void> => {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+});
+
+describe('DataViewPanelTree disclosure', (): void => {
+    it('toggles from the full Field cell or its text but not from a leaf or another column', async (): Promise<void> => {
+        await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));
+        const fieldCell = gridCell(3, 1);
+        const expander = fieldCell.querySelector('button');
+        const label = fieldCell.querySelector<HTMLElement>('.treeFieldText');
+        if (!expander || !label) {
+            throw new Error('Missing Tree disclosure content');
+        }
+
+        await act(async () => fieldCell.click());
+
+        expect(expander.getAttribute('aria-expanded')).toBe('true');
+        expect(document.activeElement).toBe(fieldCell);
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
+
+        await act(async () => label.click());
+
+        expect(expander.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(fieldCell);
+
+        await act(async () => gridCell(3, 2).click());
+        expect(expander.getAttribute('aria-expanded')).toBe('false');
+
+        await act(async () => fieldCell.click());
+        await act(async () => gridCell(4, 1).click());
+
+        expect(expander.getAttribute('aria-expanded')).toBe('true');
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
+    });
+
+    it('uses the shared button without adding a Tab stop and keeps Enter expansion on the Field cell', async (): Promise<void> => {
+        await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));
+        const fieldCell = gridCell(3, 1);
+        const expander = fieldCell.querySelector('button');
+        if (!expander) {
+            throw new Error('Missing Tree root expander');
+        }
+        expect(expander.classList.contains('expandCollapseButton')).toBe(true);
+        expect(expander.tabIndex).toBe(-1);
+        await act(async () => gridCell(3, 2).focus());
+        const mouseDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+        await act(async () => {
+            expander.dispatchEvent(mouseDown);
+            expander.click();
+        });
+
+        expect(mouseDown.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(fieldCell);
+        expect(expander.getAttribute('aria-expanded')).toBe('true');
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
+
+        await act(async () => {
+            fieldCell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        });
+
+        expect(document.activeElement).toBe(fieldCell);
+        expect(expander.getAttribute('aria-expanded')).toBe('false');
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(6);
+    });
+});
+
+describe('DataViewPanelTree replacement focus', (): void => {
+    it('restores a removed descendant to its sorted root Value cell after a delayed refresh without stealing outside focus', async (): Promise<void> => {
+        await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));
+        const expander = gridCell(3, 1).querySelector('button');
+        if (!expander) {
+            throw new Error('Missing Tree root expander');
+        }
+        await act(async () => expander.click());
+
+        let resolveRefresh!: (replacement: readonly TreeNode[]) => void;
+        const refresh = new Promise<readonly TreeNode[]>((resolve): void => {
+            resolveRefresh = resolve;
+        });
+        const descendant = gridCell(4, 2);
+        await act(async () => descendant.focus());
+        expect(descendant.textContent).toBe('42');
+        expect(document.activeElement).toBe(descendant);
+
+        await act(async () => {
+            resolveRefresh([...nodes]);
+            const replacement = await refresh;
+            root.render(<DataViewPanelTree nodes={replacement} />);
+        });
+
+        expect(descendant.isConnected).toBe(false);
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(6);
+        expect(gridCell(3, 1).textContent).toContain('"zulu"');
+        expect(document.activeElement).toBe(gridCell(3, 2));
+        expect(document.activeElement?.textContent).toBe('{ 1 field }');
+
+        await act(async () => expander.click());
+        await act(async () => gridCell(4, 2).focus());
+        const outside = document.createElement('button');
+        host.appendChild(outside);
+        outside.focus();
+        await act(async () => root.render(<DataViewPanelTree nodes={[...nodes]} />));
+
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(6);
+        expect(document.activeElement).toBe(outside);
+
+        await act(async () => expander.click());
+        const samePositionDescendant = gridCell(4, 2);
+        await act(async () => samePositionDescendant.focus());
+        expect(document.activeElement).toBe(samePositionDescendant);
+
+        const extraRoot: TreeNode = {
+            key: '[2]',
+            parentKey: null,
+            depth: 0,
+            field: '"mike"',
+            value: { display: '{}', type: 'object' },
+            expandable: false,
+        };
+        await act(async () => root.render(<DataViewPanelTree nodes={[...nodes, extraRoot]} />));
+
+        expect(samePositionDescendant.isConnected).toBe(false);
+        expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
+        expect(gridCell(4, 1).textContent).toContain('"zulu"');
+        expect(document.activeElement).toBe(gridCell(4, 2));
+        expect(document.activeElement?.textContent).toBe('{ 1 field }');
+    });
+});

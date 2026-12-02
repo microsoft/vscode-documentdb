@@ -37,6 +37,7 @@ The three inline icons next to each collection node are (from left to right): **
 - [Hover Documentation](#hover-documentation)
 - [Real-Time Validation](#real-time-validation)
 - [Relaxed Query Syntax](#relaxed-query-syntax)
+- [Navigating Nested Results](#navigating-nested-results)
 - [Navigating to Other Features](#navigating-to-other-features)
 
 ## The Three Query Editors
@@ -237,6 +238,56 @@ The Collection View editors accept relaxed JavaScript expression syntax, not jus
 | Comments                        | `{ /* filter */ name: "Alice" }`    |    Yes     |
 
 This is a significant improvement over earlier versions of the extension, which required strict JSON and didn't support BSON constructors or unquoted keys.
+
+## Navigating Nested Results
+
+In **Table View**, focus an object cell and press **Enter**, or double-click the cell, to step into
+that field. After **Enter**, focus moves to the same document row's `_id` cell, so you can continue
+with the arrow keys or press **Space** to select that row. Mouse step-in is unchanged. Use
+**Level Up** to return one level, activate an ancestor breadcrumb to jump back to it, or choose
+**Root Level** to return to the document root. The help beside the navigation controls describes
+these actions.
+
+In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
+The chevron button beside the field also toggles expansion. New results start collapsed. If a
+refresh removes the nested cell you were on, focus returns to the same column of its root row,
+or the first row if the root is no longer present. Focus on another control stays there.
+
+Table object cells preview their first two fields, with placeholders for nested objects and
+arrays. Tree containers show their direct field or element count; arrays with more than ten
+elements show the count without expanding.
+
+To copy a value, focus its cell and use **Ctrl+C** (**Cmd+C** on macOS) or the platform's
+Copy command. This copies the display text, including an object preview, without the type
+indicator. A missing field copies empty text. Cells do not support selecting a substring;
+display-text copy is not a typed BSON or EJSON export.
+
+In either grid, use the arrow keys to move through visible cells and **Tab** or **Shift+Tab** to
+move forward or backward through the grid. In Table View, if rows are selected, press plain
+**Escape** once to clear the selection while keeping focus on the current cell or header. Press
+**Escape** again to return focus to the view picker. After clearing, press **Space** on a focused
+data cell to select only that row if desired. With no selected rows, **Escape** returns to the
+view picker immediately; in Tree View it exits immediately as well. A popup that handles
+**Escape** takes precedence.
+
+A brief polite Escape hint is announced once on entry to Table or Tree, not on each cell move.
+Switching windows alone does not repeat the hint.
+
+To suppress row hover highlights in Table and Tree, enable
+`documentDB.accessibility.disableHighlightOnHover` and reopen Collection View. Reduced motion
+also suppresses these highlights, even when the setting is off. Focus and selection remain visible.
+
+### Table Column Widths
+
+Drag a column header edge to choose its width. Neighboring columns stay still during the drag;
+automatic columns can reflow when the pane changes width, while manually resized columns stay
+fixed. Spare space is shared among automatic columns when they fit. An all-manual layout may
+leave unused space.
+
+Manual widths are remembered for each inspected Table path while Collection View stays open,
+including across pages and Tree/JSON view switches. Returning to a path restores its manual
+widths. Running a different query or closing the panel clears them; automatic widths are
+measured again for the available pane.
 
 ## Navigating to Other Features
 

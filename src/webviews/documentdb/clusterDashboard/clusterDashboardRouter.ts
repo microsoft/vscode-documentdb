@@ -300,6 +300,25 @@ export const clusterDashboardRouter = router({
         await vscode.commands.executeCommand('vscode-documentdb.command.accessDataMigrationServices', clusterNode);
     }),
 
+    /** Opens the existing connection-diagnostics workflow for this cluster. */
+    openConnectionDiagnostics: publicProcedureWithTelemetry.mutation(async ({ ctx }): Promise<void> => {
+        const myCtx = dashboardContext(ctx);
+        myCtx.actionContext.telemetry.properties.activationSource = 'clusterDashboard:clusterToolbar';
+        const clusterNode = await resolveClusterNode(myCtx.viewId, myCtx.clusterId);
+
+        if (!clusterNode) {
+            myCtx.actionContext.telemetry.properties.failureReason = 'clusterNodeNotFound';
+            throw new Error(describeMissingNamespace(myCtx.clusterDisplayName));
+        }
+
+        await vscode.commands.executeCommand(
+            'vscode-documentdb.command.diagnoseConnection',
+            clusterNode,
+            undefined,
+            'clusterDashboard',
+        );
+    }),
+
     /** Runs the tree's existing create-database command for this cluster. */
     createDatabase: publicProcedureWithTelemetry
         .input(z.object({ activationSource: DASHBOARD_CONTROL }))

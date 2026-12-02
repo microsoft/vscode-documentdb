@@ -202,6 +202,30 @@ describe('clusterDashboardRouter create actions', () => {
         );
     });
 
+    it('opens the existing connection diagnostics workflow for the resolved cluster node', async () => {
+        const clusterNode = { id: 'cluster-tree-id' };
+        mockResolveClusterNode.mockResolvedValue(clusterNode);
+        const caller = createCallerFactory(clusterDashboardRouter)(createContext());
+
+        await caller.openConnectionDiagnostics();
+
+        expect(mockResolveClusterNode).toHaveBeenCalledWith('connectionsView', 'cluster-id');
+        expect(vscode.commands.executeCommand).toHaveBeenCalledWith(
+            'vscode-documentdb.command.diagnoseConnection',
+            clusterNode,
+            undefined,
+            'clusterDashboard',
+        );
+    });
+
+    it('does not open connection diagnostics when the dashboard connection is no longer available', async () => {
+        mockResolveClusterNode.mockResolvedValue(undefined);
+        const caller = createCallerFactory(clusterDashboardRouter)(createContext());
+
+        await expect(caller.openConnectionDiagnostics()).rejects.toThrow('missing-namespace-explanation');
+        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+    });
+
     it('runs the existing create-database command against the resolved cluster node', async () => {
         const clusterNode = { id: 'cluster-tree-id' };
         mockResolveClusterNode.mockResolvedValue(clusterNode);
