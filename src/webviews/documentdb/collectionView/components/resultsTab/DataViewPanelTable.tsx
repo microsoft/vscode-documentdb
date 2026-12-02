@@ -14,8 +14,8 @@ import './dataGridTheme.scss';
 import './dataViewPanelTable.scss';
 import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
-import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
 import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
+import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
 import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
 import { useStableColumnWidths, type ColumnWidthCache, type ColumnWidthScope } from './useStableColumnWidths';
 

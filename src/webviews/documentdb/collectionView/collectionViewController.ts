@@ -14,13 +14,13 @@ import { LiveConfigService } from '../../../services/LiveConfigService';
 import { SettingsService } from '../../../services/SettingsService';
 import { settingsKeys } from '../../../settingsKeys';
 import { type AppWebviewController, openAppWebview } from '../../_integration/openAppWebview';
+import { type RouterContext } from './collectionViewRouter';
 import {
     COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS,
     type CollectionViewColumnContextMenuContext,
     type CollectionViewColumnResizeMessage,
     MAX_COLUMN_WIDTH,
 } from './components/resultsTab/collectionViewColumnContextMenu';
-import { type RouterContext } from './collectionViewRouter';
 
 export type CollectionViewWebviewConfigurationType = {
     sessionId: string;

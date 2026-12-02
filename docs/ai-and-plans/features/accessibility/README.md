@@ -40,15 +40,15 @@ for this branch.
 Status as of 2026-12-02, based on the branch commits, PR scope and session history.
 "Addressed in PR" means implemented, **not** verified by accessibility testers.
 
-| Item | Issues | Status in #1147 | Remaining work |
-| ---- | ------ | --------------- | -------------- |
-| 1. Grid/tree keyboard interaction | #383, #775, #776 | Parked; not addressed by this PR | Grid update merged; reassess navigation, focus contrast and non-drag resizing against it. |
-| 2. Visual contrast | #382, #771, table symptom of #778 | Parked; not addressed by this PR | Grid update merged; reassess the reported grid and Query Insights contrast. |
-| 3. Playground keyboard workflow | #773, #774 | Addressed | Verify in the installed workbench; confirm tester configuration and whether keyboard-only `auto` needs a further decision. |
-| 4. New Document focus | #770, #769 | Partially addressed: #770 implemented; #769 not addressed | Verify initial focus in the workbench; reproduce and classify the F6 target before choosing a fix. |
-| 5. Explorer accessible names | #768 | Addressed for Documents; Indexes guarded | Verify both names with assistive technology; contributor reply remains pending. |
-| 6. Index-creation announcement | #772 | Addressed | Verify actual screen-reader announcements and focus retention. |
-| 7. Accessibility manual | — | Addressed | Keep documentation aligned with the verified behavior. |
+| Item                              | Issues                            | Status in #1147                                           | Remaining work                                                                                                             |
+| --------------------------------- | --------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1. Grid/tree keyboard interaction | #383, #775, #776                  | Parked; not addressed by this PR                          | Grid update merged; reassess navigation, focus contrast and non-drag resizing against it.                                  |
+| 2. Visual contrast                | #382, #771, table symptom of #778 | Parked; not addressed by this PR                          | Grid update merged; reassess the reported grid and Query Insights contrast.                                                |
+| 3. Playground keyboard workflow   | #773, #774                        | Addressed                                                 | Verify in the installed workbench; confirm tester configuration and whether keyboard-only `auto` needs a further decision. |
+| 4. New Document focus             | #770, #769                        | Partially addressed: #770 implemented; #769 not addressed | Verify initial focus in the workbench; reproduce and classify the F6 target before choosing a fix.                         |
+| 5. Explorer accessible names      | #768                              | Addressed for Documents; Indexes guarded                  | Verify both names with assistive technology; contributor reply remains pending.                                            |
+| 6. Index-creation announcement    | #772                              | Addressed                                                 | Verify actual screen-reader announcements and focus retention.                                                             |
+| 7. Accessibility manual           | —                                 | Addressed                                                 | Keep documentation aligned with the verified behavior.                                                                     |
 
 ### 1. Collection grid/tree keyboard interaction
 

@@ -410,7 +410,7 @@ describe('DataViewPanelTree column widths', (): void => {
             collectionViewColumnView: 'tree',
             collectionViewColumnKey: 'field',
             collectionViewColumnLabel: 'Field',
-            collectionViewColumnWidth: expect.any(Number),
         });
+        expect(typeof context.collectionViewColumnWidth).toBe('number');
     });
 });

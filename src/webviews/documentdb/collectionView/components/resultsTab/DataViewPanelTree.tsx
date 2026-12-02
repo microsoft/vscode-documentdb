@@ -12,8 +12,8 @@ import { type TreeNode } from '../../../../../utils/documentGrid/types';
 import { ExpandCollapseButton } from '../../../../components/ExpandCollapseButton';
 import { bsonStringToDisplayString } from '../../../../utils/documentGrid/typeToDisplayString';
 import './dataGridTheme.scss';
-import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
 import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
+import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
 import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
 import { useTreeRows } from './useTreeRows';
 

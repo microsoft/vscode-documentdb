@@ -97,7 +97,12 @@ vi.mock('react-data-grid', async () => {
             <div ref={elementRef} role="grid">
                 <div role="row">
                     {leafColumns.map((column, columnIdx) => (
-                        <button key={String(column.key)} type="button" role="columnheader" aria-colindex={columnIdx + 1}>
+                        <button
+                            key={String(column.key)}
+                            type="button"
+                            role="columnheader"
+                            aria-colindex={columnIdx + 1}
+                        >
                             <span>{String(column.name)}</span>
                             <div className="rdg-resize-handle" />
                         </button>
@@ -762,12 +767,13 @@ describe('DataViewPanelTable column widths', (): void => {
         const event = openContextMenu(virtualizedHeader);
 
         expect(event.defaultPrevented).toBe(false);
-        expect(stampedContext(virtualizedHeader)).toMatchObject({
+        const context = stampedContext(virtualizedHeader);
+        expect(context).toMatchObject({
             collectionViewSessionId: 'session-table',
             collectionViewColumnView: 'table',
             collectionViewColumnKey: detailsColumn.key,
             collectionViewColumnLabel: 'details',
-            collectionViewColumnWidth: expect.any(Number),
         });
+        expect(typeof context.collectionViewColumnWidth).toBe('number');
     });
 });

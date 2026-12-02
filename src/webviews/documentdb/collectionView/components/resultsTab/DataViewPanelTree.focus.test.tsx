@@ -181,7 +181,9 @@ describe('DataViewPanelTree replacement focus', (): void => {
         const outside = document.createElement('button');
         host.appendChild(outside);
         outside.focus();
-        await act(async () => root.render(<DataViewPanelTree nodes={[...nodes]} columnResizeSessionId="session-tree" />));
+        await act(async () =>
+            root.render(<DataViewPanelTree nodes={[...nodes]} columnResizeSessionId="session-tree" />),
+        );
 
         expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(6);
         expect(document.activeElement).toBe(outside);
@@ -199,7 +201,9 @@ describe('DataViewPanelTree replacement focus', (): void => {
             value: { display: '{}', type: 'object' },
             expandable: false,
         };
-        await act(async () => root.render(<DataViewPanelTree nodes={[...nodes, extraRoot]} columnResizeSessionId="session-tree" />));
+        await act(async () =>
+            root.render(<DataViewPanelTree nodes={[...nodes, extraRoot]} columnResizeSessionId="session-tree" />),
+        );
 
         expect(samePositionDescendant.isConnected).toBe(false);
         expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);

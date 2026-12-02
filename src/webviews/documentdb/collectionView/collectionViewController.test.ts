@@ -10,14 +10,14 @@ import { LiveConfigService } from '../../../services/LiveConfigService';
 import { settingsKeys } from '../../../settingsKeys';
 import { openAppWebview } from '../../_integration/openAppWebview';
 import {
-    COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS,
-    MAX_COLUMN_WIDTH,
-} from './components/resultsTab/collectionViewColumnContextMenu';
-import {
     openCollectionWebview,
     registerCollectionViewColumnContextMenuCommands,
     validateCollectionViewColumnWidth,
 } from './collectionViewController';
+import {
+    COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS,
+    MAX_COLUMN_WIDTH,
+} from './components/resultsTab/collectionViewColumnContextMenu';
 
 const state = vi.hoisted(() => new Map<string, unknown>());
 
