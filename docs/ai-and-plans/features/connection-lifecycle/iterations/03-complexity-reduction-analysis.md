@@ -1,7 +1,7 @@
 ---
 feature: connection-lifecycle
 kind: analysis
-status: active
+status: historical
 prs: [1136]
 created: 2026-11-29
 verified: 2026-11-30
@@ -28,8 +28,9 @@ code:
 **Recover the connection, not a retired tab.** A socket closing does not mean the user chose
 Disconnect. The “80%” is a product priority, not a measured usage share. Build and verify the
 common path first. [Decisions 0031–0032](../decisions.md) define the following minimum for #1136;
-[section 6](#6-packages-regenerated-2026-11-30) compares packages. **Implementers:** read this
-table, then use the [implementation handoff](#implementation-handoff).
+[section 6](#6-packages-regenerated-2026-11-30) compares the packages as proposed on November 30.
+The [implementation handoff](#implementation-handoff) records what landed; the [feature README](../README.md)
+gives current status. The scenarios below describe the decision at the time, not later UI wording.
 
 | What the user does or sees                                                | What must happen                                                                                                                                                                                                                       |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -725,636 +726,64 @@ mechanisms and boundaries, not that hypothetical diff.
 
 #### Implementation handoff
 
-**Deliverable:** implement P on the feature line for #1136. The table at the top and decisions
-0030–0032 are the target; old tests which revive a _deliberately disconnected_ view describe the
-previous target. Preserve their protections for dirty text and late replies, not the revival. Do
-not add a recovery framework, redesign unrelated worker features, or pursue a line-count target.
+The November 30 plan started from `3d66aa937`, with a passing build and 271 focused tests.
+Renewal and worker tests could proceed independently; edits, views and asynchronous handoffs
+depended on ending the old host session **before** cleanup could wait. Each entry below gives
+the outcome, not a new task. The [original handoff at the reviewed revision](https://github.com/microsoft/vscode-documentdb/blob/01590e0617e3dcf70cb237acab3fd880ca908162/docs/ai-and-plans/features/connection-lifecycle/iterations/03-complexity-reduction-analysis.md#implementation-handoff)
+retains the per-slice commands, receipts and intermediate failures.
 
-**First run:** record the starting SHA, run `npm run build`, then run the relevant existing tests
-before modifying their area. For example, from the repository root:
+- **R — pinned recovery (`b58b74501`).** Tree sign-in accepts only the original account ID. A late
+  failure from the old physical client cannot evict its replacement.
+- **W — worker isolation (`4c5ff5fa2`).** The test waits until evaluation actually reaches the old
+  worker before Disconnect. Stopping earlier had tested startup cancellation, not in-flight work.
+  The new worker gets neither the stale token reply nor an automatic replay.
+- **F — retained views (`b7fd8bff5`, `7417e01ea`).** Teardown retires the logical lifetime
+  synchronously and detaches kept views from the active registry. A later Close all cannot close
+  the old snapshot. Dashboard menu commands resolve their originating panel, not the newest one.
+  At this iteration failed Remove corrected the last retirement reason without reviving the tab;
+  [decision 0036](../decisions.md#0036-simplify-obsolete-actions-and-ended-bindings-without-cutting-useful-features)
+  later kept the disconnected state on the surviving connection but dropped per-tab reason history.
+- **E — disconnected edits (`1d971f4c1`).** Both editors use ordinary Disconnect. Check eligibility
+  again before saving; the wizard can outlive a reconnect. A partial storage failure remains visible.
+  The later [#1149 review](./03-pr1149-copilot-review.md) records the concurrent-edit edge the
+  operator accepted rather than adding teardown-completion tracking.
+- **H — delayed work ([review findings C01–C03](./02-pr1136-copilot-review.md)).** Check after
+  resolving the client and before issuing the write (`95cd11d0a`); carry cancellation through schema
+  sampling and model selection to the send boundary (`54e890813`); preserve the originating binding
+  when opening a Playground asynchronously (`c640d447d`). On rejection keep the text, not the binding.
+- **U — recoverable vs. terminal (`674ab9c41`, `6bcf634e7`).** Removed the Retry/unlock action
+  and its RPC protocol. A live tab reports a failed operation without replaying it. On a retained
+  tab X only dismisses the notice; host checks still prevent database access.
+- **P — integration and delivery.** `1a1c6ceff` aligned the manual, draft notes and feature intent.
+  [#1149](https://github.com/microsoft/vscode-documentdb/pull/1149) records candidate-specific
+  Case 2 and VSIX receipts. The [initial full CI run](https://github.com/microsoft/vscode-documentdb/actions/runs/46452303937)
+  applies only to `c4cc00e56`. Its first local Case 2 attempt had lint failures and one suite that
+  could not load an incomplete azext mock; the passing test count was not a full-suite pass.
 
-```sh
-npx vitest run src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts
-```
-
-Use the [repository verification rules](../../../../../.github/copilot-instructions.md#verification-two-cases):
-build and focused Vitest during implementation; full Case 2 only for review handoff. Record any
-baseline failure separately. Reuse passing behavior tests; for a missing contract, add the
-smallest regression that distinguishes old and new behavior. Do not add a test-only production
-switch. Respect the repository's `TDD:` contract rule if an existing contract conflicts.
-
-**Work and progress ledger.** All rows start **not run** for this iteration. Start R first; R and
-W can be characterized independently. Settle the F host invalidation boundary before integrating
-E, U or H; their test cases can be prepared in parallel. Integrate and rerun affected rows on the
-combined revision before P. Plan the live gate early; unavailable live infrastructure does not
-block independent deterministic work.
-
-**Run started (2026-11-30, 12:16 UTC):** baseline
-`3d66aa9374fefadcde8c236e0384cc8d18310372`; implementation branch
-`dev/tnaum/connection-lifecycle-simplification`, targeting `feature/connection-lifecycle`.
-The operator requested a stacked draft PR, then Case 2 after the implementation push, fixes for
-any failures, and readiness only after the required gates pass. The existing untracked relay
-and telemetry directories are outside this work.
-
-**Baseline evidence (2026-11-30):** at the starting revision, `npm run build` passed
-(exit 0, 51.09 s). The exact first-run Vitest command above passed all 271 tests in four
-files (5.44 s wall time). Evidence: command-runner agent
-`6fe1d510-b864-4fc4-81f1-2667393cb664`, completed baseline report. This establishes the
-pre-change host baseline, not R/W completion, rendered behavior, packaged activation or live
-expiry/sleep-wake. Planning advisor: `claude-opus-5.5`; command runner: `mai-code-2-flash`.
-At docs-only revision `17225d6f938c80b52e9dc2e543539f0b78cb07b6`, the expanded baseline
-command passed 413 tests in 13 files (16.52 s), including sign-in, worker/PTY execution,
-teardown and all three controller/router suites. No failures or `TDD:` failures occurred.
-Exact command/evidence: agent `666c92f9-15bf-4764-a3c9-fa13a6cebfeb`, baseline-extension
-report; the original build and four initial suites were not rerun for docs-only changes.
-
-```sh
-npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/commands/disconnect/disconnect.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts src/webviews/documentdb/clusterDashboard/clusterDashboardController.test.ts src/webviews/documentdb/clusterDashboard/clusterDashboardRouter.test.ts
-```
-
-| ID / status                                                    | Deliverable                                                                                            | How the agent demonstrates it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **R — host pass; integrated/live pending**                     | Token expiry/drop is not Disconnect. Same-account tree repair keeps the same tab usable.               | In the client/auth and `signInAgain.test.ts` suites, drive silent success, no session and a rejected callback. Replace the client, then release an old client's failure: no extra replacement or eviction. Assert no background interactive request; wrong account cannot repair; next explicit operation on the repaired connection runs once. Commit/revision/command evidence is recorded under R below.                                                                                                                                                                                                                                          |
-| **W — host pass; integrated/live pending**                     | Shell and Playground renew independently; explicit teardown stops the old worker, not the user's text. | Exercise both manager/evaluator suites, PTY and `executePlaygroundCode.test.ts`. Hold a token reply or evaluation across Disconnect, release it after reconnect: no delivery to the replacement worker, automatic command replay or silent rebinding; scrollback/file contents survive. Positive control: a valid pinned worker receives its reply and executes once. Commit/revision/command evidence is recorded under W below.                                                                                                                                                                                                                    |
-| **F — host pass; integrated pending**                          | End the old host lifetime once; freezing is permanent. Cover Collection, Document and Dashboard.       | In `connectionTeardown.test.ts`, controller and router suites, keep an old dirty view, reconnect, open a fresh view, then disconnect again. Old snapshot retains its draft and is not included in the second Close all. Invoke an old RPC and an old Dashboard native menu action directly, not just disabled buttons: **zero** database calls on the new client. A fresh panel's action must work. Advance polling while frozen: zero new polls; background work cannot redial or prompt. Commit/revision/command evidence is recorded under F1/F2 below.                                                                                           |
-| **E — host pass; integrated pending**                          | A2 uses ordinary Disconnect; edits cannot cross a reconnect or expose mixed credentials.               | Cover **both** `updateCredentials.test.ts` and `updateConnectionString.test.ts`. Successful teardown precedes wizard/save; already safely disconnected skips redundant teardown. Cancel, active transfer, dirty-close refusal or teardown failure: zero saves, active transfer unaffected. Cancel after Disconnect stays disconnected. Include evicted-client/pending-startup cases. Pause between storage writes, attempt reconnect, then fail metadata: no client sees mixed settings, no success report; partial failure is visible. A wizard superseded before save does not write. Commit/revision/command evidence is recorded under E below.  |
-| **U — host/unit pass; rendered pending**                       | X dismisses the frozen notice; Close closes the tab. Ordinary recoverable errors do not freeze it.     | Update the existing rendered scenarios below. Keep a draft, dismiss with X, select/copy the original text, attempt Save, release a stale response: draft unchanged, no new save RPC. Close/cancel the dirty-close confirmation separately. Pair with a failed live query → same-account repair → user runs again in the **same tab**, with no unlock RPC and no automatic replay. On uncertain write outcome retain text and never claim nothing was written. Commit/revision/command evidence is recorded under U1/U2 below.                                                                                                                        |
-| **H — host pass; integrated pending**                          | Shared host checks stop delayed side effects without making ordinary reads carry identity policy.      | Exercise [review cases C01–C03](./02-pr1136-copilot-review.md): pause create after client resolution; pause query generation before sampling and again at model selection; pause Playground document opening, including a retained Shell link. End the old lifetime, install the replacement, release the pause. Assert zero stale writes, replacement-schema samples, model sends after invalidation, or replacement bindings, as applicable. Run the same paths without invalidation to rule out a blanket disable. Use fake DB/model boundaries, not real data or model calls. Commit/revision/command evidence is recorded under H1/H2/H3 below. |
-| **P — draft published; final receipts in #1149; live blocked** | Combined candidate and release evidence.                                                               | Rerun affected checks after integration. Walk a normal read and a delayed write/send in the diff: the read uses a shared path, the delayed side effect checks its captured origin. Record obsolete recovery handlers/tests removed and guards intentionally retained. Update user-facing docs/localization and affected telemetry contracts for the behavior actually shipped. Run the repository handoff gates and the live checks below on the identified candidate. The draft's validation section records the final pushed-head results; manual/live readiness gates remain outstanding.                                                         |
-
-**Implementation mapping (2026-11-30, advised by `claude-opus-5.5`):** the seven
-accepted checkpoints remain the plan; the lettered slices below do not expand its scope.
-Advisor verdict: follow the mapping, **82/100 confidence**. The remaining technical risks
-require direct effects checks for synchronous cutoff retirement, retained-registry exclusion
-and originating Dashboard menu routing; they are not substitutes for passing tests.
-Coordination decision (leader, 99% confidence): run disjoint files in parallel, but serialize
-shared controllers/routers and teardown edits so every work-item commit has clear ownership.
-
-- **R / `mai-code-2`, implementation committed; integrated checks pending:** agent
-  `48d5a5d1-32c4-4352-a808-ae0dd072317f`. Enforce the existing pinned-account tree sign-in contract and add
-  recovery/late-failure controls in the sign-in, client and auth tests. It is independent of W
-  and F, but must not edit F's client implementation. The advisor recommended this model for
-  the small source change and focused tests.
-  **Done (2026-11-30), commit `b58b74501`:** tree recovery now rejects every different account
-  ID, retaining the pinned-account success path and existing messages. Seven regressions
-  cover account rejection, silent callbacks, same-account replacement and late-failure
-  attribution. Decision: implement the operator's pinned-account contract without new wording;
-  advised (`claude-opus-5.5`), review approved at 88% confidence. The changed acceptance test
-  preserves exact pinned-session/startup assertions and adds zero-startup/unchanged-pin/hold
-  assertions for rejection; no `TDD:` contract was weakened.
-  **Interim host pass:** the three R suites passed within the R/W command below at
-  `af8ace13b` plus the working changes; the combined command failed in W, not R.
-  Build and affected suites are being rerun on the stabilized R/F1 candidate before
-  claiming the integrated gate.
-  **Stabilized host pass:** at `8c4854f0d` plus F1 working changes, `npm run build`
-  passed (exit 0, 43 s), and the combined R/F1 command recorded below passed all
-  302 tests in 11 files (5 s). Evidence: runner
-  `cb8fea69-b6fd-4ce2-95b1-b2d18f2a7bb2`, corrected F1 rerun. R's same-account
-  repair and late-failure tests are green; this still does not pass the live gates.
-- **W / `mai-code-2`, host pass; integrated rerun pending:** agent
-  `6b87164b-c07d-4fb5-a918-488b29840278`. Characterize held worker-token replies and evaluations across
-  Disconnect/reconnect, including a valid-worker positive control and retained text. Own the
-  manager/evaluator, PTY and execution tests; preserve `TDD:` contracts. Existing production
-  guards should suffice; a discovered production lifecycle defect returns to the advisor.
-  **Host fail (2026-11-30), revision `af8ace13b` plus R/W/F1 working changes:**
-  `npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts`
-  passed 601 tests in seven files but failed the new held-evaluation test in
-  `PlaygroundEvaluator.test.ts` after 15 s, with one unhandled rejection: expected
-  `Worker terminated`, received `The connection is unavailable.` The credential-cleanup
-  assertion also failed. Evidence: runner `05e84afa-064f-49cb-95bb-5e07f6ac1441`
-  (22.22 s). Technical diagnosis is assigned to the advisor; no production behavior or
-  existing contract has been changed to make this failure disappear.
-  **Done (2026-11-30), commit `4c5ff5fa2`:** added held-token and in-flight evaluation
-  regressions. The first attempt latched before the evaluation reached the worker; advised
-  (`claude-opus-5.5`), about 90% confidence, the correction waits for the actual `old`
-  `sendEval` effect before teardown. Exact no-replay sequence, replacement reply count and
-  silent pinned-account assertions are unchanged. No production behavior or existing
-  `TDD:` contract changed.
-  **Host pass:** at `d6be5ea89` plus W/F1 working changes,
-  `npx vitest run src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts`
-  passed all 391 tests in five files (14.58 s), no failures/unhandled errors/TDD failures.
-  Evidence: runner `05e84afa-064f-49cb-95bb-5e07f6ac1441`, corrected-test rerun.
-  The root build also passed on the stabilized R/W/F1 working candidate (43 s);
-  no test type errors remained. Integrated candidate rerun is still required.
-- **F1 / `gpt-6.1-sol`, committed and host-verified:** agent
-  `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Reuse the existing binding-retirement cutoff as the one-way host
-  lifetime end, with its reason and synchronous cancellation. Explicit teardown ends that
-  lifetime before awaiting; same-account replacement does not. Detach retained surfaces from
-  the active registry and cover absent/held clients and pending startup.
-  **Review/checks fail (2026-11-30):** advised (`claude-opus-5.5`), changes requested at
-  85% confidence. Failed storage removal must not leave kept tabs/old RPCs claiming the
-  connection was removed; the detached-surface failure path needs truthful disconnected
-  feedback without reviving the lifetime. This is an introduced regression, not an accepted
-  cosmetic exception.
-  At `af8ace13b` plus working R/F1 changes, `npm run build` failed after 55 s with TS2352
-  in `src/commands/disconnect/disconnect.test.ts:190`: the new shell fixture lacks its
-  required terminal and complete info. The F1 command above, preceded by the three R suites,
-  passed 292/293 tests in 10/11 files (5 s), failing
-  `keeps teardown scoped to the current registered surfaces for one cluster` because a new
-  `it()` was nested inside it. Evidence: runner `cb8fea69-b6fd-4ce2-95b1-b2d18f2a7bb2`
-  and advisor `873c8316-29fd-47c1-aa2d-ff9dce2f1254`. Neither failure is a `TDD:`
-  behavior-contract failure; fix the fixture/registration, not the assertions.
-  **Correction authorized by the advisor:** only the matching newest failed-removal
-  retirement range can be corrected to `userDisconnected`, under the existing epoch/latch
-  guard. Captured detached surfaces receive the truthful notice; their signals stay aborted
-  and earlier/later lifetimes are untouched. Fix the shell fixture with complete proper types
-  and move the surface test to top level. Worker rework is running; review and checks must rerun.
-  **Rerun pass, review still pending:** at `8c4854f0d` plus F1 working changes,
-  `npm run build` passed (43 s), and the exact command below passed 302/302 tests
-  in 11/11 files (5 s). Evidence: runner `cb8fea69-b6fd-4ce2-95b1-b2d18f2a7bb2`.
-  Advisor review then found a repeated-failed-Remove regression: a no-op retirement
-  correction must not prevent the epoch/latch-guarded restoration of `userDisconnected`.
-  Decision: advisor, 88% confidence, restore that latch unconditionally inside the existing
-  guard and add two regressions; keep the exact-range correction and all supersession guards.
-  This corrective slice must be checked and reviewed before F1 is committed.
-  **Technical gate, no edits made:** the worker found that the new `laterGeneration`
-  superseded-delete fixture keeps the epoch unchanged, so the unconditional restoration
-  would change its latch/redisable expectations. The advisor must distinguish incidental
-  fixture expectations from a real newer-lifetime protection before approving a correction.
-  Preserve the epoch-superseded case and retirement-range immutability; do not weaken the
-  newer-lifetime contract to make the tests green.
-  **Gate resolved, advised (`claude-opus-5.5`), 85% confidence:** use the narrower helper
-  eligibility contract instead of the unconditional caller proposal. A matching latest
-  generation returns true even when its reason is already truthful; rewrite only
-  `connectionRemoved`, never existing `userDisconnected`/`credentialsChanged`. Missing or
-  later generations return false. The caller's existing epoch/latch/eligibility guards and
-  both superseded-test branches stay unchanged. Add repeated-failure and already-ended
-  reason cases; the operator's newer-lifetime contract is preserved without a new framework.
-  **Done (2026-11-30), commit `b7fd8bff5`:** explicit teardown now synchronously retires the
-  old host lifetime and detaches retained Collection/Document surfaces before async cleanup;
-  same-account client replacement stays live. Direct stale RPC/background-effect tests have
-  fresh-client positive controls. Failed storage removal restores truthful feedback without
-  reviving the lifetime or touching earlier/later ranges; repeated failures remain retryable.
-  Decisions: reuse the existing cutoff/cancellation boundary, advised (`claude-opus-5.5`);
-  final exact revision approved at 90% confidence. Correct the introduced failed-removal
-  feedback and idempotency defects within that boundary, advised at 85-88% confidence.
-  No user wording, persisted schema or `TDD:` contract changed.
-  **Final affected host pass:** at `dce388d99` plus final F1 changes,
-  `npx vitest run src/documentdb/connectionBindingRetirement.test.ts src/documentdb/connectionTeardown.test.ts`
-  passed 40/40 tests in two files (4 s, exit 0). Evidence: runner
-  `cb8fea69-b6fd-4ce2-95b1-b2d18f2a7bb2`; final advisor
-  `873c8316-29fd-47c1-aa2d-ff9dce2f1254`. The preceding root build and 302-test
-  R/F1 run passed before the final small helper/test delta. Rerun the integrated candidate
-  after F2/E/U/H; Dashboard native-menu coverage is still F2, not passed by F1.
-
-  ```sh
-  npx vitest run src/commands/signInAgain/signInAgain.test.ts src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/documentdb/connectionBindingRetirement.test.ts src/commands/disconnect/disconnect.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts
-  ```
-
-- **F2 / `gpt-6.1-sol`, running after F1:** agent
-  `3c5e8387-8a8d-45bf-bd21-39c89459d597`. Route native Dashboard actions to the originating panel
-  session, never a replacement panel; remove frozen panels from the live-panel lookup.
-  F1/F2 are genuinely complex host lifecycle and cross-module work.
-  **F2 pre-edit gate resolved:** the existing ordinary-unreachable/Retry-lock test predates
-  D2. Advisor `4b1a9f9a-4c67-40c4-8e3f-2a8fcdeb5cbe`, 85% confidence, confirmed that
-  it must now preserve same-account/no-replay coverage while allowing the next explicit
-  native action without Retry. Keep explicit-end copy-only/frozen protections. NamespaceTable
-  already has `configuration.dashboardSessionId`; no extra parent prop wiring is needed.
-  The worker is implementing those scoped changes and its direct H1 mock dependencies.
-  **F2 implementation returned; first host check failed:** at `95cd11d0a` plus F2/E
-  working changes,
-  `npx vitest run src/webviews/documentdb/clusterDashboard/clusterDashboardController.test.ts src/webviews/documentdb/clusterDashboard/clusterDashboardRouter.test.ts`
-  passed 48/49 tests in one of two files (2.57 s runtime). The new
-  `blocks frozen poll timers before acquisition, database calls or prompts and lets a fresh poll run once`
-  failed before its behavior assertions because the VS Code mock lacked `authentication`.
-  Source inspection confirmed neither suite nor test has a `TDD:` prefix; fix only the
-  fixture, retaining the effect assertions. Evidence: runner
-  `786c177f-56f7-4d20-9574-ac466cb4ac5a`. F2 advisor review and the fixture correction
-  are active; no F2 pass is claimed.
-  **Done (2026-11-30), commit `7417e01ea`:** native actions resolve the originating
-  Dashboard session only; retained snapshots leave the live-panel index without deleting a
-  newer panel. Ordinary failures do not lock the next explicit action. Decisions: advised
-  (`claude-opus-5.5`), source approved at 88% confidence; poll evidence reviewed at 87%.
-  Eight focused regressions were added; five scheduled frozen polls are explicitly awaited
-  and resolved, with zero acquisition/DB effects and a fresh-poll positive control.
-  The missing authentication fixture and two terminal `retry` expectations were corrected
-  without relaxing zero-delete, reason, ordering or polling assertions.
-  **F2 host pass:** at `b322b7463` plus F2/E/U1/H2 working changes, the same two-suite
-  command above passed all 49 tests in two files (2.70 s). Evidence: runner
-  `786c177f-56f7-4d20-9574-ac466cb4ac5a`. Final wave build also passed
-  (43.19 s); integrated rerun remains required.
-- **E / `gpt-6.1-sol`, running after F1 in parallel with F2:** agent
-  `dfd29c24-8a4e-4f14-990e-6ad883077a38`. Ordinary Disconnect completes before either edit
-  wizard. Preserve the epoch/latch across disconnected editing and both storage writes;
-  cancellation or supersession writes nothing and partial failures remain visible.
-  The settled internal interface is
-  `ensureDisconnectedForEdit(clusterId: string, refreshTree: () => void): Promise<number>`.
-  Capture its returned epoch after ordinary teardown, before wizard/storage reads; pass the
-  epoch guard to the existing save path. Reuse `Disconnect?` and the approved
-  `Disconnect and update` button, remove the obsolete post-save Shell notice, and retain
-  the existing partial-save warning. No new persisted schema or general source parameter.
-  Coordination decision: E's owned teardown/save/update files do not overlap F2's Dashboard
-  files, so F1 approval is the actual prerequisite; F2 is not an edit dependency.
-  **Partial implementation returned, not verified:** the worker added 35 cases and the
-  ordinary-disconnect edit flow, then stopped on an idle-startup race: a new client can start
-  during an unlatched idle wizard without changing its epoch. No completion is claimed.
-  **Gate resolved:** advisor `06b2055c-d1d9-416f-a12c-7a2af7657e55`, 85% confidence,
-  chose a behavior-preserving atomic pre-save predicate, not a new wizard hold or changed
-  cancellation/presentation. Export `canSaveEdit(clusterId, epoch)` using matching epoch
-  and either `userDisconnected` or the existing idle predicate; use it after prompts and
-  in `canStart`. Registered disconnected shells must remain allowed under `userDisconnected`.
-  The existing synchronous task guard/latch then excludes startup during both storage writes.
-  Add concurrent-work/no-write cases and positive controls; the worker is finishing this correction.
-  **E first host check failed:** at `b322b7463` plus E/F2/U1 working changes,
-  `npx vitest run src/commands/updateCredentials src/commands/updateConnectionString src/commands/saveConnectionEdit.test.ts src/documentdb/connectionTeardown.test.ts`
-  passed 143 tests and failed two failed-startup/disappearance positive controls (3.22 s).
-  Their real startup error path hit a missing `vscode.CancellationError` in the fixture
-  parser; the worker repaired only the parser fixture, keeping the original failure and
-  zero/positive-save assertions. Evidence: runner `3b7b403c-c6b3-46fc-b2cf-23a2860b3158`.
-  **E review:** advisor approved the atomic edit flow at 87% confidence, then confirmed
-  that the existing Yes/Reconnect choice became a no-op after restoring `userDisconnected`.
-  Correct it at 90% confidence: only a successful error-node Yes choice clears that hold
-  before resetting errors and refreshing; No, failure and another hold never clear it.
-  This honors the existing choice without reviving old views. Four regressions were added.
-  **Done (2026-11-30), commit `1d971f4c1`:** ordinary Disconnect now precedes either edit;
-  atomic save eligibility prevents newly started work from crossing an idle wizard, and the
-  existing storage latch prevents mixed settings. Existing partial-save feedback is retained.
-  Successful explicit Yes/Reconnect starts a fresh session; kept dirty tabs stay retired.
-  Decisions: advised (`claude-opus-5.5`), core review 87%, final Reconnect correction
-  approved at 92%. No temporary wizard hold, schema change or cancellation-policy change.
-  New effect cases cover both actual command paths, failed startup, active/pending work,
-  storage exclusion and the four Reconnect outcomes.
-  **E host pass:** at `b322b7463` plus final E/F2/U1/H2 working changes, the exact E
-  command above passed 149 tests in eight files (3.28 s), no failures. Evidence: runner
-  `3b7b403c-c6b3-46fc-b2cf-23a2860b3158`. Final root build passed
-  (43.19 s), including the typed fixture repairs. Integrated candidate rerun remains.
-- **H1 / `mai-code-2`, after F1:** fence the shared client-operation callback and add C01
-  effect-level regressions. **H2/H3 / `gpt-6.1-sol`, after F2:** propagate the captured host
-  lifetime/cancellation through schema/model and Playground handoffs; serialize H2/H3 because
-  they share the Collection router. The Sol slices involve multiple async side-effect boundaries.
-  **H1 preparation returned:** agent `12d342e8-2c9c-42f2-b4d8-619c13473792` added nine
-  create-command race/control cases in the new namespace-helper test file. No production
-  code or existing tests changed and no tests were run. The shared source guard remains
-  gated on F1 approval; preparation alone is not H host evidence.
-  **H1 source implementation running after F1 approval:** the same `mai-code-2` worker
-  now owns the shared last-synchronous operation check and the prepared namespace-helper
-  tests. E/F2 use disjoint files. Review and focused runtime evidence remain pending.
-  **H1 implementation returned:** the shared operation fence and nine effect cases are
-  written. Direct-dependent Class mock fixtures need the new method; the H1 worker owns
-  the five disjoint fixtures, and F2 owns its two Dashboard fixtures. No existing test
-  assertions or behavior are being changed merely to accommodate a mock method. Advisor
-  `789b6f3c-8f68-4bed-ba93-3fd0c2ec9d78` is reviewing the source boundary.
-  **H1 Done (2026-11-30), commit `95cd11d0a`:** the shared binding check now runs after
-  client resolution at the last synchronous point before the operation callback. Nine
-  regressions cover stale creates, temporary holds, permanent retirement, same-account
-  replacement and stale delete confirmation. Decisions: advised (`claude-opus-5.5`),
-  source review approved at about 90% confidence; retain the existing failure-attribution path.
-  Existing fixtures gained the required mock method without changing assertions.
-  **H1 host pass:** at `a0cb19066` plus H1/F2/E working changes, the command below passed
-  151 tests in seven files (4.55 s), no failures. Evidence: runner
-  `14f3d87b-cf9c-40f6-96f0-3650c02abfd8`, advisor
-  `789b6f3c-8f68-4bed-ba93-3fd0c2ec9d78`. H2/H3 and integrated rerun remain pending.
-
-  ```sh
-  npx vitest run src/commands/runBoundNamespaceCommand.test.ts src/commands/dashboardBoundCommands.test.ts src/commands/importDocuments/importDocuments.test.ts src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/documentView/documentsViewController.test.ts src/webviews/documentdb/documentView/documentsViewRouter.test.ts src/documentdb/ClustersClient.test.ts
-  ```
-
-- **H2 / `gpt-6.1-sol`, implementation running:** agent
-  `b07a97fc-1db9-4155-9be9-3983e34df17c`; planned by advisor
-  `77bcdc61-58c3-480b-8775-0fee9bcbe27b` at 88% confidence. The sole producer is
-  Collection View, so `QueryGenerationContext` replaces `clusterId` with required
-  `binding: ConnectionBinding` and `signal: AbortSignal`. Capture the origin before
-  availability, but create the operation-epoch guard afterwards so same-account replacement
-  stays usable. Guard every sample; cancellation reaches the existing post-model-selection
-  send fence. Catch typed unavailable inside the telemetry callback rather than letting it
-  be swallowed, and pass client cancellation from QueryEditor.
-  **Done (2026-11-30), commit `54e890813`:** captured-origin sampling and combined
-  cancellation now fence schema/model side effects; typed unavailability and original
-  cancellation cross the telemetry wrapper correctly. Decisions: advised
-  (`claude-opus-5.5`), initial review 85%, final model-boundary correction approved at 90%.
-  Preserve DB epoch guards, but use the lifetime/request signal around the model call so
-  same-account repair does not discard a valid result. Twenty-four new effect cases include
-  same-account replacement, stale sampling, post-selection zero sends and ignored-abort replies.
-  The new cancellation assertion was corrected to `stepName`, not the generic translated message.
-  **H2 host pass:** at `b322b7463` plus working changes, `npm run build` passed
-  (43.19 s) and the three-suite H2 command passed 31 tests (4.07 s) before the final two
-  model cases. At `52a70c00b` plus final H2 changes,
-  `npx vitest run src/commands/llmEnhancedCommands/queryGenerationCommands.test.ts`
-  passed all 14 generator cases (4.15 s). Evidence: runner
-  `9a70e0df-465b-417f-9b58-3a680ee602b0`; integrated rerun still required.
-- **H3 / `gpt-6.1-sol`, exact contract settled; queued after H2:** advisor follow-up,
-  85% confidence, reuses `DocumentDBShellPty._disconnectRevision`, not the host epoch.
-  Same-account recovery does not change that counter; explicit teardown does. A retained
-  Shell's links capture origin at click and remain unbound after any Disconnect.
-  Required `PlaygroundHandoffOrigin` has four cases: binding plus optional original pin/signal;
-  shell fingerprint/pin with an `isCurrent()` counter check; saved tree origin with epoch;
-  or none for anonymous/uninitialized/disconnected Shells. The saved case has no fingerprint
-  because no identity was captured. Validate after document display, remove any restored
-  connection on rejection, and preserve the supplied original pin using the existing service API.
-  No new lifetime framework or `PlaygroundService` change is authorized.
-  **H3 implementation running:** the same Sol worker starts only after the H2 commit,
-  with exclusive ownership of the shared Collection router. Docs-only P work is independent.
-  **H3 source review approved, 87% confidence; checks failed:** thirty effect cases were
-  added across six tests. At `1a1c6ceff` plus H3 working changes, `npm run build` failed
-  (47.31 s) with twelve TS2352 diagnostics from incomplete Uri/TextDocument fixtures in
-  four new/extended test files. The nine-suite H3 command below passed 395 tests and failed
-  eleven (16.43 s): the new Playground/index table cases accumulated earlier spy calls.
-  Exact-once and anonymous-no-warning assertions must stay; fix fixture types and clear each
-  owned mock's history between cases. No product logic change is indicated by these failures.
-  Evidence: runner `25c30672-1fd3-44ee-b249-979bd51c8647`, advisor
-  `77bcdc61-58c3-480b-8775-0fee9bcbe27b`. Source approval is not a host pass.
-  **Done (2026-11-30), commit `c640d447d`:** all four handoffs capture their originating
-  lifetime/pin before document-opening awaits. Rejected handoffs clear any restored binding
-  but retain text. Anonymous/missing/ended Shell origins stay unbound; same-account Shell
-  recovery uses the existing PTY disconnect counter rather than the host recovery epoch.
-  Decision: advised (`claude-opus-5.5`), exact source approved at 87% confidence; retain
-  existing explicit re-pick and the service API, without a new framework or worker pin removal.
-  Thirty regressions were added. Proper existing Uri/document builders and per-case mock
-  cleanup fixed the fixture failures without changing production logic or effect assertions.
-  **H3 host pass:** at `1a1c6ceff` plus final H3 changes, `npm run build` passed
-  (exit 0; precise wall duration not reported by runner), and the nine-suite command below
-  passed all 406 tests in nine files (15.29 s). Evidence: runner
-  `25c30672-1fd3-44ee-b249-979bd51c8647`. Integrated candidate rerun remains required.
-
-  ```sh
-  npx vitest run src/commands/playground/newPlayground.test.ts src/documentdb/playground/PlaygroundService.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/shell/ShellTerminalLinkProvider.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/openInteractiveShell/openInteractiveShell.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/collectionView/indexesTab/indexViewRouter.test.ts
-  ```
-
-- **U1 / `mai-code-2`, running after F1 in parallel with F2:** agent
-  `559eab2f-1c5b-4190-9c53-0e959a8c756e`. Terminal notice only, X/copy without writes, ordinary
-  recoverable errors without freezing, and rendered-scenario updates. Exclude F2's Dashboard
-  row/session wiring from parallel ownership. **U2 / `mai-code-2`, after H2/H3:** remove
-  obsolete host Retry/unlock procedures and protocol; shared routers/controllers require serialization.
-  Coordination decision: F2's existing session configuration makes its files disjoint from U1.
-  Keep the approved notice and existing translated repair instruction, removing only the obsolete
-  Retry clause rather than introducing new recovery prose; uncertain-write cautions remain.
-  Rendered runs stay last, on the integrated candidate, not during parallel source edits.
-  **Close-path gate resolved:** advisor `439e40a0-1e6c-4d2a-9322-3c127897f0e9`,
-  85% confidence, approved temporary close-only use of the existing recovery RPC for U1.
-  The hook accepts only `{ action: 'close' }`; keep dirty confirmation, cancellation,
-  double-click guard and translated close failures. U1 must remove all Retry/unlock calls from the UI.
-  U2 must replace this with a dedicated `closeView` procedure and remove the old protocol,
-  including its action field, after H2/H3. This is an intermediate compatibility slice,
-  not final protocol-removal evidence.
-  **U1 review/checks:** the one-way notice, close confirmation and stale-text protections
-  are present, but the advisor found repeating Dashboard recoverable-poll toasts and a
-  stale-close busy flag. Fix only failed-sample accounting for nonterminal polls and clear
-  the busy flag when still mounted; preserve the latest notice. A poll scenario and the
-  close-race assertion were added.
-  At `b322b7463` plus working changes, the wave `npm run build` failed (43.16 s) on
-  13 E test-fixture overload/unused-import diagnostics and one U1 deferred-resolver type.
-  U1 unit command passed 20/25 tests (11.01 s); five Document View normal-save/dirty/ID/error
-  cases failed and require root-cause diagnosis, not assertion changes. The browser manifest
-  command passed 47 tests (1.96 s), which is not rendered proof. Evidence: runner
-  `35fcbb46-f009-4eeb-90ee-cae3703b37de`. Owners are fixing the typed fixtures and the
-  advisor is investigating valid Save completion suppression.
-  **Done (2026-11-30), commit `674ab9c41`:** terminal tabs keep a copy-only notice;
-  ordinary recoverable failures no longer lock the tab, and the UI has no Retry/unlock.
-  X only hides the notice. Close retains confirmation, dirty warning, cancellation and
-  error feedback through the temporary close-only RPC, pending U2 removal.
-  Decisions: advised (`claude-opus-5.5`), final source review 85%. Corrected the introduced
-  unstable callback dependency that falsely marked normal rerenders disposed (90%
-  diagnosis); existing Save/dirty/ID/error assertions are unchanged and all pass.
-  Repeating recoverable polls count failed samples without toasts; Close always clears its
-  busy flag while mounted. The new poll scenario waits for handled failed-sample readiness
-  rather than racing an exact repeating call count.
-  **U1 unit/fixture pass:** at `b322b7463` plus the corrected working changes, the four
-  UI suites passed 25/25 tests (10.62 s), including the five previously failing Save cases.
-  At `52a70c00b` plus U1 changes, the browser-manifest command passed 47/47 tests
-  (2.36 s), with 189 routes including the new three-theme poll scenario; only incidental
-  total counts changed. Evidence: runner `35fcbb46-f009-4eeb-90ee-cae3703b37de`.
-  Root build passed in the same wave before the final small hook/scenario correction.
-  **Rendered U, final U2 protocol and integrated checks remain pending.**
-  **U2 implementation running:** `mai-code-2` agent
-  `efa3a45f-b1e8-4d2a-882d-36cdc2232126`, after H3 commit. Advisor mapping approved
-  at 85% confidence: dedicated no-input `closeView` disposes the original controller;
-  remove old recovery callbacks, request/response/action types and Retry episodes. A shared
-  terminal-reason predicate preserves the exact prior terminal/recoverable split. Keep
-  frontend dirty confirmation and all F/E/H guards unchanged. The automatic RPC event
-  becomes `...closeView`; `unavailableReason` enrichment is unchanged.
-  **Blocked (2026-11-30), CONTENT-POLICY:** U2 returned 27 changed files and three
-  added close-router tests, with no build or runtime validation. Its final inspection
-  reported organization content exclusions for `src/webviews/`,
-  `src/webviews/documentdb/`, `documentsViewRouter.test.ts` and
-  `src/documentdb/connectionBindingRetirement.ts`. No alternate access, reconstruction
-  or validation that would access excluded code is authorized. U2 remains uncommitted
-  and unverified; its worker's zero-symbol claim is not an integrated verdict.
-  Further inspection, integrated/rendered checks, final pre-review and publication are
-  blocked until the organization policy administrator reviews access. Do not mark the PR
-  ready or infer a pass from earlier candidate checks. The already committed work through
-  `c640d447d` and docs commit `1a1c6ceff` remains separate from this unfinished slice.
-  **Access restored and Done (2026-11-30), commit `6bcf634e7`:** the operator confirmed
-  administrator restoration; a direct source read succeeded before normal checks resumed.
-  U2 removes the obsolete recovery/action protocol and supplies dedicated no-input
-  `closeView` RPCs. Three close-router cases prove disposal does not acquire a client or
-  revive a retired binding. Decision: advised (`claude-opus-5.5`), final corrections
-  approved at 90% confidence. Unique retirement IDs prevent test-state pollution, and the
-  hook retains the prior fire-and-forget callback shape with its existing error/busy guards.
-  No assertions were weakened. Automatic telemetry uses the new close procedure name.
-  **Integrated host/unit pass:** at `9222ec8f1` plus final U2 changes, `npm run build`
-  passed (7 s), all 1,157 tests in the 51 affected suites passed (31.58 s), and the
-  browser-manifest command passed 47/47 tests (1.30 s). Evidence: runner
-  `82a22618-e841-49f1-af0c-df4bb76f3613`, corrected integrated run. Rendered and live
-  results are separate; this is not a packaged or expiry pass.
-  **Latest endpoint clarification (2026-11-30):** the organization administrator restored
-  source access before this runbook was written; that updates the access prerequisite, not the
-  historical fact that U2's earlier inspection was content-restricted. H3 source is committed
-  at `c640d447d`; U2 remains pending review and integrated validation. Source access is no longer
-  a blocker. Manual live gates and the missing dedicated environments do not block an
-  implementation commit, the authorized stacked draft PR, or execution of Case 2; they block
-  readiness. Do not infer that any such commit, PR, Case 2 run, or manual pass has occurred from
-  this documentation clarification.
-- **P / `mai-code-2` documentation, `mai-code-2-flash` checks:** align only directly affected
-  docs/contracts, rerun the integrated effects, collect rendered and packaged evidence, and
-  preserve separate live gates. The authorized order is implementation push and stacked
-  draft PR, then Case 2, then readiness only if all required gates and pre-review pass.
-  **Case 1 integrated pass (2026-11-30):** the candidate containing the committed U2
-  source passed the build, 1,157 focused runtime tests and 47 fixture-manifest tests.
-  The exact root focused command follows. Publication is authorized now; Case 2 follows
-  the implementation push even with manual gates outstanding. The draft must not imply
-  readiness, final AI pre-review, packaged activation or live evidence that has not run.
-
-  ```sh
-  npm run build
-  npx vitest run src/documentdb/ClustersClient.test.ts src/documentdb/auth/MicrosoftEntraIDAuthHandler.test.ts src/commands/signInAgain/signInAgain.test.ts src/documentdb/shell/ShellSessionManager.test.ts src/documentdb/playground/PlaygroundEvaluator.test.ts src/documentdb/playground/WorkerSessionManager.test.ts src/documentdb/shell/DocumentDBShellPty.test.ts src/commands/playground/executePlaygroundCode.test.ts src/documentdb/connectionTeardown.test.ts src/documentdb/connectionSurfaces.test.ts src/documentdb/connectionBindingRetirement.test.ts src/commands/disconnect/disconnect.test.ts src/commands/updateCredentials src/commands/updateConnectionString src/commands/saveConnectionEdit.test.ts src/commands/runBoundNamespaceCommand.test.ts src/commands/dashboardBoundCommands.test.ts src/commands/importDocuments/importDocuments.test.ts src/commands/llmEnhancedCommands/queryGenerationCommands.test.ts src/services/copilotService.test.ts src/commands/playground/newPlayground.test.ts src/documentdb/playground/PlaygroundService.test.ts src/documentdb/shell/ShellTerminalLinkProvider.test.ts src/commands/openInteractiveShell/openInteractiveShell.test.ts src/webviews/_integration src/webviews/components/DisconnectedOverlay.test.tsx src/webviews/documentdb/useBoundViewRecovery.test.tsx src/webviews/documentdb/documentView src/webviews/documentdb/collectionView/collectionViewController.test.ts src/webviews/documentdb/collectionView/collectionViewRouter.test.ts src/webviews/documentdb/collectionView/indexesTab/indexViewRouter.test.ts src/webviews/documentdb/clusterDashboard
-  npx vitest run --config build/verification/browser/vitest.config.ts build/verification/browser/scenarios.test.ts
-  ```
-
-  **Documentation slice Done (2026-11-30), commit `1a1c6ceff`:** aligned the feature
-  intent/index, user manual, existing unpublished 1.2 draft and shared cluster skill with
-  one-way teardown and live same-account repair. Removed Retry-unlock/revival and post-save
-  Shell-choice instructions; no new release, screenshots or announcement. The feature README
-  links this ledger instead of duplicating per-slice progress. Telemetry documentation required
-  no change for this slice. Decisions: leader review, 95% confidence, keep public instructions
-  concise and verification records here; no design deviation. Docs-only; no checks required.
-  **Live blocked, operator response (2026-11-30):** an authorized disposable Entra target is
-  unavailable; the operator will have manual tests performed at a selected candidate checkpoint.
-  A dedicated physical sleep/wake environment is unavailable. Deterministic implementation
-  continues; these responses are not live passes or permission to waive required readiness gates.
-  **Prerequisite evidence:** runner `f2f3b0ec-2762-4135-b213-b7778305f791` verified an
-  integrated browser page at `about:blank` (`readyState: complete`). Direct cached Chromium
-  launches failed because `libatk-1.0.so.0` is missing; pinned VS Code 1.109.0 is cached and
-  the X11 display socket is reachable, but packaged activation is untested. Use the working
-  integrated browser for U; attempt candidate packaged checks or matching candidate CI for P.
-  Neither a blank-page check nor an old VSIX is candidate rendered/activation/live evidence.
-  **Delivery preflight (2026-11-30):** origin's feature branch is still
-  `1e362403b`; it lacks the two pre-existing baseline commits through `3d66aa937`.
-  The new implementation branch has not been pushed and has no PR yet. Publish the exact
-  baseline to the feature ref before opening the stacked PR, so its diff contains only this
-  work. Parent #1136 uses milestone 1.2.0. Live gates block readiness, not publication
-  of the authorized draft or Case 2 execution.
-  Cached Linux VS Code 1.109.0 cannot even report its version: exit 127, missing
-  `libatk-1.0.so.0`. No system installation was attempted on this shared host. Actual candidate
-  packaged activation must use a working isolated runtime or matching full CI; a draft's
-  default fast CI tier is not that evidence. The repository has an explicit full-tier CI
-  request workflow. Evidence: runner `bb424424-de74-4168-9f05-f12f723fe609`.
-  Final AI pre-review remains a separate gate; per-item approvals do not pass it.
-  **Published draft (2026-11-30):** [#1149](https://github.com/microsoft/vscode-documentdb/pull/1149),
-  base `feature/connection-lifecycle`, milestone 1.2.0, first pushed head
-  `c4cc00e5663312e0f6a3002d936e13ccf30ad80b`. The feature baseline was safely advanced
-  to `3d66aa937` separately. All implementation and the detailed manual runbook were committed
-  before publication. The operator explicitly authorized full CI while retaining draft status;
-  run [46452303937](https://github.com/microsoft/vscode-documentdb/actions/runs/46452303937)
-  targets that first head, not later generated changes.
-  **Case 2 first post-push run:** at `c4cc00e56`, `npm run l10n`,
-  `npm run prettier-fix`, `npm run l10n:check`, `npm run build`,
-  `npm run typecheck:tests` and `npm run package` passed. Strict package-test type-checking
-  passed separately (17.169 s). Lint failed on eleven test-only import-type/unnecessary-cast
-  findings. Full `npx vitest run` passed 10,448 tests with one skipped, but one of 458 suites
-  could not load: `ClusterItemBase.test.ts` omitted the `AzureWizardPromptStep` dependency
-  from its partial azext mock. This is a failing suite, not a full runtime pass.
-  Formatting and localization output was committed separately as `37917fc74`; the mechanical
-  lint and mock-load repairs are in progress. Evidence: runner
-  `241b37a8-7866-4868-805f-274116b2843b`; all eight requested commands ran.
-  The intermediate VSIX packaged successfully, but is not the final candidate artifact.
-  **Rendered attempt, not a lifecycle pass:** runner
-  `45ca6ac4-9aa9-443f-aebb-82f1dd848693` attempted 27 affected routes across three themes
-  on first pushed head `c4cc00e56` (source hash
-  `cd5c27f83944864115f422ec1f7463079cbd65218a1f68e8ca41d03e5431a5bc`).
-  Only Document View default routes completed their layout assertions (3/3).
-  Collection routes timed out at readiness; dirty/stale Document scenarios timed out replacing
-  Monaco contents or lost execution context; Dashboard scenarios showed readiness/healthy-status
-  or held-reply-release mismatches. The lifecycle effect assertions were not established.
-  Do not attribute every mismatch to the product or environment without evidence, and do not
-  claim rendered X/copy/no-save or same-tab recovery passed. The runner stopped its own Vite
-  server and browser page. Keep rendered/workbench verification outstanding in the draft and
-  use the detailed manual runbook below; deterministic host evidence remains separately valid.
-  **Case 2 repair review:** the six changed test files replace prohibited inline module types
-  and unnecessary assertions without changing test expectations. The tree suite now forwards
-  real azext exports while retaining its custom telemetry/error mocks. Namespace imports that
-  accidentally included repository-restricted null helpers were replaced with the existing
-  opaque-export record pattern. The focused six-suite repair run passed 135 tests; a final lint
-  check and complete post-push Case 2 rerun follow. No production behavior was changed.
-  **Integrated path walk:** ordinary Collection reads still use `ClusterSession` and the shared
-  `runWithClient` resolution path. Delayed writes are fenced immediately before the operation
-  callback; query generation carries the originating lifetime/request signal through sampling
-  and the post-model-selection send boundary. Playground handoffs validate their captured
-  origin after document-opening awaits. Same-account client replacement does not retire the
-  logical lifetime. Intentionally retained safeguards are physical-client generation attribution,
-  startup/operation epochs, current holds, fingerprint guards, worker Entra pins and cancellation.
-  Removed mechanisms include the Retry/unlock RPC/action protocol, revival of explicitly ended
-  views, redundant post-save teardown and the post-save Shell choice.
-  **Delivery policy:** the final test/format repair commits are pushed before rerunning all eight
-  Case 2 commands. The draft PR's validation section and linked CI runs carry the exact final
-  head/VSIX receipt and results. These receipts do not turn unrun manual, rendered or author
-  pre-review gates into passes; #1149 must remain draft.
-  **E/H/U pre-edit baseline pass:** at `8c4854f0d` plus F1 working changes,
-  the command below passed 167 tests in 14 files (12.82 s). The distinct browser-manifest
-  command passed 47 tests in one file (1.28 s). No missing paths, failures or `TDD:`
-  failures. Evidence: runner `83db6668-3669-435b-b1a0-76a8ed2c89d0`.
-  These are host/fixture baselines, not rendered U or candidate P gates.
-
-  ```sh
-  npx vitest run src/commands/updateCredentials src/commands/updateConnectionString src/services/copilotService.test.ts src/commands/playground/newPlayground.test.ts src/documentdb/playground/PlaygroundService.test.ts src/documentdb/shell/ShellTerminalLinkProvider.test.ts src/webviews/documentdb/useBoundViewRecovery.test.tsx src/webviews/components/DisconnectedOverlay.test.tsx src/webviews/documentdb/documentView/documentView.test.tsx src/webviews/_integration/describeUnavailableConnection.test.ts
-  npx vitest run --config build/verification/browser/vitest.config.ts build/verification/browser/scenarios.test.ts
-  ```
-
-**F shared boundary:** `retireConnectionBindings(clusterId, generation, reason)` records
-an ended lifetime without lowering its cutoff; `getRetiredBindingReason(binding)` preserves
-the first end reason; `getBindingLifetimeSignal(binding)` aborts synchronously on teardown.
-On failed Remove, correct only the matching latest retirement range to the truthful
-`userDisconnected` reason; its lifetime remains permanently ended.
-`ClustersClient.assertBindingActive(binding)` rejects ended lifetimes or current holds at
-side-effect boundaries. `takeConnectionSurfaces(clusterId)` removes and returns the active
-surfaces, so an old frozen snapshot is not closed by the next session's Close all.
-Keep the existing internal physical generation and binding guards until replacement coverage
-exists; no second general-purpose lifetime framework or worker-pin removal is authorized.
-
-For each completed slice update **its row** with status, revision, exact command or test name,
-observed result and a short evidence pointer. Use `pass`, `fail`, or `blocked: <prerequisite>`;
-where layers differ, record them separately (e.g. `host pass; live blocked: test account`).
-A rerun on a different revision needs its own result. Report failures, fix and rerun, or give
-the smallest reproducible blocker and continue independent rows. The orchestrator owns the
-integrated verdict; a worker's “done” or a green suite from the pre-change baseline is not it.
+**Limits of the rendered attempt:** 27 routes were attempted across three themes on `c4cc00e56`.
+Only the three default Document View layouts passed. Collection readiness, Monaco editing and
+Dashboard readiness/held replies prevented the lifecycle assertions from completing. This was
+neither proof of a product defect nor a pass for copy, no-save, or same-tab recovery. Local packaged
+activation was blocked by a missing `libatk` dependency; use a receipt for the exact candidate.
 
 #### Manual-test follow-up (2026-11-30, 20:25 UTC)
 
-The operator reported three follow-ups on the same draft. These are three additional accepted
-items, not a reinterpretation of the original seven checkpoints. Baseline `2f704aaad` has the
-previously recorded passing Case 1, Case 2 and matching full CI; no tracked edits were present
-at this follow-up's intake. The unrelated relay/telemetry directories remain out of scope.
+The operator added three requests after the original seven checkpoints:
 
-- **FUP-1 — contextual edit prompt; committed/verified (`mai-code-2`):** explain in the shared
-  Disconnect-and-update modal that credentials and connection strings can only be updated
-  while disconnected. Keep the existing heading/button and all teardown/cancellation guards.
-  Acceptance: both commands use the same explanatory path; ordinary Disconnect is unchanged.
-  **Done (2026-11-30), commit `e1757115d`:** added the shared modal detail,
-  "You can only update credentials or the connection string while disconnected." The original
-  heading, button and teardown guards are unchanged. Decision: operator's requested wording
-  context, implemented directly; leader review 98% confidence. Existing real-dialog assertions
-  now include the explanation.
-- **FUP-2 — direct clean-view close; committed/verified (`mai-code-2`):** Close view dismisses
-  Dashboard, Collection View and clean Document View without a confirmation. Preserve the
-  existing warning, cancel, busy and error handling when Document View is dirty. This is the
-  operator-approved clarification recorded under decision 0032.
-  **Done (2026-11-30), commit `dcbf37fd8`:** confirmation runs only with the existing dirty
-  flag. Default/clean views close directly; dirty confirm, cancel, busy and failure protections
-  remain. Two focused cases assert zero confirmation RPCs and exactly one close for clean views.
-  Decision: operator's explicit clean-versus-dirty behavior; leader review 97% confidence.
-  **Combined focused pass:** at `2f704aaad` plus both follow-ups, the teardown/update/save and
-  overlay/hook/Document suites passed 170 tests in 11 files (12.29 s). Evidence: runner
-  `03fdc6df-e172-48e9-82b4-e88d7c893512`. Root build follows the Playground slice.
-- **FUP-3 — truthful Playground status; committed/verified (`mai-code-2`):** the CodeLens must
-  stop claiming Connected after explicit Disconnect without needing a failed Run first.
-  Preserve file text, selected connection metadata where appropriate, pinned-account recovery,
-  execution holds and no automatic replay. Advisor diagnosis (`claude-opus-5.5`, 85%
-  confidence): display used only the selected-connection map, while Run checks a lifecycle hold.
-  Add a lazy internal latch-change event and reuse the service's existing disposable state-change
-  notification to refresh CodeLens/status bar. A shared service predicate distinguishes only
-  explicit `userDisconnected`, without altering selection, saved bindings or other recovery holds.
-  The existing information action must also describe that state truthfully. This is presentation
-  synchronization, not new connection or execution policy.
-  **Done (2026-11-30), commit `39be627c4`:** the lazy host latch event forwards through the
-  service's existing disposable state notification. CodeLens, status bar and the information action
-  share the explicit-disconnect predicate. Selection, file text, pins, remembered bindings and Run's
-  execution guard are unchanged. Ten regressions cover immediate refresh before Run, retained
-  selection, unlatch recovery, other holds, disposal and truthful information/switch actions.
-  Decision: advised (`claude-opus-5.5`), implementation reviewed and approved at 88% confidence.
-  **Combined Case 1 pass:** at `dcbf37fd8` plus the final Playground changes, `npm run build`
-  passed (44.305 s) and the command below passed 587 tests in 25 files (13.664 s). Evidence:
-  runner `dbf71ff3-5eeb-4e81-9301-b59b48c73cbe`. No runtime failures or contract changes.
+- **Edit prompt (`e1757115d`):** explain why updating credentials or the connection string
+  requires Disconnect; leave the existing heading, button and cancellation behavior alone.
+- **Close view (`dcbf37fd8`):** close clean Dashboard, Collection and Document views directly.
+  Only dirty Document views need confirmation; cancelling must preserve the draft.
+- **Playground status (`39be627c4`):** CodeLens, status bar and the information action must show
+  Disconnect immediately, without a failed Run first. Update the display when the latch changes;
+  do not start a worker, change the selection, or execute the script.
 
-  ```sh
-  npx vitest run src/documentdb/playground src/commands/playground src/documentdb/ClustersClient.test.ts src/documentdb/connectionTeardown.test.ts src/commands/updateCredentials src/commands/updateConnectionString src/commands/saveConnectionEdit.test.ts src/webviews/components/DisconnectedOverlay.test.tsx src/webviews/documentdb/useBoundViewRecovery.test.tsx src/webviews/documentdb/documentView/documentView.test.tsx
-  ```
-
-The first two slices own disjoint source/tests and run independently of Playground changes.
-Focused coding verification is Case 1. The operator subsequently chose to push the follow-up
-commits to draft #1149 and rerun Case 2 after that push. Previous-head Case 2 results remain
-historical until the new requested full run completes; manual/live readiness gates stay pending.
-
-**Follow-up post-push Case 2, first run:** on `117e9cce5`, localization, formatting,
-localization check, lint, build, strict `typecheck:tests` and packaging passed. The full runtime
-suite passed 10,493 tests but failed eight setup-dependent cases in
-`TDD: CollectionNameCache`: its automatic client mock omitted the new latch-change subscription.
-The operator explicitly approved a **mock-only update, keeping every TDD assertion unchanged**.
-No contract expectation or production guard is being weakened. That fixture repair and its
-focused verification must be committed/pushed before repeating the full eight-command run.
-Final follow-up head, Case 2 outcomes and VSIX receipt are recorded in draft #1149.
-The next post-push run on `a9d540c83` passed all 10,501 runtime tests (one skipped),
-localization, formatting, lint, strict package-test type checks and packaging, but root build
-rejected Vitest's getter-spy overload for a function-valued event getter. The mock fixture uses a
-typed property descriptor instead; the event contract and every TDD assertion remain unchanged.
-Root build, lint and the focused fixture must pass before publishing that typing correction.
-
-**Short manual retest for this feedback (not yet run by the agent):** open each update command on
-a connected disposable target and verify the shared explanation before accepting or cancelling.
-Disconnect with kept views, then Close view on Dashboard, Collection View and a clean Document:
-each should close directly. A dirty Document must still allow cancelling the unsaved-changes
-warning. With a selected Playground open, invoke Disconnect and do not run it first: both its
-connection CodeLens and status bar should show Disconnected while the file and selection remain.
-Run must still be blocked; tree Reconnect should refresh the label without automatically executing
-the script. These observations supplement, not replace, the longer A–H live verification below.
+The combined build and 587 focused tests passed. Post-push Case 2 exposed a test fixture
+missing the latch-change subscription, then a getter-spy type error. The operator approved
+a **mock-only** repair, keeping every `TDD:` assertion; [#1149](https://github.com/microsoft/vscode-documentdb/pull/1149)
+holds the final receipt. **Manual retest outstanding:** try both edit prompts, close a clean view,
+cancel closing a dirty one, and watch Playground's status across Disconnect/Reconnect without Run.
+These checks do not replace the candidate-specific A–H runbook below.
 
 #### Evidence the agent collects directly
 

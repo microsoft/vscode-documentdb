@@ -1,7 +1,7 @@
 ---
 feature: connection-lifecycle
 kind: review
-status: active
+status: historical
 prs: [1136]
 created: 2026-11-29
 verified: 2026-11-29

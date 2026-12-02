@@ -1,7 +1,7 @@
 ---
 feature: connection-lifecycle
 kind: plan
-status: active
+status: historical
 created: 2026-11-19
 code:
     - src/documentdb/auth/MicrosoftEntraIDAuthHandler.ts
@@ -29,10 +29,11 @@ code:
 
 # Iteration 1, dev plan: how to execute the connection lifecycle work
 
-> This is the execution guide for the approved [01-implementation-plan.md](./01-implementation-plan.md).
-> That plan says **what** to build and in which PRs. This file says **how** for each work item: what to read
-> first, ordered steps, the contracts that cross PRs, tests, the done criteria, and the points where the
-> advisor must decide. Work-item numbers (WI-n), PR numbers and OT-n acceptance tests are the same as in
+> This is the execution record for the approved [implementation plan](./01-implementation-plan.md).
+> Read that plan for the original proposals and dependencies. Read the **Progress** blocks here for
+> what actually landed, where it differed and what the operator verified. The
+> [original execution recipes](https://github.com/microsoft/vscode-documentdb/blob/01590e0617e3dcf70cb237acab3fd880ca908162/docs/ai-and-plans/features/connection-lifecycle/iterations/01-dev-plan.md)
+> remain available at the reviewed revision. Work-item numbers (WI-n), PR numbers and OT-n acceptance tests are the same as in
 > the approved plan. Decisions are in [../decisions.md](../decisions.md), evidence in
 > [../research-findings.md](../research-findings.md). Neither is repeated here.
 
@@ -43,20 +44,9 @@ stable pointers.
 
 ### Authority and deviation
 
-1. **Accepted decisions 0001–0008 bind you.** You cannot change them on your own. If the code shows one of
-   them is wrong or cannot be met, stop and raise it with the operator, giving evidence and alternatives.
-   The advisor cannot overrule an accepted decision.
-2. **The approved plan's content binds you**, except where §3 (Tensions) names a conflict. There the advisor
-   decides at the named checkpoint. If that changes the intent of an accepted decision, the operator
-   confirms, as rule 1 requires.
-3. **Everything in this dev plan is guidance.** That includes steps, file names, helper names and contract
-   field names. You may deviate when the advisor agrees. Record each deviation **inline, under the work
-   item's Progress block**, naming the alternatives you considered and why each was rejected
-   (knowledge-base rules, [docs/ai-and-plans/README.md](../../../README.md)). Never rewrite the plan text
-   to match what happened.
-4. **The provisional answers in §1 are not decisions.** Implement them as written, keep them easy to change
-   (one constant, one setting, one branch of code), and list them in every PR description until the
-   operator confirms them. Once confirmed, append a decision entry to `decisions.md`.
+Decisions 0001–0008 bound the original plan. Implementation details and the provisional answers
+below were guidance, not approval to change intent. Conflicts went to the named checkpoint and,
+for design changes, the operator; deviations and rejected alternatives are recorded against each WI.
 
 ### Progress recording
 
@@ -67,21 +57,8 @@ and just as plainly, what was not.
 
 ### Operator tests: announce them clearly
 
-Some checks need the operator: a real cluster, a long wait, a real account, or the packaged VSIX. When
-the work reaches one, **stop** and post a message whose first line is:
-
-> **⏸ OPERATOR TEST NEEDED: OP-n, <name>**
-
-followed by:
-
-- **why** it is needed now, and what it blocks;
-- **setup:** the build to install, the cluster and account, and the settings;
-- **steps**, numbered;
-- **what to send back:** output-channel lines, screenshots, pass or fail per step. Never include tokens;
-- **an estimated duration**, including waits.
-
-Do not continue past the blocked step until the operator replies. Work that does not depend on the
-result may continue, but say so in the message. Record the result in the Progress block of the WI.
+These are operator checks, not unit tests. Each needed the candidate, setup, expected result,
+sanitized evidence and elapsed time. Only work depending on the check had to wait.
 
 | OP   | When               | Test                                                                                                                                                                                      |
 | ---- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -94,26 +71,9 @@ result may continue, but say so in the message. Record the result in the Progres
 
 ### Per-PR workflow
 
-- **Branch:** create `dev/tnaum/<topic>` from the preceding PR's head and target that branch while
-  the preceding PR is open. If it is already merged, branch from and target
-  `feature/connection-lifecycle`. Do not wait for intermediate approvals or merges; the operator
-  handles those. The advisor checkpoints and explicit operator decisions and tests still apply.
-- **Publish:** pushing the topic branch and opening its draft PR are pre-approved (decision 0006).
-  Do not pause for separate publication confirmation. Normal review and merge requirements remain.
-  Prefix the GitHub title with the plan number, for example `PR0:` or `PR1:`.
-- **Commits:** one or more commits per WI, never one commit that mixes two WIs. Each commit ends with the
-  `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` trailer.
-- **While working, and for draft PRs:** Case 1 only: `npm run build` plus `npx vitest run <touched paths>`.
-  If you edit `packages/*/src`, run `npm run build` in that package before the root tests; root tests
-  import the package's `dist`.
-- **Ready for review:** Case 2 in full (copilot instructions). Run `npm run l10n` before `l10n:check`
-  whenever a `vscode.l10n.t()` string changed.
-- **AI pre-review:** run the review (CONTRIBUTING §6) and commit it as
-  `iterations/01-pr<N>-<topic>-review.md`, for example `01-pr1-entra-renewal-review.md`. When this folder
-  reaches three or more iteration-1 documents, ask the operator before promoting it to an
-  `iterations/01-…/` folder. Moving the files breaks links in the issues.
-- **PR description:** name the WIs, the issues (next section), the provisional answers (§1) the PR relies
-  on, the checkpoint verdicts it implements, and which verification case ran.
+The [implementation plan's delivery section](./01-implementation-plan.md#delivery) owns the stack
+and verification rules. Sub-PRs could open before their predecessors merged; operator gates and
+approvals still applied. Each PR reported its WIs, issues, provisional answers and verification level.
 
 ### Issues: link them, and comment on partial fixes
 
@@ -500,109 +460,6 @@ verdict exists, do not start the work it gates. The fingerprint table (formerly 
 - An expired token that the server rejects is renewed silently. The extension relies on the server's
   answer, not on local expiry checks (decision 0010).
 
-**Read first:**
-
-- `MicrosoftEntraIDAuthHandler.configureAuth`, and `MicrosoftEntraIDAuthHandler.test.ts`;
-- `buildOidcClientConfiguration` in `oidcClientOptions.ts`;
-- `documentdbTokenResource.ts`: `resolveInteractiveTokenResource` and the provider and env helpers;
-- the JWT decoding in `playgroundWorker.ts` (the OIDC callback, around `tokenRequest`);
-- `tokenExpiry.ts`;
-- `entraErrors/entraTokenFailures.ts`;
-- the error-translation skill.
-
-**Steps:**
-
-1. **Driver contract test (CP-0 evidence).**
-   - Add `src/documentdb/auth/driverOidcContract.test.ts`. It imports the driver's internal OIDC workflow
-     modules (use an ESLint disable comment, like the existing deep import) and drives them with a fake
-     `connection.command`.
-   - It asserts:
-     - (a) after the callback throws once, the next `fetchAccessToken` rethrows the same error (F-1);
-     - (b) `speculativeAuth` sends the cached token, whatever `expiresInSeconds` was (F-2);
-     - (c) code 18 calls the callback again and uses the new token;
-     - (d) a network error does not.
-   - Name the suite so it reads as a contract: `driver contract: mongodb OIDC workflow (7.2.0)`. If a
-     driver upgrade breaks it, the strategy has to be reviewed again.
-2. **CP-0.** The strategy is **decided** (T-1, decision 0010): rely on the server. No proactive
-   rotation and no local expiry checks. An expired token is rejected with code 18, and the driver calls
-   our callback, which renews silently (step 5).
-   - Add **tracing** that makes this visible without logging tokens: each callback call with its
-     outcome (C-3), and the server error code or socket error that preceded it.
-   - Then **stop and hand OP-1a to the operator** (§0, operator tests). Today's callback returns the token
-     captured at connect, so OP-1a can only tell code 18 apart from a socket close; it **cannot** show
-     renewal.
-     - **A new socket on the same client** is what is under test. A new client would discard the token
-       cache. Add `maxIdleTimeMS=60000` to the test connection string, so the idle pool drops its sockets
-       and the next operation authenticates a fresh socket on the same `MongoClient`.
-     - The evidence is the trace line (server code or socket error, then whether the callback ran), not
-       "the query worked": a query on a socket that is already authenticated proves nothing.
-   - Act on the result:
-     - **code 18, then a second callback, then success:** nothing more to do;
-     - **socket closed or reset, with no callback:** the driver keeps its stale cached token, so retrying
-       on the same client cannot recover. Add a WI-5 classifier rule: on an Entra client, a closed
-       connection during authentication is `clientClosed`, so the next **foreground** operation creates a
-       new generation with a fresh token cache. No local expiry check (decision 0010).
-   - Record the result and the rule, if one was added, in Progress.
-   - **After step 5, hand OP-1b to the operator:** the same setup on the changed handler. Pass when the trace
-     shows the expiry signal, a callback with outcome `returned`, and a successful operation, with no
-     prompt.
-
-3. **Session helper.**
-   - Add `src/documentdb/auth/entraSession.ts`. It calls `vscode.authentication.getSession` with an
-     **explicit** provider ID, normalizes the scopes (same rules as `getSessionFromVSCode`: `.default`
-     suffix plus `VSCODE_TENANT:<id>`), and takes the `account` and mode (`interactive` = `createIfNone`,
-     `silent`, `forceNew`) as parameters.
-   - Replace the deep import in `MicrosoftEntraIDAuthHandler.ts` with it. This takes the handler off the
-     azureauth internal path, so PR 1 and PR 2 do not collide.
-   - Read the provider ID through the existing seam in `documentdbTokenResource.ts`, so that PR 2 migrates
-     a single place.
-4. **First acquisition.** Keep it as it is: interactive, reached only through the tree's first connect
-   (C-6). Then record C-1 from
-   `session.account` and the provider ID that was actually used, and return it on `AuthHandlerResponse`.
-5. **The callback.** Replace the closure over `session` with:
-   - a silent lookup pinned to the provider, scopes, tenant and `account`;
-   - if the provider in use differs from the pinned one: `EntraSignInRequiredError('providerChanged')`;
-   - no session: `EntraSignInRequiredError('noSession')`;
-   - `session.account.id !== pinned.accountId`: `EntraIdentityMismatchError`;
-   - any other thrown error: `TokenCallbackError` (keep the cause);
-   - a result of `{ accessToken, expiresInSeconds }`, where `expiresInSeconds` comes from the JWT `exp`;
-   - a C-3 notification for every completed lookup, including misses and failures.
-
-   Leave `buildOidcClientConfiguration` untouched; it still checks the destination policy around the call.
-
-6. **Shared JWT helper.** Move the JWT `exp` and `iat` decoding into `tokenExpiry.ts` as
-   `readJwtTimes(token)`, returning `{ iatSec?, expSec? }`. Use it in the handler and in
-   `playgroundWorker.ts`. An unknown `exp` stays unknown (`undefined`). The worker keeps its own fallback
-   TTL; WI-9 must not report that fallback as a measured value.
-7. **Failure registry.** A silent miss and an identity mismatch are **not** recorded as token failures,
-   as the existing comment requires. A `TokenCallbackError` is recorded through
-   `recordEntraTokenFailure`, with its `classifyEntraError` rule.
-8. **Explanation.**
-   - Register an `ErrorExplanationService` provider (id `entraSignInRequired`) that walks the
-     `cause` chain, and the server-selection `reason` if the driver wraps the error, looking for C-2
-     names.
-   - It returns:
-     - "Your Microsoft sign-in for '{cluster}' expired. Sign in again to continue.";
-     - for a mismatch: "VS Code returned a different Microsoft account for '{cluster}'…".
-   - Text only, no UI (skill rules).
-   - The cluster name comes from the request's `clusterId`. Find out how existing providers resolve a
-     display name; if none do, use a generic "this connection" rather than adding a lookup.
-9. **Telemetry trace.** Extend the existing `traceAuthFlow` usage to the callback, with bounded values
-   only. WI-9 adds the counted event; do not emit it here.
-
-**Tests** (extend `MicrosoftEntraIDAuthHandler.test.ts`):
-
-- a second callback asks the provider again, pinned, with `silent: true` and **never** `createIfNone`;
-- the same token bytes while the token is still valid are accepted;
-- no session gives `EntraSignInRequiredError`;
-- a different account gives `EntraIdentityMismatchError`;
-- a changed configured provider gives `providerChanged`, and `getSession` is never called with the new
-  provider;
-- the destination policy is still enforced before and after;
-- `expiresInSeconds` comes from the JWT, and an opaque token leads to an unknown value, not 0;
-- the registry is not touched for silent misses;
-- the explanation provider recognizes a C-2 error wrapped two levels deep.
-
 **Done when:**
 
 - Case 1 is green;
@@ -666,92 +523,6 @@ verdict exists, do not start the work it gates. The fingerprint table (formerly 
   with an action.
 - A healthy warm worker never reads `CredentialCache`.
 
-**Read first:**
-
-- `ShellSessionManager`: `initialize`, `buildInitMessage`, the token relay and the shutdown paths;
-- `PlaygroundEvaluator`: `evaluate`, `buildInitMessage`, the token relay and the worker lifecycle;
-- `playgroundWorker.ts`: the OIDC callback and the `tokenError` handling;
-- `workerTypes.ts`;
-- the sovereign-clouds `decisions.md` D12 and finding E4
-  (`sovereign-clouds/iterations/02-copilot-feedback-and-edge-case-review.md`);
-- `ShellSessionManager.test.ts` and `PlaygroundEvaluator.test.ts`.
-
-**Steps:**
-
-1. **Snapshot and surface binding.**
-   - Extend the D12 session snapshot with C-1: `providerId`, `accountId` and `tenantId`. Capture them on
-     the **first** token relay of a newly spawned worker.
-   - The first relay is silent and pinned when the host has a verified identity for the cluster
-     (`lastVerifiedIdentity`, WI-4). Only when the snapshot has no pinned account yet may it be
-     interactive, because opening a shell or running a playground is user-initiated. No separate
-     "initial acquisition pending" flag.
-   - Every later relay uses `entraSession.ts` in silent mode with the pinned account, and the same C-2
-     errors as WI-1.
-   - **Where the fingerprint lives (F-23).** A shell stores its fingerprint string (C-4) on its terminal
-     session, which lives as long as the terminal. A playground stores it on the **document's**
-     `PlaygroundConnection` in `PlaygroundService` when the document is bound to a cluster, never on the
-     evaluator, which is shared per cluster and deleted on shutdown. Every Run compares the document's
-     fingerprint, whether or not a worker is warm. Neither joins the surface registry; teardown finds
-     shells through `getRegisteredShellTerminals` and playgrounds through `PlaygroundService` (WI-7). Before an automatic respawn
-     (`ShellSessionManager.evaluate`, `executePlaygroundCode.ts`), compare the fingerprint of the current
-     credentials with the stored one, and check the cluster latch (C-6):
-     - same fingerprint and not latched: respawn as today;
-     - a different fingerprint, or latched: do not respawn. Print the reason and the action.
-     - Only an explicit recovery (Sign in again, Reconnect) may respawn under a new fingerprint.
-2. **IPC.**
-   - Extend `tokenError` with an optional bounded `reason`. Its values are `signInRequired`,
-     `identityMismatch`, `destinationRejected` and `refreshFailed`. Keep the existing allow-list pattern
-     of `errorName`.
-   - The worker rebuilds an error with the matching C-2 `name`.
-   - Add an optional bounded `authReason` to `initResult` and `evalError`, so that the reason survives both
-     **init** and a **warm evaluation**.
-   - **Update `WorkerSessionManager`'s error reconstruction** for init and eval (F-16). Today it builds a
-     plain `Error` and keeps only `EntraDestinationRejectedError`. Test the whole path: worker → manager
-     → surface.
-   - Never send token values over IPC except the existing `tokenResponse`.
-3. **Host behavior when the reason arrives.**
-   - **Shell:** print one localized line, "Microsoft sign-in expired for this shell. Run 'Sign in again' to
-     continue.", plus a terminal link or a non-modal notification with **Sign in again**. Never a modal
-     (A1).
-   - **Playground:** show the same as the run's error output, with an action.
-   - **Sign in again for a worker:** under F-1 the worker's own driver workflow is broken. After a
-     successful interactive acquisition **for the pinned account**, restart the worker session. The shell
-     keeps its terminal and prints "Reconnected". The playground respawns on the next run.
-   - A different account is an identity change (0003): the shell prints "Signed in as a different account;
-     open a new shell to use it". Do not rebind.
-   - **Any other token failure (F-1).** A `refreshFailed` reason, or any other error thrown from the
-     worker's OIDC callback, whatever the auth method (Entra or managed identity), leaves the worker's
-     `MongoClient` broken while the worker process stays alive, so the automatic respawn (F-15) never
-     runs. Mark the worker session as broken when such a reason arrives. The next command, or the next
-     playground run, stops the worker and respawns it under the **same fingerprint**, using the respawn
-     rule in step 1. Print one line, without a modal.
-4. **#1059 note.**
-   - Call `PlaygroundEvaluator.buildInitMessage` only when a worker is spawned.
-   - A warm run on the same cluster reuses the stored init.
-   - A run against a different cluster, or a dead worker, spawns as it does today.
-5. **E4.** A late token response or error from a disposed or replaced worker must change neither state nor
-   diagnostics. Ignore messages from a worker that is no longer the session's current worker (compare the
-   worker object); no extra ID.
-
-**Tests:**
-
-- Extend the two existing suites:
-  - the second relay is silent and pinned; `createIfNone` is never used after the initial acquisition;
-  - a changed provider fails closed;
-  - a mismatched account fails closed;
-  - the reason reaches the host during init **and** during a warm `evaluate`;
-  - a warm evaluation does not read `CredentialCache` (spy);
-  - a late relay result from a replaced worker is ignored;
-  - after the cluster's credentials change to another user, the next shell command does **not** respawn
-    silently; it prints `credentialsChanged`. A password-only change does respawn;
-  - a latched (disconnected) shell or playground does not respawn on its next command;
-  - a playground document bound as identity A, left open while the cluster moves to B (and its evaluator is
-    shut down and recreated for another document), does not run as B; it prints `credentialsChanged`
-    until the user rebinds it;
-  - after a `refreshFailed` token error (Entra and managed identity), the next command respawns the
-    worker once under the same fingerprint, and the command after that runs on the new worker.
-- Add a test of the worker message round trip for `reason` and `authReason`.
-
 **Done when:** Case 1 is green, and the relay PR pre-review is committed.
 
 **Progress:**
@@ -781,92 +552,6 @@ verdict exists, do not start the work it gates. The fingerprint table (formerly 
 - Discovery works after the ARM token expires, with no provider refresh.
 - The ARM challenge works.
 - Diagnostics reports "Azure sign-in needed" for ARM sign-in failures.
-
-**Read first:**
-
-- issue #990: `gh issue view 990 --comments`. It is the checklist.
-- `AzureSubscriptionProviderWithFilters.ts` and `subscriptionFiltering/*`;
-- `azureClients.ts`;
-- `classifyResolutionFailure` in `resolveTarget.ts`, and its tests;
-- the azureauth import list in #990.
-
-**Steps:**
-
-1. **Version selection (CP-W3), under the A4 policy: as high as viable without breaking our workflows.**
-   - Findings on 2026-11-19:
-     - The **Azure Resources extension** (`vscode-azureresourcegroups` `main`, 0.13.x) uses azureauth
-       `^6.1.0-alpha.2`, azureutils `^4.3.0` and utils `^4.1.0`.
-     - azureutils `4.3.0`, `5.0.0` and `5.1.0` all require azureauth `^6.1.0-alpha.2`.
-     - Our azureutils `4.2.0` requires `^6.0.0-alpha.6`, which **does not** accept `6.1.0-alpha.x`.
-     - utils `4.1.1` and later, including `5.x`, require `@microsoft/vscode-azureresources-api`
-       **`^3.1.1`**. We are on `~2.5.0`; version 3 moved the package to CJS+ESM and finalized the auth
-       challenge API. We use it in about 30 files, mostly for `AzureSubscription` types, plus the Azure
-       Resources branch and workspace providers, `getAzureResourcesExtensionApi` and `unwrapArgs`.
-     - **utils 5.0.0's only breaking change** removes the experimentation (TAS) API, which we do not use.
-       The other public typings from 4.1.0 to 5.1.0 are additive (workflow telemetry,
-       `openReadOnlyFile`, `authentication` on subscription context). Whole-error masking in
-       `callWithTelemetryAndErrorHandling` is unchanged.
-     - azureutils `5.0.0` only bumps it to utils v5; `5.1.0` loosens the Azure client type generics.
-     - In our lockfile, only azureutils depends on the other azext packages, so the root manifest
-       controls all versions.
-   - The ladder (try from the top, stop at the first that passes):
-
-     | Level           | azureauth       | azureutils | utils    | azureresources-api | Note                                                       |
-     | --------------- | --------------- | ---------- | -------- | ------------------ | ---------------------------------------------------------- |
-     | **L2 (target)** | `6.1.0-alpha.2` | `~5.1.0`   | `~5.1.0` | `~3.1.1`           | Highest available; ahead of Azure Resources on utils       |
-     | L1              | `6.1.0-alpha.2` | `~4.3.0`   | `~4.3.0` | `~3.1.1`           | Parity with Azure Resources                                |
-     | L0              | `6.0.0-alpha.8` | `~4.2.0`   | `~4.1.0` | `~2.5.0`           | Minimal; only if L1 breaks a workflow that cannot be fixed |
-
-   - Before choosing, check the lockfile of the Azure Resources release that is published for the utils
-     and azureauth versions it actually resolved.
-   - For each level tried, record:
-     - `npm ls` for all four packages: exactly **one** copy each;
-     - the number of `npm run build` errors and what kind they are;
-     - the bundle scan from #990 for duplicate copies and the broken ESM init pattern;
-     - `flagging-fresh-dependencies` on the resulting lockfile.
-   - **"Not breaking our workflows" means all of these pass:**
-     - Azure Resources view: vCore and RU nodes, and the workspace resource provider;
-     - Discovery: vCore, RU and VMs, with subscription and tenant filters;
-     - sign-in, account changes, MFA and cloud switches;
-     - deep links (`/connect/azure`, with and without a tenant ID);
-     - every `AzureWizard` flow;
-     - the **packaged VSIX** (`npm run package`) loads and activates, and the checks above pass on it,
-       not only on a dev build;
-     - the masking test in the telemetry-masking memory: a property containing "error" is still redacted.
-   - Choose with the advisor. If L2 needs more than mechanical changes in the `azureresources-api` 3
-     consumers, step down to L1 and record why.
-
-2. **Migrate the APIs** at every call site that #990 lists:
-   - `getSubscriptions` → `getAvailableSubscriptions`;
-   - accounts and tenants;
-   - `signIn`;
-   - `onRefreshSuggested`;
-   - the provider class paths;
-   - the type-only imports.
-
-   Keep the subscription-filter override effective, and keep the tenant filter as **one** mechanism
-   (#990 asks you to choose; recommended: keep the extension's `globalState` tenant filter as it is).
-
-3. **Shared seam.** Migrate `documentdbTokenResource.ts` (`getConfiguredAuthProviderId`,
-   `getConfiguredAzureEnv`). That is the single seam WI-1 reads. If PR 1 merged first, re-run the WI-1
-   tests.
-4. **Stored subscriptions.** Confirm that v6 `credential.getToken` and `authentication.getSession` acquire
-   a token on **every** call.
-   - Add a unit test: a stored `AzureSubscription` whose first session "expires" still lists clusters on
-     the second call. Use a mocked session sequence, and go through `createSubscriptionContext` the way
-     `azureClients.ts` does.
-5. **Diagnostics.**
-   - In `classifyResolutionFailure`, classify these as `signInRequired`:
-     - the package's `isNotSignedInError` guard;
-     - a failed challenge;
-     - `interaction_required` or an AADSTS sign-in error, matched by name or code, never by free text where
-       a typed signal exists.
-   - The report stays bounded: error name and status only.
-   - Replace the test that manufactures `name: 'NotSignedInError'` with the **real** v6 exception shape
-     (`name: 'Error'`, no status) recognized by the guard.
-   - Do not assume ARM never prompts: a challenge can ask for step-up.
-6. **l10n.** Refresh `l10n/@microsoft/vscode-azext-azureauth/bundle.l10n.json` as #990 describes, then
-   run `npm run l10n` and `npm run l10n:check`.
 
 **Done when:**
 
@@ -937,103 +622,6 @@ shim (0005).
 - Cancelling a cached reuse never closes the shared client.
 - A closed topology is replaced, never reconnected with old options.
 - `getClient` never prompts (C-6).
-
-**Read first:**
-
-- `ClustersClient`: `getClient`, `initClient`, `initializeClient`, `connect` and `deleteClient`;
-- `ClustersClient.test.ts`;
-- `connectionAuthIdentity.ts`;
-- the tree-cluster-architecture skill (dual ID);
-- the Kubernetes and Atlas reachability providers (how a tunnel rewrites the host).
-
-**Steps:**
-
-1. **Fingerprint** (`src/documentdb/connectionFingerprint.ts`, pure).
-   - It hashes two inputs (SHA-256, hex, truncated) into an opaque string:
-     - the **stored connection string without its password**, as it was before reachability rewrote the
-       host to `localhost`. It carries the hosts, the database path and any `authSource`, so F-17 needs no
-       special handling;
-     - the **principal**: the native user name; Entra `providerId` + `accountId` + `tenantId` (C-1); the
-       managed identity client ID, or `system-assigned`; or `none`.
-   - **No normalization.** Any edit to the connection string counts as an identity change. That fails
-     closed: the user sees "credentials changed" once and reconnects.
-   - The Entra `providerId` is part of it, so a provider or cloud change is an identity change too.
-   - **Known limitation:** if an admin replaces a resource's system-assigned identity, the principal
-     changes but the fingerprint does not. That is not the user-driven identity switch that 0003 guards
-     against; document it.
-   - Table tests, reviewed as part of the PR:
-     - a password-only change keeps the fingerprint, including an RU key rotation;
-     - another user changes it;
-     - an edited connection string changes it;
-     - two managed identity client IDs differ;
-     - stable fingerprints across Kubernetes local-port changes are deferred to #1105
-       (operator amendment to decision 0009); automatic replacement still rejects a mismatch.
-2. **Generation.**
-   - Keep a static `Map<clusterId, number>` that only ever increases and is never cleared.
-   - Each `ClustersClient` instance records `generation`, `fingerprint`, `createdAt` and its credentials
-     snapshot.
-   - Expose a read-only `binding` (C-4) and `ClustersClient.getBinding(clusterId)`.
-3. **One startup at a time (single flight).**
-   - A `_pendingStartups` map keyed by `clusterId` holds the startup promise. Every caller awaits it.
-   - A caller's own `abortSignal` rejects only **that caller's** wait. It never aborts the startup, which
-     has its own timeout.
-   - The startup captures the C-6 epoch and publishes only if it is unchanged. Otherwise it closes its own
-     `MongoClient`. Its waiters then get the latch's `ConnectionUnavailableError` if the cluster is
-     latched, or retry once with the current credentials if it is not.
-   - `deleteClient` calls `invalidate` **before** its first `await`.
-4. **`getClient` rules (C-6).**
-   - `initializeClient` stops hardcoding `{ interactive: true }`; `getClient` is always silent. Its options
-     are `{ trigger, abortSignal, background? }`.
-   - The interactive first connect moves to `ClustersClient.connectInteractive(clusterId)`, called only by
-     the tree items' `authenticateAndConnect` and by Sign in again. No per-call-site audit is needed: every
-     other caller acts on a cluster that the tree has already connected.
-   - Add a per-cluster `lastVerifiedIdentity` record (C-1 for Entra; the principal for other methods),
-     keyed by `clusterId` like `ClustersClient._clients`. It **survives eviction and Disconnect**, and only
-     Remove Connection clears it (WI-7, decision 0011). A silent reconnect is pinned to it.
-   - Add the latch check: a latched cluster throws `ConnectionUnavailableError(reason)` for every caller.
-     WI-7 sets the latch.
-   - Missing credentials throw `ConnectionUnavailableError('credentialsMissing')` instead of today's plain
-     `Error`, whose message shows the raw `clusterId` (F-20).
-   - Pass `background: true` from the dashboard poll, tree count badges and `CollectionNameCache`.
-5. **Cached reuse.**
-   - Remove the abort handler that closes the shared client (the cached branch of `getClient`).
-   - A cancelled waiter just rejects with `UserCancelledError`.
-6. **Closed topology.**
-   - Track closure with the public SDAM event `topologyClosed` on the `MongoClient`, plus our own `close()`
-     calls.
-   - A foreground `getClient` on a closed client publishes a **new generation**, using the **current**
-     `CredentialCache` and requiring the **same fingerprint**. A background caller fails instead.
-   - If the fingerprint differs, do not publish; throw `ConnectionUnavailableError('identityChanged')`.
-   - Today's `client._mongoClient.connect()` call on the cached path goes away.
-7. **Telemetry helper.**
-   - Add `addEstablishedConnectionContext(context, clusterId | client)`. It sets `authMethod`,
-     `connectionCorrelationId`, and the measurements `connectionAgeMs` and `clientGeneration`.
-   - No property name may contain "error" (masking).
-   - WI-5 and WI-6 call it; add the helper and its tests only here.
-8. **Development test hook** (optional, recommended).
-   - Add `vscode-documentdb.debug.connection.simulateExpiry`, following the survey debug commands:
-     - declared in `package.json`;
-     - registered only in development mode;
-     - listed in `LAZY_COMMANDS` with its reason.
-   - It (a) makes the next N Entra callbacks for a selected cluster behave like a silent miss, and (b)
-     force-closes the pool to simulate an idle drop.
-   - Use a dashed context key if one is needed.
-
-**Tests** (`ClustersClient.test.ts`, plus the new fingerprint test):
-
-- two concurrent cold `getClient` calls create one `MongoClient`;
-- cancelling one of two waiters leaves the other connected; cancelling both does not abort the startup;
-- a startup that finishes after `deleteClient` does not publish, and closes its client;
-- a cancelled cached reuse does not close the shared client;
-- `topologyClosed` followed by a foreground `getClient` gives a new generation with the same fingerprint;
-  a background `getClient` does not replace it;
-- a changed principal followed by `getClient` gives `ConnectionUnavailableError('identityChanged')`;
-- `getClient` never prompts, even with no client and with credentials cached; only `connectInteractive`
-  may, and only when the cluster has no `lastVerifiedIdentity`;
-- a latched cluster rejects every caller, including background ones;
-- missing credentials give `credentialsMissing`, with no `clusterId` in the message;
-- generation numbers only ever increase across delete and reconnect;
-- the telemetry helper sets the bounded properties and no forbidden names.
 
 **Done when:**
 
@@ -1159,127 +747,6 @@ shim (0005).
 - **Sign in again** exists and prompts once per click.
 - A token callback failure never leaves a broken client cached, for any auth method.
 
-**Read first:**
-
-- `ClusterItemBase.getChildren` and `createErrorRecoveryChildren`;
-- `retryAuthentication.ts` and its test;
-- the RU items: `MongoRUResourceItem.ts`, `RUCoreResourceItem.ts`, `ruClusterHelpers.ts`;
-- the tree-cluster-architecture skill, "Failure Presentation: Actions Only";
-- the contract-test fixtures from WI-1.
-
-**Steps:**
-
-1. **Classifier** (`src/documentdb/connectionFailures.ts`, pure). Draft the table, then hold CP-2.
-   - It walks `cause`, plus `MongoServerSelectionError.reason.servers[*].error` where present.
-   - Carry-forward from [PR1 review R5](https://github.com/microsoft/vscode-documentdb/pull/1108#discussion_r4640902166):
-     recheck whether the installed driver can retain callback failures in per-server errors. If it
-     can, use the same bounded traversal for `EntraErrorExplainer`, test mixed-server failures, and
-     render only the rule-based explanation, not raw cause text. Recheck on driver upgrades.
-   - Initial table:
-
-     | Signal                                                                        | Auth       | Kind                         | Generation                                   | Offered action                                  |
-     | ----------------------------------------------------------------------------- | ---------- | ---------------------------- | -------------------------------------------- | ----------------------------------------------- |
-     | `EntraSignInRequiredError`                                                    | Entra      | `signInRequired`             | replace on recovery (F-1)                    | Sign in again                                   |
-     | `EntraIdentityMismatchError`, `ConnectionUnavailableError('identityChanged')` | any        | `identityChanged`            | evict; surfaces unavailable                  | Reconnect (rebind)                              |
-     | `TokenCallbackError` (step 2)                                                 | Entra, MI  | `transient`, workflow broken | replace on the next **foreground** operation | Retry                                           |
-     | `ConnectionUnavailableError('credentialsMissing')` (F-20)                     | any        | `credentialsMissing`         | none to keep                                 | Update credentials                              |
-     | code 18                                                                       | Native, RU | `credentialsRejected`        | evict; no automatic retry                    | Update credentials (RU: Retry re-reads the key) |
-     | final code 18                                                                 | Entra      | `credentialsRejected`        | evict; no automatic retry                    | Sign in again with a verified Entra identity    |
-     | `MongoNotConnectedError`, `MongoTopologyClosedError`                          | any        | `clientClosed`               | new generation on the next foreground call   | none                                            |
-     | network errors, timeouts, server selection with no auth cause                 | any        | `transient`                  | keep                                         | Retry                                           |
-     | anything else                                                                 | any        | `other`                      | keep                                         | existing behavior                               |
-
-   - **No regression for tunneled connections:** connection refused against a Kubernetes port-forward
-     port is `transient`. The client is **kept**, never evicted, so the tree's existing tunnel restore
-     (`beforeCachedClientConnect`) still recovers it. Tunnel recovery itself is #1105.
-
-2. **Callback failures for every auth method (F-1).**
-   - F-1 applies to **every** throw from the OIDC callback. The managed identity callback
-     (`ManagedIdentityAuthHandler.configureAuth`) rethrows token-service (IMDS) failures and throttling as
-     they are, so today they fall to `other → keep`, and the broken client stays cached until VS Code
-     restarts.
-   - Both handlers wrap such errors in `TokenCallbackError` (C-2). Destination rejection keeps its current
-     handling.
-   - The classifier treats it as `transient`, workflow broken: `reportFailure` marks the client, and the
-     next **foreground** `getClient` replaces it with a new generation and the same fingerprint.
-3. **Report failures.**
-   - Add `ClustersClient.reportFailure(binding, error)`: a function, not a service. It classifies the
-     error and ignores it when `binding.generation` is stale. It evicts or marks the client according to
-     the table, and returns the kind so the caller can choose its UI.
-   - It keeps no connection state and fires no events (C-5).
-   - **Every operation reports its own failure.** A client can resolve and then fail authentication
-     **during** a read, save or ping. Add one thin function, `runWithClient(binding, op, { background? })`:
-     it resolves the client (WI-6), runs `op`, and on a throw calls `reportFailure`. For a terminal kind
-     (`signInRequired`, `credentialsRejected`, `credentialsMissing`, `identityChanged`) it returns the
-     structured unavailable result (C-5); otherwise it rethrows. Every WI-6 router operation and WI-8
-     ping goes through it. It keeps no state (decision 0013).
-4. **Tree.**
-   - Route both catch paths in `getChildren` (cached-client reuse and `listDatabases`) through
-     `reportFailure`. Keep the modal-plus-actions presentation.
-   - Change `createErrorRecoveryChildren` to:
-     - **Retry sign-in** when the kind is `signInRequired` or `credentialsRejected` and the
-       Entra identity and settings are available, or **Update credentials** (the provider-owned
-       action that exists today);
-     - then Diagnose;
-     - then Open shell;
-     - then **Retry last**, except when **Retry sign-in** is offered in its place.
-   - Check that order against the skill text, and update the skill in WI-10 if it differs.
-   - Call `addEstablishedConnectionContext` on the failure events of `connect`, `getchildren` and the tree.
-   - **Keep credentials on recoverable failures (F-20).** In every provider item's `authenticateAndConnect`
-     failure path, still call `deleteClient`, but call `CredentialCache.deleteCredentials` only when the
-     kind is `credentialsRejected`, or `other` as today. For `credentialsRejected` with a verified
-     Entra identity, retain the in-memory settings for explicit **Sign in again** (decision 0014).
-     For `transient`, `clientClosed` and
-     `signInRequired`, keep the entry: a network outage during a tree expand must not leave open surfaces
-     with nothing to reconnect from, nor make the user retype a discovery password. Put the decision in
-     one shared helper, not in ten copies.
-5. **Retry.**
-   - `retryAuthentication` evicts the client (`deleteClient` without clearing credentials) when the last
-     kind was `signInRequired`, `credentialsRejected` or `clientClosed`, and then refreshes.
-   - It captures the C-6 epoch **before** its first `await`. If the epoch changed in the meantime (a
-     Disconnect, or another recovery replaced the client), it does nothing destructive: no eviction, and
-     no latch cleared.
-   - The `CredentialCache` entry is kept.
-   - **RU key exception:** on Retry after `credentialsRejected` for an RU Discovery or Azure Resources
-     item:
-     - drop the cached key and re-read it from ARM once (`extractCredentialsFromRUAccount`);
-     - an ARM sign-in failure there is reported as "Azure sign-in needed" (WI-3 classifier), not as a
-       database rejection;
-     - never open a password wizard.
-6. **Sign in again** command (`vscode-documentdb.command.signInAgain`, args: a tree node or `{ clusterId }`).
-   - Read the pinned C-1 from the cluster's `lastVerifiedIdentity` record (WI-4). Capture the C-6 epoch
-     **before** prompting.
-   - Call `entraSession.ts` with `forceNewSession` for that account and tenant, every time. The user
-     clicked, so one prompt is expected, and it also covers a session that the silent lookup still
-     returns but the server rejects.
-   - **After the prompt, check the epoch.** If it changed while the user was signing in (for example, a
-     Disconnect), do not evict, do not reconnect and do not clear the latch. Report "The connection was
-     closed while you were signing in."
-   - Same account: evict and start a new generation.
-   - Different account: the identity changed. Surfaces bound to the old fingerprint become unavailable
-     with `identityChanged` (C-5), and the tree continues with the new identity.
-   - A dismissal is a `UserCancelledError`. Nothing re-prompts, because `getClient` never prompts (C-6).
-   - There is no `onDidChangeSessions` listener (decision 0012). A signed-out account is found by the next
-     operation's silent lookup, which fails with `signInRequired`.
-
-**Tests:**
-
-- classifier table tests on real error shapes;
-- a managed identity callback that throws once: the next foreground operation works on a new
-  generation, and a background tick does not replace the client;
-- Retry after `clientClosed` creates a new generation; after `credentialsRejected` it keeps the
-  credentials and does not loop;
-- the RU old/new key pair; an ARM sign-in failure compared with a database rejection;
-- Sign in again with the same account and with a different account, always with `forceNewSession`;
-- no re-prompt after a dismissal;
-- a stale-generation result is ignored;
-- an old Retry that resolves after the client was replaced does not evict the new client;
-- Sign in again that completes after a Disconnect does not reconnect or clear the latch;
-- with the tree untouched, an OIDC callback failure during a Document View read offers the recovery
-  action (through `runWithClient`), and the next foreground read gets a new generation;
-- a tree expand that fails with a network error keeps the `CredentialCache` entry, and an open surface
-  then reconnects silently once the network is back; a code 18 failure still evicts it.
-
 **Done when:**
 
 - Case 1 is green;
@@ -1384,134 +851,17 @@ webview as a structured unavailable result, not a generic query error.
 - They never apply stale results.
 - They never run under another identity.
 
-**Read first:**
-
-- the webview-trpc-messaging and react-webview-architecture skills;
-- `collectionViewRouter.ts`, `indexesTab/indexViewRouter.ts`, `queryInsights/queryInsightsRouter.ts`
-  and `queryInsightsEventsRouter.ts`;
-- `QueryInsightsAIService.ts` and `indexAdvisorCommands.ts`;
-- `documentsViewRouter.ts` and `documentView.tsx` (the `isDirty` state);
-- `clusterDashboardRouter.ts` and `ClusterDashboard.tsx`;
-- `collectionViewContext.ts`;
-- `openAppWebview.ts`;
-- `build/verification/browser/scenarios.ts` and `fixtures.ts`.
-
-PR 5 is one PR. Split it into host and webviews only if the diff becomes too large to review well, as the
-approved plan allows; the webview half then stacks on the host half without waiting for it to merge.
-
 ### Host
 
-1. **Surface registry** (`src/documentdb/connectionSurfaces.ts`).
-   - A plain list per `clusterId`: `register({ clusterId, kind, disable(reason), dispose, isDirty? })`
-     returns a disposable.
-   - Collection View, Document View and the Dashboard register when they open and unregister on
-     `onDisposed`.
-   - Only teardown reads it (WI-7). Shells and the playground do not register (WI-2).
-2. **Binding resolution.**
-   - `resolveBoundClient(binding, { background? })` has two outcomes:
-     - **the same fingerprint:** return the cluster's current client, whatever its generation. Replacing a
-       client for the same identity is transparent: no re-run and no notice (decision 0010). If there is
-       no client and the cluster is not latched, `getClient` reconnects silently, pinned to
-       `lastVerifiedIdentity`;
-     - **a different fingerprint, or a latched cluster:** throw `ConnectionUnavailableError(reason)`.
-   - A surface **never** prompts (C-6).
-   - Router procedures run their operations through `runWithClient` (WI-5 step 3), so failures **during**
-     the operation are classified too, and return a structured `{ unavailable: { reason, text, action } }`
-     result instead of an error (F-12).
-   - **No regression for tunneled connections** (Kubernetes `ClusterIP` through port-forward). Creating a
-     new generation from this path may not do less than today's tree path, and it does not re-create
-     tunnels. A tab whose tunnel died behaves as it does today: it fails transiently until a tree expand
-     restores the tunnel. Re-creating the tunnel outside the tree is #1105.
-3. **`ClusterSession`.**
-   - It stops holding a `ClustersClient`, and stores the binding instead.
-   - `getClient()` becomes an `async` resolve.
-   - Update its callers:
-     - the Collection View router;
-     - the Query Insights routers;
-     - `QueryInsightsAIService`;
-     - `indexAdvisorCommands`.
-4. **Routers without a session.**
-   - Document View, the index router and the Dashboard capture the binding when the panel opens (in the
-     controller's config and tRPC context), and resolve it for every operation.
-   - Re-run the grep from the approved plan, and list every converted call site in Progress.
-5. **Writes.**
-   - Save document, inserts and deletes, and index create, drop, hide and unhide.
-   - The extension **never resubmits** a write; that is OT-4's "not replayed". A failed write is reported
-     as it is today, and never with text that claims the write was not applied: when the reply was lost,
-     the server may have applied it (F-22). The driver's own retryable writes (`retryWrites`) stay as they are: the server
-     deduplicates them by design, and RU connection strings disable them.
-   - Test that one application-level submission results in exactly one call to the driver.
-6. **Stale results.**
-   - Every request records the C-6 **epoch** when it starts.
-   - **Before any host-side mutation**, check once that the epoch is unchanged, that the binding still
-     resolves to the same fingerprint, and that the cluster is not latched. Otherwise drop the result.
-     Disconnect, Reconnect and every eviction bump the epoch, so a reply that started before a Disconnect
-     is dropped even after a Reconnect as the same user. That covers `ClusterSession`'s
-     `_currentRawDocuments`, its query caches, the Query Insights caches and `SchemaStore` updates. A stale
-     result must not change host state at all.
-7. Every router error path uses `addEstablishedConnectionContext` (WI-4).
+Capture a binding rather than a physical client; re-resolve for the same identity and reject
+stale replies before mutating caches or issuing a write. Import/export from a view carries that
+origin to the transfer's first operation; a tree command uses the selected current connection.
 
 ### Webviews
 
-1. **Shared UI.**
-   - A feature-local `DisconnectedOverlay` uses a controlled Fluent `Dialog` to dim the webview
-     and show the host-provided reason in the center. Show **Close view** and at most one supported
-     repair action (decision 0016). Focus stays in the dialog; Escape and backdrop clicks do not
-     dismiss it or close the view.
-   - It shows when a procedure returns `unavailable`, or when the host's `disable(reason)` sends its one
-     message to the panel over the existing webview channel.
-   - Put it in the shared webview components folder, and run the detecting-accessibility-issues skill on
-     it.
-2. **Disabling.**
-   - While the overlay shows, every action that talks to the server is disabled: run query, paging,
-     refresh, save, delete, insert, index actions, Query Insights stages and AI calls.
-   - The underlying view is inert. Editors stay mounted and retain their contents and dirty state.
-   - A response that arrives while the overlay shows is ignored.
-   - **A reply never overwrites a newer edit.** The Document View applies a save or load reply to the editor
-     only if the editor content has not changed since the request was sent; otherwise it keeps the edit and
-     stays dirty. Today's save handler (`documentView.tsx`) replaces the content and clears `isDirty`
-     unconditionally. The Collection View applies a page only for the latest query request it sent.
-3. **What each view keeps.**
-   - **Collection View:** query text, filter, sort, projection, page number and size, the selected tab,
-     and the Query Insights results as they were.
-   - **Document View:** the dirty editor content and `isDirty`.
-   - **Dashboard:** the last data (WI-8 stops the polling).
-4. **Actions.**
-   - **Retry:** resolve only the original fingerprint, silently and without clearing a latch.
-     After a same-identity repair in the tree, recovery removes the overlay without replaying the
-     failed operation. The live region announces "Reconnected"; there is no out-of-date notice
-     (decision 0010; see #1106). Sign-in and credential changes stay in the tree.
-   - **Close view:** the only action after an identity change or removal. Reopen from the tree
-     to use a different identity. A dirty Document View warns that closing discards unsaved
-     changes; do not open a second prompt (decision 0017).
-5. **L2-dev scenarios** (`scenarios.ts` and `fixtures.ts`):
-   - `collectionView/disconnected-signInRequired`: query text kept, Run disabled, no host calls when
-     Run is clicked;
-   - `documentView/disconnected-dirty`: edit kept, Save disabled;
-   - `clusterDashboard/disconnected`;
-   - a scenario that injects a disconnect after typing and then delivers a page response: the applied
-     results are not overwritten;
-   - `documentView/stale-save-after-reconnect`: send Save, Disconnect, Reconnect, edit again, then deliver
-     the old save reply: the new edit stays and the view stays dirty.
-   - Run them with the browser scenario config. Screenshots are artifacts, not baselines.
-
-**Transfers:** do not change how copy, paste or export work (approved plan). One addition: when Collection
-View starts an import or export, it passes its binding's fingerprint in the command arguments (F-23). The
-command checks it once, where it takes the WI-7 lease and before its first `getClient`. A mismatch stops
-with `credentialsChanged` and nothing is written. Commands started from the tree carry no fingerprint and
-behave as today.
-
-**Tests:**
-
-- router tests for both resolution outcomes on each converted router;
-- `ClusterSession` no longer stores a client (a type-level or structural test);
-- a stale result is dropped before any host-side mutation, including a reply that started before a
-  Disconnect and arrives after a Reconnect as the same user;
-- the webview ignores a response that arrives while the overlay shows;
-- one submission for a write whose reply is lost;
-- an import started from Collection View as identity A, with its file picker left open while the cluster
-  moves to B, writes nothing until the user starts it again;
-- the scenarios above.
+Keep the editor mounted. The original plan proposed a disabled overlay with repair actions;
+an old save or page reply must never replace a newer draft or query. The Progress block below
+records the operator's subsequent choices; the [feature README](../README.md#intent) describes today's policy.
 
 **Done when:**
 
@@ -1600,145 +950,6 @@ behave as today.
 
   This is the right level for an interactive tool; do not build per-operation admission control.
 
-**Read first:**
-
-- `removeConnection.ts`;
-- `resourceUsageHelper.ts` and `taskService.ts` (`getConflictingTasks`);
-- `CopyPasteCollectionTask.ts` and `CopyIndexesTask.ts` (`getUsedResources`);
-- `exportDocuments.ts` and `importDocuments.ts`;
-- `deleteFolder/` (`ExecuteStep.ts`, `VerifyNoConflictsStep.ts`);
-- `storageService.ts` `push` (F-21);
-- `updateCredentials.ts`, including the D12 modal;
-- `updateConnectionString.ts`;
-- `CredentialCache.ts`, `entraTokenFailures.ts` and `SchemaStore.clearCluster`;
-- the WI-6 registry;
-- `switchAtlasViewMode.ts` (the `globalState` pattern).
-
-**CP-4 first:** the teardown order, T-2 and the export and import lease.
-
-**Steps:**
-
-1. **Export and import lease (A5).**
-   - Add `TaskService.acquireResourceLease(resource, label)`, which returns a disposable.
-     `getConflictingTasks` includes active leases.
-   - `exportDocuments.ts` holds the lease for the whole export, and `importDocuments.ts` for the whole
-     import (from the first `getClient` to the last flushed batch), on the target collection.
-   - Copy/paste and copy-indexes are tasks already and need no lease (F-9).
-   - `acquireResourceLease`, and starting a task, are refused while the cluster is latched (C-6), with the
-     latch's reason. The latch is what keeps new work out during a credential save (step 5).
-   - Test that export and import each conflict with Disconnect of their cluster and with Delete
-     Collection of their collection, and that an unrelated cluster does not.
-2. **Teardown** (`src/documentdb/connectionTeardown.ts`): plain functions, with no reservation. The latch
-   is the only thing that can be undone, and only Update Credentials ever undoes it (step 5). Disconnect
-   and Remove call `confirmTeardown` and `commitTeardown` back to back.
-   - **`confirmTeardown(clusterId, intent)`**, which may prompt and may be cancelled. It changes nothing:
-     1. **Conflicts:** task and lease conflicts through `checkCanProceedAndInformUser`. On a conflict,
-        stop; the conflicting task is named.
-     2. **Choice:** Close all or Keep open (A2), only when surfaces are registered and the setting is
-        `ask`. With the setting at `closeAll` or `keepOpenDisabled`, use that value without a modal.
-     3. **Dirty check** (only for `close`): if any registered surface reports `isDirty`, ask for
-        confirmation. Cancelling leaves every panel, draft and connection intact, also when Remove started
-        the teardown.
-   - **`latchForTeardown(clusterId, reason)`**, synchronous: recheck conflicts with `getConflictingTasks`,
-     because a copy, export or import may have started while a prompt was open; on a conflict return
-     `false` and change nothing. Otherwise set the latch (C-6), which already increases the epoch,
-     with no `await` in between, and return `true`. From here on no new task, lease or client can start.
-   - **`commitTeardown(clusterId, { reason, choice, dropCredentials })`**, which has no prompts:
-     1. Call `latchForTeardown` unless the caller already did (step 5). On a conflict, stop and inform the
-        user; nothing has changed.
-     2. **Surfaces:** for Keep open, call each registered surface's `disable(reason)`; for Close all,
-        dispose them.
-     3. **Shells** (found through `getRegisteredShellTerminals`): print "Disconnected", then stop the
-        worker. **Playground:** stop the worker. The latch keeps both from respawning (F-15).
-     4. Close the client (`deleteClient`). Clear the Entra failure registry and `SchemaStore.clearCluster`.
-        Clear the `CredentialCache` entry and `lastVerifiedIdentity` **only** when `dropCredentials` is
-        set (Remove). Disconnect keeps both (A3, decision 0011), so tree Reconnect and then tab Retry
-        can reuse the same identity.
-     5. Refresh the tree (T-2).
-   - **Never touched:** VS Code auth sessions, the managed identity cache, the ARM cache.
-   - **Keys:** every store keeps its current `clusterId` matching. Provider-specific equality is out of
-     scope (decision 0009, #1105). Do not add case folding or unfolding in this iteration.
-   - **Kubernetes tunnels:** the teardown does not stop port-forward tunnels, and does not change how
-     removing a kubeconfig source works (#1105).
-3. **Disconnect command** (`vscode-documentdb.command.disconnect`).
-   - Add a `connected` tag to the cluster item's `contextValue` while a client exists, and refresh it when
-     the item refreshes. Use `viewItem` regex menus in the Connections, Azure Resources and Discovery
-     views.
-   - **The choice (A2):**
-     - Use a modal warning: `showWarningMessage` with `{ modal: true, detail }` and the two buttons Close
-       all and Keep open (disabled). The built-in Cancel cancels the whole operation.
-     - The modal cannot pre-select a button, and nothing is remembered.
-     - Add a setting, proposed as `documentDB.connections.openTabsOnDisconnect`, with the enum `ask`
-       (default), `closeAll` and `keepOpenDisabled`. `documentDB.shell.multiLinePasteBehavior` is the
-       precedent for an enum with an `ask` default and `enumDescriptions`.
-     - Follow [settings/README.md](../../settings/README.md) for the group, `order` and the ID naming
-       rules. If an existing group fits better than `connections`, use it and record the final ID in
-       Progress.
-     - The same choice applies to Remove Connection. Saved connection edits keep old views open
-       and locked without asking for a tab choice (decision 0018).
-     - The setting never skips the unsaved-edits confirmation: when Close all is chosen and an editor is
-       dirty, that confirmation still appears.
-     - Skip the modal when no surfaces are registered.
-   - Add a disconnected cluster node child action, "Reconnect" (T-2). Check the `userDisconnected`
-     latch before reusing cached credentials when building the children. The action clears only
-     that latch and refreshes the node without changing its ID; normal expansion connects.
-4. **Remove Connection and folder deletion.**
-   - Remove Connection: teardown with reason `connectionRemoved` and `dropCredentials: true`, then delete
-     the stored connection and clear the schema, as today. Keep the existing confirmation.
-   - **Deleting a folder** (F-23) runs the same teardown for **every connected descendant**, with **one**
-     combined `confirmTeardown` for all of them (conflicts, choice, dirty check), not one modal per
-     connection. It runs before `deleteFolder/ExecuteStep.ts` deletes anything. Cancelling leaves the
-     folder, its connections, panels, drafts and shells intact. Descendants without a client or open
-     surface still get their `CredentialCache` entry and schema cleared, as Remove does.
-5. **Update Credentials and Update Connection String.**
-   - Follow decision 0018: do not classify edits into same- and different-fingerprint recovery
-     flows or ask whether to close tabs. Check for task conflicts, fence new operations while
-     persisting the edit, and make the save result explicit (F-19).
-   - **Storage decides, not the success flag** (F-21). Compare the relevant before/after stored
-     connection settings in memory, including credentials; never log or persist the comparison.
-     If storage is unchanged, release the save fence without retiring the old views. Preserve
-     existing failure reporting for a failed save.
-   - If storage changed, retire the old bindings, invalidate the old client and cached settings,
-     and push `credentialsChanged` to the affected views. They keep their contents but cannot
-     Retry; new views use the saved settings. If the save reported a failure, warn that the
-     change may be incomplete. Fence concurrent startup so it cannot publish the old credentials.
-   - Keep the existing identity checks for other sources of change. Silent token renewal, a
-     same-account sign-in and reconnect with unchanged settings do not retire old bindings.
-   - Add a **Disconnect** button to the D12 modal for open shells.
-6. **Telemetry.**
-   - One `connection.disconnect` event with `source` (`command`, `remove`, `credentialsChanged`),
-     `surfacesChoice`, and counts of surfaces, shells and the playground, plus `blockedByTask`.
-   - No identifiers.
-
-**Tests:**
-
-- teardown for each surface type;
-- blocked for a copy source, a copy destination, an export source and an import target; an unrelated
-  cluster is not blocked; Disconnect succeeds once the task is done or stopped;
-- a token response that arrives after Disconnect is ignored;
-- Reconnect uses the current credentials and cloud settings;
-- after Disconnect, tree Reconnect followed by tab Retry succeeds without the tree reloading
-  credentials and without a prompt (native, Entra and discovery with a typed password); after Remove,
-  the `CredentialCache` entry and `lastVerifiedIdentity` are gone;
-- Remove reuses the same teardown;
-- cancelling the dirty prompt changes nothing;
-- a copy, export or import that starts while the Disconnect prompt is open stops the commit, and nothing
-  changes;
-- a shell or playground left open after Disconnect does not respawn on its next command;
-- Disconnect while a query or save is in flight: whatever the operation's outcome, it is reported, its
-  reply changes no state, and nothing new is submitted under the old binding;
-- an import attempted while Update Credentials is saving is refused with the latch's reason, and nothing
-  is half-applied;
-- a save that fails before any write keeps the old binding and clears the latch;
-- a cancelled or identical edit keeps old views usable; a saved password-only edit permanently
-  locks existing views with their contents kept and no tab-choice prompt;
-- a save whose metadata write fails after the secret write ends in teardown under `credentialsChanged`,
-  never in a split state (old client, new stored secrets);
-- deleting a folder with a connected child that has a dirty Document View and a live shell: cancelling
-  leaves everything intact; confirming leaves no usable client, cached credentials, shell or tab for the
-  child;
-- a concurrent connect during Update Credentials does not publish the old credentials.
-
 **Done when:** Case 1 is green, and the OT-7 flows can be reproduced on a dev build.
 
 **Progress:**
@@ -1789,31 +1000,6 @@ behave as today.
 
 **Outcome:** the poll stops when the cluster is unavailable, shows the overlay, and resumes with exactly
 one loop.
-
-**Steps:**
-
-1. `measureRtt` runs through `runWithClient` with `background: true`, so it never replaces a client
-   (T-4). It returns a structured result, `{ ok, rttMs } | { unavailable }`, instead of throwing.
-   - **Classify before the sampler stringifies (F-24).** `sampleClusterHealth` keeps the error object
-     of a failed command long enough to classify it. A terminal kind (auth, closed client) is rethrown so
-     that `runWithClient` returns `unavailable`. An unsupported command, such as `serverStatus` on some
-     servers, stays an ordinary partial sample with its entry in `errors`.
-2. The webview poll effect stops on `unavailable` or a `disable` message, even when the dialog is
-   dismissed to copy contents. It starts again only after Retry succeeds. React's effect cleanup
-   keeps it to one loop; no extra loop token.
-3. A ping that resolves while the overlay shows is ignored (the WI-6 webview rule), so it cannot clear the
-   overlay.
-4. Visibility pause and backoff are the rest of #1091. Do them here only if they are trivial; otherwise
-   leave them to #1091.
-
-**Tests** (fake timers):
-
-- no client lookups on ticks or on reveal after Disconnect;
-- a late success does not clear the overlay;
-- reconnecting starts exactly one loop;
-- `signInRequired` and `credentialsRejected` stop the loop after one tick, including when they happen
-  **inside** the sampler's ping with the tree untouched;
-- an unsupported `serverStatus` still yields a partial sample and keeps polling.
 
 **Progress:**
 

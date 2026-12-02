@@ -1,3 +1,10 @@
+---
+feature: connection-lifecycle
+kind: review
+status: historical
+prs: [1135]
+---
+
 # PR7 pre-review: Connection recovery telemetry and docs
 
 [PR #1135](https://github.com/microsoft/vscode-documentdb/pull/1135) · WI-9 and WI-10 · reviewed head `668ead86a`
