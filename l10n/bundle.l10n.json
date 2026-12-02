@@ -765,6 +765,7 @@
   "Confirm that the endpoint accepts MongoDB API connections and try a longer timeout.": "Confirm that the endpoint accepts MongoDB API connections and try a longer timeout.",
   "Confirm the Azure VM cloud and configure documentDB.customEnvironment.ossrdbmsEndpoint when the cloud cannot be determined.": "Confirm the Azure VM cloud and configure documentDB.customEnvironment.ossrdbmsEndpoint when the cloud cannot be determined.",
   "Confirms Docker or Podman is installed and can run Linux containers on this machine. You choose a preferred engine in the next step; setup uses the other if it is not installed.": "Confirms Docker or Podman is installed and can run Linux containers on this machine. You choose a preferred engine in the next step; setup uses the other if it is not installed.",
+  "Conflict resolution strategy \"{0}\" is not supported by this writer": "Conflict resolution strategy \"{0}\" is not supported by this writer",
   "Conflict Resolution: {strategyName}": "Conflict Resolution: {strategyName}",
   "Conflicting secure connection settings": "Conflicting secure connection settings",
   "Connect": "Connect",
