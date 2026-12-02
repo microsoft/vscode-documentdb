@@ -20,39 +20,17 @@ import { Fragment, useContext } from 'react';
 import { useTrpcClient } from '../../../../_integration/useTrpcClient';
 import { CollectionViewContext, Views } from '../../collectionViewContext';
 
-export const ToolbarTableNavigation = (): React.JSX.Element => {
+interface ToolbarTableNavigationProps {
+    readonly onLevelUp: () => void;
+}
+
+export const ToolbarTableNavigation = ({ onLevelUp }: ToolbarTableNavigationProps): React.JSX.Element => {
     /**
      * Use the `useTrpcClient` hook to get the tRPC client
      */
     const trpcClient = useTrpcClient();
 
     const [currentContext, setCurrentContext] = useContext(CollectionViewContext);
-
-    function levelUp() {
-        const newPath = currentContext.currentViewState?.currentPath.slice(0, -1) ?? [];
-
-        setCurrentContext({
-            ...currentContext,
-            currentViewState: {
-                ...currentContext.currentViewState,
-                currentPath: newPath,
-            },
-        });
-
-        trpcClient.common.reportEvent
-            .mutate({
-                eventName: 'stepIn',
-                properties: {
-                    source: 'step-out-button',
-                },
-                measurements: {
-                    depth: newPath.length ?? 0,
-                },
-            })
-            .catch((error) => {
-                console.debug('Failed to report an event:', error);
-            });
-    }
 
     function jumpToLevel(level: number) {
         const newPath = currentContext.currentViewState?.currentPath.slice(0, level) ?? [];
@@ -99,7 +77,7 @@ export const ToolbarTableNavigation = (): React.JSX.Element => {
         <Toolbar aria-label={l10n.t('Table navigation')} size="small">
             <Tooltip content={l10n.t('Level up')} relationship="label" withArrow>
                 <ToolbarButton
-                    onClick={levelUp}
+                    onClick={onLevelUp}
                     icon={<ArrowUp16Filled />}
                     disabled={
                         currentContext.currentView !== Views.TABLE ||
