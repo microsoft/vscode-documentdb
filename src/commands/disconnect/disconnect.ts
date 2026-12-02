@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { UserCancelledError, type IActionContext } from '@microsoft/vscode-azext-utils';
-import { l10n, window } from 'vscode';
 import { ClustersClient } from '../../documentdb/ClustersClient';
 import { getConnectionSurfaces } from '../../documentdb/connectionSurfaces';
 import { teardownConnection } from '../../documentdb/connectionTeardown';
@@ -14,7 +13,7 @@ import { ext } from '../../extensionVariables';
 import { ClusterItemBase } from '../../tree/documentdb/ClusterItemBase';
 import { type TreeElement } from '../../tree/TreeElement';
 import { getPlaygroundEvaluators } from '../playground/executePlaygroundCode';
-import { refreshAuthenticationNode } from '../retryAuthentication/retryAuthentication';
+import { refreshAuthenticationNode, showObsoleteTreeAction } from '../retryAuthentication/retryAuthentication';
 
 function isClusterNode(node: TreeElement | undefined): node is ClusterItemBase {
     return node instanceof ClusterItemBase;
@@ -49,15 +48,7 @@ export async function disconnect(context: IActionContext, node?: TreeElement): P
             throw new UserCancelledError();
         }
         refreshAuthenticationNode(node);
-        if (reason === 'connectionRemoved' || reason === 'credentialsChanged' || reason === 'identityChanged') {
-            context.errorHandling.suppressDisplay = true;
-            void window.showErrorMessage(
-                reason === 'connectionRemoved'
-                    ? l10n.t('This connection was removed. Choose another connection.')
-                    : l10n.t('This connection changed. Refresh the tree and try again.'),
-                { modal: true },
-            );
-        }
+        showObsoleteTreeAction(context, reason);
         return;
     }
 
@@ -81,15 +72,7 @@ export function connectDisconnected(context: IActionContext, node?: TreeElement)
             return;
         }
         refreshAuthenticationNode(node);
-        if (reason === 'connectionRemoved' || reason === 'credentialsChanged' || reason === 'identityChanged') {
-            context.errorHandling.suppressDisplay = true;
-            void window.showErrorMessage(
-                reason === 'connectionRemoved'
-                    ? l10n.t('This connection was removed. Choose another connection.')
-                    : l10n.t('This connection changed. Refresh the tree and try again.'),
-                { modal: true },
-            );
-        }
+        showObsoleteTreeAction(context, reason);
         return;
     }
 

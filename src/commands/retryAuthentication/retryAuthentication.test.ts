@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
 import type * as vscode from 'vscode';
-import { window } from 'vscode';
+import { commands, window } from 'vscode';
 import { AuthMethodId } from '../../documentdb/auth/AuthMethod';
 import { ClustersClient } from '../../documentdb/ClustersClient';
 import { CredentialCache } from '../../documentdb/CredentialCache';
@@ -459,7 +459,7 @@ describe('retryAuthentication', () => {
         },
     );
 
-    it.each(['connectionRemoved', 'credentialsChanged', 'identityChanged', 'userDisconnected'] as const)(
+    it.each(['connectionRemoved', 'userDisconnected'] as const)(
         'refreshes a stale Retry for %s without clearing another latch or doing auth work',
         async (reason): Promise<void> => {
             const node = ruNode();
@@ -479,9 +479,7 @@ describe('retryAuthentication', () => {
                     vi.mocked(window.showErrorMessage),
                 );
                 expect(window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
-                    reason === 'connectionRemoved'
-                        ? 'This connection was removed. Choose another connection.'
-                        : 'This connection changed. Refresh the tree and try again.',
+                    'This connection is no longer available for that action. Refresh the tree and try again.',
                     { modal: true },
                 );
                 expect(context.errorHandling.suppressDisplay).toBe(true);
@@ -491,17 +489,20 @@ describe('retryAuthentication', () => {
             expect(ClustersClient.deleteClient).not.toHaveBeenCalled();
             expect(CredentialCache.deleteCredentials).not.toHaveBeenCalled();
             expect(CredentialCache.setAuthCredentials).not.toHaveBeenCalled();
+            expect(commands.executeCommand).not.toHaveBeenCalled();
         },
     );
 
-    it.each(['connectionRemoved', 'credentialsChanged', 'identityChanged', undefined] as const)(
+    it.each(['credentialsChanged', undefined] as const)(
         'discards a replacement key when %s supersedes the read',
         async (reason): Promise<void> => {
             const node = ruNode();
             vi.mocked(ClustersClient.getLatchReason).mockReturnValueOnce('credentialsRejected');
+            vi.mocked(ext.discoveryBranchDataProvider.refresh).mockImplementationOnce(() => {
+                vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
+            });
             node.readReplacementKey.mockImplementationOnce(async () => {
                 vi.mocked(ClustersClient.getEpoch).mockReturnValue(1);
-                vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
                 return {
                     connectionString: 'mongodb://test',
                     availableAuthMethods: [AuthMethodId.NativeAuth],
@@ -512,14 +513,12 @@ describe('retryAuthentication', () => {
             await retryAuthentication(actionContext as never, node);
 
             expect(ext.discoveryBranchDataProvider.refresh).toHaveBeenCalledExactlyOnceWith(node);
-            if (reason) {
+            if (reason === 'credentialsChanged') {
                 expect(ext.discoveryBranchDataProvider.refresh).toHaveBeenCalledBefore(
                     vi.mocked(window.showErrorMessage),
                 );
                 expect(window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
-                    reason === 'connectionRemoved'
-                        ? 'This connection was removed. Choose another connection.'
-                        : 'This connection changed. Refresh the tree and try again.',
+                    'This connection is no longer available for that action. Refresh the tree and try again.',
                     { modal: true },
                 );
             } else {
@@ -529,6 +528,7 @@ describe('retryAuthentication', () => {
             expect(CredentialCache.setAuthCredentials).not.toHaveBeenCalled();
             expect(CredentialCache.deleteCredentials).toHaveBeenCalledExactlyOnceWith('ru');
             expect(node.readReplacementKey).toHaveBeenCalledTimes(1);
+            expect(commands.executeCommand).not.toHaveBeenCalled();
         },
     );
 
@@ -549,47 +549,72 @@ describe('retryAuthentication', () => {
             if (cancelled) {
                 expect(window.showErrorMessage).not.toHaveBeenCalled();
             } else {
+                expect(ext.discoveryBranchDataProvider.refresh).toHaveBeenCalledBefore(
+                    vi.mocked(window.showErrorMessage),
+                );
                 expect(window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
-                    'This connection was removed. Choose another connection.',
+                    'This connection is no longer available for that action. Refresh the tree and try again.',
                     { modal: true },
                 );
             }
             expect(ClustersClient.clearCredentialRejection).not.toHaveBeenCalled();
             expect(CredentialCache.setAuthCredentials).not.toHaveBeenCalled();
+            expect(commands.executeCommand).not.toHaveBeenCalled();
         },
     );
 
-    it.each(['connectionRemoved', 'credentialsChanged', 'identityChanged'] as const)(
-        'refreshes and explains %s after an obsolete client close without closing again',
-        async (reason): Promise<void> => {
-            const node = {
-                id: 'connectionsView/folder/stale',
-                cluster: { clusterId: 'stale' },
-                getTreeItem,
-                lastConnectionFailureKind: 'clientClosed' as const,
+    it('refreshes and explains an obsolete client close without closing again', async (): Promise<void> => {
+        const node = {
+            id: 'connectionsView/folder/stale',
+            cluster: { clusterId: 'stale' },
+            getTreeItem,
+            lastConnectionFailureKind: 'clientClosed' as const,
+        };
+        vi.mocked(ClustersClient.hasReusableClient).mockReturnValueOnce(false);
+        vi.mocked(ClustersClient.deleteClient).mockImplementationOnce(async () => {
+            vi.mocked(ClustersClient.getEpoch).mockReturnValueOnce(0).mockReturnValueOnce(1);
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue('identityChanged');
+        });
+
+        await retryAuthentication(actionContext as never, node);
+
+        expect(ClustersClient.deleteClient).toHaveBeenCalledExactlyOnceWith('stale');
+        expect(ext.connectionsBranchDataProvider.refresh).toHaveBeenCalledExactlyOnceWith(node);
+        expect(ext.connectionsBranchDataProvider.refresh).toHaveBeenCalledBefore(vi.mocked(window.showErrorMessage));
+        expect(window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+            'This connection is no longer available for that action. Refresh the tree and try again.',
+            { modal: true },
+        );
+        expect(ClustersClient.clearCredentialRejection).not.toHaveBeenCalled();
+        expect(CredentialCache.deleteCredentials).not.toHaveBeenCalled();
+        expect(CredentialCache.setAuthCredentials).not.toHaveBeenCalled();
+        expect(commands.executeCommand).not.toHaveBeenCalled();
+    });
+
+    it('discards a stale replacement key without feedback for an unsupported view', async (): Promise<void> => {
+        const node = { ...ruNode(), id: 'azureWorkspaceView/ru' };
+        vi.mocked(ClustersClient.getLatchReason).mockReturnValue('credentialsRejected');
+        node.readReplacementKey.mockImplementationOnce(async () => {
+            vi.mocked(ClustersClient.getEpoch).mockReturnValue(1);
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue('connectionRemoved');
+            return {
+                connectionString: 'mongodb://test',
+                availableAuthMethods: [AuthMethodId.NativeAuth],
+                nativeAuthConfig: { connectionUser: 'test', connectionPassword: 'replacement' },
             };
-            vi.mocked(ClustersClient.hasReusableClient).mockReturnValueOnce(false);
-            vi.mocked(ClustersClient.deleteClient).mockImplementationOnce(async () => {
-                vi.mocked(ClustersClient.getEpoch).mockReturnValueOnce(0).mockReturnValueOnce(1);
-                vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
-            });
+        });
 
-            await retryAuthentication(actionContext as never, node);
+        await retryAuthentication(actionContext as never, node);
 
-            expect(ClustersClient.deleteClient).toHaveBeenCalledExactlyOnceWith('stale');
-            expect(ext.connectionsBranchDataProvider.refresh).toHaveBeenCalledExactlyOnceWith(node);
-            expect(ext.connectionsBranchDataProvider.refresh).toHaveBeenCalledBefore(
-                vi.mocked(window.showErrorMessage),
-            );
-            expect(window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
-                reason === 'connectionRemoved'
-                    ? 'This connection was removed. Choose another connection.'
-                    : 'This connection changed. Refresh the tree and try again.',
-                { modal: true },
-            );
-            expect(ClustersClient.clearCredentialRejection).not.toHaveBeenCalled();
-            expect(CredentialCache.deleteCredentials).not.toHaveBeenCalled();
-            expect(CredentialCache.setAuthCredentials).not.toHaveBeenCalled();
-        },
-    );
+        expect(node.readReplacementKey).toHaveBeenCalledOnce();
+        expect(ClustersClient.clearCredentialRejection).not.toHaveBeenCalled();
+        expect(ClustersClient.deleteClient).not.toHaveBeenCalled();
+        expect(CredentialCache.setAuthCredentials).not.toHaveBeenCalled();
+        expect(ext.connectionsBranchDataProvider.refresh).not.toHaveBeenCalled();
+        expect(ext.discoveryBranchDataProvider.refresh).not.toHaveBeenCalled();
+        expect(ext.azureResourcesRUBranchDataProvider.refresh).not.toHaveBeenCalled();
+        expect(ext.azureResourcesVCoreBranchDataProvider.refresh).not.toHaveBeenCalled();
+        expect(window.showErrorMessage).not.toHaveBeenCalled();
+        expect(commands.executeCommand).not.toHaveBeenCalled();
+    });
 });

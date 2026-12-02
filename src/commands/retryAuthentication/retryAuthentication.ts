@@ -8,6 +8,7 @@ import { l10n, window } from 'vscode';
 import { classifyResolutionFailure } from '../../connectionDiagnostics/checks/resolveTarget';
 import { AuthMethodId } from '../../documentdb/auth/AuthMethod';
 import { addEstablishedConnectionContext, ClustersClient } from '../../documentdb/ClustersClient';
+import { type ConnectionUnavailableReason } from '../../documentdb/ConnectionUnavailableError';
 import { CredentialCache } from '../../documentdb/CredentialCache';
 import { inferViewIdFromTreeId, Views } from '../../documentdb/Views';
 import { ext } from '../../extensionVariables';
@@ -67,6 +68,25 @@ function failedStartupCorrelationIdOf(node: RetryableTreeNode): string | undefin
     return typeof clusterId === 'string' ? ClustersClient.getLastFailedStartupCorrelationId(clusterId) : undefined;
 }
 
+export function showObsoleteTreeAction(
+    context: IActionContext,
+    reason: ConnectionUnavailableReason | undefined,
+    includeDisconnected = false,
+): void {
+    if (
+        reason === 'connectionRemoved' ||
+        reason === 'credentialsChanged' ||
+        reason === 'identityChanged' ||
+        (includeDisconnected && reason === 'userDisconnected')
+    ) {
+        context.errorHandling.suppressDisplay = true;
+        void window.showErrorMessage(
+            l10n.t('This connection is no longer available for that action. Refresh the tree and try again.'),
+            { modal: true },
+        );
+    }
+}
+
 export async function retryAuthentication(context: IActionContext, node: RetryableTreeNode): Promise<void> {
     if (!node?.id) {
         throw new Error(l10n.t('No node selected.'));
@@ -86,23 +106,21 @@ export async function retryAuthentication(context: IActionContext, node: Retryab
             (viewId === Views.AzureResourcesView &&
                 (containsDelimited(node.contextValue, 'ruBranch') ||
                     containsDelimited(node.contextValue, 'documentDbBranch')));
-        let epoch = ClustersClient.getEpoch(clusterId);
-        const latch = ClustersClient.getLatchReason(clusterId);
-        const kind = latch === 'credentialsRejected' ? latch : node.lastConnectionFailureKind;
-        if (latch && latch !== 'credentialsRejected') {
+        const reportObsolete = (reason?: ConnectionUnavailableReason, error?: unknown): void => {
             if (!supportsRefresh) {
                 return;
             }
             refreshAuthenticationNode(node);
-            if (latch === 'connectionRemoved' || latch === 'credentialsChanged' || latch === 'identityChanged') {
-                context.errorHandling.suppressDisplay = true;
-                void window.showErrorMessage(
-                    latch === 'connectionRemoved'
-                        ? l10n.t('This connection was removed. Choose another connection.')
-                        : l10n.t('This connection changed. Refresh the tree and try again.'),
-                    { modal: true },
-                );
+            const currentReason = reason ?? ClustersClient.getLatchReason(clusterId);
+            if (!(error instanceof UserCancelledError)) {
+                showObsoleteTreeAction(context, currentReason);
             }
+        };
+        let epoch = ClustersClient.getEpoch(clusterId);
+        const latch = ClustersClient.getLatchReason(clusterId);
+        const kind = latch === 'credentialsRejected' ? latch : node.lastConnectionFailureKind;
+        if (latch && latch !== 'credentialsRejected') {
+            reportObsolete(latch);
             return;
         }
         addEstablishedConnectionContext(context.telemetry, clusterId);
@@ -128,25 +146,7 @@ export async function retryAuthentication(context: IActionContext, node: Retryab
                 credentials = await node.readReplacementKey(context);
             } catch (error) {
                 if (ClustersClient.getEpoch(clusterId) !== epoch) {
-                    if (!supportsRefresh) {
-                        return;
-                    }
-                    refreshAuthenticationNode(node);
-                    const reason = ClustersClient.getLatchReason(clusterId);
-                    if (
-                        !(error instanceof UserCancelledError) &&
-                        (reason === 'connectionRemoved' ||
-                            reason === 'credentialsChanged' ||
-                            reason === 'identityChanged')
-                    ) {
-                        context.errorHandling.suppressDisplay = true;
-                        void window.showErrorMessage(
-                            reason === 'connectionRemoved'
-                                ? l10n.t('This connection was removed. Choose another connection.')
-                                : l10n.t('This connection changed. Refresh the tree and try again.'),
-                            { modal: true },
-                        );
-                    }
+                    reportObsolete(undefined, error);
                     return;
                 }
                 if (error instanceof UserCancelledError) {
@@ -171,20 +171,7 @@ export async function retryAuthentication(context: IActionContext, node: Retryab
                 throw error;
             }
             if (ClustersClient.getEpoch(clusterId) !== epoch) {
-                if (!supportsRefresh) {
-                    return;
-                }
-                refreshAuthenticationNode(node);
-                const reason = ClustersClient.getLatchReason(clusterId);
-                if (reason === 'connectionRemoved' || reason === 'credentialsChanged' || reason === 'identityChanged') {
-                    context.errorHandling.suppressDisplay = true;
-                    void window.showErrorMessage(
-                        reason === 'connectionRemoved'
-                            ? l10n.t('This connection was removed. Choose another connection.')
-                            : l10n.t('This connection changed. Refresh the tree and try again.'),
-                        { modal: true },
-                    );
-                }
+                reportObsolete();
                 return;
             }
             // One fresh ARM read per explicit click. A subsequent database rejection re-latches in
@@ -210,20 +197,7 @@ export async function retryAuthentication(context: IActionContext, node: Retryab
             epoch = ClustersClient.getEpoch(clusterId);
             await closing;
             if (ClustersClient.getEpoch(clusterId) !== epoch) {
-                if (!supportsRefresh) {
-                    return;
-                }
-                refreshAuthenticationNode(node);
-                const reason = ClustersClient.getLatchReason(clusterId);
-                if (reason === 'connectionRemoved' || reason === 'credentialsChanged' || reason === 'identityChanged') {
-                    context.errorHandling.suppressDisplay = true;
-                    void window.showErrorMessage(
-                        reason === 'connectionRemoved'
-                            ? l10n.t('This connection was removed. Choose another connection.')
-                            : l10n.t('This connection changed. Refresh the tree and try again.'),
-                        { modal: true },
-                    );
-                }
+                reportObsolete();
                 return;
             }
         }
