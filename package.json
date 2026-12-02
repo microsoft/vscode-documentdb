@@ -815,6 +815,14 @@
         "title": "Delete Collection"
       },
       {
+        "command": "vscode-documentdb.command.collectionView.column.resize",
+        "title": "Set Column Width…"
+      },
+      {
+        "command": "vscode-documentdb.command.collectionView.column.resizeByContent",
+        "title": "Size Column to Fit"
+      },
+      {
         "//": "Open Container View",
         "category": "DocumentDB",
         "command": "vscode-documentdb.command.containerView.open",
@@ -1046,6 +1054,16 @@
         }
       ],
       "webview/context": [
+        {
+          "command": "vscode-documentdb.command.collectionView.column.resize",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewColumnHeader",
+          "group": "1_resize@1"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.column.resizeByContent",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewColumnHeader",
+          "group": "1_resize@2"
+        },
         {
           "command": "vscode-documentdb.command.clusterDashboard.context.viewCollections",
           "when": "webviewId == 'vscode-documentdb-cluster-dashboard' && clusterDashboardNamespace == database",
@@ -1714,6 +1732,14 @@
         },
         {
           "command": "vscode-documentdb.command.clusterDashboard.context.deleteCollection",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.column.resize",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.column.resizeByContent",
           "when": "never"
         },
         {

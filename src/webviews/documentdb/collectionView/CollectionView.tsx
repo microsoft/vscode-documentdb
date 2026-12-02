@@ -1141,12 +1141,18 @@ export const CollectionView = (): JSX.Element => {
                                                 selectedRowKeys={currentContext.dataSelection.selectedRowKeys}
                                                 onSelectedRowKeysChange={handleSelectedRowKeysChange}
                                                 onStepIn={handleStepInRequest}
+                                                columnResizeSessionId={configuration.sessionId}
                                                 columnWidthCache={columnWidthCacheRef.current}
                                                 widthScope={currentQueryResults?.tableWidthScope}
                                                 focusRequest={tableFocusRequest}
                                             />
                                         ),
-                                        'Tree View': <DataViewPanelTree nodes={currentQueryResults?.treeNodes ?? []} />,
+                                        'Tree View': (
+                                            <DataViewPanelTree
+                                                nodes={currentQueryResults?.treeNodes ?? []}
+                                                columnResizeSessionId={configuration.sessionId}
+                                            />
+                                        ),
                                         'JSON View': (
                                             <DataViewPanelJSON value={currentQueryResults?.jsonDocuments ?? []} />
                                         ),

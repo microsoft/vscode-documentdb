@@ -5,7 +5,7 @@
 
 import * as l10n from '@vscode/l10n';
 import * as React from 'react';
-import { Cell, DataGrid, Row, type Column, type DataGridHandle } from 'react-data-grid';
+import { Cell, DataGrid, Row, type Column, type ColumnWidths, type DataGridHandle } from 'react-data-grid';
 // eslint-disable-next-line import/no-internal-modules -- beta.64 explicitly exports this public stylesheet subpath.
 import 'react-data-grid/lib/styles.css';
 import { type TreeNode } from '../../../../../utils/documentGrid/types';
@@ -13,11 +13,13 @@ import { ExpandCollapseButton } from '../../../../components/ExpandCollapseButto
 import { bsonStringToDisplayString } from '../../../../utils/documentGrid/typeToDisplayString';
 import './dataGridTheme.scss';
 import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
+import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
 import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
 import { useTreeRows } from './useTreeRows';
 
 interface DataViewPanelTreeProps {
     readonly nodes: readonly TreeNode[];
+    readonly columnResizeSessionId: string;
 }
 
 interface TreeFocusRecord {
@@ -39,12 +41,23 @@ function treeCellText(row: TreeNode, key: Column<TreeNode>['key']): string {
     }
 }
 
-export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.Element => {
+const TREE_COLUMN_MIN_WIDTH = 100;
+
+const TREE_COLUMN_KEYS: ReadonlySet<string> = new Set(['field', 'value', 'type']);
+
+export const DataViewPanelTree = ({ nodes, columnResizeSessionId }: DataViewPanelTreeProps): React.JSX.Element => {
     const gridRef = React.useRef<DataGridHandle>(null);
     useColumnResizeKeyboardGuard(gridRef);
     const focusedCellRef = React.useRef<TreeFocusRecord | undefined>(undefined);
     const previousNodesRef = React.useRef(nodes);
     const { rows, expandedKeys, setExpanded } = useTreeRows(nodes);
+    const [columnWidths, setColumnWidths] = React.useState<ColumnWidths>(() => new Map());
+    const resizeColumn = React.useCallback((columnKey: string, width: number): void => {
+        if (!TREE_COLUMN_KEYS.has(columnKey) || !Number.isSafeInteger(width) || width <= 0) {
+            return;
+        }
+        setColumnWidths((previous) => new Map(previous).set(columnKey, { type: 'resized', width }));
+    }, []);
     const columns = React.useMemo<readonly Column<TreeNode>[]>(
         (): readonly Column<TreeNode>[] => [
             {
@@ -95,6 +108,21 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
         ],
         [expandedKeys],
     );
+    const headerActions = React.useMemo(
+        () => [
+            { key: 'field', label: l10n.t('Field'), minWidth: TREE_COLUMN_MIN_WIDTH },
+            { key: 'value', label: l10n.t('Value'), minWidth: TREE_COLUMN_MIN_WIDTH },
+            { key: 'type', label: l10n.t('Type'), minWidth: TREE_COLUMN_MIN_WIDTH },
+        ],
+        [],
+    );
+    useCollectionViewColumnHeaderActions({
+        gridRef,
+        sessionId: columnResizeSessionId,
+        view: 'tree',
+        columns: headerActions,
+        resizeColumn,
+    });
     const focusedCellText = React.useCallback(
         (rowIdx: number, columnIdx: number): string | undefined => {
             const row = rows[rowIdx];
@@ -185,6 +213,8 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
             aria-label={l10n.t('Tree View')}
             className="documentDataGrid"
             columns={columns}
+            columnWidths={columnWidths}
+            onColumnWidthsChange={setColumnWidths}
             rows={rows}
             getRowKey={(row): string => row.key}
             defaultColumnOptions={{ minWidth: 100, resizable: true }}

@@ -15,6 +15,7 @@ import './dataViewPanelTable.scss';
 import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
 import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
+import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
 import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
 import { useStableColumnWidths, type ColumnWidthCache, type ColumnWidthScope } from './useStableColumnWidths';
 
@@ -23,6 +24,7 @@ interface DataViewPanelTableProps {
     readonly selectedRowKeys: readonly string[];
     readonly onSelectedRowKeysChange: (rowKeys: readonly string[]) => void;
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
+    readonly columnResizeSessionId: string;
     readonly columnWidthCache: ColumnWidthCache;
     /** Decided when the page was accepted; without it, widths are neither restored nor remembered. */
     readonly widthScope?: ColumnWidthScope;
@@ -47,6 +49,7 @@ export function DataViewPanelTable({
     selectedRowKeys,
     onSelectedRowKeysChange,
     onStepIn,
+    columnResizeSessionId,
     columnWidthCache,
     widthScope,
     focusRequest,
@@ -72,6 +75,22 @@ export function DataViewPanelTable({
     );
     const { overrideFor } = stableColumnWidths;
     const selectedRows = React.useMemo(() => new Set(selectedRowKeys), [selectedRowKeys]);
+    const headerActions = React.useMemo(
+        () =>
+            (page?.columns ?? []).map((column) => ({
+                key: column.key,
+                label: column.label,
+                minWidth: 50,
+            })),
+        [page?.columns],
+    );
+    useCollectionViewColumnHeaderActions({
+        gridRef,
+        sessionId: columnResizeSessionId,
+        view: 'table',
+        columns: headerActions,
+        resizeColumn: stableColumnWidths.resizeColumn,
+    });
     React.useEffect(() => (): void => onSelectedRowKeysChange([]), [onSelectedRowKeysChange]);
     React.useLayoutEffect(() => {
         if (
