@@ -205,24 +205,6 @@ describe('StatusList', () => {
         expect(await rowsMarkup(true)).toBe(await rowsMarkup(false));
     });
 
-    test('explicit hover opt-out keeps row focus layout while removing pointer tracking', async () => {
-        const classes = async (highlight: boolean | undefined): Promise<readonly string[]> => {
-            const { root } = await renderSurface(
-                <StatusList ariaLabel="Connection checks" highlightRowsOnHover={highlight}>
-                    <StatusListItem label="Authentication" status="done" />
-                </StatusList>,
-            );
-            return (root.getAttribute('class') ?? '').split(' ').filter(Boolean);
-        };
-
-        const inherited = await classes(undefined);
-        const disabled = await classes(false);
-        const enabled = await classes(true);
-
-        expect(disabled.length).toBeGreaterThan(inherited.length);
-        expect(disabled.length).toBeLessThan(enabled.length);
-    });
-
     describe('disclosure', () => {
         const disclosureRow = (extra: Partial<StatusListItemDisclosure> = {}): ReactElement => (
             <StatusList ariaLabel="Connection checks">

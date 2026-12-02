@@ -357,8 +357,7 @@ export function openClusterDashboardWebview(
     initialData = {
         ...initialData,
         dashboardSessionId: randomUUID(),
-        disableHighlightOnHover:
-            SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
+        disableHighlightOnHover: SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
     };
 
     // Declared before `trpcContext` because that context closes over it, and assigned after,

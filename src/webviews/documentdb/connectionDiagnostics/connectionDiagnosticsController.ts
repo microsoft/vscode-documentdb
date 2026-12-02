@@ -51,8 +51,7 @@ export function openConnectionDiagnostics(options: { target: DiagnosticsTarget; 
             connectionName: target.displayName,
             diagnosticsSessionId: session.diagnosticsSessionId,
             feedbackPermitted: isFeedbackPermitted(),
-            disableHighlightOnHover:
-                SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
+            disableHighlightOnHover: SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
         },
         context,
         viewColumn: vscode.ViewColumn.Active,

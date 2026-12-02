@@ -2074,7 +2074,13 @@ export const LocalQuickStart = (): JSX.Element => {
             {unreadableDataNotice}
             {dataRemovedNotice}
             {dataChoiceBlock}
-            <Table size="small" aria-label={l10n.t('Setup settings')}>
+            <Table
+                size="small"
+                aria-label={l10n.t('Setup settings')}
+                className={`setupSettingsTable${
+                    configuration.disableHighlightOnHover === true ? ' disableHighlightOnHover' : ''
+                }`}
+            >
                 <colgroup>
                     <col className={styles.settingsColLabel} />
                     <col />
@@ -2304,7 +2310,8 @@ export const LocalQuickStart = (): JSX.Element => {
             <StatusList
                 ariaLabel={l10n.t('Setup progress')}
                 statusLabels={stageStatusLabels}
-                highlightRowsOnHover={configuration.disableHighlightOnHover !== true}
+                highlightRowsOnHover
+                className={configuration.disableHighlightOnHover === true ? 'disableHighlightOnHover' : undefined}
             >
                 {PROVISION_STAGES.map((stage) => (
                     <SetupStageRow
@@ -2375,7 +2382,8 @@ export const LocalQuickStart = (): JSX.Element => {
             <StatusList
                 ariaLabel={l10n.t('Completed setup steps')}
                 statusLabels={stageStatusLabels}
-                highlightRowsOnHover={configuration.disableHighlightOnHover !== true}
+                highlightRowsOnHover
+                className={configuration.disableHighlightOnHover === true ? 'disableHighlightOnHover' : undefined}
             >
                 {PROVISION_STAGES.map((stage) => (
                     <SetupStageRow

@@ -29,7 +29,7 @@ const useStyles = makeStyles({
             outline: `${tokens.strokeWidthThin} solid transparent`,
             outlineOffset: `calc(-1 * ${tokens.strokeWidthThin})`,
             transitionProperty: 'background-color',
-            transitionDuration: tokens.durationFaster,
+            transitionDuration: `var(--documentdb-status-list-hover-transition, ${tokens.durationFaster})`,
             transitionTimingFunction: tokens.curveEasyEase,
             '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0.01ms' },
         },
@@ -86,7 +86,7 @@ export const StatusList = ({
             <div
                 className={mergeClasses(
                     styles.list,
-                    highlightRowsOnHover !== undefined ? styles.highlightRows : undefined,
+                    highlightRowsOnHover === true ? styles.highlightRows : undefined,
                     highlightRowsOnHover === true ? styles.highlightRowsOnHover : undefined,
                     className,
                 )}

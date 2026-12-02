@@ -7,8 +7,8 @@ import * as vscode from 'vscode';
 import { type DeepLinkTelemetry } from '../../../deepLinks/deepLinkTelemetry';
 import { API } from '../../../DocumentDBExperiences';
 import { ext } from '../../../extensionVariables';
-import { SettingsService } from '../../../services/SettingsService';
 import { type InstanceState, type QuickStartWizardPhase } from '../../../services/localQuickStart/quickStartTypes';
+import { SettingsService } from '../../../services/SettingsService';
 import { settingsKeys } from '../../../settingsKeys';
 import { isFeedbackPermitted } from '../../../utils/feedbackPermission';
 import { type AppWebviewController, openAppWebview } from '../../_integration/openAppWebview';
@@ -71,8 +71,7 @@ export function openLocalQuickStartWebview(
         config: {
             ...initialData,
             feedbackPermitted: isFeedbackPermitted(),
-            disableHighlightOnHover:
-                SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
+            disableHighlightOnHover: SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
         },
         context: trpcContext,
         viewColumn: vscode.ViewColumn.Active,

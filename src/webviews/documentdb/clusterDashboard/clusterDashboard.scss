@@ -808,9 +808,10 @@ $content-gutter: var(--spacingHorizontalMNudge); // 10px
         background-color: var(--colorNeutralBackground1Hover);
     }
 
-    &:is(.disableHighlightOnHover) .namespaceRow:hover,
-    body.vscode-reduce-motion & .namespaceRow:hover {
+    &:is(.disableHighlightOnHover) .namespaceRow:hover:not(:active),
+    body.vscode-reduce-motion & .namespaceRow:hover:not(:active) {
         background-color: transparent;
+        color: var(--colorNeutralForeground1);
     }
 
     // Both levels are destinations; the trailing button remains the keyboard-reachable action.

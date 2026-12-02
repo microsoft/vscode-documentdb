@@ -10,7 +10,15 @@ body {
     padding: 0;
 }
 
-body.vscode-reduce-motion {
+body.vscode-reduce-motion,
+.disableHighlightOnHover {
     --documentdb-status-list-hover-background: transparent;
     --documentdb-status-list-hover-outline: transparent;
+    --documentdb-status-list-hover-transition: 0.01ms;
+}
+
+.setupSettingsTable.disableHighlightOnHover > tbody > tr:hover:not(:active),
+body.vscode-reduce-motion .setupSettingsTable > tbody > tr:hover:not(:active) {
+    background-color: transparent;
+    color: var(--colorNeutralForeground1);
 }

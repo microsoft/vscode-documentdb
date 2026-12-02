@@ -225,10 +225,19 @@
         }
 
         /* Adaptive list hover, on the cells so primary and detail rows respond evenly. */
-        body:not(.vscode-reduce-motion) .collectionView:not(.disableHighlightOnHover) & {
+        :where(body:not(.vscode-reduce-motion) .collectionView:not(.disableHighlightOnHover)) & {
             .rowEven:hover > td,
             .rowOdd:hover > td {
                 background-color: var(--vscode-list-hoverBackground, var(--colorSubtleBackgroundHover));
+            }
+        }
+
+        .collectionView.disableHighlightOnHover &,
+        body.vscode-reduce-motion & {
+            .rowEven:hover:not(:active),
+            .rowOdd:hover:not(:active) {
+                background-color: transparent;
+                color: var(--colorNeutralForeground1);
             }
         }
 
