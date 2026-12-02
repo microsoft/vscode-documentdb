@@ -1157,7 +1157,9 @@ export const CollectionView = (): JSX.Element => {
 
                             {currentContext.currentView === Views.TABLE && (
                                 <div className="toolbarTableNavigation">
-                                    <ToolbarTableNavigation onLevelUp={(): void => handleStepUpRequest('step-out-button')} />
+                                    <ToolbarTableNavigation
+                                        onLevelUp={(): void => handleStepUpRequest('step-out-button')}
+                                    />
                                 </div>
                             )}
                         </>
