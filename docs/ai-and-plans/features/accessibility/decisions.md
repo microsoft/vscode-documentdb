@@ -20,6 +20,9 @@ created: 2026-11-27
 | 0007 | Playground telemetry groups indistinguishable invocation surfaces     | Accepted | Amends the plan's five-surface attribution requirement      | 2026-11-27 | —   |
 | 0008 | Declare keyborg directly for the Document focus helper                | Accepted | Rejects relying on the transitive dependency                | 2026-11-27 | —   |
 | 0009 | Preserve undefined metadata for truthful completion summaries         | Accepted | Preserve rendered text while retaining the existing flag    | 2026-11-27 | —   |
+| 0010 | Table focus ring uses Fluent's focus color at 2px                     | Accepted | Picks the single Fluent color over a two-tone ring          | 2026-12-02 | —   |
+| 0011 | Query Insights info glyph uses `descriptionForeground`                | Accepted | Replaces the faded label color; no opacity                  | 2026-12-02 | —   |
+| 0012 | Table type markers at 80% opacity of the row color                    | Accepted | Picked over solid and `descriptionForeground`               | 2026-12-02 | —   |
 
 > Entries below are **semantically** immutable: append new entries rather than
 > rewriting old ones, and record reversals as a new entry plus a status change
@@ -192,3 +195,64 @@ for completion descriptions.
 **Alternatives not used.** Inferring absence from null or a missing type can give
 an incorrect answer. Restoring a different printable value during deserialization
 would risk changing existing rendered output instead of preserving it.
+
+## 0010 — Table focus ring uses Fluent's focus color at 2px
+
+**Context.** #775 asks for a Table focus indicator of at least 3:1 against adjacent
+colors (WCAG 2.2 SC 1.4.11). The grid drew a 2px inset outline in `focusBorder`.
+Calculated from the VS Code 1.147.0 theme captures in
+[theme-captures](./theme-captures/README.md), `focusBorder` gives 2.26-3.26:1 in
+Dark 2026 and fails on headers and selected rows.
+
+**Decision.** The operator asked the cell ring to match "the 'weight' of the fluent focus
+ring used already throughout the extension", settled the width with "if fluent is 2px,
+we'll go for 2px", and chose "the fluent focus color". `dataGridTheme.scss` sets
+`--rdg-selection-color` and `--rdg-checkbox-focus-color` to `colorStrokeFocus2`, with
+`focusBorder` as the fallback outside a Fluent provider. RDG's ring was already 2px, the
+width of Fluent's `createFocusOutlineStyle`.
+
+**Calculated result.** At least 12.90:1 in Dark 2026, 15.21:1 in Light 2026 and 11.97:1
+in Default High Contrast (selected cell). Forced-colors mode is unchanged: the mapping
+sits inside the existing `forced-colors: none` block.
+
+**Consequence.** Like the other Fluent controls in the extension, the ring follows the
+Fluent theme rather than a user's `focusBorder` customization.
+
+**Alternatives not used.** A two-tone ring, since one color passes everywhere. Keeping
+`focusBorder`, which fails in Dark 2026.
+
+## 0011 — Query Insights info glyph uses `descriptionForeground`
+
+**Context.** #771 asks for the Query Insights information icons at 3:1 or more. The
+`MetricCard` glyph inherited `colorNeutralForeground4` at 60% opacity: 2.34:1 in Light
+2026, calculated.
+
+**Decision.** The operator chose `descriptionForeground`, with 80% opacity as the fallback
+if it failed anywhere. It does not fail, so the glyph is solid
+`var(--vscode-descriptionForeground)`, with `colorNeutralForeground4` as the fallback
+outside VS Code. The glyph always sits on the card fill (`colorNeutralBackground1`); the
+card is not interactive, so it has no hover or selected fill.
+
+**Calculated result.** 6.29:1 Light 2026, 5.53:1 Dark 2026, 9.96:1 Default High
+Contrast, 5.47:1 Default High Contrast Light.
+
+## 0012 — Table type markers at 80% opacity of the row color
+
+**Context.** #382 (`Ab`) and #771 (`{ }`) report the same `TypedValueCell` span, which
+inherited the row color at 40% opacity. It is text, so it needs 4.5:1; at 40% it failed in
+every captured theme and row state (2.27-3.81:1).
+
+**Decision.** The operator chose 80%, "unless you have a better proposal".
+[type-marker-proposals.html](./theme-captures/type-marker-proposals.html) compared the
+candidates and none was better, so the span keeps the row color (and with it selected-row
+colors and theme overrides) at `opacity: 0.8`.
+
+**Calculated result.** At least 5.74:1 (Dark 2026, hovered row). The lowest opacity that
+passes in every captured theme and row state is about 67%.
+
+**Alternatives not used.**
+
+- 70%: passes at 4.75:1, a thin margin for a small glyph.
+- `descriptionForeground`: 3.84:1 on a hovered selected row in Dark 2026, because it does
+  not follow the selection foreground.
+- Solid: passes (8.12:1) but no longer reads as secondary to the value.
