@@ -41,6 +41,15 @@ identity and saved edits lock old views. C02 and C03 expose gaps between that in
 The proposals preserve the intent; if a weaker behavior is deliberately chosen instead, the
 feature documentation should be corrected to describe it.
 
+## Operator decisions (2026-12-02)
+
+- **C01-C03:** implemented on `feature/connection-lifecycle` by the H pass of the
+  [complexity-reduction analysis](./03-complexity-reduction-analysis.md) (WI-H1 to WI-H3) before
+  any thread was answered. Each item below records the commit; no separate decision was needed.
+- **C04:** operator selected **option 1**. No additional rationale was supplied.
+- **C05:** operator selected **option 1**. No additional rationale was supplied.
+- **Threads:** reply in each Copilot thread with the outcome and commit, then resolve it.
+
 ## C01. Create commands can start after a credential-update latch
 
 **Discussion:** [Copilot comment](https://github.com/microsoft/vscode-documentdb/pull/1136#discussion_r4731072530).
@@ -84,6 +93,12 @@ unbound tree commands or claiming to cancel writes already in flight.
 resolution; a latch cleared before the callback must also invalidate that attempt. Normal creates
 and stale delete-confirmation behavior must remain intact, with appropriate unavailable or
 cancellation feedback.
+
+**Done (2026-11-30), commit [`95cd11d0`](https://github.com/microsoft/vscode-documentdb/commit/95cd11d0ad6249f16b8ea284a9236ca7379761ec)
+(WI-H1):** the shared binding check now runs after client resolution, at the last synchronous
+point before the operation callback, so Create Database and Create Collection are fenced without a
+confirmation epoch. Nine regressions in `runBoundNamespaceCommand.test.ts` cover stale creates,
+temporary holds, permanent retirement, same-account replacement and stale delete confirmation.
 
 ## C02. Query generation can sample and send the replacement identity's schema
 
@@ -140,6 +155,14 @@ or abort; no replacement client is sampled and no model request starts after inv
 sampling authentication failure retains its cause, reaches the unavailable dialog, and
 cancellation remains cancellation. Cancellation of a request already started is best effort.
 
+**Done (2026-11-30), commit [`54e89081`](https://github.com/microsoft/vscode-documentdb/commit/54e890813f08e7cf015116a430bc5da18e60ae4a)
+(WI-H2):** query generation now carries the originating `ConnectionBinding` and the request's
+`AbortSignal` from the Query Editor. Every schema sample is fenced against the captured origin, and
+cancellation reaches the existing post-model-selection send fence. Sampling errors keep their
+cause, and typed unavailable responses cross the telemetry wrapper and reach the Query Editor's
+unavailable dialog. Twenty-four new effect cases include same-account replacement, stale
+sampling, zero sends after selection and ignored-abort replies.
+
 ## C03. Playground handoffs can adopt a replacement identity
 
 **Discussion:** [Copilot comment](https://github.com/microsoft/vscode-documentdb/pull/1136#discussion_r4731072567).
@@ -190,6 +213,14 @@ Shell must not silently acquire saved authentication through this handoff.
 reconnect during document opening; test both different identities and password-only edits with an
 unchanged fingerprint. Missing origin identity must not silently adopt a later identity, while
 ordinary same-identity recovery and explicit re-pick remain usable.
+
+**Done (2026-11-30), commit [`c640d447`](https://github.com/microsoft/vscode-documentdb/commit/c640d447d15ddb68dec82f62517880cb3bd5c51e)
+(WI-H3):** every Playground hand-off now passes a required `PlaygroundHandoffOrigin`: the
+originating binding and Entra pin; a retained Shell's fingerprint, pin and disconnect revision; or
+the saved tree epoch. After the document opens, that origin is validated rather than recapturing
+the current host identity. A stale origin leaves the Playground unbound and asks the user to
+re-pick its connection. Tests cover Collection View, the index drawer, the tree and retained
+Shell links.
 
 ## C04. Provider changes are explained as expired sign-in
 
