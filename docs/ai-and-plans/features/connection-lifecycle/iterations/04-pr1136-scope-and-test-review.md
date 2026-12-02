@@ -132,3 +132,14 @@ These are actual Vitest cases, counting parameterized rows, not 86 hand-written 
 ### WI-3. Use one terminal outcome for retired bindings
 
 The operator approved a bundled `sessionEnded` reason, including the bounded `unavailableReason` telemetry value, with title **Session ended** and detail **Copy what you need and open a new tab.** Current-connection reasons and guidance remain unchanged.
+
+**Done (2026-12-02), commit `c99753dd8`:** replaced historical reason ranges with one generation cutoff and the existing lifetime abort signal. A failed storage removal can restore its own current disconnected latch, without rewriting history or notifying retained tabs a second time. Old tabs cannot run database work even after the same account reconnects.
+
+- Decisions: terminal copy and bounded telemetry value approved by the operator. Advised (`claude-opus-5.5`): cutoff equivalent to the ranges (95% in planning; 90% confidence in the reviewed implementation). Kept abort ordering and the epoch, latch and latest-retirement ownership checks. Recommended and actual coding model: `gpt-6.1-sol` for lifetime and cross-module behavior. Expanded test ownership only for the two edit-command interface pins; their exact call counts, ordering and cluster IDs are unchanged.
+- Verification: targeted coverage distinguishes same-account physical replacement from explicit retirement and reconnect, fences a pending write and a late reply, and verifies that a failed Remove can recover the surviving connection without reviving old work. The generic reason is terminal in the webview and bounded in telemetry. Retained tabs can still be dismissed for copying or closed with dirty-draft protection. The worker's final focused run passed 435 tests, 80 browser scenario-definition tests and `npx tsc --noEmit -p .`.
+
+### Combined verification and delivery
+
+The operator chose local-only Case 1 delivery on a branch based on `feature/connection-lifecycle`. `npm run build` passed (~46s); the combined root Vitest run passed **518 tests in 28 files** (~11s), including all changed tests, the connection-surface suite and the OIDC driver contract. The dedicated browser scenario-definition run passed **80 tests** (~3s). No push, draft PR, CI, or Case 2; refresh the generated localization bundle with `npm run l10n` before the Case 2 localization check.
+
+**Not run in a live workbench:** same-account expiry or idle recovery in an open tab; **Keep open** with a dirty edit, notice dismissal/copy, then reconnect and open a fresh tab; stale tree actions during a real sign-in or Azure retry. Browser scenario-definition tests do not run those interactions. No decision or work on isolated Shell placement or extraction.

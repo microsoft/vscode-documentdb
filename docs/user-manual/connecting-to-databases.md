@@ -72,7 +72,8 @@ The setting can use `closeAll` or `keepOpenDisabled` as a default instead of sho
 time. It never bypasses the unsaved-document confirmation. **Delete Connection…** uses the same
 choice, but also removes the saved connection and its cached credentials.
 
-A retained Collection View, Document View, or Cluster Dashboard shows a read-only notice:
+A retained Collection View, Document View, or Cluster Dashboard shows **Session ended**. Copy what
+you need and open a new tab to resume database work:
 
 - Use the **X** to dismiss the notice and inspect or copy the loaded contents. Database operations
   remain disabled.
