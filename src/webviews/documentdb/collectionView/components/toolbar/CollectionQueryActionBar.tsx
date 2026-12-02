@@ -41,7 +41,6 @@ import { isConnectionUnavailableResponse } from '../../../../_integration/connec
 import { useTrpcClient } from '../../../../_integration/useTrpcClient';
 import { CollectionViewContext } from '../../collectionViewContext';
 import { type CollectionViewWebviewConfigurationType } from '../../collectionViewController';
-import { useHideScrollbarsDuringResize } from '../../hooks/useHideScrollbarsDuringResize';
 
 export interface CollectionQueryActionBarProps {
     variant: 'documents' | 'queryInsights';
@@ -64,8 +63,6 @@ const QueryExecutionToolbar = ({ variant }: CollectionQueryActionBarProps): JSX.
     const configuration = useConfiguration<CollectionViewWebviewConfigurationType>();
 
     const [currentContext, setCurrentContext] = useContext(CollectionViewContext);
-    const hideScrollbarsTemporarily = useHideScrollbarsDuringResize();
-
     const handleExecuteQuery = () => {
         if (currentContext.lifecycle.beginOperation() === undefined) {
             return;
@@ -162,9 +159,6 @@ const QueryExecutionToolbar = ({ variant }: CollectionQueryActionBarProps): JSX.
                 ...prev,
                 isAiRowVisible: checkedItems.includes('copilot'),
             }));
-
-            // Temporarily hide scrollbars during the transition to improve UX responsiveness
-            hideScrollbarsTemporarily();
         }
     };
 

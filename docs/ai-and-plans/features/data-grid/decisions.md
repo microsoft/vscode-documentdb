@@ -1,0 +1,327 @@
+---
+feature: data-grid
+kind: decisions
+status: active
+created: 2026-11-26
+---
+
+# Data grid decisions
+
+G1 was released by the operator on 2026-11-26. These entries record the accepted decisions;
+implementation remains subject to the planned work items and later gates.
+
+| #    | Decision                                          | Status   | Changed from the proposal?                            | Date       | PR    |
+| ---- | ------------------------------------------------- | -------- | ----------------------------------------------------- | ---------- | ----- |
+| 0001 | React Data Grid, beta candidate and document tree | Accepted | Exact pin and VS Code support floor finalized         | 2026-11-26 | —     |
+| 0002 | Migration workflow and menus                      | Accepted | Playwright checks are on demand, not in CI            | 2026-11-26 | —     |
+| 0003 | Confirmed migration scope                         | Accepted | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
+| 0004 | RDG migration review outcomes                     | Accepted | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
+| 0005 | Object `_id` values with integer-like keys        | Accepted | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
+| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
+| 0007 | Column-width hold release and width scope         | Accepted | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
+| 0008 | Position-based Tree node keys                     | Accepted | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
+
+## 0001 - React Data Grid, beta candidate and document tree
+
+**Status:** Accepted · **Date:** 2026-11-26
+
+### Question
+
+Which grid foundation and tree implementation should the migration use?
+
+### Decision
+
+Replace SlickGrid with upstream React Data Grid, without a fork, exact-pinned to
+`react-data-grid@7.0.0-beta.64`. WI-4a installs the dependency; the pin is not yet installed.
+Set the VS Code support floor to `^1.123.0`, committed in `a81d40fc`. The operator accepted the
+shipped-release evidence and beta.64 standalone Chromium 148 smoke in lieu of an exact stable
+1.123.0 workbench smoke; that workbench run was not done. No compatibility shim is required.
+
+Build the arbitrary-depth document tree in the application rather than treating RDG's `TreeDataGrid`
+as a drop-in. Keep a grid-neutral boundary.
+
+Reopen the grid choice if SlickGrid's row selection and tree pass a future screen-reader check, if
+RDG stalls or its API changes make exact pinning unworkable, or if the RDG tree or selection cannot
+meet the accessibility gate after the planned retry.
+
+### Evidence
+
+- [Grid scorecard: priorities and conclusion](./grid-scorecard.md#our-priorities),
+  [scorecard conclusion](./grid-scorecard.md#conclusion), and
+  [sensitivity](./grid-scorecard.md#sensitivity).
+- [RDG version recommendation and runtime caveats](./react-data-grid-capabilities.md#1-version-matters-more-than-the-beta-label-alone),
+  [arbitrary document tree limitations](./react-data-grid-capabilities.md#3-available-library-features-that-are-not-cheap-database-features).
+- [Tree parity contract](./migration-parity.md#3-tree-view-is-a-separate-release-gate).
+- [Iteration 1 guiding rules](./iterations/01-rdg-migration-plan.md#guiding-rules) and
+  [reversal trigger](./iterations/01-rdg-migration-plan.md#cross-cutting).
+- [Iteration 2 G1](./iterations/02-rdg-execution-plan.md#g1-scope-pin-interfaces-gestures-operator-decision-gate)
+  and [tree/selection escalation](./iterations/02-rdg-execution-plan.md#escalations).
+- [Accepted VS Code 1.123.0 release evidence](./iterations/02-rdg-execution-plan.md#candidate-minimum-for-beta64)
+  and [WI-4a support-floor change](./iterations/02-rdg-execution-plan.md#work-item-detail).
+
+## 0002 - Migration workflow and menus
+
+**Status:** Accepted · **Date:** 2026-11-26
+
+### Question
+
+How should the migration be organized, verified and integrate any grid menus?
+
+### Decision
+
+Use one feature branch, with no SlickGrid/RDG coexistence and automation-first verification.
+Playwright contract checks run on demand only, not in CI. If a grid menu is later needed, use native
+VS Code context menus with the
+`webview/context` contribution, `data-vscode-context` on the target and host-executed commands, not
+Fluent UI or grid-owned menus. The migration plan adds no menus; this rule applies if a menu is
+introduced later.
+
+### Evidence
+
+- [Iteration 1 work organization](./iterations/01-rdg-migration-plan.md#how-the-work-is-organised)
+  sets out the feature branch, no coexistence, automation-first verification and native-menu
+  approach.
+- [Iteration 2 WI-0a](./iterations/02-rdg-execution-plan.md#step-0) assigns drafting decisions to
+  this entry and branch creation to the leader.
+- [G1 decision](./iterations/02-rdg-execution-plan.md#g1-scope-pin-interfaces-gestures-operator-decision-gate)
+  confirms on-demand Playwright checks.
+
+## 0003 - Confirmed migration scope
+
+**Status:** Accepted · **Date:** 2026-11-26
+
+### Question
+
+Which proposed migration scope rows are confirmed?
+
+### Decision
+
+Retain all M1–M7 and K1–K11 rows in the iteration 1 scope tables as requirements. Treat D1–D10 as
+RDG defaults. The linked tables remain the definitions of those rows; this entry records their
+accepted status.
+
+Accept C1–C8 and the assigned per-item models as written in the G1 plan.
+
+The exact pin is `react-data-grid@7.0.0-beta.64`, with VS Code minimum `^1.123.0`; Playwright
+contract checks are on demand only, not in CI. The row gestures are provisional until G2: click
+selects one row; Ctrl/Cmd+click or Space toggles; Shift+click or Shift+Space extends; Enter on an
+object cell steps in. Shift+Arrow is future cell-range work (F-3), not part of this migration.
+
+For O1–O5:
+
+- **O1:** Keep the current nested root-`_id` presentation.
+- **O2:** Keep tree siblings in Field-ascending order.
+- **O3:** Withhold document actions when identity is not reliable.
+- **O4:** All browsable rows remain selectable, even without a safe action target; selection does
+  not imply action eligibility.
+- **O5:** Cross-page/shard uniqueness mitigation is out of scope. Continue surfacing existing
+  server errors, but do not promise duplicate documents will cause an error.
+
+### Evidence
+
+- [Iteration 1 proposed scope and operator scope check](./iterations/01-rdg-migration-plan.md#scope-what-the-migration-replicates).
+- [Iteration 2 G1 decisions](./iterations/02-rdg-execution-plan.md#g1-scope-pin-interfaces-gestures-operator-decision-gate)
+  and [WI-0b](./iterations/02-rdg-execution-plan.md#work-item-detail).
+- [Accepted runtime and support-floor evidence](./iterations/02-rdg-execution-plan.md#candidate-minimum-for-beta64).
+- [Accepted interface spec and O1–O5](./iterations/02-rdg-execution-plan.md#wi-1c-interface-spec).
+- [No-loss contract](./migration-parity.md), which inventories current behavior but does not itself
+  determine the migration scope.
+
+## 0004 - RDG migration review outcomes
+
+**Status:** Accepted · **Date:** 2026-11-27
+
+### Question
+
+Which findings from the iteration 3 review change #1142 before handover, and which
+simplifications are applied?
+
+### Decision
+
+The operator's direction for this review was to avoid over-engineering and keep the code easy to
+maintain. Items the operator did not address individually take the reviewer's recommendation.
+
+- **R1:** Document View save keeps a falsy `_id` (`0`, `false`, `""`, `null`) by checking for an
+  own `_id` property instead of truthiness. Add without an `_id` still generates one.
+- **R2:** after keyboard step-in, focus moves to the root `_id` cell of the same row.
+- **R3:** the packaged L2 check requires Collection View results.
+- **R4:** no code change; the review thread is answered with the trigger analysis.
+- **R5:** Table cells drop the BSON type tooltip. The type glyph is hidden from assistive
+  technology, and the full type name is visually hidden text before the value, so a focused cell
+  reads, for example, "Int32 7". Missing-field cells keep "This field is not set".
+- **S1–S5:** collapse the overlapping stale-reply guards; use one selection-to-targets helper;
+  step-in keeps only the current-page check, a defined field, the `_id` rule from O1 (with a
+  comment) and the object-type check; remove `isRootId` from the wire type, cell props and tests;
+  extract the inline Escape handler.
+- **S6–S8:** keep the identity and column-key design, the `useTreeRows` reset and the
+  verification infrastructure as they are.
+
+### Evidence
+
+- [Iteration 3 review: author decisions](./iterations/03-rdg-migration-review.md#author-decisions)
+  and the [simplicity pass](./iterations/03-rdg-migration-review.md#simplicity-pass).
+- `isRootId` was added in this migration and never read; the nested-`_id` handling is the older,
+  separate O1 rule. See S3–S4 provenance in the same review.
+
+## 0005 - Object `_id` values with integer-like keys
+
+**Status:** Accepted · **Date:** 2026-11-27
+
+### Question
+
+Can document actions safely target an object `_id` whose keys change order when read, and should
+a comparator make `_id` equality order-insensitive?
+
+### Decision
+
+Extend O3: withhold View, Edit and Delete for an object `_id` that, at any depth, has more than
+one key where any key is integer-like (`/^(0|[1-9]\d*)$/`). JavaScript lists such keys first, so
+the driver's plain-object read changes the stored order, and the server compares embedded
+documents including field order. Rows stay browsable and selectable (O4). The check may also
+withhold an `_id` whose stored order happens to match; that is accepted.
+
+Rejected alternatives:
+
+- An order-insensitive comparator: it would merge `_id`s that the server keeps distinct, and it
+  cannot change the server filter, where the mismatch happens.
+- Exact identity from raw BSON bytes with `Map` filters: correct, but too large for a rare shape.
+- Won't fix: it leaves a possible wrong-document delete and a false "deleted" message.
+
+Telling the user why actions are unavailable, with a link to a manual page, is follow-up
+[#1144](https://github.com/microsoft/vscode-documentdb/issues/1144). The adjacent Document View
+type change on save is tracked separately in
+[#1145](https://github.com/microsoft/vscode-documentdb/issues/1145).
+
+Reopen if js-bson gains order-preserving deserialization (upstream NODE-4508), or if users
+report such `_id`s often enough to justify exact identity.
+
+### Evidence
+
+- [Object `_id` field order and document identity](./iterations/04-object-id-field-order.md),
+  including the offline `bson` 7.2.0 experiment in its appendix. Server matching follows the
+  MongoDB documentation and was not reproduced; DocumentDB was not verified.
+
+## 0006 - UX review: sizing gate, previews, copy and hover
+
+**Status:** Accepted; implemented on the feature branch, manual checks pending · **Date:** 2026-11-30
+
+These O-numbers refer to the [iteration 6 UX review](./iterations/06-rdg-ux-review.md),
+not the earlier migration gates.
+
+- **O1 — approve the evaluation, not the width policy.** Prototype stable neighbors during
+  header drag and reflow of automatic columns on pane resize. Stop for the operator to test
+  it under F5 before proceeding. Decide the policy and automatic width cap at that hands-on
+  test; if it cannot run yet, leave them undecided.
+- **O2 — B in Table, A in Tree.** Preserve at-a-glance comparison by previewing the first two
+  fields in Table. Use short type placeholders for nested objects and arrays; do not recurse
+  or stringify them. In Tree, show direct field/element counts; contents can be expanded there
+  within the existing expansion limit.
+- **O3 — B now, C later.** Replace native substring selection with active-cell display-text
+  copy (Ctrl/Cmd+C) in the migration. It can copy a preview as shown. Host-backed typed copy
+  (e.g. EJSON) is future work and must not derive its output from that preview.
+- **Item 6 — either preference suppresses hover.** Disable pointer tracking in Table and Tree
+  when the extension opt-out is true **or** reduced motion is enabled. Preserve keyboard focus
+  and selection feedback. The setting is `documentDB.accessibility.disableHighlightOnHover`, default
+  `false`; the setting description must say reduced motion overrides it. Reuse this rule in
+  the later rollout to other surfaces.
+- **Item 7 — keep the Escape hint on entry.** Announce it once per entry to Table or Tree,
+  not on each cell move. With Table rows selected, Escape clears selection before a second
+  press exits. NVDA/Narrator checks verify delivery; they do not reopen the feature decision.
+
+### F5 follow-up - selected prototypes, not final cap
+
+The operator tested the sizing prototype in `cf26da52d`: drag stability, manual resizing
+above the trial cap, pane resizing, paging and all-manual layouts passed. Offscreen behavior
+was inconclusive. They reported that stepping out loses prior manual widths and that six or
+seven columns leave unused pane space, then requested proposals before closing the gate.
+
+The operator selected these follow-ups and explicitly approved recording the choices here:
+
+- **Content cap, then fill:** bound content-fit sizing and distribute remaining pane space
+  equally as extra width among automatic columns. Manual widths are not stretched. The final
+  allocated automatic width may exceed the content-fit cap.
+- **Panel-lifetime path cache:** keep manual widths in memory per executed query and visited
+  path, restoring them on return. The cache survives Tree/JSON view switches within the same
+  Collection View; a different query or panel close resets it. Do not cache stale automatic
+  layouts or persist widths/query text across sessions.
+
+These choices authorize the next prototypes, not release of G-F5. The cap field was left
+blank; 320 px remains the existing trial value, not a finalized numeric decision. Repeat F5
+for the changed sizing and path restoration before proceeding to the other UX work.
+See [iteration 07](./iterations/07-rdg-ux-execution-plan.md) for interfaces and evidence.
+
+### Final F5 acceptance
+
+After correction `c3a1461d`, the operator explicitly selected
+"Accept — the new F5 checks are complete" and "Keep 320 px".
+G-F5 is released. The accepted policy caps content-fit measurements at 320 px, then
+distributes spare pane space equally as extra width among automatic columns. Final
+allocated widths may exceed 320 px; explicit manual widths are not capped or stretched.
+The panel-lifetime manual path cache above is accepted with this policy.
+
+The operator requested a fresh-session handoff instead of continuing implementation there.
+At that handoff, O2, O3, hover suppression and the Escape entry hint remained authorized
+but unimplemented. Their continuation evidence is recorded in iteration 07.
+
+### Copy-command scope clarification
+
+On continuation, the operator explicitly selected **A - Native platform Copy**.
+Use RDG's native copy event for active-cell display text, including menu Copy
+and platform copy shortcuts such as Ctrl+Insert, rather than restricting the
+implementation to a remembered Ctrl/Cmd+C keydown. This clarifies O3's input
+route; typed copy and range selection remain out of scope.
+
+## 0007 - Column-width hold release and width scope
+
+**Status:** Accepted · **Date:** 2026-12-01
+
+### Question
+
+An over-engineering review of #1142 found that `useStableColumnWidths` released the resize
+hold with `setTimeout(0)` after `pointerup`, and checked the width scope in three places:
+a page-identity snapshot in the Table, a reset effect, and `sameScope` guards in callbacks.
+Can both be simpler without changing the accepted G-F5 behavior?
+
+### Decision
+
+- **Gesture-specific release.** A hold records the gesture that started it. A document
+  bubble-phase listener releases it on the event that ends that gesture in RDG: lost pointer
+  capture for a drag, `keyup` or `focusout` for keyboard resizing, and `dblclick` for
+  autosize. React's delegated handlers run first, so RDG has reported the final width.
+  `setTimeout(0)` was replaced because it depended on timing, not on RDG's event order.
+- **Scope set when the page is accepted.** Collection View attaches the executed query and
+  path to each Table page when it accepts the page. The hook resets its state during render
+  when that scope changes. The page-identity snapshot, reset effect and `sameScope` guards
+  were removed: the scope logic had been in three places.
+
+Rejected alternative:
+
+- Remounting the grid with `key` set to the scope: simpler state, but it loses the scroll
+  position and the focused cell.
+
+Deferred: freezing measured automatic widths as numbers.
+
+The release depends on RDG not stopping the propagation of those events, and on RDG calling
+`onColumnWidthsChange` before them. Recheck both on any RDG upgrade; see
+[#1151](https://github.com/microsoft/vscode-documentdb/issues/1151). If lost pointer capture
+never fires, the hold stays until the next gesture or column change.
+
+### Evidence
+
+- Ordering tests in `useStableColumnWidths.test.tsx` fail when the release listener is
+  registered in the capture phase instead.
+- `CollectionView.test.tsx` checks that each Table page keeps the query and path it was
+  loaded for, through step-in, view switches and a new query.
+
+## 0008 - Position-based Tree node keys
+
+**Status:** Accepted · **Date:** 2026-12-01
+
+The Tree key contract is `JSON.stringify([index, ...segments])`, where `index` is the document's
+zero-based position in the current page and path segments retain their field-string or array-index
+number types. Table row identity and document-action eligibility are unchanged and continue to
+use `documentId`/`rowKey`. This changes only Tree node identity; root labels and display values,
+field/path order, preorder, and the array expansion bound remain unchanged.
+
+This approval is recorded as WI-R1/C4 option A in the
+[Copilot PR review triage table](./iterations/08-copilot-pr-review-triage.md#operator-decisions-2026-12-01).

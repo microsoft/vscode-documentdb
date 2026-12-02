@@ -24,6 +24,13 @@ drawer covering standard, wildcard, and vector indexes, advanced editors, confir
 and previews. It arrived together with a Collection View chrome redesign, because a per-tab action
 bar was the prerequisite for adding a second heavyweight tab at all.
 
+The index-row disclosure uses the same compact `ExpandCollapseButton` as Results Tree. Indexes
+retains a normal Tab stop and Enter/Space activation; expanded content remains a full-width detail
+card rather than a nested tree. The entire name and chevron cells also toggle the row and focus
+its disclosure button; other cells and action buttons do not toggle it. Index spacing is unchanged.
+Detail cards use Fluent `Collapse` for size, spacing and opacity motion, retaining the whole
+detail row until its exit finishes. Results Tree keeps its existing immediate row expansion.
+
 ## Code map
 
 - `src/webviews/documentdb/collectionView/indexesTab/**` — the tab, index list, create drawer

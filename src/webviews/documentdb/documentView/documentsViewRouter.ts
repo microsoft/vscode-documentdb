@@ -105,11 +105,14 @@ export const documentsViewRouter = router({
                         // wins while malformed editor content remains an unrelated validation error.
                         // eslint-disable-next-line
                         const documentBson: Document = EJSON.parse(input.documentContent);
-                        const documentId: unknown = documentBson['_id'];
+                        // An own _id may be falsy (0, '', false, null); only a missing _id uses the
+                        // view's preallocated insert identity.
                         return client.upsertDocument(
                             myCtx.databaseName,
                             myCtx.collectionName,
-                            documentId === undefined ? (input.documentId ?? '') : EJSON.stringify(documentId),
+                            Object.prototype.hasOwnProperty.call(documentBson, '_id')
+                                ? EJSON.stringify(documentBson._id)
+                                : (input.documentId ?? ''),
                             documentBson,
                         );
                     },

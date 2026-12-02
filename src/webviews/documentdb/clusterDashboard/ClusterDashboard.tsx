@@ -31,6 +31,7 @@ import {
     DatabaseArrowRightRegular,
     EyeRegular,
     MoreHorizontalRegular,
+    PulseRegular,
     WindowConsoleRegular,
 } from '@fluentui/react-icons';
 import { useConfiguration } from '@microsoft/vscode-ext-webview/react';
@@ -492,6 +493,27 @@ export const ClusterDashboard = (): JSX.Element => {
         }
     }, [isOperationCurrent, showUnavailable, startOperation, trpcClient]);
 
+    const openConnectionDiagnostics = useCallback(async (): Promise<void> => {
+        const revision = startOperation(true);
+        if (revision === undefined) {
+            return;
+        }
+        try {
+            const response = await trpcClient.clusterDashboard.openConnectionDiagnostics.mutate();
+            if (isOperationCurrent(revision) && isConnectionUnavailableResponse(response)) {
+                showUnavailable(response.unavailable);
+            }
+        } catch (error) {
+            if (isOperationCurrent(revision)) {
+                void trpcClient.common.displayErrorMessage.mutate({
+                    message: l10n.t('Failed to open Connection Diagnostics.'),
+                    modal: false,
+                    cause: error instanceof Error ? error.message : String(error),
+                });
+            }
+        }
+    }, [isOperationCurrent, showUnavailable, startOperation, trpcClient]);
+
     const updateShowDashboardOnConnect = useCallback(
         async (checked: boolean): Promise<void> => {
             const previousValue = showDashboardOnConnect;
@@ -819,6 +841,17 @@ export const ClusterDashboard = (): JSX.Element => {
                                 </ToolbarButton>
                             </Tooltip>
                         </OverflowItem>
+                        <OverflowItem id="diagnostics" priority={3}>
+                            <Tooltip
+                                content={l10n.t('Diagnose connectivity and configuration for this connection')}
+                                relationship="description"
+                                withArrow
+                            >
+                                <ToolbarButton icon={<PulseRegular />} onClick={() => void openConnectionDiagnostics()}>
+                                    {l10n.t('Connection Diagnostics')}
+                                </ToolbarButton>
+                            </Tooltip>
+                        </OverflowItem>
                         <OverflowItem id="refresh" pinned>
                             <Tooltip
                                 content={l10n.t('Re-read cluster storage statistics and the current inventory')}
@@ -838,6 +871,7 @@ export const ClusterDashboard = (): JSX.Element => {
                         <ClusterMoreActionsMenu
                             openShell={() => void openShell()}
                             copyConnectionString={() => void copyConnectionString()}
+                            openConnectionDiagnostics={() => void openConnectionDiagnostics()}
                             exportDiagnostics={() => void exportDiagnostics()}
                             openDataMigration={() => void openDataMigration()}
                             isExporting={isExporting}
@@ -940,6 +974,7 @@ export const ClusterDashboard = (): JSX.Element => {
 interface ClusterMoreActionsMenuProps {
     openShell: () => void;
     copyConnectionString: () => void;
+    openConnectionDiagnostics: () => void;
     exportDiagnostics: () => void;
     openDataMigration: () => void;
     isExporting: boolean;
@@ -948,6 +983,7 @@ interface ClusterMoreActionsMenuProps {
 const ClusterMoreActionsMenu = ({
     openShell,
     copyConnectionString,
+    openConnectionDiagnostics,
     exportDiagnostics,
     openDataMigration,
     isExporting,
@@ -955,6 +991,7 @@ const ClusterMoreActionsMenu = ({
     const { ref } = useOverflowMenu<HTMLButtonElement>();
     const shellVisible = useIsOverflowItemVisible('shell');
     const copyVisible = useIsOverflowItemVisible('copy');
+    const diagnosticsVisible = useIsOverflowItemVisible('diagnostics');
 
     return (
         <Menu>
@@ -979,7 +1016,12 @@ const ClusterMoreActionsMenu = ({
                             {l10n.t('Copy Connection String')}
                         </MenuItem>
                     )}
-                    {(!shellVisible || !copyVisible) && <MenuDivider />}
+                    {!diagnosticsVisible && (
+                        <MenuItem icon={<PulseRegular />} onClick={openConnectionDiagnostics}>
+                            {l10n.t('Connection Diagnostics')}
+                        </MenuItem>
+                    )}
+                    {(!shellVisible || !copyVisible || !diagnosticsVisible) && <MenuDivider />}
                     <MenuItem icon={<EyeRegular />} disabled={isExporting} onClick={exportDiagnostics}>
                         {l10n.t('View Raw Diagnostics')}
                     </MenuItem>

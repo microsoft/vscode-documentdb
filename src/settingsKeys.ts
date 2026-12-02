@@ -54,6 +54,7 @@ export namespace settingsKeys {
 
     // Accessibility
     export const hideCountPrefix = 'documentDB.accessibility.hideCountPrefix';
+    export const disableHighlightOnHover = 'documentDB.accessibility.disableHighlightOnHover';
 
     /** Settings owned by VS Code itself, read but never contributed by this extension. */
     export namespace vsCode {

@@ -399,6 +399,32 @@ export const clusterDashboardRouter = router({
         },
     ),
 
+    /** Opens the existing connection-diagnostics workflow for this cluster. */
+    openConnectionDiagnostics: publicProcedureWithTelemetry.mutation(
+        async ({ ctx }): Promise<void | ConnectionUnavailableResponse> => {
+            const myCtx = dashboardContext(ctx);
+            myCtx.actionContext.telemetry.properties.activationSource = 'clusterDashboard:clusterToolbar';
+            return runDashboardViewOperation(myCtx, async (binding) => {
+                const assertCurrent = guardBoundViewOperation(binding, myCtx.signal);
+                assertCurrent();
+                const clusterNode = await resolveClusterNode(myCtx.viewId, myCtx.clusterId);
+                assertCurrent();
+
+                if (!clusterNode) {
+                    myCtx.actionContext.telemetry.properties.failureReason = 'clusterNodeNotFound';
+                    throw new Error(describeMissingNamespace(myCtx.clusterDisplayName));
+                }
+
+                await vscode.commands.executeCommand(
+                    'vscode-documentdb.command.diagnoseConnection',
+                    clusterNode,
+                    undefined,
+                    'clusterDashboard',
+                );
+            });
+        },
+    ),
+
     /** Runs the tree's existing create-database command for this cluster. */
     createDatabase: publicProcedureWithTelemetry
         .input(z.object({ activationSource: DASHBOARD_CONTROL }))

@@ -1,0 +1,113 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.documentDataGrid {
+    [role='gridcell'] {
+        user-select: none;
+        cursor: default;
+    }
+
+    // Reserve Tree scrollbar width to keep RDG's ResizeObserver measurements stable.
+    &[role='treegrid'] {
+        block-size: 100%;
+        min-block-size: 0;
+        scrollbar-gutter: stable;
+
+        .treeFieldCell {
+            display: flex;
+            align-items: center;
+        }
+
+        .treeExpandableCell {
+            cursor: pointer;
+        }
+
+        .treeFieldText {
+            min-inline-size: 0;
+            padding-inline: var(--spacingHorizontalXXS, 2px);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .treeIndent {
+            display: inline-flex;
+            flex: 0 0 auto;
+            vertical-align: middle;
+        }
+
+        .treeIndentLevel {
+            inline-size: var(--spacingHorizontalXXL, 24px);
+            flex: 0 0 var(--spacingHorizontalXXL, 24px);
+        }
+
+        .treeExpanderSlot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            inline-size: 24px;
+            block-size: 24px;
+            flex: 0 0 24px;
+            vertical-align: middle;
+        }
+    }
+
+    // RDG remembers its active cell on blur. That memory is not a second focus indicator.
+    :is([role='gridcell'], [role='columnheader']):not(:focus-within) {
+        outline: none;
+    }
+
+    @media (forced-colors: none) {
+        --rdg-color: var(--vscode-editor-foreground, var(--vscode-foreground));
+        --rdg-background-color: var(--vscode-editor-background);
+        --rdg-border-color: var(
+            --vscode-contrastBorder,
+            var(--vscode-panel-border, var(--vscode-widget-border, var(--vscode-editorWidget-border)))
+        );
+        --rdg-header-background-color: var(
+            --vscode-editorWidget-background,
+            var(--vscode-editor-background)
+        );
+        --rdg-header-draggable-background-color: var(
+            --vscode-list-hoverBackground,
+            var(--vscode-editorWidget-background, var(--vscode-editor-background))
+        );
+        --rdg-row-hover-background-color: var(
+            --vscode-list-hoverBackground,
+            var(--vscode-editorWidget-background, var(--vscode-editor-background))
+        );
+        --rdg-row-selected-background-color: var(
+            --vscode-list-inactiveSelectionBackground,
+            var(--vscode-list-activeSelectionBackground, var(--vscode-list-hoverBackground))
+        );
+        --rdg-row-selected-hover-background-color: var(
+            --vscode-list-activeSelectionBackground,
+            var(--vscode-list-inactiveSelectionBackground, var(--vscode-list-hoverBackground))
+        );
+        --documentdb-row-selected-hover-color: var(
+            --vscode-list-activeSelectionForeground,
+            var(--vscode-list-inactiveSelectionForeground, var(--vscode-editor-foreground))
+        );
+        --rdg-selection-color: var(--vscode-focusBorder);
+        --rdg-checkbox-focus-color: var(--vscode-focusBorder);
+
+        :is(.disableHighlightOnHover, body.vscode-reduce-motion) & {
+            --rdg-row-hover-background-color: var(--rdg-background-color);
+            --rdg-row-selected-hover-background-color: var(--rdg-row-selected-background-color);
+            --documentdb-row-selected-hover-color: var(
+                --vscode-list-inactiveSelectionForeground,
+                var(--vscode-editor-foreground)
+            );
+        }
+
+        [role='row'][aria-selected='true'] {
+            color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-editor-foreground));
+
+            &:hover {
+                color: var(--documentdb-row-selected-hover-color);
+            }
+        }
+    }
+}

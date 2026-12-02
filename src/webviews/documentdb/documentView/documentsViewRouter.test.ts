@@ -220,6 +220,36 @@ describe('Document View bound operations', () => {
         });
     });
 
+    it('uses the empty sentinel when adding a document without an _id or preallocated identity', async () => {
+        upsertDocument.mockResolvedValue({ documentId: id, document });
+
+        await createCaller().saveDocument({ documentContent: EJSON.stringify({ field: 'value' }) });
+
+        expect(upsertDocument.mock.calls[0][2]).toBe('');
+    });
+
+    it.each([
+        ['zero', 0],
+        ['false', false],
+        ['empty string', ''],
+        ['null', null],
+    ])('preserves a falsy %s _id instead of the preallocated identity', async (_label, falsyId) => {
+        // The driver types _id as ObjectId by default; DocumentDB accepts any non-array BSON value.
+        upsertDocument.mockResolvedValue({
+            documentId: falsyId,
+            document: { _id: falsyId, field: 'value' },
+        } as unknown as Awaited<ReturnType<ClustersClient['upsertDocument']>>);
+
+        const result = await createCaller().saveDocument({
+            documentContent: EJSON.stringify({ _id: falsyId, field: 'value' }),
+            documentId: '{"$oid":"000000000000000000000099"}',
+        });
+
+        expect(upsertDocument).toHaveBeenCalledOnce();
+        expect(upsertDocument.mock.calls[0][2]).toBe(EJSON.stringify(falsyId));
+        expect(result).toMatchObject({ documentId: EJSON.stringify(falsyId) });
+    });
+
     it('does not turn a nonterminal write failure into unavailability', async () => {
         const failure = new Error('test write error');
         upsertDocument.mockRejectedValueOnce(failure);

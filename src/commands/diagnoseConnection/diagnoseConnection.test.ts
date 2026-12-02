@@ -130,6 +130,7 @@ describe('diagnoseConnection', () => {
     it.each([
         [undefined, 'contextMenu'],
         ['errorNode', 'errorNode'],
+        ['clusterDashboard', 'clusterDashboard'],
         [[undefined], 'contextMenu'],
     ] as const)('builds a stable target for the node argument %j', async (hint, entryPoint) => {
         await diagnoseConnection(context, ...unwrapArgs<ClusterItemBase>([node, undefined, hint]));

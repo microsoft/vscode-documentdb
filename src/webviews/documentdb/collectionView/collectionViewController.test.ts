@@ -7,6 +7,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { getConnectionSurfaces } from '../../../documentdb/connectionSurfaces';
 import { DocumentViewMode } from '../../../documentdb/DocumentViewMode';
 import { LiveConfigService } from '../../../services/LiveConfigService';
+import { settingsKeys } from '../../../settingsKeys';
 import {
     type AppWebviewController,
     openAppWebview,
@@ -38,7 +39,7 @@ vi.mock('../../../documentdb/ClusterSession', () => ({
 }));
 vi.mock('../../../documentdb/CredentialCache', () => ({ CredentialCache: { getCredentials: mocks.getCredentials } }));
 vi.mock('../../../services/SettingsService', () => ({
-    SettingsService: { getSetting: () => undefined },
+    SettingsService: { getSetting: vi.fn((key: string) => state.get(key)) },
 }));
 vi.mock('../../_integration/openAppWebview', () => ({ openAppWebview: vi.fn() }));
 vi.mock('../../../extensionVariables', async () => {
@@ -166,4 +167,22 @@ it('defaults to Table and uses the latest choice when opening or reopening a col
         expect.objectContaining({ collectionName: 'first', initialDocumentView: DocumentViewMode.JSON }),
         expect.objectContaining({ collectionName: 'second', initialDocumentView: DocumentViewMode.TABLE }),
     ]);
+});
+
+it('enables the hover highlight opt-out in the webview configuration', (): void => {
+    state.set(settingsKeys.disableHighlightOnHover, true);
+
+    openPanel('hover-disabled');
+
+    expect(vi.mocked(openAppWebview).mock.calls[0]?.[0].config).toEqual(
+        expect.objectContaining({ disableHighlightOnHover: true }),
+    );
+});
+
+it('defaults the hover highlight opt-out to false when the setting is unset', (): void => {
+    openPanel('hover-enabled');
+
+    expect(vi.mocked(openAppWebview).mock.calls[0]?.[0].config).toEqual(
+        expect.objectContaining({ disableHighlightOnHover: false }),
+    );
 });

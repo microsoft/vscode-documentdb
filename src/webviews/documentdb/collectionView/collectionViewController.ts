@@ -37,6 +37,7 @@ export type CollectionViewWebviewConfigurationType = {
     initialDocumentView: DocumentViewMode;
     defaultPageSize: number;
     enableAIQueryGeneration: boolean;
+    disableHighlightOnHover: boolean;
     feedbackPermitted?: boolean;
     /** Pre-populated query from cross-feature navigation (e.g., Playground → Collection View). */
     initialQuery?: {
@@ -58,7 +59,7 @@ export type CollectionViewWebviewConfigurationType = {
 export function openCollectionWebview(
     initialData: Omit<
         CollectionViewWebviewConfigurationType,
-        'defaultPageSize' | 'enableAIQueryGeneration' | 'initialDocumentView'
+        'defaultPageSize' | 'enableAIQueryGeneration' | 'disableHighlightOnHover' | 'initialDocumentView'
     >,
     deepLink?: DeepLinkTelemetry,
     journeyCorrelationId?: string,
@@ -71,11 +72,14 @@ export function openCollectionWebview(
     // Get the experimental AI query generation setting
     const enableAIQueryGeneration = SettingsService.getSetting<boolean>(settingsKeys.enableAIQueryGeneration) ?? false;
 
+    const disableHighlightOnHover = SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false;
+
     const fullInitialData: CollectionViewWebviewConfigurationType = {
         ...initialData,
         initialDocumentView: LiveConfigService.getCollectionDocumentView(),
         defaultPageSize,
         enableAIQueryGeneration,
+        disableHighlightOnHover,
     };
 
     const postUnavailable = (reason: ConnectionUnavailableReason): void => {

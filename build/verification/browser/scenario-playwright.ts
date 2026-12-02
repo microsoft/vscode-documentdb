@@ -27,8 +27,13 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
     const onError = (error: Error): void => {
         errors.push(`pageerror: ${error.message}`);
     };
-    const wait = async <A>(predicate: (argument: A) => boolean, argument: A, description: string): Promise<void> => {
-        const deadline = Date.now() + 60000;
+    const wait = async <A>(
+        predicate: (argument: A) => boolean,
+        argument: A,
+        description: string,
+        timeoutMs = 60000,
+    ): Promise<void> => {
+        const deadline = Date.now() + timeoutMs;
         while (!(await page.evaluate(predicate, argument))) {
             if (Date.now() > deadline) {
                 throw new Error(`Timed out waiting for ${description}`);
@@ -38,59 +43,104 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
             });
         }
     };
-    const steps = async (items: readonly ScenarioStep[]): Promise<void> => {
+    const steps = async (items: readonly ScenarioStep[], guarded = false): Promise<string | undefined> => {
         for (const step of items) {
+            const description =
+                step.action === 'press' ? step.key : step.action === 'releaseReply' ? step.tag : step.name;
+            const exact = !guarded || !('role' in step) || !['gridcell', 'row'].includes(step.role);
             if (await page.evaluate((): boolean => document.documentElement.dataset.ready === 'failed')) {
-                throw new Error(`Page failed before step: ${step.name}`);
+                throw new Error(`Page failed before step: ${description}`);
             }
-            if (step.action === 'post') {
-                await page.evaluate(
-                    (message): void => window.postMessage(message, window.location.origin),
-                    step.message,
-                );
-                continue;
+            if (guarded && 'role' in step) {
+                // A cell's name may include its type indicator as well as the displayed value.
+                const available = await page
+                    .getByRole(step.role, { name: step.name, exact })
+                    .evaluateAll((elements: Element[]): boolean =>
+                        elements.some(
+                            (element): boolean =>
+                                !element.closest('[inert], [aria-hidden="true"], [aria-disabled="true"]') &&
+                                !element.matches(':disabled'),
+                        ),
+                    );
+                if (!available) return `Unavailable accessible ${step.role}: ${step.name}`;
             }
-            if (step.action === 'releaseReply') {
-                await wait((path) => window.__harnessReleaseReply(path), step.path, step.name);
-                // The reply is an asynchronous message. Give the app a render before reading the result.
-                await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-                continue;
-            }
-            if (step.action === 'waitFor') {
-                await wait((selector) => document.querySelector(selector) !== null, step.selector, step.name);
-                continue;
-            }
-            const locator = page.getByRole(step.role, { name: step.name, exact: true });
-            if (step.action === 'press') {
-                await locator.press(step.key, { timeout: 60000 });
-            } else if (step.action === 'click') {
-                await locator.click({ timeout: 60000 });
-            } else if (step.action === 'replaceText') {
-                const modifier = await page.evaluate(() =>
-                    /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta' : 'Control',
-                );
-                const renderedEditor = `.monaco-editor:has([aria-label="${step.name}"]) .view-lines`;
-                await locator.press(`${modifier}+A`, { timeout: 60000 });
-                await locator.press('Backspace', { timeout: 60000 });
-                await wait(
-                    (selector) => document.querySelector(selector)?.textContent?.trim() === '',
-                    renderedEditor,
-                    'cleared editor',
-                );
-                await page.keyboard.insertText(step.value);
-                await wait(
-                    ({ selector, value }) =>
-                        document
-                            .querySelector(selector)
-                            ?.textContent?.replace(/\u00a0/g, ' ')
-                            .includes(value) === true,
-                    { selector: renderedEditor, value: step.value },
-                    'editor text to render',
-                );
-            } else {
-                await locator.fill(step.value, { timeout: 60000 });
+            switch (step.action) {
+                case 'releaseReply': {
+                    // The held request can be sent asynchronously after the preceding step.
+                    await wait(
+                        (tag: string): boolean => window.__releaseScenarioReply?.isHeld?.(tag) ?? true,
+                        step.tag,
+                        `held scenario reply ${step.tag}`,
+                    );
+                    const released = await page.evaluate(
+                        (tag: string): boolean => window.__releaseScenarioReply?.(tag) ?? false,
+                        step.tag,
+                    );
+                    if (!released) throw new Error(`No held scenario reply: ${step.tag}`);
+                    if (step.waitForRender === true) {
+                        // The reply is an asynchronous message. Give the app a render before reading the result.
+                        await page.evaluate(
+                            () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+                        );
+                    }
+                    break;
+                }
+                case 'post':
+                    await page.evaluate(
+                        (message): void => window.postMessage(message, window.location.origin),
+                        step.message,
+                    );
+                    break;
+                case 'waitFor':
+                    await wait((selector) => document.querySelector(selector) !== null, step.selector, step.name);
+                    break;
+                case 'press':
+                    if ('role' in step) {
+                        await page.getByRole(step.role, { name: step.name, exact }).press(step.key, { timeout: 60000 });
+                    } else {
+                        await page.keyboard.press(step.key);
+                    }
+                    break;
+                case 'replaceText': {
+                    const locator = page.getByRole(step.role, { name: step.name, exact });
+                    const modifier = await page.evaluate(() =>
+                        /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta' : 'Control',
+                    );
+                    const renderedEditor = `.monaco-editor:has([aria-label="${step.name}"]) .view-lines`;
+                    await locator.press(`${modifier}+A`, { timeout: 60000 });
+                    await locator.press('Backspace', { timeout: 60000 });
+                    await wait(
+                        (selector) => document.querySelector(selector)?.textContent?.trim() === '',
+                        renderedEditor,
+                        'cleared editor',
+                    );
+                    await page.keyboard.insertText(step.value);
+                    await wait(
+                        ({ selector, value }) =>
+                            document
+                                .querySelector(selector)
+                                ?.textContent?.replace(/\u00a0/g, ' ')
+                                .includes(value) === true,
+                        { selector: renderedEditor, value: step.value },
+                        'editor text to render',
+                    );
+                    break;
+                }
+                case 'click':
+                    await page.getByRole(step.role, { name: step.name, exact }).click({ timeout: 60000 });
+                    break;
+                case 'fill':
+                    await page.getByRole(step.role, { name: step.name, exact }).fill(step.value, { timeout: 60000 });
+                    break;
+                case 'dblclick':
+                    await page.getByRole(step.role, { name: step.name, exact }).dblclick({ timeout: 60000 });
+                    break;
+                case 'focus':
+                    await page.getByRole(step.role, { name: step.name, exact }).focus({ timeout: 60000 });
+                    break;
             }
         }
+        return undefined;
     };
     await page.goto('about:blank', { waitUntil: 'domcontentloaded', timeout: 60000 });
     page.on('console', onConsole);
@@ -114,8 +164,47 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
                 );
                 if (await page.evaluate((): boolean => document.documentElement.dataset.ready === 'true')) {
                     for (const assertion of data.assertions ?? []) {
+                        if (assertion.requiresGrid) {
+                            const accessible = await page
+                                .locator(`[role="${assertion.requiresGrid}"]`)
+                                .evaluateAll((elements: Element[]): boolean =>
+                                    elements.some((element): boolean => {
+                                        if (element.closest('[inert], [aria-hidden="true"]')) return false;
+                                        for (
+                                            let ancestor: Element | null = element;
+                                            ancestor;
+                                            ancestor = ancestor.parentElement
+                                        ) {
+                                            const style = getComputedStyle(ancestor);
+                                            if (style.display === 'none' || style.visibility === 'hidden') return false;
+                                        }
+                                        const box = element.getBoundingClientRect();
+                                        return box.width > 0 && box.height > 0;
+                                    }),
+                                );
+                            if (!accessible) {
+                                assertions.push({
+                                    name: assertion.name ?? 'Grid contract',
+                                    passed: false,
+                                    actual: `Absent accessible ${assertion.requiresGrid} (hidden/inert placeholders do not qualify)`,
+                                    expected: assertion.requiresGrid,
+                                });
+                                continue;
+                            }
+                        }
+                        if ('steps' in assertion && assertion.kind !== 'stableText') {
+                            const unavailable = await steps(assertion.steps ?? [], !!assertion.requiresGrid);
+                            if (unavailable) {
+                                assertions.push({
+                                    name: assertion.name,
+                                    passed: false,
+                                    actual: unavailable,
+                                    expected: 'available accessible step target',
+                                });
+                                continue;
+                            }
+                        }
                         if (assertion.kind === 'calls') {
-                            await steps(assertion.steps);
                             await wait(
                                 (expected: { path: string; count: number }): boolean =>
                                     document.documentElement.dataset.ready === 'failed' ||
@@ -198,6 +287,39 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
                                 expected: { follows: true, gap: '>= 0' },
                             });
                         } else if (assertion.kind === 'text') {
+                            let synchronized = true;
+                            if (assertion.waitForText) {
+                                try {
+                                    await wait(
+                                        (expected: typeof assertion): boolean => {
+                                            if (document.documentElement.dataset.ready === 'failed') {
+                                                throw new Error(`Page failed while waiting for ${expected.name}`);
+                                            }
+                                            const element = document.querySelector(expected.selector);
+                                            if (!element) return false;
+                                            const text = (
+                                                element instanceof HTMLElement
+                                                    ? element.innerText
+                                                    : (element.textContent ?? '')
+                                            )
+                                                .replace(/\s+/g, ' ')
+                                                .trim();
+                                            return (
+                                                expected.includes.every((value): boolean => text.includes(value)) &&
+                                                expected.excludes.every(
+                                                    (pattern): boolean => !new RegExp(pattern, 'i').test(text),
+                                                )
+                                            );
+                                        },
+                                        assertion,
+                                        assertion.name,
+                                        3000,
+                                    );
+                                } catch (error) {
+                                    synchronized = false;
+                                    errors.push(error instanceof Error ? error.message : String(error));
+                                }
+                            }
                             const text = await page.evaluate((selector: string): string | null => {
                                 const element = document.querySelector(selector);
                                 if (!element) {
@@ -221,7 +343,7 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
                                       );
                             assertions.push({
                                 name: assertion.name,
-                                passed: text !== null && missing.length === 0 && found.length === 0,
+                                passed: synchronized && text !== null && missing.length === 0 && found.length === 0,
                                 actual: { text, missing, found },
                                 expected: { includes: assertion.includes, excludes: assertion.excludes },
                             });
@@ -318,7 +440,6 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
                                 },
                             });
                         } else if (assertion.kind === 'attribute') {
-                            await steps(assertion.steps ?? []);
                             const actual = await page.evaluate(
                                 (expected: { selector: string; attribute: string }): string | null =>
                                     document.querySelector(expected.selector)?.getAttribute(expected.attribute) ?? null,
@@ -329,6 +450,25 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
                                 passed: actual === assertion.expected,
                                 actual,
                                 expected: assertion.expected,
+                            });
+                        } else if (assertion.kind === 'focused') {
+                            const locator =
+                                'selector' in assertion.target
+                                    ? page.locator(assertion.target.selector)
+                                    : page.getByRole(assertion.target.role, {
+                                          name: assertion.target.name,
+                                          exact:
+                                              !assertion.requiresGrid ||
+                                              !['gridcell', 'row'].includes(assertion.target.role),
+                                      });
+                            const actual = await locator.evaluateAll((elements: Element[]): boolean =>
+                                elements.some((element): boolean => element === document.activeElement),
+                            );
+                            assertions.push({
+                                name: assertion.name,
+                                passed: actual,
+                                actual,
+                                expected: true,
                             });
                         } else if (assertion.kind === 'stableText') {
                             const read = (): Promise<string | null> =>
@@ -344,7 +484,16 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
                                         .trim();
                                 }, assertion.selector);
                             const before = await read();
-                            await steps(assertion.steps);
+                            const unavailable = await steps(assertion.steps, !!assertion.requiresGrid);
+                            if (unavailable) {
+                                assertions.push({
+                                    name: assertion.name,
+                                    passed: false,
+                                    actual: unavailable,
+                                    expected: 'available accessible step target',
+                                });
+                                continue;
+                            }
                             const after = await read();
                             assertions.push({
                                 name: assertion.name,
@@ -391,6 +540,16 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
                                 actual,
                                 expected: assertion.top,
                             });
+                        } else if (assertion.kind === 'countAtMost') {
+                            const actual = await page
+                                .locator(assertion.selector)
+                                .evaluateAll((elements: Element[]): number => elements.length);
+                            assertions.push({
+                                name: assertion.name,
+                                passed: actual <= assertion.max,
+                                actual,
+                                expected: `<= ${assertion.max}`,
+                            });
                         } else {
                             const actual = await page.evaluate((expected: typeof assertion): string => {
                                 const element = document.querySelector(expected.selector);
@@ -399,7 +558,7 @@ export async function runScenario(page: IntegratedPage, origin: string, route: S
                                     : '<missing>';
                             }, assertion);
                             assertions.push({
-                                name: `${assertion.selector} ${assertion.property}`,
+                                name: assertion.name ?? `${assertion.selector} ${assertion.property}`,
                                 passed: actual === assertion.expected,
                                 actual,
                                 expected: assertion.expected,
