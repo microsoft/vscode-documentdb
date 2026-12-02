@@ -322,6 +322,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
      * @param config Configuration including conflict resolution strategy
      * @param options Optional progress/statistics callbacks, abort signal, and telemetry context
      * @returns Statistics about the streaming operation
+     * @throws Error if the writer does not support the requested conflict resolution strategy
      * @throws StreamingWriterError if conflict resolution strategy is Abort or Overwrite and a write error occurs
      */
     public async streamDocuments(
@@ -329,6 +330,10 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         config: StreamWriteConfig,
         options?: StreamWriteOptions,
     ): Promise<StreamWriteResult> {
+        if (!this.supportedConflictStrategies.includes(config.conflictResolutionStrategy)) {
+            throw new Error(this.strings.unsupportedConflictStrategy(config.conflictResolutionStrategy));
+        }
+
         // Reset state for this operation
         this.buffer = [];
         this.bufferMemoryEstimate = 0;

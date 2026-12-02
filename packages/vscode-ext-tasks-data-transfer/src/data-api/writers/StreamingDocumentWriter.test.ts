@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type TaskTelemetryContext } from '@microsoft/vscode-ext-tasks';
+import { type DataTransferOptions } from '../dataTransferHost.js';
 import {
     type AbortBatchResult,
     ConflictResolutionStrategy,
@@ -353,6 +354,44 @@ class MockStreamingWriter extends StreamingDocumentWriter<string> {
     }
 }
 
+class LimitedCapabilityWriter extends StreamingDocumentWriter<string> {
+    public override readonly supportedConflictStrategies = [ConflictResolutionStrategy.Abort] as const;
+    public preFilterCalls = 0;
+    public writeCalls = 0;
+
+    constructor(options?: DataTransferOptions) {
+        super('testdb', 'testcollection', options);
+    }
+
+    public async ensureTargetExists(): Promise<EnsureTargetExistsResult> {
+        return { targetWasCreated: false };
+    }
+
+    protected override async preFilterForSkipStrategy(): Promise<PreFilterResult<string> | undefined> {
+        this.preFilterCalls++;
+        return undefined;
+    }
+
+    protected override async writeBatch(
+        documents: DocumentDetails[],
+    ): Promise<StrategyBatchResult<string>> {
+        this.writeCalls++;
+        return {
+            processedCount: documents.length,
+            insertedCount: documents.length,
+            abortedCount: 0,
+        };
+    }
+
+    protected classifyError(): ErrorType {
+        return 'other';
+    }
+
+    protected extractPartialProgress(): PartialProgress | undefined {
+        return undefined;
+    }
+}
+
 // =============================================================================
 // TEST HELPERS
 // =============================================================================
@@ -420,6 +459,43 @@ describe('StreamingDocumentWriter', () => {
     // =========================================================================
 
     describe('Core Streaming Operations', () => {
+        it('rejects unsupported conflict strategies before acquiring or consuming the source', async () => {
+            const writer = new LimitedCapabilityWriter({
+                strings: {
+                    unsupportedConflictStrategy: (strategy: string): string =>
+                        `Strategy ${strategy} cannot be handled`,
+                },
+            });
+            const next = vi.fn(
+                async (): Promise<IteratorResult<DocumentDetails>> => ({ done: true, value: undefined }),
+            );
+            const acquireIterator = vi.fn((): AsyncIterator<DocumentDetails> => ({ next }));
+            const source: AsyncIterable<DocumentDetails> = { [Symbol.asyncIterator]: acquireIterator };
+
+            await expect(
+                writer.streamDocuments(source, {
+                    conflictResolutionStrategy: ConflictResolutionStrategy.Skip,
+                }),
+            ).rejects.toThrow('Strategy skip cannot be handled');
+
+            expect(acquireIterator).not.toHaveBeenCalled();
+            expect(next).not.toHaveBeenCalled();
+            expect(writer.preFilterCalls).toBe(0);
+            expect(writer.writeCalls).toBe(0);
+        });
+
+        it('processes a conflict strategy advertised by the writer', async () => {
+            const writer = new LimitedCapabilityWriter();
+
+            const result = await writer.streamDocuments(createDocumentStream(createDocuments(1)), {
+                conflictResolutionStrategy: ConflictResolutionStrategy.Abort,
+            });
+
+            expect(result).toMatchObject({ totalProcessed: 1, insertedCount: 1, flushCount: 1 });
+            expect(writer.preFilterCalls).toBe(0);
+            expect(writer.writeCalls).toBe(1);
+        });
+
         it('should handle empty stream', async () => {
             const stream = createDocumentStream([]);
             const onStats = vi.fn<(snapshot: Readonly<StreamWriteResult>) => void>();

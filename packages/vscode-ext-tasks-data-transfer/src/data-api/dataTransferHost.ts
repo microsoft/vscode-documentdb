@@ -7,6 +7,7 @@ import { type TaskLogger } from '@microsoft/vscode-ext-tasks';
 
 export interface DataTransferStrings {
     keepAliveTimeoutExceeded: string;
+    unsupportedConflictStrategy: (strategy: string) => string;
     failedAfterAttempts: (attempts: string) => string;
     writeOperationFailed: (message: string) => string;
     unknownError: string;
@@ -18,6 +19,8 @@ export interface DataTransferStrings {
 
 export const defaultDataTransferStrings: DataTransferStrings = {
     keepAliveTimeoutExceeded: 'Keep-alive timeout exceeded',
+    unsupportedConflictStrategy: (strategy: string): string =>
+        `Conflict resolution strategy "${strategy}" is not supported by this writer`,
     failedAfterAttempts: (attempts: string): string => `Failed to complete operation after ${attempts} attempts`,
     writeOperationFailed: (message: string): string => `Write operation failed: ${message}`,
     unknownError: 'Unknown error',

@@ -10,6 +10,8 @@ import { ext } from '../../../extensionVariables';
 export function getExtensionDataTransferStrings(): DataTransferStrings {
     return {
         keepAliveTimeoutExceeded: vscode.l10n.t('Keep-alive timeout exceeded'),
+        unsupportedConflictStrategy: (strategy: string): string =>
+            vscode.l10n.t('Conflict resolution strategy "{0}" is not supported by this writer', strategy),
         failedAfterAttempts: (attempts: string): string =>
             vscode.l10n.t('Failed to complete operation after {0} attempts', attempts),
         writeOperationFailed: (message: string): string => vscode.l10n.t('Write operation failed: {0}', message),
