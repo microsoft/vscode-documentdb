@@ -92,6 +92,7 @@ export class ClusterSession {
      */
     private _currentRawDocuments: WithId<Document>[] = [];
     private _currentPageIdentityTrusted = false;
+    private _currentPageProjected = false;
 
     /**
      * Query Insights caching
@@ -231,6 +232,23 @@ export class ClusterSession {
         pageSize: number,
         executionIntent: 'initial' | 'refresh' | 'pagination' = 'pagination',
     ): Promise<number> {
+        let projected = false;
+        let identityTrusted = true;
+        if (queryParams.project && queryParams.project.trim() !== '{}') {
+            try {
+                const projection: unknown = parseShellBSON(queryParams.project, { mode: ParseMode.Loose });
+                if (projection !== null && typeof projection === 'object' && !Array.isArray(projection)) {
+                    projected = Object.keys(projection).length > 0;
+                    identityTrusted = isIdentityTrustedForProjection(projection as Document);
+                } else {
+                    identityTrusted = false;
+                }
+            } catch {
+                // The query execution retains its existing projection-error reporting.
+                identityTrusted = false;
+            }
+        }
+
         const querySkip = queryParams.skip ?? 0;
         const queryLimit = queryParams.limit ?? 0;
 
@@ -246,6 +264,7 @@ export class ClusterSession {
             // We're trying to page beyond the query's limit - return empty results
             this._currentRawDocuments = [];
             this._currentPageIdentityTrusted = false;
+            this._currentPageProjected = projected;
             return 0;
         }
 
@@ -277,21 +296,6 @@ export class ClusterSession {
             limit: dbLimit,
         };
 
-        let identityTrusted = true;
-        if (paginatedQueryParams.project && paginatedQueryParams.project.trim() !== '{}') {
-            try {
-                const projection: unknown = parseShellBSON(paginatedQueryParams.project, { mode: ParseMode.Loose });
-                identityTrusted =
-                    projection !== null &&
-                    typeof projection === 'object' &&
-                    !Array.isArray(projection) &&
-                    isIdentityTrustedForProjection(projection as Document);
-            } catch {
-                // The query execution retains its existing projection-error reporting.
-                identityTrusted = false;
-            }
-        }
-
         // Track execution time for query insights
         const startTime = performance.now();
         const documents: WithId<Document>[] = await this._client.runFindQuery(
@@ -304,6 +308,7 @@ export class ClusterSession {
         // Update current page documents (always replace, not accumulate)
         this._currentRawDocuments = documents;
         this._currentPageIdentityTrusted = identityTrusted;
+        this._currentPageProjected = projected;
 
         // Store database/collection context for schema operations
         this._databaseName = databaseName;
@@ -350,11 +355,18 @@ export class ClusterSession {
     }
 
     public getCurrentPageAsTable(path: string[]): TablePage {
-        const store = SchemaStore.getInstance();
-        const headers =
-            this._databaseName && this._collectionName
-                ? store.getPropertyNamesAtLevel(this._clusterId, this._databaseName, this._collectionName, path)
-                : [];
+        let headers: readonly string[] | undefined;
+        if (!this._currentPageProjected) {
+            headers =
+                this._databaseName && this._collectionName
+                    ? SchemaStore.getInstance().getPropertyNamesAtLevel(
+                          this._clusterId,
+                          this._databaseName,
+                          this._collectionName,
+                          path,
+                      )
+                    : [];
+        }
         return toTablePage(this._currentRawDocuments, path, headers, this._currentPageIdentityTrusted);
     }
 

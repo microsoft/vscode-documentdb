@@ -94,50 +94,57 @@ export function toGridCellValue(value: unknown): GridCellValue {
 export function toTablePage(
     documents: readonly Document[],
     path: readonly string[],
-    headers: readonly string[],
+    schemaHeaders: readonly string[] | undefined,
     identityTrusted: boolean,
 ): TablePage {
     const identities = assignRowIdentities(documents, identityTrusted);
-    return {
-        path: [...path],
-        columns: [
-            { key: ROOT_ID_COLUMN_KEY, label: '_id' },
-            ...headers
-                .filter((field) => field !== '_id')
-                .map((field) => ({ key: fieldColumnKey(field), label: field })),
-        ],
-        rows: documents.map((document, index) => {
-            const cells: Partial<Record<ColumnKey, GridCellValue>> = {};
-            if (Object.prototype.hasOwnProperty.call(document, '_id')) {
-                cells[ROOT_ID_COLUMN_KEY] = toGridCellValue(document._id);
-            }
+    // A projected page has no schema headers; discover fields from all returned rows instead.
+    const projectedFields = new Set<string>();
+    let hasRootId = schemaHeaders !== undefined;
+    const rows = documents.map((document, index) => {
+        const cells: Partial<Record<ColumnKey, GridCellValue>> = {};
+        if (Object.prototype.hasOwnProperty.call(document, '_id')) {
+            hasRootId = true;
+            cells[ROOT_ID_COLUMN_KEY] = toGridCellValue(document._id);
+        }
 
-            let subdocument: unknown = document;
-            for (const field of path) {
-                if (
-                    subdocument !== null &&
-                    typeof subdocument === 'object' &&
-                    Object.prototype.hasOwnProperty.call(subdocument, field)
-                ) {
-                    subdocument = (subdocument as Document)[field] as unknown;
-                } else {
-                    subdocument = undefined;
-                    break;
-                }
-            }
-
+        let subdocument: unknown = document;
+        for (const field of path) {
             if (
                 subdocument !== null &&
                 typeof subdocument === 'object' &&
-                (BSONTypes.inferType(subdocument) === BSONTypes.Object || Array.isArray(subdocument))
+                Object.prototype.hasOwnProperty.call(subdocument, field)
             ) {
-                for (const [field, value] of Object.entries(subdocument)) {
-                    if (field !== '_id') {
-                        cells[fieldColumnKey(field)] = toGridCellValue(value);
+                subdocument = (subdocument as Document)[field] as unknown;
+            } else {
+                subdocument = undefined;
+                break;
+            }
+        }
+
+        if (
+            subdocument !== null &&
+            typeof subdocument === 'object' &&
+            (BSONTypes.inferType(subdocument) === BSONTypes.Object || Array.isArray(subdocument))
+        ) {
+            for (const [field, value] of Object.entries(subdocument)) {
+                if (field !== '_id' || (schemaHeaders === undefined && path.length > 0)) {
+                    cells[fieldColumnKey(field)] = toGridCellValue(value);
+                    if (schemaHeaders === undefined) {
+                        projectedFields.add(field);
                     }
                 }
             }
-            return { ...identities[index], cells };
-        }),
+        }
+        return { ...identities[index], cells };
+    });
+    const fields = schemaHeaders?.filter((field) => field !== '_id') ?? [...projectedFields];
+    return {
+        path: [...path],
+        columns: [
+            ...(hasRootId ? [{ key: ROOT_ID_COLUMN_KEY, label: '_id' } as const] : []),
+            ...fields.map((field) => ({ key: fieldColumnKey(field), label: field })),
+        ],
+        rows,
     };
 }
