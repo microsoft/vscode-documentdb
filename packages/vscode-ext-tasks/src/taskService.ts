@@ -334,13 +334,7 @@ export abstract class Task {
 
         // Check if abort was requested during initialization
         if (this.abortController.signal.aborted) {
-            this.updateStatus(TaskState.Stopping, this.strings.stoppedDuringInitialization);
-            // Let runWork handle the final state transition
-            void this.runWork().catch((error) => {
-                if (!this.isFinalState()) {
-                    this.updateStatus(TaskState.Failed, this.strings.taskFailed, 0, error);
-                }
-            });
+            this.updateStatus(TaskState.Stopped, this.strings.stoppedDuringInitialization);
             return;
         }
 
@@ -349,7 +343,15 @@ export abstract class Task {
         // Start the actual work asynchronously
         void this.runWork().catch((error) => {
             if (!this.isFinalState()) {
-                this.updateStatus(TaskState.Failed, this.strings.taskFailed, 0, error);
+                if (this.abortController.signal.aborted) {
+                    const currentMessage = this._status.message;
+                    const stoppedMessage = currentMessage
+                        ? this.strings.stoppedWithMessage(currentMessage)
+                        : this.strings.taskStopped;
+                    this.updateStatus(TaskState.Stopped, stoppedMessage);
+                } else {
+                    this.updateStatus(TaskState.Failed, this.strings.taskFailed, 0, error);
+                }
             }
         });
     }
@@ -367,7 +369,9 @@ export abstract class Task {
             context.telemetry.properties.task_phase = 'execution';
 
             try {
-                await this.doWork(this.abortController.signal, context);
+                if (!this.abortController.signal.aborted) {
+                    await this.doWork(this.abortController.signal, context);
+                }
 
                 // Determine final state based on abort status
                 if (this.abortController.signal.aborted) {
