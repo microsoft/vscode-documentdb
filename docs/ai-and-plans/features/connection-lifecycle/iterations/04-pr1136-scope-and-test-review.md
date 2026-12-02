@@ -112,3 +112,18 @@ These are actual Vitest cases, counting parameterized rows, not 86 hand-written 
 **Stopping point:** start with the duplicate edit and dismissal tests and #2's repeated stale-click feedback. Tackle #3 separately, alongside tests showing that old work still cannot write and a failed Remove still leaves the surviving connection recoverable. Stop after those accepted simplifications; don't wait on the Shell placement decision. In particular, keep in-place Shell/Playground sign-in: removing its UI would make people reopen or reconnect their working surface but would not remove the shared token relay. Beyond this point a live expiry, idle-wake and dirty-disconnect check buys more confidence than deleting another useful feature.
 
 **Verification (Case 1, not a release handoff):** `npm run build` passed. Two local focused Vitest runs at the stated head passed: **107/107** driver-contract, edit-command and sign-in cases; **375/375** across the five Shell/worker-related files above (**482 cases total**, including the 86, not in addition to them). Group line counts intersect the named test blocks with added diff lines. No full-suite, packaged-workbench, live Entra or live database run was performed for this report; no frequency estimates or release-readiness claim follow from these tests.
+
+## Implementation ledger
+
+### WI-1. Consolidate duplicate tests
+
+**Done (2026-12-02), commit `c5ac0403d`:** moved the edit refusals and initial-state coverage to `ensureDisconnectedForEdit`; kept one blocked-path wiring check and each command's distinct save path. The superseded sign-in cases now cover both dismissal forms and both caller types in two rows, with a separate genuine provider error test. Retained the partial-save, rejected destination, and mid-wizard guards. No runtime changes.
+
+- Decisions: scope accepted by the operator in 0036. Advised (`claude-opus-5.5`): use the existing teardown boundary (90%); do not share controller mocks, which would add setup rather than remove it. Recommended and actual coding model: `gpt-6.1-terra` for the bounded test-only change.
+- Verification: 143/143 tests passed across the two edit commands, teardown, save and sign-in (166 before consolidation). Five teardown-outcome rows added at the shared boundary; the existing survivor and safe-idle rows exercise the same entry point. `npx tsc --noEmit -p .` and `git diff --check` passed.
+
+### WI-2. Unify feedback for stale explicit recovery actions
+
+### WI-3. Use one terminal outcome for retired bindings
+
+The operator approved a bundled `sessionEnded` reason, including the bounded `unavailableReason` telemetry value, with title **Session ended** and detail **Copy what you need and open a new tab.** Current-connection reasons and guidance remain unchanged.
