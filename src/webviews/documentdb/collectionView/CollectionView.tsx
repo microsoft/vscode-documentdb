@@ -21,6 +21,7 @@ import {
     type ColumnKey,
     fieldFromColumnKey,
     getCell,
+    type TableCellAddress,
     type TablePage,
     type TreeNode,
 } from '../../../utils/documentGrid/types';
@@ -62,6 +63,7 @@ import { extractErrorCode } from './utils/errorCodeExtractor';
 
 interface QueryResults {
     tablePage?: TablePage;
+    tablePageQuery?: CollectionViewContextType['activeQuery'];
     /** The executed query and path that `tablePage` was loaded for; column widths are remembered per scope. */
     tableWidthScope?: ColumnWidthScope;
     treeNodes?: TreeNode[];
@@ -150,7 +152,7 @@ export const CollectionView = (): JSX.Element => {
         resetColumnWidthCache(columnWidthCacheRef.current, activeColumnWidthQueryKey);
     }, [activeColumnWidthQueryKey]);
 
-    useSelectiveContextMenuPrevention();
+    useSelectiveContextMenuPrevention('.dataViewPanelTable [role="gridcell"][data-vscode-context]');
 
     // Apply initial query from cross-feature navigation (e.g., Playground → Collection View)
     useEffect(() => {
@@ -460,11 +462,13 @@ export const CollectionView = (): JSX.Element => {
                         currentQueryResultsRef.current = {
                             ...currentQueryResultsRef.current,
                             tablePage: result,
+                            tablePageQuery: requestQuery,
                             tableWidthScope,
                         };
                         setCurrentQueryResults((prev) => ({
                             ...prev,
                             tablePage: result,
+                            tablePageQuery: requestQuery,
                             tableWidthScope,
                         }));
                         if (completesFocusRequest && claimedFocusIntent !== undefined) {
@@ -777,6 +781,24 @@ export const CollectionView = (): JSX.Element => {
         });
     }
 
+    async function handleCopyCellValue(address: TableCellAddress): Promise<void> {
+        if (
+            !isCurrentTablePage(currentContextRef.current) ||
+            currentQueryResultsRef.current?.tablePage?.copyPageId !== address.pageId
+        ) {
+            return;
+        }
+        try {
+            await trpcClient.mongoClusters.collectionView.copyTableCellValue.mutate(address);
+        } catch {
+            void trpcClient.common.displayErrorMessage.mutate({
+                message: l10n.t('An unexpected error occurred'),
+                modal: false,
+                cause: '',
+            });
+        }
+    }
+
     function handleStepInRequest(rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer'): void {
         const page = currentQueryResultsRef.current?.tablePage;
         const context = currentContextRef.current;
@@ -788,8 +810,6 @@ export const CollectionView = (): JSX.Element => {
             !row ||
             !isCurrentTablePage(context) ||
             field === undefined ||
-            // O1 keeps nested _id fields hidden; only the root ID column is shown.
-            field === '_id' ||
             getCell(row, columnKey)?.type !== 'object'
         ) {
             return;
@@ -1144,6 +1164,18 @@ export const CollectionView = (): JSX.Element => {
                                                 columnWidthCache={columnWidthCacheRef.current}
                                                 widthScope={currentQueryResults?.tableWidthScope}
                                                 focusRequest={tableFocusRequest}
+                                                copyCell={
+                                                    !currentContext.isLoading &&
+                                                    currentQueryResults?.tablePageQuery === currentContext.activeQuery &&
+                                                    currentQueryResults.tableWidthScope?.pathKey ===
+                                                        JSON.stringify(currentContext.currentViewState?.currentPath ?? [])
+                                                        ? {
+                                                              sessionId: configuration.sessionId,
+                                                              copyValue: (address): void =>
+                                                                  void handleCopyCellValue(address),
+                                                          }
+                                                        : undefined
+                                                }
                                             />
                                         ),
                                         'Tree View': <DataViewPanelTree nodes={currentQueryResults?.treeNodes ?? []} />,

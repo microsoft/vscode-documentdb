@@ -957,6 +957,8 @@ export class ClustersClient {
         const options: FindOptions = {
             skip: queryParams.skip ?? 0,
             limit: queryParams.limit ?? 0,
+            // Preserve BSON regex options for full-value copy instead of decoding them as JS flags.
+            bsonRegExp: true,
         };
 
         // Parse and add projection if provided

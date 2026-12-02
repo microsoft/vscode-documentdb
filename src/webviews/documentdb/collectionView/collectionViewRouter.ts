@@ -19,6 +19,7 @@ import {
     type QueryGenerationContext,
 } from '../../../commands/llmEnhancedCommands/queryGenerationCommands';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
+import { type TablePage } from '../../../utils/documentGrid/types';
 
 import { parseFindExpression } from '../../../documentdb/playground/parseFindExpression';
 import { Views } from '../../../documentdb/Views';
@@ -37,6 +38,7 @@ import { toFieldCompletionItems } from '../../../utils/json/data-api/autocomplet
 import { readOnlyJsonDocumentProvider } from '../../../utils/readOnlyJsonDocumentProvider';
 import { type BaseRouterContext } from '../../_integration/appRouter';
 import { queryInsightsRouter } from './queryInsights/queryInsightsRouter';
+import { copyTableCellValue, tableCellAddressSchema } from './tableCellClipboard';
 
 export type RouterContext = BaseRouterContext & {
     sessionId: string;
@@ -281,7 +283,7 @@ export const collectionsViewRouter = router({
         // parameters
         .input(z.array(z.string()))
         // procedure type
-        .query(({ input, ctx }) => {
+        .query(({ input, ctx }): TablePage => {
             const myCtx = ctx as RouterContext;
 
             const session: ClusterSession = ClusterSession.getSession(myCtx.sessionId);
@@ -289,6 +291,9 @@ export const collectionsViewRouter = router({
 
             return tablePage;
         }),
+    copyTableCellValue: publicProcedureWithTelemetry.input(tableCellAddressSchema).mutation(async ({ input, ctx }) => {
+        await copyTableCellValue((ctx as RouterContext).sessionId, input);
+    }),
     getCurrentPageAsTree: publicProcedureWithTelemetry
         // procedure type
         .query(({ ctx }) => {

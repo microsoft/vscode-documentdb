@@ -778,6 +778,10 @@
         "title": "Manage Indexes"
       },
       {
+        "command": "vscode-documentdb.command.collectionView.context.copyCellValue",
+        "title": "%collectionView.copyCellValue%"
+      },
+      {
         "command": "vscode-documentdb.command.clusterDashboard.context.copyReference",
         "title": "Copy Reference"
       },
@@ -973,6 +977,11 @@
       "editor/context": [],
       "editor/title": [],
       "webview/context": [
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyCellValue",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewTableCell",
+          "group": "1_copy"
+        },
         {
           "command": "vscode-documentdb.command.clusterDashboard.context.viewCollections",
           "when": "webviewId == 'vscode-documentdb-cluster-dashboard' && clusterDashboardNamespace == database",
@@ -1579,6 +1588,10 @@
       ],
       "explorer/context": [],
       "commandPalette": [
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyCellValue",
+          "when": "never"
+        },
         {
           "command": "vscode-documentdb.debug.survey.showInvitation",
           "when": "documentdb-development-mode"

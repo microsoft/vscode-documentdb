@@ -6,13 +6,20 @@
 import { type FieldEntry } from '@documentdb-js/schema-analyzer';
 import { ParseMode, parse as parseShellBSON } from '@mongodb-js/shell-bson-parser';
 import * as l10n from '@vscode/l10n';
-import { EJSON } from 'bson';
+import { EJSON, ObjectId } from 'bson';
 import { type Document, type Filter, type WithId } from 'mongodb';
+import { randomUUID } from 'node:crypto';
 import { ext } from '../extensionVariables';
 import { isIdentityTrustedForProjection } from '../utils/documentGrid/documentIdentity';
-import { toTablePage } from '../utils/documentGrid/toTablePage';
+import { getOwnValueAtPath, toTablePage } from '../utils/documentGrid/toTablePage';
 import { toTreeNodes } from '../utils/documentGrid/toTreeNodes';
-import { type TablePage, type TreeNode } from '../utils/documentGrid/types';
+import {
+    fieldFromColumnKey,
+    getCell,
+    type TableCellAddress,
+    type TablePage,
+    type TreeNode,
+} from '../utils/documentGrid/types';
 import { type QueryInsightsStage2Response } from '../webviews/documentdb/collectionView/types/queryInsights';
 import { ClustersClient, type FindQueryParams } from './ClustersClient';
 import { SchemaStore } from './SchemaStore';
@@ -93,6 +100,8 @@ export class ClusterSession {
     private _currentRawDocuments: WithId<Document>[] = [];
     private _currentPageIdentityTrusted = false;
     private _currentPageProjected = false;
+    private _queryGeneration = 0;
+    private _currentTablePage: { page: TablePage; documents: (Document | undefined)[] } | undefined;
 
     /**
      * Query Insights caching
@@ -232,6 +241,8 @@ export class ClusterSession {
         pageSize: number,
         executionIntent: 'initial' | 'refresh' | 'pagination' = 'pagination',
     ): Promise<number> {
+        const generation = ++this._queryGeneration;
+        this._currentTablePage = undefined;
         let projected = false;
         let identityTrusted = true;
         if (queryParams.project && queryParams.project.trim() !== '{}') {
@@ -303,9 +314,13 @@ export class ClusterSession {
             collectionName,
             paginatedQueryParams,
         );
+        if (generation !== this._queryGeneration) {
+            return documents.length;
+        }
         this._lastExecutionTimeMs = performance.now() - startTime;
 
         // Update current page documents (always replace, not accumulate)
+        this._currentTablePage = undefined;
         this._currentRawDocuments = documents;
         this._currentPageIdentityTrusted = identityTrusted;
         this._currentPageProjected = projected;
@@ -339,8 +354,9 @@ export class ClusterSession {
         const acknowledged = await this._client.deleteDocuments(databaseName, collectionName, documentIds);
 
         if (acknowledged) {
+            const removed = new Set<Document>();
             this._currentRawDocuments = this._currentRawDocuments.filter((doc) => {
-                return !documentIds.some((id) => {
+                const deleted = documentIds.some((id) => {
                     const parsedId = parseDocumentId(id);
 
                     const docIdStr = EJSON.stringify(doc._id, { relaxed: false }, 0);
@@ -348,13 +364,22 @@ export class ClusterSession {
 
                     return docIdStr === parsedIdStr;
                 });
+                if (deleted) {
+                    removed.add(doc);
+                }
+                return !deleted;
             });
+            const table = this._currentTablePage;
+            if (table) {
+                // The webview also removes rows locally. Keep the remaining original copy indexes stable.
+                table.documents = table.documents.map((doc) => (doc && removed.has(doc) ? undefined : doc));
+            }
         }
 
         return acknowledged;
     }
 
-    public getCurrentPageAsTable(path: string[]): TablePage {
+    public getCurrentPageAsTable(path: string[]): TablePage & { readonly copyPageId: string } {
         let headers: readonly string[] | undefined;
         if (!this._currentPageProjected) {
             headers =
@@ -367,7 +392,37 @@ export class ClusterSession {
                       )
                     : [];
         }
-        return toTablePage(this._currentRawDocuments, path, headers, this._currentPageIdentityTrusted);
+        const page = {
+            ...toTablePage(this._currentRawDocuments, path, headers, this._currentPageIdentityTrusted),
+            copyPageId: randomUUID(),
+        };
+        this._currentTablePage = { page, documents: [...this._currentRawDocuments] };
+        return page;
+    }
+
+    public getTableCellCopyText({ pageId, rowIndex, columnIndex }: TableCellAddress): string | undefined {
+        const table = this._currentTablePage;
+        if (!table || table.page.copyPageId !== pageId) {
+            return undefined;
+        }
+        const { page, documents } = table;
+        const column = page.columns[columnIndex];
+        const row = page.rows[rowIndex];
+        const document = documents[rowIndex];
+        if (!column || !row || !document || !getCell(row, column.key)) {
+            return undefined;
+        }
+
+        const field = fieldFromColumnKey(column.key);
+        const path = field === undefined ? ['_id'] : [...page.path, field];
+        const value = getOwnValueAtPath(document, path);
+        if (value instanceof ObjectId) {
+            return value.toHexString();
+        }
+        if (value === null || typeof value !== 'object') {
+            return Object.is(value, -0) ? '-0' : String(value);
+        }
+        return EJSON.stringify(value, { relaxed: false });
     }
 
     /**

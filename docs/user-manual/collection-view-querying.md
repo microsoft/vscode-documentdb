@@ -99,6 +99,14 @@ The project editor controls which fields appear in the results. Use `1` to inclu
 
 > **Note:** You cannot mix inclusion and exclusion in the same projection, except for the `_id` field which can always be explicitly excluded.
 
+In Table View, the columns show the fields actually returned on the current projected page, including fields missing from some rows. If the projection returns no documents, the Table shows no columns. Clear the projection and run the query again to restore normal column discovery.
+
+### Copy a Table cell
+
+Right-click a populated cell and choose **Copy Cell Value**, or focus the cell and press **Alt+Shift+C** (**Option+Shift+C** on macOS). This copies one full value, including all fields of an object or all elements of an array, even when the projection excludes `_id`. Structured values use Extended JSON; strings and ObjectId hex values are copied as plain text.
+
+Ordinary **Ctrl+C** (**Cmd+C** on macOS) still copies the cell's display text, such as an object preview or array count. Neither action copies the entire document.
+
 ## Writing Sort Expressions
 
 The sort editor controls the order of returned documents. Use `1` for ascending and `-1` for descending:

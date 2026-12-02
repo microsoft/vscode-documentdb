@@ -91,6 +91,16 @@ export function toGridCellValue(value: unknown): GridCellValue {
     }
 }
 
+export function getOwnValueAtPath(value: unknown, path: readonly string[]): unknown {
+    for (const field of path) {
+        if (value === null || typeof value !== 'object' || !Object.hasOwn(value, field)) {
+            return undefined;
+        }
+        value = (value as Record<string, unknown>)[field];
+    }
+    return value;
+}
+
 export function toTablePage(
     documents: readonly Document[],
     path: readonly string[],
@@ -108,20 +118,7 @@ export function toTablePage(
             cells[ROOT_ID_COLUMN_KEY] = toGridCellValue(document._id);
         }
 
-        let subdocument: unknown = document;
-        for (const field of path) {
-            if (
-                subdocument !== null &&
-                typeof subdocument === 'object' &&
-                Object.prototype.hasOwnProperty.call(subdocument, field)
-            ) {
-                subdocument = (subdocument as Document)[field] as unknown;
-            } else {
-                subdocument = undefined;
-                break;
-            }
-        }
-
+        const subdocument = getOwnValueAtPath(document, path);
         if (
             subdocument !== null &&
             typeof subdocument === 'object' &&
@@ -136,7 +133,7 @@ export function toTablePage(
                 }
             }
         }
-        return { ...identities[index], cells };
+        return { ...identities[index], copyRowIndex: index, cells };
     });
     const fields = schemaHeaders?.filter((field) => field !== '_id') ?? [...projectedFields];
     return {

@@ -39,8 +39,10 @@ released extension version or completion of the remaining handover gates.
 - Tree Field content is vertically centered with the other columns and uses Fluent's 2 px
   label padding after the chevron slot. The whole expandable Field cell is a pointer target;
   Value/Type cells and leaves do not toggle expansion.
-- After keyboard step-in, focus moves to the same root row's `_id` cell after the matching Table
+- After keyboard step-in, focus moves to the same row's first column after the matching Table
   page is applied. Pointer step-in is unchanged.
+- Projected Table pages show only fields returned on the page, including the union across
+  heterogeneous rows. The shared completion schema is not cleared or used as projected headers.
 - Long Table values ellipsize without hiding the BSON type indicator or adding per-cell Tab stops.
   Defined values expose their full BSON type before the value in the accessible cell name; the
   visual glyph is decorative and there is no BSON type hover tooltip.
@@ -63,7 +65,8 @@ released extension version or completion of the remaining handover gates.
 - Embedded Table objects preview their first two fields without expanding nested values;
   Table arrays retain `array[N]`. Tree containers show direct field/element counts.
 - Native platform Copy copies the active cell's display text, including a preview, without
-  type decorations. Read-only cells do not offer substring selection; typed copy is future work.
+  type decorations. Table **Copy Cell Value** is a separate native command and keyboard shortcut
+  that copies the full underlying value from the executed page without a document ID or refetch.
 - The hover opt-out setting or effective reduced motion suppresses Table/Tree hover highlights,
   retaining focus and selection. A polite Escape hint is frozen once per confirmed grid entry.
 

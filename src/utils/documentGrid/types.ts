@@ -33,16 +33,26 @@ export interface TableRow {
     readonly rowKey: string;
     /** Canonical EJSON of the root _id. Absent means browsable but not actionable. */
     readonly documentId?: string;
+    /** Original result index, unchanged if another row is deleted locally. */
+    readonly copyRowIndex?: number;
     /** Missing key means missing field. BSON null is { display: 'null', type: 'null' }. */
     readonly cells: Readonly<Partial<Record<ColumnKey, GridCellValue>>>;
 }
 
 export interface TablePage {
     readonly path: readonly string[];
-    /** Root ID column first, then field columns at path. */
+    /** Root ID column first when shown, then field columns at path. */
     readonly columns: readonly TableColumn[];
     /** Server order. */
     readonly rows: readonly TableRow[];
+    /** Opaque handle for resolving a cell against this rendered page on the host. */
+    readonly copyPageId?: string;
+}
+
+export interface TableCellAddress {
+    readonly pageId: string;
+    readonly rowIndex: number;
+    readonly columnIndex: number;
 }
 
 export interface TreeNode {

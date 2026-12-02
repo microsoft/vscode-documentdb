@@ -371,6 +371,7 @@ const emptyPage: TablePageOutput = {
 };
 
 const noIdPage: TablePageOutput = {
+    copyPageId: '4bf66698-74a7-4547-ad4c-607bc11a0f73',
     path: [],
     columns: [
         { key: ROOT_ID_COLUMN_KEY, label: '_id' },
@@ -380,6 +381,7 @@ const noIdPage: TablePageOutput = {
     rows: [
         {
             rowKey: 'pos:0',
+            copyRowIndex: 0,
             cells: {
                 [fieldColumnKey('name')]: { display: 'Browse only', type: 'string' },
                 [fieldColumnKey('details')]: { display: '{...}', type: 'object' },
@@ -387,6 +389,7 @@ const noIdPage: TablePageOutput = {
         },
         {
             rowKey: 'id:"ordinary-target"',
+            copyRowIndex: 1,
             documentId: '"ordinary-target"',
             cells: {
                 [ROOT_ID_COLUMN_KEY]: { display: 'ordinary-target', type: 'string' },
@@ -667,6 +670,7 @@ export const collectionViewFixtures = {
                 results: [noIdPage],
                 cases: [{ input: ['details'], results: [noIdNestedPage] }],
             },
+            'mongoClusters.collectionView.copyTableCellValue': { type: 'mutation', results: [null] },
         },
     },
     'first-load': {

@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 
 /**
  * Custom hook that selectively prevents context menus based on element selectors.
- * Currently allows context menus in Monaco editor elements while preventing them elsewhere.
+ * Allows context menus in Monaco and an optional caller-provided native menu target.
  * This preserves editor functionality (copy/paste/formatting) while preventing unwanted
  * context menus in data tables and other UI elements.
  *
@@ -26,15 +26,16 @@ const ALLOWED_SELECTORS = [
     // Add other editor selectors here as needed
 ];
 
-export const useSelectiveContextMenuPrevention = (): void => {
+export const useSelectiveContextMenuPrevention = (nativeMenuSelector?: string): void => {
     useEffect(() => {
-        const allowedSelectors = ALLOWED_SELECTORS;
+        const allowedSelectors = nativeMenuSelector ? [...ALLOWED_SELECTORS, nativeMenuSelector] : ALLOWED_SELECTORS;
 
         const handleContextMenu = (e: MouseEvent): void => {
-            const target = e.target as HTMLElement;
+            const target = e.target;
 
             // Check if target is within any allowed element
-            const isInAllowedElement = allowedSelectors.some((selector) => target.closest(selector) !== null);
+            const isInAllowedElement =
+                target instanceof Element && allowedSelectors.some((selector) => target.closest(selector) !== null);
 
             if (!isInAllowedElement) {
                 e.preventDefault();
@@ -46,5 +47,5 @@ export const useSelectiveContextMenuPrevention = (): void => {
         return () => {
             document.removeEventListener('contextmenu', handleContextMenu);
         };
-    }, []);
+    }, [nativeMenuSelector]);
 };

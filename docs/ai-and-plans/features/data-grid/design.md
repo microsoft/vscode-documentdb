@@ -20,8 +20,11 @@ The Table and Tree use the exact-pinned `react-data-grid@7.0.0-beta.64` dependen
 shapes fetched documents into the grid-neutral types in `src/utils/documentGrid/`; the React
 components consume `TablePage` and `TreeNode` data rather than raw database documents.
 
-`TablePage` contains the root `_id` column, the fields at the active nested path, and rows in
-server order. Each cell has separate display text and BSON type metadata. `toTreeNodes` creates hierarchical nodes from documents; `useTreeRows` sorts siblings by field
+`TablePage` contains the fields at the active nested path and rows in server order. A projected
+page derives columns from all returned rows and shows the root `_id` only if returned. An
+unprojected page keeps the root `_id` column and its collection-schema headers; projection
+does not clear the shared completion schema. Each cell has separate display text and BSON type
+metadata. `toTreeNodes` creates hierarchical nodes from documents; `useTreeRows` sorts siblings by field
 name and exposes only roots and descendants whose ancestors are expanded. Its node keys are
 `JSON.stringify([index, ...segments])`, with a zero-based page index and typed string/number
 path segments. The keys do not contain or depend on `_id`. The tree is application-owned rather
@@ -61,13 +64,13 @@ Plain click selects one row; Ctrl/Cmd-click toggles it; Shift-click extends the 
 toggles the focused row and Shift+Space extends from the selection anchor. Enter on a focused
 object cell, or double-clicking that cell, steps into that field. For a valid keyboard step-in,
 the successful response matching the current query, request, and destination path restores focus
-once, after the Table page is committed, to column 0—the same row's root `_id` cell—using its
+once, after the Table page is committed, to the same row's first column using its
 `rowKey`, not its previous column or numeric index. It does not select the row.
 
 The pending focus restoration is permanently cancelled if focus leaves the initiating results
 grid, the query or navigation supersedes the request, the load fails, the row disappears, or the
 view unmounts. A stale intent cannot fire on a later load. Pointer step-in has no new focus
-behavior. The handler rejects stale pages, the root `_id` column, `_id` fields, and non-object
+behavior. The handler rejects stale pages, the root `_id` column, and non-object
 values before changing the nested path.
 
 Level Up returns one level. The ancestor breadcrumb jumps to that level, and Root Level returns to
@@ -100,6 +103,13 @@ body gridcell in the current grid has focus; headers, editors, outside focus and
 already-handled events are excluded. In-grid events still use RDG. The fallback resolves
 the current Table page or visible Tree rows, not DOM text containing type decorations.
 Its ARIA index mapping assumes the existing single header row and no summary rows.
+
+Table **Copy Cell Value** uses a native VS Code context menu on populated cells and
+Alt+Shift+C (Option+Shift+C on macOS) on the focused cell. Both routes use the same host
+clipboard writer. The address contains the rendered page ID, original row index, and column
+index. The host resolves the column against the rendered path and the row against that page's
+cached documents, without parsing previews or refetching. Replaced pages and deleted rows are
+unresolvable. Strings and ObjectIds copy as plain text; structured values use Extended JSON.
 
 In Table and Tree headers, Ctrl/Cmd+Left/Right Arrow resizes the focused column only
 when no other modifiers are held. Shift, Alt, or holding both Ctrl and Cmd suppresses

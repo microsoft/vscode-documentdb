@@ -8,7 +8,13 @@ import * as React from 'react';
 import { Cell, DataGrid, Row, type Column, type DataGridHandle, type DefaultColumnOptions } from 'react-data-grid';
 // eslint-disable-next-line import/no-internal-modules -- beta.64 explicitly exports this public stylesheet subpath.
 import 'react-data-grid/lib/styles.css';
-import { getCell, type ColumnKey, type TablePage, type TableRow } from '../../../../../utils/documentGrid/types';
+import {
+    getCell,
+    type ColumnKey,
+    type TableCellAddress,
+    type TablePage,
+    type TableRow,
+} from '../../../../../utils/documentGrid/types';
 import { CollectionViewContext } from '../../collectionViewContext';
 import './dataGridTheme.scss';
 import './dataViewPanelTable.scss';
@@ -27,6 +33,10 @@ interface DataViewPanelTableProps {
     /** Decided when the page was accepted; without it, widths are neither restored nor remembered. */
     readonly widthScope?: ColumnWidthScope;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
+    readonly copyCell?: {
+        readonly sessionId: string;
+        readonly copyValue: (address: TableCellAddress) => void;
+    };
 }
 
 export interface DataViewPanelTableFocusRequest {
@@ -50,6 +60,7 @@ export function DataViewPanelTable({
     columnWidthCache,
     widthScope,
     focusRequest,
+    copyCell,
 }: DataViewPanelTableProps): React.JSX.Element {
     const [currentContext] = React.useContext(CollectionViewContext);
     const gridRef = React.useRef<DataGridHandle>(null);
@@ -77,7 +88,8 @@ export function DataViewPanelTable({
         if (
             focusRequest === undefined ||
             handledFocusRequestRef.current === focusRequest ||
-            focusRequest.page !== page
+            focusRequest.page !== page ||
+            page.columns.length === 0
         ) {
             return;
         }
@@ -231,19 +243,63 @@ export function DataViewPanelTable({
                 event.clipboardData.setData('text/plain', tableCellText(row, columnKey));
             }}
             renderers={{
-                renderCell: (key, props): React.JSX.Element => (
-                    <Cell
-                        key={key}
-                        {...props}
-                        onFocusCapture={(event): void => {
-                            props.onFocusCapture?.(event);
-                            if (!event.defaultPrevented && event.target === event.currentTarget) {
-                                // Native Tab exit uses the remembered position, not the focused DOM cell.
-                                props.setActivePosition({ rowIdx: props.rowIdx, idx: props.column.idx });
+                renderCell: (key, props): React.JSX.Element => {
+                    const columnKey = page?.columns[props.column.idx]?.key;
+                    const rowIndex = props.row.copyRowIndex;
+                    const address: TableCellAddress | undefined =
+                        copyCell &&
+                        page?.copyPageId &&
+                        rowIndex !== undefined &&
+                        columnKey !== undefined &&
+                        getCell(props.row, columnKey)
+                            ? { pageId: page.copyPageId, rowIndex, columnIndex: props.column.idx }
+                            : undefined;
+                    return (
+                        <Cell
+                            key={key}
+                            {...props}
+                            data-vscode-context={
+                                copyCell && address
+                                    ? JSON.stringify({
+                                          preventDefaultContextMenuItems: true,
+                                          collectionViewTableCell: true,
+                                          collectionViewSessionId: copyCell.sessionId,
+                                          ...address,
+                                      })
+                                    : undefined
                             }
-                        }}
-                    />
-                ),
+                            aria-keyshortcuts={address ? 'Alt+Shift+C' : undefined}
+                            onKeyDown={(event): void => {
+                                props.onKeyDown?.(event);
+                                if (
+                                    !copyCell ||
+                                    !address ||
+                                    event.defaultPrevented ||
+                                    event.target !== event.currentTarget ||
+                                    !event.altKey ||
+                                    !event.shiftKey ||
+                                    event.ctrlKey ||
+                                    event.metaKey ||
+                                    (event.code !== 'KeyC' && event.key.toLowerCase() !== 'c')
+                                ) {
+                                    return;
+                                }
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (!event.repeat) {
+                                    copyCell.copyValue(address);
+                                }
+                            }}
+                            onFocusCapture={(event): void => {
+                                props.onFocusCapture?.(event);
+                                if (!event.defaultPrevented && event.target === event.currentTarget) {
+                                    // Native Tab exit uses the remembered position, not the focused DOM cell.
+                                    props.setActivePosition({ rowIdx: props.rowIdx, idx: props.column.idx });
+                                }
+                            }}
+                        />
+                    );
+                },
                 renderRow: (key, props): React.JSX.Element => (
                     <Row key={key} {...props} onKeyDown={(event): void => handleRowKeyDown(props.row, event)} />
                 ),
