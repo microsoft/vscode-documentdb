@@ -978,7 +978,7 @@ export class DocumentDBShellPty implements vscode.Pseudoterminal {
     private writeBoundedWorkerFailure(reason: WorkerAuthReason): void {
         const pin = this._sessionManager.pinnedEntraIdentity;
         if (reason === 'signInRequired' && pin && canSignInAgainForWorker(this._connectionInfo.clusterId, pin)) {
-            const message = l10n.t('Microsoft sign-in expired for this shell. Sign in again to continue.');
+            const message = l10n.t('Microsoft sign-in is required for this shell. Sign in again to continue.');
             this.writeLine(this._outputFormatter.formatError(message));
             this.offerShellSignInAgain(pin, message);
             return;
@@ -987,7 +987,7 @@ export class DocumentDBShellPty implements vscode.Pseudoterminal {
         let message: string;
         switch (reason) {
             case 'signInRequired':
-                message = l10n.t('Microsoft sign-in expired for this shell. Open a new shell from the tree.');
+                message = l10n.t('Microsoft sign-in is required for this shell. Open a new shell from the tree.');
                 break;
             case 'identityMismatch':
                 message = l10n.t(

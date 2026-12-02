@@ -22,7 +22,13 @@ export class EntraSignInRequiredErrorExplainer implements ErrorExplanationProvid
 
             switch (current.name) {
                 case 'EntraSignInRequiredError':
-                    return l10n.t('Your Microsoft sign-in for this connection expired. Sign in again to continue.');
+                    // A reconstructed error may carry only the name; without a known reason, do not claim a cause.
+                    if ('reason' in current && current.reason === 'providerChanged') {
+                        return l10n.t(
+                            'The Azure cloud or sign-in provider changed after this connection was established. Restore "microsoft-sovereign-cloud.environment" to the setting used then, and try again. If it used the Azure public cloud, reset the setting.',
+                        );
+                    }
+                    return l10n.t('Microsoft sign-in is required for this connection. Sign in again to continue.');
                 case 'EntraIdentityMismatchError':
                     return l10n.t(
                         'A different Microsoft account was returned for this connection. Sign in with the account you originally used for this connection, then try again.',

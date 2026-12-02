@@ -414,7 +414,7 @@ describe('executePlaygroundCode', () => {
 
             expect(warning).toHaveBeenNthCalledWith(
                 1,
-                'Microsoft sign-in expired for this playground. Sign in again to continue.',
+                'Microsoft sign-in is required for this playground. Sign in again to continue.',
                 'Sign in again',
             );
             expect(warning).toHaveBeenNthCalledWith(2, message);

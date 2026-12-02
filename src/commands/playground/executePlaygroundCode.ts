@@ -324,9 +324,9 @@ function getPlaygroundRecovery(error: unknown, connection: PlaygroundConnection)
                     message:
                         connection.entraIdentity &&
                         canSignInAgainForWorker(connection.clusterId, connection.entraIdentity)
-                            ? l10n.t('Microsoft sign-in expired for this playground. Sign in again to continue.')
+                            ? l10n.t('Microsoft sign-in is required for this playground. Sign in again to continue.')
                             : l10n.t(
-                                  'Microsoft sign-in expired for this playground. Re-pick its connection from the tree.',
+                                  'Microsoft sign-in is required for this playground. Re-pick its connection from the tree.',
                               ),
                 };
             case 'identityMismatch':

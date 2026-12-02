@@ -12,16 +12,41 @@ describe('EntraSignInRequiredErrorExplainer', () => {
     const explainer = new EntraSignInRequiredErrorExplainer();
     const clusterId = 'private-cluster';
 
-    it('explains a typed sign-in error two causes deep without changing the errors', async () => {
+    const providerChangedMessage =
+        'The Azure cloud or sign-in provider changed after this connection was established. Restore "microsoft-sovereign-cloud.environment" to the setting used then, and try again. If it used the Azure public cloud, reset the setting.';
+    const signInRequiredMessage = 'Microsoft sign-in is required for this connection. Sign in again to continue.';
+
+    it('explains a provider change two causes deep without changing the errors', async () => {
         const signIn = Object.freeze(new EntraSignInRequiredError('providerChanged'));
         const wrapper = Object.freeze(new TokenCallbackError(signIn));
         const error = Object.freeze(new Error('private-detail', { cause: wrapper }));
 
-        await expect(explainer.explain({ clusterId, error })).resolves.toBe(
-            'Your Microsoft sign-in for this connection expired. Sign in again to continue.',
-        );
+        await expect(explainer.explain({ clusterId, error })).resolves.toBe(providerChangedMessage);
         expect(error.cause).toBe(wrapper);
         expect(wrapper.cause).toBe(signIn);
+    });
+
+    it('does not claim expiry or a provider change for a missing session', async () => {
+        const error = new TokenCallbackError(new EntraSignInRequiredError('noSession'));
+
+        await expect(explainer.explain({ clusterId, error })).resolves.toBe(signInRequiredMessage);
+    });
+
+    it('uses neutral wording when a reconstructed sign-in error carries no reason', async () => {
+        const error = new Error('private-account');
+        error.name = 'EntraSignInRequiredError';
+
+        await expect(explainer.explain({ clusterId, error })).resolves.toBe(signInRequiredMessage);
+    });
+
+    it('finds a provider change in the driver’s per-server errors', async () => {
+        const signIn = new EntraSignInRequiredError('providerChanged');
+        const servers = new Map([
+            ['private-host:27017', { error: new MongoNetworkError('private-detail', { cause: signIn }) }],
+        ]);
+        const error = new MongoServerSelectionError('selection failed', { servers } as unknown as TopologyDescription);
+
+        await expect(explainer.explain({ clusterId, error })).resolves.toBe(providerChangedMessage);
     });
 
     it('recognizes the bounded name on an Error reconstructed at a boundary', async () => {

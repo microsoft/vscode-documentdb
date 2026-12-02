@@ -475,10 +475,10 @@ describe('DocumentDBShellPty', () => {
                 pty.handleInput('\r');
                 await new Promise((resolve) => setTimeout(resolve, 20));
 
-                expect(written).toContain('Microsoft sign-in expired for this shell. Sign in again to continue.');
+                expect(written).toContain('Microsoft sign-in is required for this shell. Sign in again to continue.');
                 expect(written).not.toContain('private session miss');
                 expect(action).toHaveBeenCalledExactlyOnceWith(
-                    'Microsoft sign-in expired for this shell. Sign in again to continue.',
+                    'Microsoft sign-in is required for this shell. Sign in again to continue.',
                     'Sign in again',
                 );
                 expect(modal).not.toHaveBeenCalled();
@@ -598,7 +598,7 @@ describe('DocumentDBShellPty', () => {
 
                     expect(written).toBe(`\r\x1b[8C\x1b[J\r\n${message}\r\ntestdb> \r\x1b[8C\x1b[J`);
                     expect(warning).toHaveBeenCalledExactlyOnceWith(
-                        'Microsoft sign-in expired for this shell. Sign in again to continue.',
+                        'Microsoft sign-in is required for this shell. Sign in again to continue.',
                         'Sign in again',
                     );
                     expect(modal).not.toHaveBeenCalled();
