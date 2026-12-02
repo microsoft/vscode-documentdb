@@ -58,16 +58,16 @@ and network resilience](https://github.com/microsoft/vscode-documentdb/issues/11
 
 ## Code map
 
-| Area                             | Primary implementation                                                                        |
-| -------------------------------- | --------------------------------------------------------------------------------------------- |
-| Client and binding lifecycle     | `ClustersClient`, `ClusterSession`, `runWithClient`                                           |
-| Entra token renewal and errors   | `MicrosoftEntraIDAuthHandler`, `entraSession`, `entraErrors/*`, `entraTokenFailures`          |
-| Shell and playground token relay | `ShellSessionManager`, `PlaygroundEvaluator`, `WorkerSessionManager`, `playgroundWorker`      |
-| Disconnect and removal           | `connectionTeardown`, Disconnect command, connection and folder removal callers               |
-| Bound webviews and stale replies | `connectionSurfaces`, `DisconnectedOverlay`, bound-view routers and controllers               |
-| Tree recovery                    | `ClusterItemBase`, provider `errorRecoveryActions`, `showClusterConnectFailure`               |
-| Dashboard lifecycle polling      | Cluster Dashboard controller, router and sampler                                              |
-| Measurement                      | established-connection lifecycle telemetry; the pending WI-9 operator volume/dashboard review |
+| Area                             | Primary implementation                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Client and binding lifecycle     | `ClustersClient`, `ClusterSession`, `runWithClient`                                                     |
+| Entra token renewal and errors   | `MicrosoftEntraIDAuthHandler`, `entraSession`, `entraErrors/*`, `entraTokenFailures`                    |
+| Shell and playground token relay | `ShellSessionManager`, `PlaygroundEvaluator`, `WorkerSessionManager`, `playgroundWorker`                |
+| Disconnect and removal           | `connectionTeardown`, Disconnect command, connection and folder removal callers                         |
+| Bound webviews and stale replies | `connectionSurfaces`, `DisconnectedOverlay`, bound-view routers and controllers                         |
+| Tree recovery                    | `ClusterItemBase`, provider `errorRecoveryActions`, `showClusterConnectFailure`                         |
+| Dashboard lifecycle polling      | Cluster Dashboard controller, router and sampler                                                        |
+| Measurement                      | [Renewal, blocked operations and subsequent same-tab reads](./telemetry.md); field verification pending |
 
 ## WI-10 documentation choice
 
@@ -202,6 +202,7 @@ See [decisions.md](./decisions.md):
   after a stopped index-build poll for C10; C12 remains a no-code disposition.
 - 0036 simplify obsolete actions and ended bindings, retain useful features and trim duplicate tests;
   isolated Shell extraction and placement remain open.
+- 0037 reuse the Collection View tab ID to measure a later successful database read without a new recovery event.
 
 ## Timeline
 

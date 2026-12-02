@@ -29,6 +29,7 @@ export type StartupFailureCategory = (typeof STARTUP_FAILURE_CATEGORIES)[number]
 
 /** Which code path asked for the client; recorded as `startupTrigger` on `connect.startup`. */
 export type ClientStartupTrigger =
+    | 'explicitReconnect'
     | 'treeConnect'
     | 'treeChildren'
     | 'collectionView'

@@ -64,11 +64,12 @@ callback completes. On any surface, `returned` does **not** mean the token chang
 network request, or the database accepted the token. Lifetime is the
 JWT's positive `exp − iat` in seconds, not its remaining validity. An opaque or invalid lifetime is
 missing, not zero. Compare returned rows with and without a lifetime; failures don't have one.
-The bounded outcomes are `returned`, `noSession`, `identityMismatch`, `failed` and
+The bounded outcomes are `returned`, `noSession`, `providerChanged`, `identityMismatch`, `failed` and
 `timedOut`. The extension host reports `timedOut` when the driver aborts a pending, still
 eligible lookup. The Shell and Playground relay gives the timeout precedence over the late
 lookup outcome if it settles after the driver stopped waiting; a worker lookup that never
 settles does not produce a renewal row.
+Before the provider-change split, `noSession` also included changes to the sign-in environment.
 
 ```kusto
 Events
@@ -88,6 +89,27 @@ Events
 This is background activity: exclude `connection.tokenrenewal` from active-use event scopes.
 Expect roughly one lookup per active Entra client-hour, not one per operation. Use daily counts by
 surface to check the observed volume against the telemetry budget. No lookups means no evidence.
+
+## Explicit Reconnect requests and startup outcomes
+
+Count `connect.startup` with `startupTrigger=explicitReconnect`: one event per first physical
+extension-client startup after an accepted tree **Reconnect** in the same connection lifetime,
+including when several callers wait on it. Use `startupOutcome`, not the command's SDK result.
+
+```kusto
+Events
+| where eventScope == "connect.startup" and tostring(customDimensions.startupTrigger) == "explicitReconnect"
+| summarize attempts = count(), succeeded = countif(customDimensions.startupOutcome == "succeeded"),
+    failed = countif(customDimensions.startupOutcome == "failed"),
+    canceled = countif(customDimensions.startupOutcome == "canceled")
+```
+
+An accepted command carries `requestedStartupCorrelationId`, equal to the `startupCorrelationId`
+of that startup if one runs. A click that only clears the disconnected state has no startup
+outcome; a missing match is **not observed**, not a failed connection. Stale clicks do not
+reserve an ID. A new disconnect, credential edit or invalidation discards the reservation.
+Later retries, worker startups and driver-internal socket reconnects are not explicit Reconnect
+starts. A successful startup is also distinct from the user completing their next database read.
 
 ## Observed outcomes by client age and entry generation
 
@@ -133,13 +155,57 @@ Events
 | summarize blockedOperations = count() by version, eventScope, reason, sdkResult
 ```
 
+## Did an affected Collection View tab complete another database read?
+
+Use the common setup above with a **verified candidate version** and a completed UTC window.
+The unit is one affected tab, not a person, a click or a physical client. Only first-page Find
+and Refresh RPCs carry the existing host-generated `collectionSessionId`. It survives a same-tab
+client replacement; a fresh tab gets a different ID. No new event, identifier, query text or
+database name is needed. A successful empty first page is a real database read. Pagination,
+cached rendering, retained-tab notices and background work are not evidence of recovery.
+
+```kusto
+let Reads = materialize(Events
+    | where eventScope == "documentdb.rpc.query.mongoclusters.collectionview.runfindquery"
+    | extend tab = tostring(customDimensions.collectionSessionId),
+             reason = tostring(customDimensions.unavailableReason), cause = tostring(customDimensions.causeType),
+             seconds = todouble(customMeasurements.duration)
+    | where isnotempty(tab)
+    | project tab, finished = timestamp, started = timestamp - seconds * 1s, sdkResult, reason, cause);
+let Affected = Reads
+    | where sdkResult != "canceled" and (reason in ("signInRequired", "credentialsRejected", "credentialsMissing", "unreachable")
+        or (sdkResult == "failed" and cause in~ ("18", "AuthenticationFailed", "MongoNotConnectedError",
+            "MongoTopologyClosedError", "MongoNetworkError", "MongoNetworkTimeoutError", "ECONNRESET", "EPIPE")))
+    | summarize failure = min(finished) by tab
+    | where failure < EndAt - 1h;
+Affected
+| join kind=leftouter Reads on tab
+| extend later = started > failure and finished <= failure + 1h
+| summarize observed = countif(later), completed = countif(later and sdkResult == "succeeded" and isempty(reason)) by tab
+| summarize affectedTabs = count(), readSucceeded = countif(completed > 0),
+    followedUpWithoutSuccess = countif(observed > 0 and completed == 0), noObservedFollowUp = countif(observed == 0)
+```
+
+`duration` here is the azext RPC measurement in **seconds**; subtract it from the event's client
+timestamp, not server ingestion time, to exclude overlapping calls. Missing durations cannot
+establish ordering. Count once per tab, even after repeated failures or successes. The three
+outcomes partition the affected tabs. No follow-up is **unknown**, not failure: the user may
+have stopped, closed the tab or had telemetry omitted. The query need not be identical and
+the data cannot establish which repair caused the success. This does not measure Shell,
+Playground, writes or a cross-release improvement.
+
+For ingestion acceptance, exercise a failed Find and a successful Refresh in the same live tab;
+check that they count as **one** affected tab with a successful read. Repeat with the success
+in a fresh tab only: the original must remain without an observed follow-up. Check the version
+and window against the package receipt. Zero affected tabs is not a 0% recovery rate.
+
 ## Cross-release comparison deferred
 
 In 1.2.0, a database RPC can return auth or closed-client unavailability as a normal
 response, recorded as `Succeeded` without `causeType`. Older versions could report the same
 outcome as an RPC failure. Matching procedures and signatures therefore does not make the
 counts comparable. Use the queries here to describe a single release and verify ingestion,
-not to claim that late failures fell. The bounded property above is the only amendment to
+not to claim that late failures fell; see
 [decision 0020](./decisions.md#0020-defer-the-cross-release-comparison-of-late-failures).
 
 ## Partial Azure subscription listings

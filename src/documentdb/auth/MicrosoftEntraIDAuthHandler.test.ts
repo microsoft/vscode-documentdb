@@ -498,7 +498,7 @@ describe('MicrosoftEntraIDAuthHandler', () => {
 
     it.each([
         ['noSession', 'noSession', EntraSignInRequiredError],
-        ['providerChanged', 'noSession', EntraSignInRequiredError],
+        ['providerChanged', 'providerChanged', EntraSignInRequiredError],
         ['identityMismatch', 'identityMismatch', EntraIdentityMismatchError],
     ] as const)('rejects %s without prompting or recording a token failure', async (failure, outcome, errorType) => {
         const onTokenLookup = vi.fn();
@@ -603,7 +603,7 @@ describe('MicrosoftEntraIDAuthHandler', () => {
             await expect(result).rejects.not.toHaveProperty('cause');
             expect(getSessionFromVSCode).toHaveBeenCalledTimes(2);
             expect(getRecentEntraTokenFailure('cluster-1')).toBe(priorFailure);
-            expect(onTokenLookup.mock.calls).toEqual([[{ outcome: 'noSession' }]]);
+            expect(onTokenLookup.mock.calls).toEqual([[{ outcome: 'providerChanged' }]]);
             const logs = JSON.stringify([mockOutputChannel.info.mock.calls, mockOutputChannel.error.mock.calls]);
             expect(logs).not.toMatch(/authority\.example\.com|mismatched-token|private-lookup-cause|AADSTS65002/);
         },

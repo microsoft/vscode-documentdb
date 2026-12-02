@@ -334,7 +334,7 @@ export class MicrosoftEntraIDAuthHandler implements AuthHandler {
                     ) {
                         let outcome: EntraTokenLookupObservation['outcome'] = 'failed';
                         if (error instanceof EntraSignInRequiredError) {
-                            outcome = 'noSession';
+                            outcome = error.reason;
                         } else if (error instanceof EntraIdentityMismatchError) {
                             outcome = 'identityMismatch';
                         }

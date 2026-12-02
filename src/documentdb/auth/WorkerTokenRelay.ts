@@ -31,7 +31,7 @@ import { clearEntraTokenFailure, recordEntraTokenFailure } from './entraErrors/e
 import { getEntraSession, readEntraSignInEnvironment, type EntraSignInEnvironment } from './entraSession';
 import { EntraDestinationRejectedError } from './oidcAllowedHosts';
 import { jwtLifetimeSeconds, readJwtTimes } from './tokenExpiry';
-import { emitTokenRenewal } from './tokenRenewalTelemetry';
+import { emitTokenRenewal, type EntraTokenLookupObservation } from './tokenRenewalTelemetry';
 
 export function sameEntraIdentity(a: VerifiedEntraIdentity, b: VerifiedEntraIdentity): boolean {
     return a.providerId === b.providerId && a.accountId === b.accountId && a.tenantId === b.tenantId;
@@ -286,11 +286,11 @@ export class WorkerTokenRelay {
                         : {}),
                 });
                 if (shouldObserve() && !isUserCancelledError(error)) {
-                    let outcome: 'noSession' | 'identityMismatch' | 'failed' | 'timedOut' = 'failed';
+                    let outcome: EntraTokenLookupObservation['outcome'] = 'failed';
                     if (abortFlag && Atomics.load(abortFlag, 0) !== 0) {
                         outcome = 'timedOut';
                     } else if (reason === 'signInRequired') {
-                        outcome = 'noSession';
+                        outcome = error instanceof EntraSignInRequiredError ? error.reason : 'noSession';
                     } else if (reason === 'identityMismatch') {
                         outcome = 'identityMismatch';
                     }

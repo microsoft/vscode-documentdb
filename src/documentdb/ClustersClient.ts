@@ -293,6 +293,7 @@ export class ClustersClient {
     private static readonly _latches = new Map<string, ConnectionUnavailableReason>();
     private static _onDidChangeLatch: vscode.EventEmitter<string> | undefined;
     private static readonly _pendingStartups = new Map<string, PendingStartup>();
+    private static readonly _requestedReconnectStartups = new Map<string, string>();
     private static readonly _lastVerifiedIdentities = new Map<string, Readonly<VerifiedIdentity>>();
 
     /** Last successfully published identity, retained when the client is evicted. */
@@ -346,6 +347,7 @@ export class ClustersClient {
     }
 
     public static invalidate(clusterId: string): number {
+        ClustersClient._requestedReconnectStartups.delete(clusterId);
         const epoch = ClustersClient.getEpoch(clusterId) + 1;
         ClustersClient._epochs.set(clusterId, epoch);
         return epoch;
@@ -357,9 +359,12 @@ export class ClustersClient {
         ClustersClient._onDidChangeLatch?.fire(clusterId);
     }
 
-    public static unlatch(clusterId: string): void {
+    public static unlatch(clusterId: string, requestedReconnectStartupId?: string): void {
         ClustersClient._latches.delete(clusterId);
         ClustersClient.invalidate(clusterId);
+        if (requestedReconnectStartupId) {
+            ClustersClient._requestedReconnectStartups.set(clusterId, requestedReconnectStartupId);
+        }
         ClustersClient._onDidChangeLatch?.fire(clusterId);
     }
 
@@ -1082,14 +1087,17 @@ export class ClustersClient {
             throw new EntraSignInRequiredError('noSession');
         }
 
-        const id = randomUUID();
+        // Consume a Reconnect request only when creating a physical startup, never on a waiter or cached reuse.
+        const reconnectId = ClustersClient._requestedReconnectStartups.get(clusterId);
+        const id = reconnectId ?? randomUUID();
+        ClustersClient._requestedReconnectStartups.delete(clusterId);
         // Register before initialization or a caller's onStartup callback can re-enter getClient.
         const promise = Promise.resolve().then(() =>
             ClustersClient.establishClient(
                 clusterId,
                 epoch,
                 id,
-                trigger,
+                reconnectId ? 'explicitReconnect' : trigger,
                 allowInteractive,
                 expectedFingerprint,
                 recoveredAuth,

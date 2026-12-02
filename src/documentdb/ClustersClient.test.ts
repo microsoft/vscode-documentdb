@@ -2212,6 +2212,45 @@ describe('regular connection startup diagnostics', () => {
         expect(vi.mocked(MongoClient)).not.toHaveBeenCalled();
     });
 
+    it.each(['succeeded', 'failed', 'canceled'] as const)(
+        'counts one explicit Reconnect startup when it %s',
+        async (outcome) => {
+            ClustersClient.latch(clusterId, 'userDisconnected');
+            ClustersClient.unlatch(clusterId, 'requested-start');
+            if (outcome !== 'succeeded') {
+                mockConnect.mockRejectedValueOnce(
+                    outcome === 'canceled' ? new UserCancelledError() : new MongoNetworkError('offline'),
+                );
+            }
+            const waits = await Promise.allSettled([
+                ClustersClient.connectInteractive(clusterId),
+                ClustersClient.connectInteractive(clusterId),
+            ]);
+            expect(waits.map((wait) => wait.status)).toEqual(
+                outcome === 'succeeded' ? ['fulfilled', 'fulfilled'] : ['rejected', 'rejected'],
+            );
+            expect(startupEvent().telemetry.properties).toMatchObject({
+                startupCorrelationId: 'requested-start',
+                startupTrigger: 'explicitReconnect',
+                startupOutcome: outcome,
+            });
+            if (outcome === 'failed') {
+                mockTelemetryEvents.length = 0;
+                await ClustersClient.connectInteractive(clusterId);
+                expect(startupEvent().telemetry.properties.startupTrigger).toBe('treeConnect');
+            }
+        },
+    );
+
+    it('does not attribute a new session to a superseded Reconnect request', async () => {
+        ClustersClient.unlatch(clusterId, 'superseded-start');
+        ClustersClient.latch(clusterId, 'credentialsUpdating');
+        ClustersClient.unlatch(clusterId);
+        await ClustersClient.connectInteractive(clusterId);
+        expect(startupEvent().telemetry.properties.startupTrigger).toBe('treeConnect');
+        expect(startupEvent().telemetry.properties.startupCorrelationId).not.toBe('superseded-start');
+    });
+
     it('records the original failure type, category and trigger under names whole-error masking keeps', async () => {
         const serverError = new MongoServerError({ message: 'private-user authentication failed', code: 18 });
         mockConnect.mockRejectedValueOnce(serverError);

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { UserCancelledError, type IActionContext } from '@microsoft/vscode-azext-utils';
+import { randomUUID } from 'node:crypto';
 import { ClustersClient } from '../../documentdb/ClustersClient';
 import { getConnectionSurfaces } from '../../documentdb/connectionSurfaces';
 import { teardownConnection } from '../../documentdb/connectionTeardown';
@@ -76,6 +77,12 @@ export function connectDisconnected(context: IActionContext, node?: TreeElement)
         return;
     }
 
-    ClustersClient.unlatch(node.cluster.clusterId);
+    if (context.telemetry?.properties) {
+        const requestedStartupId = randomUUID();
+        context.telemetry.properties.requestedStartupCorrelationId = requestedStartupId;
+        ClustersClient.unlatch(node.cluster.clusterId, requestedStartupId);
+    } else {
+        ClustersClient.unlatch(node.cluster.clusterId);
+    }
     ext.state.notifyChildrenChanged(node.id);
 }

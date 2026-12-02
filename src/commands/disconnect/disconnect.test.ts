@@ -137,9 +137,12 @@ describe('tree disconnect recovery', () => {
         const node = clusterNode();
         vi.mocked(ClustersClient.getLatchReason).mockReturnValue('userDisconnected');
 
-        connectDisconnected(actionContext(), node);
+        const context = actionContext();
+        connectDisconnected(context, node);
 
-        expect(ClustersClient.unlatch).toHaveBeenCalledExactlyOnceWith('stable-cluster');
+        const requestedId = context.telemetry.properties.requestedStartupCorrelationId;
+        expect(requestedId).toEqual(expect.any(String));
+        expect(ClustersClient.unlatch).toHaveBeenCalledExactlyOnceWith('stable-cluster', requestedId);
         expect(ext.state.notifyChildrenChanged).toHaveBeenCalledExactlyOnceWith(node.id);
         expect(refreshAuthenticationNode).not.toHaveBeenCalled();
         expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();

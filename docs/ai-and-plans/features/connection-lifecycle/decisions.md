@@ -48,6 +48,7 @@ created: 2026-11-19
 | 0034 | Keep manual Refresh as the only way to resume paused index polling after Create                            | Accepted                         | Document the workaround; no code change                                            | 2026-12-01 | Clarifies 0033 for pre-review finding N01                           |
 | 0035 | Keep Dashboard Connection Diagnostics available in disconnected views                                      | Accepted                         | Not gated like the other tree-command actions                                      | 2026-12-02 | Exception to 0031/0032: diagnosis opens a separate, read-only view  |
 | 0036 | Simplify obsolete actions and ended bindings without cutting useful features                               | Accepted                         | Operator accepted #2/#3 and duplicate-test trimming, not broad feature cuts        | 2026-12-02 | Isolated Shell extraction or panel placement remains open           |
+| 0037 | Measure a later successful read in the same Collection View tab                                            | Accepted                         | Reuse the tab ID on an existing RPC instead of adding a recovery event             | 2026-12-02 | Extends 0020 within a version; no cross-release rate                |
 
 > Entries below are **semantically** immutable: append new entries rather than rewriting old ones,
 > and record reversals as a new entry plus a status change above. Heading text is frozen once
@@ -932,3 +933,16 @@ Dashboard tree-command actions keep their guards.
 - Keep Azure Discovery/ARM in #1136: the operator considers it a good solution already in place. Reject #4 (always closing views) as too aggressive; preserve Close/Keep/Cancel. Reject #5: Show Connection Stats stays because it is useful for debugging.
 
 **Open, not a reversal of 0022:** the operator asked to evaluate extracting the isolated Shell as future work and exposing it in Connection Diagnostics, either instead of or alongside the tree entry. They see diagnostic value but substantial cost for an edge case. No removal, additional entry point or deletion of isolation tests is approved.
+
+## 0037. Measure a later successful read in the same Collection View tab
+
+The operator asked for fidelity without excessive tracking and approved recording this choice.
+Reuse `collectionSessionId` on the existing first-page Find/Refresh RPC. It identifies the
+original tab across physical client replacement, whereas `connectionCorrelationId` identifies
+the physical client. A successful read in a fresh tab, a token returned, or a repair click is
+not evidence that the affected tab is usable again. A new `connection.recovered` event, a
+cluster-wide tracking ID and per-operation tracing are unnecessary for this question.
+
+Report [within-version counts](./telemetry.md#did-an-affected-collection-view-tab-complete-another-database-read)
+with an explicit unknown group. This measures subsequent use, not the cause of recovery,
+worker or write recovery, or a release-wide improvement. Keep 0020's cross-release deferral.

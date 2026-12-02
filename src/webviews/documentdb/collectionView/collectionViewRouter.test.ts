@@ -32,6 +32,7 @@ import { createCallerFactory } from '../../_integration/trpc';
 import { collectionsViewRouter, type RouterContext } from './collectionViewRouter';
 
 const mocks = vi.hoisted(() => ({
+    rpcProperties: vi.fn<(properties: Record<string, string>) => void>(),
     getBinding: vi.fn(),
     getEpoch: vi.fn(),
     assertCurrent: vi.fn(),
@@ -81,7 +82,12 @@ vi.mock('../../_integration/trpc', async () => {
         createCallerFactory,
         mergeRouters,
         publicProcedure,
-        publicProcedureWithTelemetry: publicProcedure,
+        publicProcedureWithTelemetry: publicProcedure.use(async ({ next }) => {
+            const properties: Record<string, string> = {};
+            const result = await next({ ctx: { actionContext: { telemetry: { properties } } } });
+            mocks.rpcProperties(properties);
+            return result;
+        }),
         router,
     };
 });
@@ -146,6 +152,22 @@ it('returns structured unavailability from a Collection View query', async (): P
         },
     });
     expect(mocks.runFindQueryWithCache).toHaveBeenCalledOnce();
+    expect(mocks.rpcProperties).toHaveBeenLastCalledWith({ collectionSessionId: 'session' });
+});
+
+it('links first-page reads in the same tab, not pagination or reads in a different tab', async (): Promise<void> => {
+    mocks.runFindQueryWithCache.mockResolvedValue(0);
+    const query = { filter: '{}', pageNumber: 1, pageSize: 50, executionIntent: 'refresh' } as const;
+    await createCaller('old-tab').runFindQuery(query);
+    await createCaller('old-tab').runFindQuery({ ...query, executionIntent: 'pagination' });
+    await createCaller('old-tab').runFindQuery({ ...query, pageNumber: 2, limit: 1 });
+    await createCaller('new-tab').runFindQuery(query);
+    expect(mocks.rpcProperties.mock.calls).toEqual([
+        [{ collectionSessionId: 'old-tab' }],
+        [{}],
+        [{}],
+        [{ collectionSessionId: 'new-tab' }],
+    ]);
 });
 
 it('persists the selected document view without resolving a connection', async (): Promise<void> => {

@@ -283,7 +283,14 @@ export const collectionsViewRouter = router({
         )
         // procedure type
         .query(async ({ input, ctx }) => {
-            const myCtx = ctx as RouterContext;
+            const myCtx = ctx as WithTelemetry<RouterContext>;
+            // First-page Find/Refresh successes require a database read, unlike out-of-window pagination.
+            if (
+                input.pageNumber === 1 &&
+                (input.executionIntent === 'initial' || input.executionIntent === 'refresh')
+            ) {
+                myCtx.actionContext.telemetry.properties.collectionSessionId = myCtx.sessionId;
+            }
             return runCollectionViewOperation(myCtx, async () => {
                 const executionIntent = input.executionIntent ?? 'pagination';
                 const session: ClusterSession = ClusterSession.getSession(myCtx.sessionId);
