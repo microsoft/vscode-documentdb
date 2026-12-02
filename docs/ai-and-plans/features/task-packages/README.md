@@ -13,7 +13,10 @@ code:
 
 # Task Service and Data Transfer Packages
 
-**Status:** extraction in progress · **Created:** 2026-11-05
+**Status:** extracted into the feature branch; W1-W7 committed and 2026-12-02 Case 2 checks
+executed on the checks-only draft work for
+[`#1165`](https://github.com/microsoft/vscode-documentdb/pull/1165), unpublished ·
+**Created:** 2026-11-05
 
 > Extract the Task Service and the database-neutral document transfer engine from this extension
 > into two shareable npm packages, so another VS Code extension can run the same copy-and-paste
@@ -55,6 +58,43 @@ exports, peers for shared runtime dependencies, no product strings, no telemetry
 The second package has the first as a required peer. Product UX, the DocumentDB adapters and all
 product glue stay in this extension. See [design.md](./design.md) for the full boundary.
 
+## Current iteration
+
+The package extraction and documentation merged into the feature branch on 2026-11-24. Older
+"in progress" notes in iteration 01 describe the state before those merges.
+
+[Iteration 02](./iterations/02-consumer-follow-ups-plan.md) records seven small correctness and
+API follow-ups. The operator later authorized implementation, and W1-W7 plus the post-review
+cancellation regression fix are committed on `task-packages-iteration-02`. Final fresh 2026-12-02
+Case 1 evidence is `npm run build` exit 0 and the exact nine-file targeted run at 211 tests passed,
+0 failures. The commit refs and exact commands are recorded inline in the iteration plan. On
+2026-12-02, the operator separately requested the Case 2 checks without requesting ready-for-review.
+All eight commands were run: `l10n`, `prettier-fix`, `l10n:check`, lint, build,
+`typecheck:tests`, full Vitest, and package. The initial lint run failed on a promise-returning
+`onStats` test callback (`no-misused-promises`, line 559); after a bounded test-only typed
+spy/options fix, lint and the strict package-test typecheck passed, as did the focused writer test
+(1 file, 78 tests). The earlier intentional full run passed 440 files with 9,853 tests passed,
+1 skipped in 137.39 s, and packaging produced `vscode-documentdb-1.1.1-alpha.0.vsix` (210 files,
+8.99 MB). That full runtime/package result was before the test-only fix and was not rerun
+afterward. No TDD failures occurred. See the iteration plan for exact exit scope.
+
+PR #1165 targets `feature/task-engine-refactor` from the exact base
+`86be0fbf77981c381fc61e20f0d799588dfb28a7`; it remains draft and is not merged. The current
+Case 2 follow-ups are tracked with draft PR #1165: generated localization is committed as
+`69ca9e4966590a0de1b14aabdba35f1749b80f07`, and the bounded W5 test-only lint fix and formatting
+are committed as `ba72776e4d3d7d18595e309cb25d40b64ed0867a`. On 2026-12-02, the operator explicitly
+authorized committing and pushing these fixes and this documentation follow-up to the same draft
+PR. The documentation follow-up will be committed and pushed by the runner; no documentation
+commit hash or completed push is claimed here. Ready-for-review is still blocked because a formal
+Iteration 02 AI pre-review under `iterations/` and operator inline author decisions are missing;
+only the iteration 01 review exists. No ready/merge/AI-review/publication action is claimed. Under
+[decision 0020](./decisions.md#0020--small-follow-ups-then-consumer-led-integration), larger
+changes still wait for the NoSQL team's actual integration experience. The recommended next
+step is a consumer-led controlled workflow experiment, not an authorized pilot. The small
+follow-ups do not establish the full requested consumer contract: safe unknown-write handling,
+an honest bounded receipt, and awaited cleanup remain conditions for real-data use. They are not
+production, A1-A7, consumer/main-branch, or publication readiness.
+
 ## Code map (today)
 
 - `packages/vscode-ext-tasks/src/**`: task core and VS Code presentation
@@ -84,9 +124,11 @@ Recorded in [decisions.md](./decisions.md).
 
 ## Timeline
 
-| Date       | PR  | What changed                         | Docs                                                                   |
-| ---------- | --- | ------------------------------------ | ---------------------------------------------------------------------- |
-| 2026-11-05 | —   | Analysis, package structure and plan | [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md) |
+| Date                    | PR                                                                        | What changed                                                                                                                                                                                        | Docs                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 2026-11-05              | —                                                                         | Analysis, package structure and plan                                                                                                                                                                | [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md)                   |
+| 2026-11-24              | #1125, #1126, #1127                                                       | Packages and consumer documentation merged into the feature branch                                                                                                                                  | [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md)                   |
+| 2026-11-30 / 2026-12-02 | [#1165](https://github.com/microsoft/vscode-documentdb/pull/1165) (draft) | Small follow-ups implemented; exact Case 1 validation and requested Case 2 checks executed; focused reruns followed a bounded test-only lint fix; larger changes await controlled consumer evidence | [iterations/02-consumer-follow-ups-plan.md](./iterations/02-consumer-follow-ups-plan.md) |
 
 ## Open questions
 
@@ -100,3 +142,4 @@ Recorded in [decisions.md](./decisions.md).
 2. [design.md](./design.md)
 3. [decisions.md](./decisions.md)
 4. [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md)
+5. [iterations/02-consumer-follow-ups-plan.md](./iterations/02-consumer-follow-ups-plan.md)

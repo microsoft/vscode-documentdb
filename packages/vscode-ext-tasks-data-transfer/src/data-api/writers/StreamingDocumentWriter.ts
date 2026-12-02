@@ -13,7 +13,9 @@ import {
     type EnsureTargetExistsResult,
     type ErrorType,
     type GenerateNewIdsBatchResult,
+    isAbortResult,
     isBatchAttemptOutcome,
+    isOverwriteResult,
     isSkipResult,
     type OverwriteBatchResult,
     type PartialProgress,
@@ -48,6 +50,12 @@ export interface StreamWriteOptions {
      * The optional details parameter provides a formatted breakdown of statistics.
      */
     onProgress?: (processedCount: number, details?: string) => void;
+    /**
+     * Called synchronously with fresh cumulative statistics after accounting updates and
+     * before normal or graceful-cancellation return. Observer errors propagate; returned promises
+     * are not awaited. A final snapshot is not guaranteed when streaming throws.
+     */
+    onStats?: (snapshot: Readonly<StreamWriteResult>) => void;
     /** Signal to abort the streaming operation */
     abortSignal?: AbortSignal;
     /** Optional action context for telemetry collection */
@@ -312,8 +320,9 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
      *
      * @param documentStream Source of documents to stream
      * @param config Configuration including conflict resolution strategy
-     * @param options Optional progress callback, abort signal, and telemetry context
+     * @param options Optional progress/statistics callbacks, abort signal, and telemetry context
      * @returns Statistics about the streaming operation
+     * @throws Error if the writer does not support the requested conflict resolution strategy
      * @throws StreamingWriterError if conflict resolution strategy is Abort or Overwrite and a write error occurs
      */
     public async streamDocuments(
@@ -321,6 +330,10 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         config: StreamWriteConfig,
         options?: StreamWriteOptions,
     ): Promise<StreamWriteResult> {
+        if (!this.supportedConflictStrategies.includes(config.conflictResolutionStrategy)) {
+            throw new Error(this.strings.unsupportedConflictStrategy(config.conflictResolutionStrategy));
+        }
+
         // Reset state for this operation
         this.buffer = [];
         this.bufferMemoryEstimate = 0;
@@ -365,15 +378,17 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
             options.actionContext.telemetry.measurements.streamFlushCount = finalStats.flushCount;
         }
 
+        options?.onStats?.(stats.getFinalStats());
         return stats.getFinalStats();
     }
 
     /**
      * Ensures the target collection exists, creating it if necessary.
      *
+     * @param signal Optional cancellation signal for adapter-owned preparation
      * @returns Information about whether the target was created
      */
-    public abstract ensureTargetExists(): Promise<EnsureTargetExistsResult>;
+    public abstract ensureTargetExists(signal?: AbortSignal): Promise<EnsureTargetExistsResult>;
 
     // =================================
     // ABSTRACT METHODS (Subclass Contract)
@@ -410,6 +425,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
      * @param documents Batch of documents to write
      * @param strategy Conflict resolution strategy to use
      * @param actionContext Optional context for telemetry
+     * @param signal Optional cancellation signal; adapters own cancellation of active requests
      * @returns Strategy-specific batch result, or an outcome with retry information
      * @throws For throttle/network errors that should be retried
      */
@@ -417,6 +433,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         documents: DocumentDetails[],
         strategy: ConflictResolutionStrategy,
         actionContext?: TaskTelemetryContext,
+        signal?: AbortSignal,
     ): Promise<StrategyBatchResult<TDocumentId> | BatchAttemptOutcome<TDocumentId>>;
 
     /**
@@ -482,11 +499,13 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
      *
      * @param documents Batch of documents to pre-filter
      * @param actionContext Optional context for telemetry
+     * @param signal Optional cancellation signal for adapter-owned preparation
      * @returns Pre-filter result with filtered batch and skipped info, or undefined to skip pre-filtering
      */
     protected preFilterForSkipStrategy(
         _documents: DocumentDetails[],
         _actionContext?: TaskTelemetryContext,
+        _signal?: AbortSignal,
     ): Promise<PreFilterResult<TDocumentId> | undefined> {
         return Promise.resolve(undefined);
     }
@@ -554,19 +573,34 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
 
             // Track partial progress count for this batch (used for slicing pendingDocs)
             let partialProgressCount = 0;
+            let confirmedWritesInBatch = 0;
+            let hasConflictsInBatch = false;
+            let statsObserverFailed = false;
 
-            // Create callback for reporting partial progress during retries
+            const recordResult = (result: StrategyBatchResult<TDocumentId>): void => {
+                confirmedWritesInBatch += this.getConfirmedWriteCount(result);
+                hasConflictsInBatch ||=
+                    (isSkipResult(result) && result.skippedCount > 0) ||
+                    (isAbortResult(result) && result.abortedCount > 0) ||
+                    (result.errors?.length ?? 0) > 0;
+                stats.addBatch(result);
+
+                try {
+                    options?.onStats?.(stats.getFinalStats());
+                } catch (error) {
+                    statsObserverFailed = true;
+                    throw error;
+                }
+
+                if (options?.onProgress && result.processedCount > 0) {
+                    const details = stats.formatProgress(config.conflictResolutionStrategy);
+                    options.onProgress(result.processedCount, details);
+                }
+            };
+
             const onPartialProgress = (partialResult: StrategyBatchResult<TDocumentId>): void => {
                 partialProgressCount += partialResult.processedCount;
-
-                // Add partial progress to stats immediately
-                stats.addBatch(partialResult);
-
-                // Report progress to caller
-                if (options?.onProgress && partialResult.processedCount > 0) {
-                    const details = stats.formatProgress(config.conflictResolutionStrategy);
-                    options.onProgress(partialResult.processedCount, details);
-                }
+                recordResult(partialResult);
             };
 
             try {
@@ -583,14 +617,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                     break;
                 }
 
-                // Result already uses semantic names - add directly to stats
-                stats.addBatch(result);
-
-                // Report progress
-                if (options?.onProgress && result.processedCount > 0) {
-                    const details = stats.formatProgress(config.conflictResolutionStrategy);
-                    options.onProgress(result.processedCount, details);
-                }
+                recordResult(result);
 
                 // Collect errors
                 if (result.errors?.length) {
@@ -603,11 +630,8 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                     }
                 }
 
-                // Grow batch size on success (only if no skipped/aborted docs)
-                const hasConflicts = isSkipResult(result)
-                    ? result.skippedCount > 0
-                    : result.errors && result.errors.length > 0;
-                if (!hasConflicts) {
+                // Include pre-filtering and every attempt, not just the final retry result.
+                if (confirmedWritesInBatch > 0 && !hasConflictsInBatch) {
                     this.batchSizeAdapter.grow();
                 }
 
@@ -615,6 +639,10 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                 const totalProcessedInBatch = partialProgressCount + result.processedCount;
                 pendingDocs = pendingDocs.slice(totalProcessedInBatch);
             } catch (error) {
+                if (statsObserverFailed) {
+                    throw error;
+                }
+
                 // Handle fatal errors
                 this.handleWriteError(error, allErrors, config.conflictResolutionStrategy, stats);
             }
@@ -622,6 +650,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
 
         // Record flush
         stats.recordFlush();
+        options?.onStats?.(stats.getFinalStats());
 
         this.logger.trace(
             `[StreamingWriter] Buffer flush complete (${stats.getTotalProcessed()} total processed so far)`,
@@ -662,9 +691,17 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         let attempt = 0;
         const maxAttempts = this.settings.retry.maxAttemptsWithoutProgress;
 
+        if (abortSignal?.aborted) {
+            return null;
+        }
+
         // For Skip strategy: pre-filter conflicts ONCE before retry loop
         if (strategy === ConflictResolutionStrategy.Skip) {
-            const preFilterResult = await this.preFilterForSkipStrategy(batch, actionContext);
+            const preFilterResult = await this.preFilterForSkipStrategy(batch, actionContext, abortSignal);
+            if (abortSignal?.aborted) {
+                return null;
+            }
+
             if (preFilterResult) {
                 // Report skipped documents immediately
                 if (preFilterResult.skippedResult.skippedCount > 0) {
@@ -689,7 +726,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
 
             let outcome: BatchAttemptOutcome<TDocumentId>;
             try {
-                const result = await this.writeBatch(currentBatch, strategy, actionContext);
+                const result = await this.writeBatch(currentBatch, strategy, actionContext, abortSignal);
                 // Derive omitted `remaining` for outcomes so the success check below sees unwritten documents.
                 // Plain results keep their existing handling.
                 outcome = isBatchAttemptOutcome(result)
@@ -720,12 +757,13 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                 return outcome.result;
             }
 
-            const written = outcome.result.processedCount;
+            const processed = outcome.result.processedCount;
+            const written = this.getConfirmedWriteCount(outcome.result);
             if (outcome.errorType === 'throttle') {
                 this.batchSizeAdapter.handleThrottle(written);
             }
 
-            if (written > 0) {
+            if (processed > 0) {
                 const remainingCount = outcome.remaining?.length ?? 0;
                 this.logger.debug(
                     `[StreamingWriter] Throttle: wrote ${written} docs, ${remainingCount} remaining in batch`,
@@ -734,6 +772,9 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                 onPartialProgress(outcome.result);
                 attempt = 0;
             } else {
+                if (outcome.result.errors?.length) {
+                    onPartialProgress(outcome.result);
+                }
                 attempt++;
             }
 
@@ -745,6 +786,10 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
             await this.retryDelay(attempt, abortSignal, outcome.retryAfterMs);
         }
 
+        if (abortSignal?.aborted) {
+            return null;
+        }
+
         if (currentBatch.length > 0) {
             throw new Error(this.strings.failedAfterAttempts(maxAttempts.toString()));
         }
@@ -752,6 +797,10 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         // All documents processed via partial progress - return empty result
         // (all progress was already reported via callback)
         return this.progressToResult({ processedCount: 0 }, strategy);
+    }
+
+    private getConfirmedWriteCount(result: StrategyBatchResult<TDocumentId>): number {
+        return isOverwriteResult(result) ? result.replacedCount + result.createdCount : result.insertedCount;
     }
 
     /**
@@ -816,18 +865,13 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         }
 
         await new Promise<void>((resolve) => {
-            const timeout = setTimeout(resolve, delay);
-            if (abortSignal) {
-                abortSignal.addEventListener(
-                    'abort',
-                    () => {
-                        clearTimeout(timeout);
-                        // Resolve gracefully instead of rejecting - caller handles abort
-                        resolve();
-                    },
-                    { once: true },
-                );
-            }
+            const finish = (): void => {
+                clearTimeout(timeout);
+                abortSignal?.removeEventListener('abort', finish);
+                resolve();
+            };
+            const timeout = setTimeout(finish, delay);
+            abortSignal?.addEventListener('abort', finish, { once: true });
         });
     }
 

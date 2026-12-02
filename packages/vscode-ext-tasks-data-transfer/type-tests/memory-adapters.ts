@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 // Example starts here.
+import { type TaskTelemetryContext } from '@microsoft/vscode-ext-tasks';
 import {
     type AbortBatchResult,
     BaseDocumentReader,
@@ -14,6 +15,7 @@ import {
     type PartialProgress,
     StreamingDocumentWriter,
     type StreamingWriterSettings,
+    type StreamWriteResult,
 } from '@microsoft/vscode-ext-tasks-data-transfer';
 
 export class MemoryReader extends BaseDocumentReader {
@@ -48,13 +50,15 @@ export class MemoryWriter extends StreamingDocumentWriter<string> {
         });
     }
 
-    public async ensureTargetExists(): Promise<EnsureTargetExistsResult> {
+    public async ensureTargetExists(_signal?: AbortSignal): Promise<EnsureTargetExistsResult> {
         return { targetWasCreated: false };
     }
 
     protected async writeBatch(
         documents: DocumentDetails[],
         strategy: ConflictResolutionStrategy,
+        _actionContext?: TaskTelemetryContext,
+        _signal?: AbortSignal,
     ): Promise<AbortBatchResult<string>> {
         if (strategy !== ConflictResolutionStrategy.Abort) {
             throw new Error('Unsupported conflict strategy');
@@ -95,4 +99,17 @@ export function createTunedWriter(target: Map<string, unknown>): MemoryWriter {
         batching: { ruLimited: { initialBatchSize: 32 } },
         retry: { baseDelayMs: 200, maxAttemptsWithoutProgress: 8 },
     });
+}
+
+export async function streamWithStatistics(
+    reader: MemoryReader,
+    writer: MemoryWriter,
+    onStats: (snapshot: Readonly<StreamWriteResult>) => void,
+    signal?: AbortSignal,
+): Promise<StreamWriteResult> {
+    return writer.streamDocuments(
+        reader.streamDocuments({ signal }),
+        { conflictResolutionStrategy: ConflictResolutionStrategy.Abort },
+        { abortSignal: signal, onStats },
+    );
 }

@@ -611,6 +611,154 @@ describe('Task host options', () => {
     it.each([
         ['the default runner', undefined],
         ['a runner that swallows errors', swallowingRunner],
+    ])('stops without execution when initialization resolves after Stop with %s', async (_name, runner) => {
+        let finishInitialization!: () => void;
+        const initialized = new Promise<void>((resolve) => {
+            finishInitialization = resolve;
+        });
+        const work = vi.fn(async (): Promise<void> => {});
+        const events: string[] = [];
+        const telemetry: TaskTelemetryRunner = async <T>(
+            eventName: string,
+            callback: (context: TaskTelemetryContext) => Promise<T>,
+        ): Promise<T | undefined> => {
+            events.push(eventName);
+            return runner ? runner(eventName, callback) : callback({ telemetry: { properties: {}, measurements: {} } });
+        };
+        class GatedInitTask extends HostTestTask {
+            protected onInitialize(): Promise<void> {
+                return initialized;
+            }
+        }
+        const task = new GatedInitTask({ telemetry }, work);
+        const states: TaskState[] = [];
+        task.onDidChangeState(({ newState }) => states.push(newState));
+
+        const start = task.start();
+        task.stop();
+        expect(task.getStatus().state).toBe(TaskState.Stopping);
+        finishInitialization();
+        await expect(start).resolves.toBeUndefined();
+
+        expect(states).toEqual([TaskState.Initializing, TaskState.Stopping, TaskState.Stopped]);
+        expect(task.getStatus().error).toBeUndefined();
+        expect(work).not.toHaveBeenCalled();
+        expect(events).toEqual(['taskService.taskInitialization']);
+    });
+
+    it('does not enter work when a Running listener requests Stop', async () => {
+        const work = vi.fn(async (): Promise<void> => {});
+        const task = new HostTestTask(undefined, work);
+        const states: TaskState[] = [];
+        task.onDidChangeState(({ newState }) => {
+            states.push(newState);
+            if (newState === TaskState.Running) {
+                task.stop();
+            }
+        });
+
+        await task.start();
+        await waitForTaskCompletion(task);
+
+        expect(work).not.toHaveBeenCalled();
+        expect(states).toEqual([TaskState.Initializing, TaskState.Running, TaskState.Stopping, TaskState.Stopped]);
+    });
+
+    it('does not enter work when stopped while the execution runner delays its callback', async () => {
+        let releaseExecution!: () => void;
+        const executionGate = new Promise<void>((resolve) => {
+            releaseExecution = resolve;
+        });
+        const telemetry: TaskTelemetryRunner = async <T>(
+            eventName: string,
+            callback: (context: TaskTelemetryContext) => Promise<T>,
+        ): Promise<T> => {
+            if (eventName === 'taskService.taskExecution') {
+                await executionGate;
+            }
+            return callback({ telemetry: { properties: {}, measurements: {} } });
+        };
+        const work = vi.fn(async (): Promise<void> => {});
+        const task = new HostTestTask({ telemetry }, work);
+        const terminalStates: TaskState[] = [];
+        task.onDidChangeState(({ newState }) => {
+            if (isTerminalState(newState)) {
+                terminalStates.push(newState);
+            }
+        });
+
+        await task.start();
+        expect(task.getStatus().state).toBe(TaskState.Running);
+        task.stop();
+        releaseExecution();
+        await waitForTaskCompletion(task);
+
+        expect(work).not.toHaveBeenCalled();
+        expect(terminalStates).toEqual([TaskState.Stopped]);
+    });
+
+    it('finalizes as Stopped once without work when the delayed execution runner rejects after Stop before invoking its callback', async () => {
+        let releaseExecution!: () => void;
+        const executionGate = new Promise<void>((resolve) => {
+            releaseExecution = resolve;
+        });
+        const telemetry: TaskTelemetryRunner = async <T>(
+            eventName: string,
+            callback: (context: TaskTelemetryContext) => Promise<T>,
+        ): Promise<T> => {
+            if (eventName === 'taskService.taskExecution') {
+                await executionGate;
+                throw new Error('Execution runner failed before callback');
+            }
+            return callback({ telemetry: { properties: {}, measurements: {} } });
+        };
+        const work = vi.fn(async (): Promise<void> => {});
+        const task = new HostTestTask({ telemetry }, work);
+        const terminalStatuses: TaskStatus[] = [];
+        task.onDidChangeStatus((status) => {
+            if (isTerminalState(status.state)) {
+                terminalStatuses.push(status);
+            }
+        });
+
+        await expect(task.start()).resolves.toBeUndefined();
+        expect(task.getStatus().state).toBe(TaskState.Running);
+        task.stop();
+        const stoppingMessage = task.getStatus().message;
+        expect(task.getStatus().state).toBe(TaskState.Stopping);
+        expect(terminalStatuses).toHaveLength(0);
+        releaseExecution();
+        await waitForTaskCompletion(task);
+        await new Promise<void>((resolve) => setImmediate(resolve));
+
+        expect(work).not.toHaveBeenCalled();
+        expect(terminalStatuses.map((status) => status.state)).toEqual([TaskState.Stopped]);
+        expect(task.getStatus()).toMatchObject({
+            state: TaskState.Stopped,
+            message: `Task stopped. ${stoppingMessage}`,
+            error: undefined,
+        });
+    });
+
+    it('resolves start after initialization without waiting for work to finish', async () => {
+        let finishWork!: () => void;
+        const workGate = new Promise<void>((resolve) => {
+            finishWork = resolve;
+        });
+        const work = vi.fn((): Promise<void> => workGate);
+        const task = new HostTestTask(undefined, work);
+
+        await expect(task.start()).resolves.toBeUndefined();
+        expect(work).toHaveBeenCalledTimes(1);
+        expect(task.getStatus().state).toBe(TaskState.Running);
+        finishWork();
+        await waitForTaskCompletion(task);
+        expect(task.getStatus().state).toBe(TaskState.Completed);
+    });
+
+    it.each([
+        ['the default runner', undefined],
+        ['a runner that swallows errors', swallowingRunner],
     ])('ends as Failed without running work when initialization rejects with %s', async (_name, telemetry) => {
         const error = new Error('Initialization failed');
         const work = vi.fn(async (): Promise<void> => {});

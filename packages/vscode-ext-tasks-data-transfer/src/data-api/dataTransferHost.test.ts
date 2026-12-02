@@ -5,7 +5,7 @@
 
 import { type TaskLogger } from '@microsoft/vscode-ext-tasks';
 import { describe, expect, it, vi } from 'vitest';
-import { type DataTransferOptions } from './dataTransferHost.js';
+import { type DataTransferOptions, defaultDataTransferStrings } from './dataTransferHost.js';
 import { BaseDocumentReader } from './readers/BaseDocumentReader.js';
 import {
     ConflictResolutionStrategy,
@@ -62,6 +62,10 @@ class TestWriter extends StreamingDocumentWriter {
     }
 }
 
+class AbortOnlyWriter extends TestWriter {
+    public override readonly supportedConflictStrategies = [ConflictResolutionStrategy.Abort] as const;
+}
+
 describe('data transfer host injection', () => {
     it('sends writer, batch adapter and reader traces to the injected logger', async () => {
         const logger: TaskLogger = {
@@ -110,8 +114,33 @@ describe('data transfer host injection', () => {
         ).rejects.toThrow('Write operation failed: test failure');
     });
 
+    it('provides default and injected unsupported conflict strategy strings', async () => {
+        expect(defaultDataTransferStrings.unsupportedConflictStrategy('overwrite')).toBe(
+            'Conflict resolution strategy "overwrite" is not supported by this writer',
+        );
+
+        await expect(
+            new AbortOnlyWriter().streamDocuments(new TestReader().streamDocuments(), {
+                conflictResolutionStrategy: ConflictResolutionStrategy.Skip,
+            }),
+        ).rejects.toThrow('Conflict resolution strategy "skip" is not supported by this writer');
+
+        const writer = new AbortOnlyWriter({
+            strings: {
+                unsupportedConflictStrategy: (strategy: string): string => `Custom unsupported strategy: ${strategy}`,
+            },
+        });
+        await expect(
+            writer.streamDocuments(new TestReader().streamDocuments(), {
+                conflictResolutionStrategy: ConflictResolutionStrategy.Skip,
+            }),
+        ).rejects.toThrow('Custom unsupported strategy: skip');
+    });
+
     it('keeps default strings for explicitly undefined overrides', async () => {
-        const options: DataTransferOptions = { strings: { inserted: undefined, writeOperationFailed: undefined } };
+        const options: DataTransferOptions = {
+            strings: { inserted: undefined, unsupportedConflictStrategy: undefined, writeOperationFailed: undefined },
+        };
         const defaultProgress = vi.fn();
         const onProgress = vi.fn();
 
@@ -126,5 +155,10 @@ describe('data transfer host injection', () => {
         await expect(
             new TestWriter(options, true).streamDocuments(new TestReader().streamDocuments(), config),
         ).rejects.toThrow('Write operation failed: test failure');
+        await expect(
+            new AbortOnlyWriter(options).streamDocuments(new TestReader(options).streamDocuments(), {
+                conflictResolutionStrategy: ConflictResolutionStrategy.Skip,
+            }),
+        ).rejects.toThrow('Conflict resolution strategy "skip" is not supported by this writer');
     });
 });

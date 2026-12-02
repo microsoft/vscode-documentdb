@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type TaskTelemetryContext } from '@microsoft/vscode-ext-tasks';
+import { type DataTransferOptions } from '../dataTransferHost.js';
 import {
     type AbortBatchResult,
     ConflictResolutionStrategy,
@@ -18,6 +19,7 @@ import {
     type PreFilterResult,
     type SkipBatchResult,
     type StrategyBatchResult,
+    type StreamWriteResult,
 } from '../types.js';
 import { StreamingDocumentWriter, StreamingWriterError } from './StreamingDocumentWriter.js';
 
@@ -119,7 +121,7 @@ class MockStreamingWriter extends StreamingDocumentWriter<string> {
         return { targetWasCreated: false };
     }
 
-    protected async writeBatch(
+    public override async writeBatch(
         documents: DocumentDetails[],
         strategy: ConflictResolutionStrategy,
         _actionContext?: TaskTelemetryContext,
@@ -177,7 +179,7 @@ class MockStreamingWriter extends StreamingDocumentWriter<string> {
      * Queries storage for existing IDs and filters them out before write.
      * Invokes onAfterPreFilterCallback after filtering to allow race condition simulation.
      */
-    protected override async preFilterForSkipStrategy(
+    public override async preFilterForSkipStrategy(
         documents: DocumentDetails[],
         _actionContext?: TaskTelemetryContext,
     ): Promise<PreFilterResult<string> | undefined> {
@@ -352,6 +354,42 @@ class MockStreamingWriter extends StreamingDocumentWriter<string> {
     }
 }
 
+class LimitedCapabilityWriter extends StreamingDocumentWriter<string> {
+    public override readonly supportedConflictStrategies = [ConflictResolutionStrategy.Abort] as const;
+    public preFilterCalls = 0;
+    public writeCalls = 0;
+
+    constructor(options?: DataTransferOptions) {
+        super('testdb', 'testcollection', options);
+    }
+
+    public async ensureTargetExists(): Promise<EnsureTargetExistsResult> {
+        return { targetWasCreated: false };
+    }
+
+    protected override async preFilterForSkipStrategy(): Promise<PreFilterResult<string> | undefined> {
+        this.preFilterCalls++;
+        return undefined;
+    }
+
+    protected override async writeBatch(documents: DocumentDetails[]): Promise<StrategyBatchResult<string>> {
+        this.writeCalls++;
+        return {
+            processedCount: documents.length,
+            insertedCount: documents.length,
+            abortedCount: 0,
+        };
+    }
+
+    protected classifyError(): ErrorType {
+        return 'other';
+    }
+
+    protected extractPartialProgress(): PartialProgress | undefined {
+        return undefined;
+    }
+}
+
 // =============================================================================
 // TEST HELPERS
 // =============================================================================
@@ -419,15 +457,140 @@ describe('StreamingDocumentWriter', () => {
     // =========================================================================
 
     describe('Core Streaming Operations', () => {
-        it('should handle empty stream', async () => {
-            const stream = createDocumentStream([]);
+        it('rejects unsupported conflict strategies before acquiring or consuming the source', async () => {
+            const writer = new LimitedCapabilityWriter({
+                strings: {
+                    unsupportedConflictStrategy: (strategy: string): string => `Strategy ${strategy} cannot be handled`,
+                },
+            });
+            const next = vi.fn(
+                async (): Promise<IteratorResult<DocumentDetails>> => ({ done: true, value: undefined }),
+            );
+            const acquireIterator = vi.fn((): AsyncIterator<DocumentDetails> => ({ next }));
+            const source: AsyncIterable<DocumentDetails> = { [Symbol.asyncIterator]: acquireIterator };
 
-            const result = await writer.streamDocuments(stream, {
+            await expect(
+                writer.streamDocuments(source, {
+                    conflictResolutionStrategy: ConflictResolutionStrategy.Skip,
+                }),
+            ).rejects.toThrow('Strategy skip cannot be handled');
+
+            expect(acquireIterator).not.toHaveBeenCalled();
+            expect(next).not.toHaveBeenCalled();
+            expect(writer.preFilterCalls).toBe(0);
+            expect(writer.writeCalls).toBe(0);
+        });
+
+        it('processes a conflict strategy advertised by the writer', async () => {
+            const writer = new LimitedCapabilityWriter();
+
+            const result = await writer.streamDocuments(createDocumentStream(createDocuments(1)), {
                 conflictResolutionStrategy: ConflictResolutionStrategy.Abort,
             });
 
-            expect(result.totalProcessed).toBe(0);
-            expect(result.flushCount).toBe(0);
+            expect(result).toMatchObject({ totalProcessed: 1, insertedCount: 1, flushCount: 1 });
+            expect(writer.preFilterCalls).toBe(0);
+            expect(writer.writeCalls).toBe(1);
+        });
+
+        it('should handle empty stream', async () => {
+            const stream = createDocumentStream([]);
+            const onStats = vi.fn<(snapshot: Readonly<StreamWriteResult>) => void>();
+
+            const result = await writer.streamDocuments(
+                stream,
+                { conflictResolutionStrategy: ConflictResolutionStrategy.Abort },
+                { onStats },
+            );
+
+            expect(result).toStrictEqual({
+                totalProcessed: 0,
+                flushCount: 0,
+                insertedCount: undefined,
+                skippedCount: undefined,
+                abortedCount: undefined,
+                replacedCount: undefined,
+                createdCount: undefined,
+            });
+            expect(onStats).toHaveBeenCalledExactlyOnceWith(result);
+            expect(onStats.mock.calls[0]?.[0]).not.toBe(result);
+        });
+
+        it('reports cumulative pre-filter skips and writes without changing progress deltas', async () => {
+            const documents = createDocuments(5);
+            writer.seedStorage(documents.filter(({ id }) => id === 'doc2' || id === 'doc4'));
+            writer.enablePreFiltering();
+            const snapshots: Readonly<StreamWriteResult>[] = [];
+            const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+
+            const result = await writer.streamDocuments(
+                createDocumentStream(documents),
+                { conflictResolutionStrategy: ConflictResolutionStrategy.Skip },
+                {
+                    onProgress,
+                    onStats: (snapshot): void => {
+                        snapshots.push(snapshot);
+                    },
+                },
+            );
+
+            expect(snapshots[0]).toMatchObject({
+                totalProcessed: 2,
+                skippedCount: 2,
+                insertedCount: undefined,
+                flushCount: 0,
+            });
+            expect(snapshots[1]).toMatchObject({ totalProcessed: 5, skippedCount: 2, insertedCount: 3 });
+            expect(snapshots.at(-1)).toStrictEqual(result);
+            expect(result).toMatchObject({ totalProcessed: 5, skippedCount: 2, insertedCount: 3, flushCount: 1 });
+            expect(onProgress.mock.calls.map(([count]) => count)).toEqual([2, 3]);
+        });
+
+        it('reports overwrite counters without awaiting promise-returning statistics observers', async () => {
+            const documents = createDocuments(5);
+            writer.seedStorage(documents.slice(0, 2));
+            const snapshots: Readonly<StreamWriteResult>[] = [];
+            const pendingDelivery = new Promise<void>(() => undefined);
+            const promiseReturningOnStats = vi.fn<(snapshot: Readonly<StreamWriteResult>) => Promise<void>>(
+                (snapshot): Promise<void> => {
+                    snapshots.push(snapshot);
+                    return pendingDelivery;
+                },
+            );
+            const observerOptions = { onStats: promiseReturningOnStats };
+
+            const result = await writer.streamDocuments(
+                createDocumentStream(documents),
+                { conflictResolutionStrategy: ConflictResolutionStrategy.Overwrite },
+                observerOptions,
+            );
+
+            expect(result).toMatchObject({ totalProcessed: 5, replacedCount: 2, createdCount: 3, flushCount: 1 });
+            expect(snapshots.at(-1)).toStrictEqual(result);
+        });
+
+        it.each([
+            { phase: 'batch', snapshotNumber: 1 },
+            { phase: 'flush', snapshotNumber: 2 },
+            { phase: 'final return', snapshotNumber: 3 },
+        ])('propagates a statistics observer failure after $phase', async ({ snapshotNumber }) => {
+            const observerError = new Error('statistics observer failed');
+            let snapshotCount = 0;
+            const onStats = vi.fn<(snapshot: Readonly<StreamWriteResult>) => void>((): void => {
+                snapshotCount++;
+                if (snapshotCount === snapshotNumber) {
+                    throw observerError;
+                }
+            });
+
+            await expect(
+                writer.streamDocuments(
+                    createDocumentStream(createDocuments(1)),
+                    { conflictResolutionStrategy: ConflictResolutionStrategy.Abort },
+                    { onStats },
+                ),
+            ).rejects.toBe(observerError);
+            expect(onStats).toHaveBeenCalledTimes(snapshotNumber);
         });
 
         it('should process small stream with final flush', async () => {
@@ -713,6 +876,62 @@ describe('StreamingDocumentWriter', () => {
 
         describe('Skip Strategy', () => {
             describe('collection state scenarios', () => {
+                it('does not grow after entirely skipped pre-filtered batches', async () => {
+                    const documents = createDocuments(1600);
+                    writer.seedStorage(documents.slice(0, 1000));
+                    writer.enablePreFiltering();
+                    const prepare = vi.spyOn(writer, 'preFilterForSkipStrategy');
+                    const write = vi.spyOn(writer, 'writeBatch');
+                    const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+
+                    const result = await writer.streamDocuments(
+                        createDocumentStream(documents),
+                        { conflictResolutionStrategy: ConflictResolutionStrategy.Skip },
+                        { onProgress },
+                    );
+
+                    expect(prepare.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+                        documents.slice(0, 500).map(({ id }) => id),
+                        documents.slice(500, 1000).map(({ id }) => id),
+                        documents.slice(1000, 1500).map(({ id }) => id),
+                        documents.slice(1500).map(({ id }) => id),
+                    ]);
+                    expect(write.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+                        documents.slice(1000, 1500).map(({ id }) => id),
+                        documents.slice(1500).map(({ id }) => id),
+                    ]);
+                    expect(onProgress.mock.calls.map(([count]) => count)).toEqual([500, 500, 500, 100]);
+                    expect(result).toMatchObject({
+                        totalProcessed: 1600,
+                        insertedCount: 600,
+                        skippedCount: 1000,
+                        flushCount: 4,
+                    });
+                });
+
+                it('keeps pre-filtered conflicts in the growth decision after the remaining writes succeed', async () => {
+                    const documents = createDocuments(1600);
+                    writer.seedStorage(documents.slice(0, 2));
+                    writer.enablePreFiltering();
+                    const write = vi.spyOn(writer, 'writeBatch');
+
+                    const result = await writer.streamDocuments(createDocumentStream(documents), {
+                        conflictResolutionStrategy: ConflictResolutionStrategy.Skip,
+                    });
+
+                    expect(write.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+                        documents.slice(2, 500).map(({ id }) => id),
+                        documents.slice(500, 1000).map(({ id }) => id),
+                        documents.slice(1000).map(({ id }) => id),
+                    ]);
+                    expect(result).toMatchObject({
+                        totalProcessed: 1600,
+                        insertedCount: 1598,
+                        skippedCount: 2,
+                        flushCount: 3,
+                    });
+                });
+
                 it('should insert all documents into empty collection', async () => {
                     const documents = createDocuments(100);
                     const stream = createDocumentStream(documents);

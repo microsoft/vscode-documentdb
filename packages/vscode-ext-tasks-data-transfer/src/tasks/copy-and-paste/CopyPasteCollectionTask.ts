@@ -180,7 +180,7 @@ export class CopyPasteCollectionTask extends Task implements ResourceTrackingTas
         this.updateStatus(this.getStatus().state, this.copyCollectionStrings.ensuringTargetExists);
 
         try {
-            const ensureTargetResult = await this.documentWriter.ensureTargetExists();
+            const ensureTargetResult = await this.documentWriter.ensureTargetExists(signal);
 
             // Add telemetry about whether the target was created
             if (context) {
@@ -305,7 +305,9 @@ export class CopyPasteCollectionTask extends Task implements ResourceTrackingTas
                 const errorMessage = this.copyCollectionStrings.failedAfterPartialCompletion(partialSummary);
 
                 // Update error message to include partial stats
-                throw new Error(`${errorMessage}\n${error.message}`);
+                throw new Error(`${errorMessage}\n${error.message}`, {
+                    cause: error,
+                });
             }
 
             // Regular error - add basic telemetry

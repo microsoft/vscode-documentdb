@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 // Example starts here.
+import { type TaskTelemetryContext } from '@microsoft/vscode-ext-tasks';
 import {
     type AbortBatchResult,
     type BatchAttemptOutcome,
@@ -47,24 +48,27 @@ export class ThrottleAwareWriter extends StreamingDocumentWriter<string> {
     public constructor(
         private readonly attempt: (
             documents: DocumentDetails[],
+            signal?: AbortSignal,
         ) => Promise<AbortBatchResult<string> | BatchAttemptOutcome<string>>,
         settings?: StreamingWriterSettings,
     ) {
         super('target-db', 'items', { settings });
     }
 
-    public async ensureTargetExists(): Promise<EnsureTargetExistsResult> {
+    public async ensureTargetExists(_signal?: AbortSignal): Promise<EnsureTargetExistsResult> {
         return { targetWasCreated: false };
     }
 
     protected async writeBatch(
         documents: DocumentDetails[],
         strategy: ConflictResolutionStrategy,
+        _actionContext?: TaskTelemetryContext,
+        signal?: AbortSignal,
     ): Promise<AbortBatchResult<string> | BatchAttemptOutcome<string>> {
         if (strategy !== ConflictResolutionStrategy.Abort) {
             throw new Error('Unsupported conflict strategy');
         }
-        return this.attempt(documents);
+        return this.attempt(documents, signal);
     }
 
     protected classifyError(error: unknown): ErrorType {
