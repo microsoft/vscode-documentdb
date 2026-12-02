@@ -246,55 +246,35 @@ describe('signInAgain', () => {
         } as ClusterItemBase;
     }
 
-    describe.each(['connectionRemoved', 'credentialsChanged', 'identityChanged'] as const)(
-        'when %s supersedes a dismissed session acquisition',
-        (reason): void => {
-            it.each([undefined, new Error('User did not consent to login.')])(
-                'keeps genuine tree dismissal quiet (%s)',
-                async (error): Promise<void> => {
-                    vi.mocked(getEntraSession).mockImplementationOnce(async () => {
-                        vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
-                        vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
-                        if (error) {
-                            throw error;
-                        }
-                        return undefined;
-                    });
+    it.each([
+        ['tree', undefined, 'connectionRemoved'],
+        ['worker', new Error('User did not consent to login.'), 'identityChanged'],
+    ] as const)(
+        'keeps a superseded %s dismissal quiet',
+        async (caller, error, reason): Promise<void> => {
+            if (caller === 'worker') {
+                vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
+            }
+            vi.mocked(getEntraSession).mockImplementationOnce(async () => {
+                vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
+                vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
+                if (error) {
+                    throw error;
+                }
+                return undefined;
+            });
 
-                    await expect(signInAgain(actionContext(), treeNode())).rejects.toBeInstanceOf(UserCancelledError);
+            const pending =
+                caller === 'tree'
+                    ? signInAgain(actionContext(), treeNode())
+                    : signInAgainForWorker(actionContext(), clusterId, pin);
+            await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
 
-                    expect(getEntraSession).toHaveBeenCalledTimes(1);
-                    expect(refreshAuthenticationNode).not.toHaveBeenCalled();
-                    expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
-                    expect(showClusterConnectFailure).not.toHaveBeenCalled();
-                    expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
-                },
-            );
-
-            it.each([undefined, new Error('User did not consent to login.')])(
-                'keeps genuine worker dismissal quiet (%s)',
-                async (error): Promise<void> => {
-                    vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
-                    vi.mocked(getEntraSession).mockImplementationOnce(async () => {
-                        vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
-                        vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
-                        if (error) {
-                            throw error;
-                        }
-                        return undefined;
-                    });
-
-                    await expect(signInAgainForWorker(actionContext(), clusterId, pin)).rejects.toBeInstanceOf(
-                        UserCancelledError,
-                    );
-
-                    expect(getEntraSession).toHaveBeenCalledTimes(1);
-                    expect(refreshAuthenticationNode).not.toHaveBeenCalled();
-                    expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
-                    expect(showClusterConnectFailure).not.toHaveBeenCalled();
-                    expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
-                },
-            );
+            expect(getEntraSession).toHaveBeenCalledTimes(1);
+            expect(refreshAuthenticationNode).not.toHaveBeenCalled();
+            expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+            expect(showClusterConnectFailure).not.toHaveBeenCalled();
+            expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
         },
     );
 

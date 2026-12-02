@@ -414,10 +414,17 @@ describe('connection teardown', () => {
     );
 
     it.each(['surface', 'startup', 'evaluator', 'shell', 'heldClient'] as const)(
-        'tears down surviving %s even when the cached connection is absent or credentials are rejected',
+        'requires Disconnect before editing with surviving %s',
         async (survivor): Promise<void> => {
+            let epoch = 7;
+            let latch: ConnectionUnavailableReason | undefined = 'credentialsRejected';
             mocks.exists.mockReturnValue(survivor === 'heldClient');
-            mocks.getLatchReason.mockReturnValue('credentialsRejected');
+            mocks.getEpoch.mockImplementation((): number => epoch);
+            mocks.getLatchReason.mockImplementation(() => latch);
+            mocks.latch.mockImplementation((_id: string, reason: ConnectionUnavailableReason): void => {
+                latch = reason;
+                epoch++;
+            });
             const draft = survivor === 'surface' ? register('documentView', true) : undefined;
             const disconnect = vi.fn();
             mocks.hasPendingStartup.mockReturnValue(survivor === 'startup');
@@ -427,18 +434,83 @@ describe('connection teardown', () => {
             if (survivor === 'shell') {
                 mocks.getRegisteredShellTerminals.mockReturnValue([{ info: { clusterId }, disconnect }]);
             }
-            await expect(
-                commitTeardown(clusterId, { reason: 'userDisconnected', choice: 'keepOpenDisabled', refreshTree }),
-            ).resolves.toBe('committed');
+            showWarning
+                .mockImplementationOnce(async (_message, _options, ...items) => items[0])
+                .mockImplementationOnce(async (_message, _options, ...items) => items[1]);
+
+            await expect(ensureDisconnectedForEdit(clusterId, refreshTree)).resolves.toBe(8);
+
+            expect(showWarning).toHaveBeenNthCalledWith(
+                1,
+                'Disconnect?',
+                {
+                    modal: true,
+                    detail: 'You can only update credentials or the connection string while disconnected.',
+                },
+                'Disconnect and update',
+            );
             expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(clusterId, 'userDisconnected');
             expect(mocks.retireBoundViews).toHaveBeenCalledExactlyOnceWith(clusterId, 'userDisconnected');
-            expect(mocks.deleteClient).toHaveBeenCalledOnce();
+            expect(mocks.deleteClient).toHaveBeenCalledExactlyOnceWith(clusterId, { alreadyInvalidated: true });
+            expect(mocks.stopPlaygroundEvaluator).toHaveBeenCalledExactlyOnceWith(clusterId);
             if (draft) {
                 expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+                expect(draft.dispose).not.toHaveBeenCalled();
             }
             if (survivor === 'shell') {
                 expect(disconnect).toHaveBeenCalledOnce();
             }
+        },
+    );
+
+    it.each(['cancel offer', 'cancel tabs', 'active transfer', 'dirty close refusal', 'close failure'] as const)(
+        'blocks editing after %s',
+        async (outcome): Promise<void> => {
+            let latch: ConnectionUnavailableReason | undefined;
+            mocks.getLatchReason.mockImplementation(() => latch);
+            mocks.latch.mockImplementation((_id: string, reason: ConnectionUnavailableReason): void => {
+                latch = reason;
+            });
+            const draft = register('documentView', true);
+            const task = { taskName: 'Copy orders', taskType: 'copy', cancel: vi.fn() };
+            if (outcome === 'active transfer') {
+                mocks.getConflictingTasks.mockReturnValue([task]);
+            } else if (outcome !== 'cancel offer') {
+                showWarning.mockImplementationOnce(async (_message, _options, ...items) => items[0]);
+                if (outcome === 'dirty close refusal') {
+                    showWarning.mockImplementationOnce(async (_message, _options, ...items) => items[0]);
+                } else if (outcome === 'close failure') {
+                    showWarning.mockImplementationOnce(async (_message, _options, ...items) => items[1]);
+                    mocks.deleteClient.mockRejectedValueOnce(new Error('private driver connection details'));
+                }
+            }
+
+            const pending = ensureDisconnectedForEdit(clusterId, refreshTree);
+            if (outcome === 'close failure') {
+                await expect(pending).rejects.toThrow('Could not finish closing the connection.');
+                expect(latch).toBe('userDisconnected');
+                expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+                expect(draft.dispose).not.toHaveBeenCalled();
+                expect(mocks.deleteClient).toHaveBeenCalledExactlyOnceWith(clusterId, { alreadyInvalidated: true });
+            } else {
+                await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
+                expect(mocks.latch).not.toHaveBeenCalled();
+                expect(mocks.retireBoundViews).not.toHaveBeenCalled();
+                expect(draft.disable).not.toHaveBeenCalled();
+                expect(draft.dispose).not.toHaveBeenCalled();
+                expect(mocks.deleteClient).not.toHaveBeenCalled();
+                expect(mocks.stopPlaygroundEvaluator).not.toHaveBeenCalled();
+                expect(refreshTree).not.toHaveBeenCalled();
+            }
+            const warningCount = {
+                'cancel offer': 1,
+                'cancel tabs': 2,
+                'active transfer': 0,
+                'dirty close refusal': 3,
+                'close failure': 2,
+            }[outcome];
+            expect(showWarning).toHaveBeenCalledTimes(warningCount);
+            expect(task.cancel).not.toHaveBeenCalled();
         },
     );
 
@@ -696,9 +768,9 @@ describe('connection teardown', () => {
     });
 
     it.each(['userDisconnected', 'credentialsRejected', undefined] as const)(
-        'captures the safe-idle epoch without another teardown for %s',
+        'captures the edit epoch without another teardown for %s',
         async (reason): Promise<void> => {
-            mocks.exists.mockReturnValue(false);
+            mocks.exists.mockReturnValue(reason === 'userDisconnected');
             mocks.getLatchReason.mockReturnValue(reason);
             mocks.getEpoch.mockReturnValue(7);
 
