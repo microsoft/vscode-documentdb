@@ -30,6 +30,8 @@ released extension version or completion of the remaining handover gates.
   React components do not depend on database documents directly.
 - The Table supports nested-object step-in. The Tree flattens visible descendants from an
   arbitrary-depth document model rather than using RDG's `TreeDataGrid`.
+- Mouse Back inside a nested Table result steps up one embedded-object level, like Level Up.
+  It does not change result pages; root-level, other views and other mouse buttons are unchanged.
 - Results Tree and Indexes share `ExpandCollapseButton`, a compact Fluent-tree-style rotating
   chevron. Tree keeps cell-owned keyboard focus; Indexes keeps a normally tabbable button.
 - Each Tree depth adds Fluent's `spacingHorizontalXXL` (24 px), independent of the font; leaves
