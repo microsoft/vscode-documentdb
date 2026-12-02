@@ -305,7 +305,9 @@ export class CopyPasteCollectionTask extends Task implements ResourceTrackingTas
                 const errorMessage = this.copyCollectionStrings.failedAfterPartialCompletion(partialSummary);
 
                 // Update error message to include partial stats
-                throw new Error(`${errorMessage}\n${error.message}`);
+                throw new Error(`${errorMessage}\n${error.message}`, {
+                    cause: error,
+                });
             }
 
             // Regular error - add basic telemetry

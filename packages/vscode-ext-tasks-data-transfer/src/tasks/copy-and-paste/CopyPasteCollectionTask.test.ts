@@ -5,10 +5,18 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type TaskLogger, type TaskTelemetryContext } from '@microsoft/vscode-ext-tasks';
+import {
+    TaskState,
+    type TaskLogger,
+    type TaskTelemetryContext,
+    whenTerminal,
+} from '@microsoft/vscode-ext-tasks';
 import { type CollectionIndexCopier, type CopyIndexesOptions } from '../../data-api/indexes/CollectionIndexCopier.js';
 import { ConflictResolutionStrategy, type DocumentReader } from '../../data-api/types.js';
-import { type StreamingDocumentWriter } from '../../data-api/writers/StreamingDocumentWriter.js';
+import {
+    type StreamingDocumentWriter,
+    StreamingWriterError,
+} from '../../data-api/writers/StreamingDocumentWriter.js';
 import { CopyPasteCollectionTask, SourceValidationError } from './CopyPasteCollectionTask.js';
 import { type CopyPasteConfig } from './copyPasteConfig.js';
 
@@ -51,6 +59,49 @@ function createContext(): TaskTelemetryContext {
         telemetry: { properties: {}, measurements: {} },
     };
 }
+
+describe('CopyPasteCollectionTask partial completion failures', () => {
+    it('preserves the original streaming error and partial statistics through task status', async () => {
+        const partialStats = {
+            totalProcessed: 3,
+            flushCount: 2,
+            insertedCount: 2,
+            skippedCount: 1,
+        };
+        const originalError = new StreamingWriterError('writer failed', partialStats);
+        const reader = {
+            countDocuments: vi.fn().mockResolvedValue(4),
+            streamDocuments: vi.fn().mockReturnValue(
+                (async function* (): AsyncGenerator<{ id: string }> {
+                    yield { id: '1' };
+                })(),
+            ),
+        } as unknown as DocumentReader;
+        const writer = {
+            ensureTargetExists: vi.fn().mockResolvedValue({ targetWasCreated: false }),
+            streamDocuments: vi.fn().mockRejectedValue(originalError),
+        } as unknown as StreamingDocumentWriter;
+        const task = new CopyPasteCollectionTask({ ...config, copyIndexes: false }, reader, writer);
+
+        await task.start();
+        await whenTerminal(task);
+
+        const status = task.getStatus();
+        expect(status.state).toBe(TaskState.Failed);
+        expect(status.error).toBeInstanceOf(Error);
+        if (!(status.error instanceof Error)) {
+            throw new Error('Expected the task status to contain an Error.');
+        }
+        expect(status.error.message).toBe(
+            'Task failed after partial completion: 3 processed, 2 inserted, 1 skipped\nwriter failed',
+        );
+        expect(status.error.cause).toBe(originalError);
+        if (!(status.error.cause instanceof StreamingWriterError)) {
+            throw new Error('Expected the task status error cause to be a StreamingWriterError.');
+        }
+        expect(status.error.cause.partialStats).toBe(partialStats);
+    });
+});
 
 describe('CopyPasteCollectionTask index phase', () => {
     it('shows a stable index count and traces per-index progress', async () => {
