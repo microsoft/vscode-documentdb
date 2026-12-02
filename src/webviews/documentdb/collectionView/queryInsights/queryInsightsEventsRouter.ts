@@ -587,15 +587,19 @@ export const queryInsightsEventsRouter = router({
                         return;
                     }
                     recordSurveyActivityWithInvitation('queryInsights');
+                    // Set before yielding: the subscriber may stop right after `complete`,
+                    // which skips any code after this yield.
+                    outcome = 'success';
                     yield completeEvent;
                 }
-                // Reaching this point means the terminal `complete` event
-                // was yielded without an abort intervening. Promote the
-                // outcome from the default 'cancel' to 'success' BEFORE
-                // the `finally` runs cleanup.
-                outcome = 'success';
             } catch (err) {
                 if (err instanceof ConnectionUnavailableError) {
+                    // Record before yielding, since the subscriber may stop on `unavailable`.
+                    // An abort that already happened stays a cancellation.
+                    if (!abortController.signal.aborted) {
+                        outcome = 'error';
+                        completionTelemetry.properties.unavailableReason = err.reason;
+                    }
                     yield { type: 'unavailable', unavailable: myCtx.describeUnavailable(err.reason).unavailable };
                     return;
                 }
