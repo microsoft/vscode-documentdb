@@ -623,9 +623,7 @@ describe('Task host options', () => {
             callback: (context: TaskTelemetryContext) => Promise<T>,
         ): Promise<T | undefined> => {
             events.push(eventName);
-            return runner
-                ? runner(eventName, callback)
-                : callback({ telemetry: { properties: {}, measurements: {} } });
+            return runner ? runner(eventName, callback) : callback({ telemetry: { properties: {}, measurements: {} } });
         };
         class GatedInitTask extends HostTestTask {
             protected onInitialize(): Promise<void> {

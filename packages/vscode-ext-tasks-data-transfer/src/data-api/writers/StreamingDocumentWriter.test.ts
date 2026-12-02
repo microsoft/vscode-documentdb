@@ -372,9 +372,7 @@ class LimitedCapabilityWriter extends StreamingDocumentWriter<string> {
         return undefined;
     }
 
-    protected override async writeBatch(
-        documents: DocumentDetails[],
-    ): Promise<StrategyBatchResult<string>> {
+    protected override async writeBatch(documents: DocumentDetails[]): Promise<StrategyBatchResult<string>> {
         this.writeCalls++;
         return {
             processedCount: documents.length,
@@ -462,8 +460,7 @@ describe('StreamingDocumentWriter', () => {
         it('rejects unsupported conflict strategies before acquiring or consuming the source', async () => {
             const writer = new LimitedCapabilityWriter({
                 strings: {
-                    unsupportedConflictStrategy: (strategy: string): string =>
-                        `Strategy ${strategy} cannot be handled`,
+                    unsupportedConflictStrategy: (strategy: string): string => `Strategy ${strategy} cannot be handled`,
                 },
             });
             const next = vi.fn(
@@ -554,16 +551,18 @@ describe('StreamingDocumentWriter', () => {
             writer.seedStorage(documents.slice(0, 2));
             const snapshots: Readonly<StreamWriteResult>[] = [];
             const pendingDelivery = new Promise<void>(() => undefined);
+            const promiseReturningOnStats = vi.fn<(snapshot: Readonly<StreamWriteResult>) => Promise<void>>(
+                (snapshot): Promise<void> => {
+                    snapshots.push(snapshot);
+                    return pendingDelivery;
+                },
+            );
+            const observerOptions = { onStats: promiseReturningOnStats };
 
             const result = await writer.streamDocuments(
                 createDocumentStream(documents),
                 { conflictResolutionStrategy: ConflictResolutionStrategy.Overwrite },
-                {
-                    onStats: (snapshot): Promise<void> => {
-                        snapshots.push(snapshot);
-                        return pendingDelivery;
-                    },
-                },
+                observerOptions,
             );
 
             expect(result).toMatchObject({ totalProcessed: 5, replacedCount: 2, createdCount: 3, flushCount: 1 });

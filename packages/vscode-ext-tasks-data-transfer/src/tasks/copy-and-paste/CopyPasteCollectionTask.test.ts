@@ -5,18 +5,10 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-    TaskState,
-    type TaskLogger,
-    type TaskTelemetryContext,
-    whenTerminal,
-} from '@microsoft/vscode-ext-tasks';
+import { type TaskLogger, TaskState, type TaskTelemetryContext, whenTerminal } from '@microsoft/vscode-ext-tasks';
 import { type CollectionIndexCopier, type CopyIndexesOptions } from '../../data-api/indexes/CollectionIndexCopier.js';
 import { ConflictResolutionStrategy, type DocumentReader } from '../../data-api/types.js';
-import {
-    type StreamingDocumentWriter,
-    StreamingWriterError,
-} from '../../data-api/writers/StreamingDocumentWriter.js';
+import { type StreamingDocumentWriter, StreamingWriterError } from '../../data-api/writers/StreamingDocumentWriter.js';
 import { CopyPasteCollectionTask, SourceValidationError } from './CopyPasteCollectionTask.js';
 import { type CopyPasteConfig } from './copyPasteConfig.js';
 
@@ -318,9 +310,9 @@ describe('CopyPasteCollectionTask injected hooks', () => {
     });
 
     it('passes the same task signal from source validation to target provisioning', async () => {
-        const validateSource = vi.fn<
-            (signal: AbortSignal, context?: TaskTelemetryContext) => Promise<void>
-        >().mockResolvedValue(undefined);
+        const validateSource = vi
+            .fn<(signal: AbortSignal, context?: TaskTelemetryContext) => Promise<void>>()
+            .mockResolvedValue(undefined);
         const emptyReader = {
             countDocuments: vi.fn<DocumentReader['countDocuments']>().mockResolvedValue(0),
             streamDocuments: vi.fn<DocumentReader['streamDocuments']>(),
