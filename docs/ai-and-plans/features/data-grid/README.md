@@ -32,6 +32,8 @@ released extension version or completion of the remaining handover gates.
   arbitrary-depth document model rather than using RDG's `TreeDataGrid`.
 - Mouse Back inside a nested Table result steps up one embedded-object level, like Level Up.
   It does not change result pages; root-level, other views and other mouse buttons are unchanged.
+- Plain Backspace on a nested Table cell or header also steps up one level. From a cell, focus
+  returns to the same document's object cell when available; from a header, it stays on the header row.
 - Results Tree and Indexes share `ExpandCollapseButton`, a compact Fluent-tree-style rotating
   chevron. Tree keeps cell-owned keyboard focus; Indexes keeps a normally tabbable button.
 - Each Tree depth adds Fluent's `spacingHorizontalXXL` (24 px), independent of the font; leaves

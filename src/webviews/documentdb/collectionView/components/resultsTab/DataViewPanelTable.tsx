@@ -33,7 +33,8 @@ interface DataViewPanelTableProps {
 
 export interface DataViewPanelTableFocusRequest {
     readonly page: TablePage;
-    readonly rowKey: string;
+    readonly rowKey?: string;
+    readonly stepOut?: { readonly origin: HTMLElement; readonly columnKey: ColumnKey };
 }
 
 const defaultColumnOptions: DefaultColumnOptions<TableRow, unknown> = {
@@ -101,13 +102,40 @@ export function DataViewPanelTable({
             return;
         }
         handledFocusRequestRef.current = focusRequest;
-        const rowIdx = focusRequest.page.rows.findIndex((row) => row.rowKey === focusRequest.rowKey);
-        const grid = gridRef.current?.element;
+        const { rows, columns } = focusRequest.page;
+        const rowIdx = rows.findIndex((row) => row.rowKey === focusRequest.rowKey);
+        const gridHandle = gridRef.current;
+        const grid = gridHandle?.element;
         const activeElement = document.activeElement;
-        if (rowIdx === -1 || !grid || (activeElement !== document.body && !grid.contains(activeElement))) {
+        if (!grid || (activeElement !== document.body && !grid.contains(activeElement))) {
             return;
         }
-        gridRef.current?.setActivePosition({ idx: 0, rowIdx }, { shouldFocus: true });
+
+        const { stepOut } = focusRequest;
+        if (!stepOut) {
+            if (rowIdx !== -1) {
+                gridHandle.setActivePosition({ idx: 0, rowIdx }, { shouldFocus: true });
+            }
+            return;
+        }
+
+        if (activeElement !== stepOut.origin && (activeElement !== document.body || stepOut.origin.isConnected)) {
+            return;
+        }
+        const fromHeader = stepOut.origin.matches('[role="columnheader"]');
+        const row = rows[rowIdx];
+        const objectColumn = columns.findIndex((column) => column.key === stepOut.columnKey);
+        const idx =
+            fromHeader || (row && getCell(row, stepOut.columnKey)?.type === 'object') ? Math.max(0, objectColumn) : 0;
+        const targetRow = fromHeader || rows.length === 0 ? -1 : Math.max(0, rowIdx);
+        gridHandle.setActivePosition({ idx, rowIdx: targetRow }, { shouldFocus: true });
+
+        // RDG does not refocus when the coordinates are unchanged but the old cell was replaced.
+        const selector =
+            targetRow === -1
+                ? `[role="columnheader"][aria-colindex="${idx + 1}"]`
+                : `[role="row"][aria-rowindex="${targetRow + 2}"] [role="gridcell"][aria-colindex="${idx + 1}"]`;
+        grid.querySelector<HTMLElement>(selector)?.focus();
     }, [focusRequest, page]);
 
     function selectRow(row: TableRow, gesture: 'replace' | 'toggle' | 'extend'): void {

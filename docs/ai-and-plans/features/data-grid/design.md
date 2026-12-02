@@ -64,7 +64,7 @@ the successful response matching the current query, request, and destination pat
 once, after the Table page is committed, to column 0—the same row's root `_id` cell—using its
 `rowKey`, not its previous column or numeric index. It does not select the row.
 
-The pending focus restoration is permanently cancelled if focus leaves the initiating results
+The pending step-in focus restoration is permanently cancelled if focus leaves the initiating results
 grid, the query or navigation supersedes the request, the load fails, the row disappears, or the
 view unmounts. A stale intent cannot fire on a later load. Pointer step-in has no new focus
 behavior. The handler rejects stale pages, the root `_id` column, `_id` fields, and non-object
@@ -76,6 +76,12 @@ Mouse Back (button 3) inside the Table results area invokes the same Level Up ac
 the current field path is nested. Capture-phase handling keeps that gesture out of RDG's cell
 mouse handlers; its matching release and auxiliary click are consumed even after reaching root.
 Other mouse buttons, result paging, other views and input outside the results area are unchanged.
+
+Plain Backspace from a focused cell or column header in a nested Table invokes Level Up once per
+press. Key repeats, modified keys, editing, and keys already handled by a popup do not navigate.
+On the matching parent page, a cell returns to the exited object on the same row, then falls back
+to that row's `_id`, the first row's `_id`, or a header if there are no rows. A header stays in
+the header row. Focus is not restored if the user moved it while the page was loading.
 
 Long cell values ellipsize independently of the BSON type indicator; the full value text remains
 in the DOM, with no additional per-cell Tab stop. For defined values, visually hidden text puts
