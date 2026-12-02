@@ -40,15 +40,15 @@ for this branch.
 Status as of 2026-12-02, based on the branch commits, PR scope and session history.
 "Addressed in PR" means implemented, **not** verified by accessibility testers.
 
-| Item                              | Issues                            | Status in #1147                                           | Remaining work                                                                                                             |
-| --------------------------------- | --------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Item                              | Issues                            | Status in #1147                                             | Remaining work                                                                                                             |
+| --------------------------------- | --------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | 1. Grid/tree keyboard interaction | #383, #775, #776                  | #775 focus contrast addressed; #383 and #776 not part of it | Verify the #775 focus ring in the workbench. Grid update merged; reassess navigation and non-drag resizing against it.     |
-| 2. Visual contrast                | #382, #771, table symptom of #778 | Addressed                                                 | Verify in the installed workbench in Light 2026, Dark 2026 and both high-contrast themes.                                  |
-| 3. Playground keyboard workflow   | #773, #774                        | Addressed                                                 | Verify in the installed workbench; confirm tester configuration and whether keyboard-only `auto` needs a further decision. |
-| 4. New Document focus             | #770, #769                        | Partially addressed: #770 implemented; #769 not addressed | Verify initial focus in the workbench; reproduce and classify the F6 target before choosing a fix.                         |
-| 5. Explorer accessible names      | #768                              | Addressed for Documents; Indexes guarded                  | Verify both names with assistive technology; contributor reply remains pending.                                            |
-| 6. Index-creation announcement    | #772                              | Addressed                                                 | Verify actual screen-reader announcements and focus retention.                                                             |
-| 7. Accessibility manual           | —                                 | Addressed                                                 | Keep documentation aligned with the verified behavior.                                                                     |
+| 2. Visual contrast                | #382, #771, table symptom of #778 | Addressed                                                   | Verify in the installed workbench in Light 2026, Dark 2026 and both high-contrast themes.                                  |
+| 3. Playground keyboard workflow   | #773, #774                        | Addressed                                                   | Verify in the installed workbench; confirm tester configuration and whether keyboard-only `auto` needs a further decision. |
+| 4. New Document focus             | #770, #769                        | Partially addressed: #770 implemented; #769 not addressed   | Verify initial focus in the workbench; reproduce and classify the F6 target before choosing a fix.                         |
+| 5. Explorer accessible names      | #768                              | Addressed for Documents; Indexes guarded                    | Verify both names with assistive technology; contributor reply remains pending.                                            |
+| 6. Index-creation announcement    | #772                              | Addressed                                                   | Verify actual screen-reader announcements and focus retention.                                                             |
+| 7. Accessibility manual           | —                                 | Addressed                                                   | Keep documentation aligned with the verified behavior.                                                                     |
 
 ### 1. Collection grid/tree keyboard interaction
 
@@ -93,12 +93,12 @@ accessibility sign-off or a replacement for installed-workbench verification.
 Outcome, **calculated from theme definitions** (VS Code 1.147.0 Light 2026, Dark 2026,
 Default High Contrast and Default High Contrast Light, no color customizations):
 
-| Element                                                   | Change                                          | Weakest case                                      |
-| --------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------- |
-| Table `Ab` and `{ }` type markers (one `TypedValueCell`)  | Opacity 0.4 to 0.8, still the row color         | 5.74:1, Dark 2026 hovered row (needs 4.5:1)       |
-| Query Insights info glyph (`MetricCard`)                  | `descriptionForeground`, no opacity             | 5.47:1, High Contrast Light (needs 3:1)           |
-| Table cell focus ring (#775)                              | Fluent `colorStrokeFocus2`, 2px as before       | 11.97:1, High Contrast selected cell (needs 3:1)  |
-| Focused table-row text (#778)                             | None; focus adds only an outline                | 8.12:1, Dark 2026 hovered row (needs 4.5:1)       |
+| Element                                                  | Change                                    | Weakest case                                     |
+| -------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| Table `Ab` and `{ }` type markers (one `TypedValueCell`) | Opacity 0.4 to 0.8, still the row color   | 5.74:1, Dark 2026 hovered row (needs 4.5:1)      |
+| Query Insights info glyph (`MetricCard`)                 | `descriptionForeground`, no opacity       | 5.47:1, High Contrast Light (needs 3:1)          |
+| Table cell focus ring (#775)                             | Fluent `colorStrokeFocus2`, 2px as before | 11.97:1, High Contrast selected cell (needs 3:1) |
+| Focused table-row text (#778)                            | None; focus adds only an outline          | 8.12:1, Dark 2026 hovered row (needs 4.5:1)      |
 
 ### 3. Query Playground keyboard workflow
 
