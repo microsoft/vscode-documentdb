@@ -212,7 +212,7 @@ normal/graceful cancellation returns, including flush/empty-stream totals. It pr
 `getFinalStats()` with undefined-valued optional zero counters (the keys are not removed), does
 not promise an exceptional final snapshot, propagates observer throws, and does not await
 returned promises; consumers bound and own asynchronous delivery.
-**Committed:** `2c39de0def0604e52540ff1519486dbd953837c`. The synchronized package guides and
+**Committed:** `2c39de0def0604e52540ff1519486db6f953837c`. The synchronized package guides and
 type-checked examples committed as `833a3956c34f27423cfb8c48c663621afd911d5a`.
 
 ### W6. Pass the signal to adapter hooks
