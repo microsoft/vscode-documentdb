@@ -30,6 +30,9 @@ retaining row layout and keyboard focus. Its CSS customization points use compon
 `--status-list-*` names. Consumers continue to carry VS Code's live reduced-motion instruction
 through those variables, rather than using a DocumentDB-specific class or variable namespace.
 
+The package is bumped from `1.3.0` to `1.4.0`, and the changelog entry for this additive API is
+recorded under `1.4.0` rather than modifying the existing `1.3.0` entry.
+
 ## Author decisions
 
 - Keep the shared accessibility setting; do not add view-specific settings.
