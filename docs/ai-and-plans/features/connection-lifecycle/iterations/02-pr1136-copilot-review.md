@@ -270,6 +270,17 @@ lossy worker paths; option 2 is warranted only if precise worker-specific guidan
 name-only reconstructed error and cyclic causes. Update affected message expectations and
 localization; preserve the pinned account and do not infer expiry from a missing session.
 
+**Done (2026-12-02), commit [`f8a6ece4`](https://github.com/microsoft/vscode-documentdb/commit/f8a6ece47ef8eb7622ffd68e386077776432b904):**
+the explainer now reads the error's `reason` while walking causes and driver per-server errors.
+`providerChanged` gets restore-original-settings guidance for
+`microsoft-sovereign-cloud.environment`. `noSession`, or a reconstructed error without a reason,
+gets neutral wording: "Microsoft sign-in is required for this connection. Sign in again to
+continue." The Shell and Playground messages for the collapsed worker `signInRequired` reason no
+longer claim expiry. The worker protocol is unchanged, as option 1 specifies. New explainer cases
+cover a nested provider change, a missing session, a name-only reconstructed error and a provider
+change inside the driver's per-server errors. Localization was regenerated. Focused run: 206 tests
+in three files passed; `npm run build` passed.
+
 ## C05. Stage 3 unavailability is recorded as cancellation
 
 **Discussion:** [Copilot comment](https://github.com/microsoft/vscode-documentdb/pull/1136#discussion_r4731072594).
@@ -314,6 +325,15 @@ subscriber. Record only the existing bounded reason, not error text or connectio
 **Acceptance:** immediate unsubscribe after an unavailable event records `error`, `aborted=false`
 and the reason; an already-aborted request stays `cancel`; immediate unsubscribe after a complete
 event records `success`. Check the dedicated completion event separately from the outer RPC event.
+
+**Done (2026-12-02), commit [`bd7cbee1`](https://github.com/microsoft/vscode-documentdb/commit/bd7cbee1651fc5466e4362e562214f72c8434c86):**
+when Stage 3 ends with `ConnectionUnavailableError` and the request was not already aborted, it
+now sets `outcome=error` and the bounded `unavailableReason` before yielding the `unavailable`
+event. `outcome=success` is set before `complete` is yielded, which also fixes the related edge
+found during verification. A request that was already aborted stays `cancel`. A new
+`queryInsightsEventsRouter.test.ts` stops the subscription immediately after each terminal event
+and checks the dedicated completion event. Without the fix, the unavailable case and the complete
+case fail. `npm run build` passed.
 
 ## Verification and limits
 
