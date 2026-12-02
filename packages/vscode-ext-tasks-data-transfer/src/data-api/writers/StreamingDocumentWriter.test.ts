@@ -119,7 +119,7 @@ class MockStreamingWriter extends StreamingDocumentWriter<string> {
         return { targetWasCreated: false };
     }
 
-    protected async writeBatch(
+    public override async writeBatch(
         documents: DocumentDetails[],
         strategy: ConflictResolutionStrategy,
         _actionContext?: TaskTelemetryContext,
@@ -177,7 +177,7 @@ class MockStreamingWriter extends StreamingDocumentWriter<string> {
      * Queries storage for existing IDs and filters them out before write.
      * Invokes onAfterPreFilterCallback after filtering to allow race condition simulation.
      */
-    protected override async preFilterForSkipStrategy(
+    public override async preFilterForSkipStrategy(
         documents: DocumentDetails[],
         _actionContext?: TaskTelemetryContext,
     ): Promise<PreFilterResult<string> | undefined> {
@@ -713,6 +713,62 @@ describe('StreamingDocumentWriter', () => {
 
         describe('Skip Strategy', () => {
             describe('collection state scenarios', () => {
+                it('does not grow after entirely skipped pre-filtered batches', async () => {
+                    const documents = createDocuments(1600);
+                    writer.seedStorage(documents.slice(0, 1000));
+                    writer.enablePreFiltering();
+                    const prepare = vi.spyOn(writer, 'preFilterForSkipStrategy');
+                    const write = vi.spyOn(writer, 'writeBatch');
+                    const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+
+                    const result = await writer.streamDocuments(
+                        createDocumentStream(documents),
+                        { conflictResolutionStrategy: ConflictResolutionStrategy.Skip },
+                        { onProgress },
+                    );
+
+                    expect(prepare.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+                        documents.slice(0, 500).map(({ id }) => id),
+                        documents.slice(500, 1000).map(({ id }) => id),
+                        documents.slice(1000, 1500).map(({ id }) => id),
+                        documents.slice(1500).map(({ id }) => id),
+                    ]);
+                    expect(write.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+                        documents.slice(1000, 1500).map(({ id }) => id),
+                        documents.slice(1500).map(({ id }) => id),
+                    ]);
+                    expect(onProgress.mock.calls.map(([count]) => count)).toEqual([500, 500, 500, 100]);
+                    expect(result).toMatchObject({
+                        totalProcessed: 1600,
+                        insertedCount: 600,
+                        skippedCount: 1000,
+                        flushCount: 4,
+                    });
+                });
+
+                it('keeps pre-filtered conflicts in the growth decision after the remaining writes succeed', async () => {
+                    const documents = createDocuments(1600);
+                    writer.seedStorage(documents.slice(0, 2));
+                    writer.enablePreFiltering();
+                    const write = vi.spyOn(writer, 'writeBatch');
+
+                    const result = await writer.streamDocuments(createDocumentStream(documents), {
+                        conflictResolutionStrategy: ConflictResolutionStrategy.Skip,
+                    });
+
+                    expect(write.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+                        documents.slice(2, 500).map(({ id }) => id),
+                        documents.slice(500, 1000).map(({ id }) => id),
+                        documents.slice(1000).map(({ id }) => id),
+                    ]);
+                    expect(result).toMatchObject({
+                        totalProcessed: 1600,
+                        insertedCount: 1598,
+                        skippedCount: 2,
+                        flushCount: 3,
+                    });
+                });
+
                 it('should insert all documents into empty collection', async () => {
                     const documents = createDocuments(100);
                     const stream = createDocumentStream(documents);

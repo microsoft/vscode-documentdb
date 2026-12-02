@@ -13,7 +13,9 @@ import {
     type EnsureTargetExistsResult,
     type ErrorType,
     type GenerateNewIdsBatchResult,
+    isAbortResult,
     isBatchAttemptOutcome,
+    isOverwriteResult,
     isSkipResult,
     type OverwriteBatchResult,
     type PartialProgress,
@@ -554,19 +556,26 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
 
             // Track partial progress count for this batch (used for slicing pendingDocs)
             let partialProgressCount = 0;
+            let confirmedWritesInBatch = 0;
+            let hasConflictsInBatch = false;
 
-            // Create callback for reporting partial progress during retries
+            const recordResult = (result: StrategyBatchResult<TDocumentId>): void => {
+                confirmedWritesInBatch += this.getConfirmedWriteCount(result);
+                hasConflictsInBatch ||=
+                    (isSkipResult(result) && result.skippedCount > 0) ||
+                    (isAbortResult(result) && result.abortedCount > 0) ||
+                    (result.errors?.length ?? 0) > 0;
+                stats.addBatch(result);
+
+                if (options?.onProgress && result.processedCount > 0) {
+                    const details = stats.formatProgress(config.conflictResolutionStrategy);
+                    options.onProgress(result.processedCount, details);
+                }
+            };
+
             const onPartialProgress = (partialResult: StrategyBatchResult<TDocumentId>): void => {
                 partialProgressCount += partialResult.processedCount;
-
-                // Add partial progress to stats immediately
-                stats.addBatch(partialResult);
-
-                // Report progress to caller
-                if (options?.onProgress && partialResult.processedCount > 0) {
-                    const details = stats.formatProgress(config.conflictResolutionStrategy);
-                    options.onProgress(partialResult.processedCount, details);
-                }
+                recordResult(partialResult);
             };
 
             try {
@@ -583,14 +592,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                     break;
                 }
 
-                // Result already uses semantic names - add directly to stats
-                stats.addBatch(result);
-
-                // Report progress
-                if (options?.onProgress && result.processedCount > 0) {
-                    const details = stats.formatProgress(config.conflictResolutionStrategy);
-                    options.onProgress(result.processedCount, details);
-                }
+                recordResult(result);
 
                 // Collect errors
                 if (result.errors?.length) {
@@ -603,11 +605,8 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                     }
                 }
 
-                // Grow batch size on success (only if no skipped/aborted docs)
-                const hasConflicts = isSkipResult(result)
-                    ? result.skippedCount > 0
-                    : result.errors && result.errors.length > 0;
-                if (!hasConflicts) {
+                // Include pre-filtering and every attempt, not just the final retry result.
+                if (confirmedWritesInBatch > 0 && !hasConflictsInBatch) {
                     this.batchSizeAdapter.grow();
                 }
 
@@ -720,12 +719,13 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                 return outcome.result;
             }
 
-            const written = outcome.result.processedCount;
+            const processed = outcome.result.processedCount;
+            const written = this.getConfirmedWriteCount(outcome.result);
             if (outcome.errorType === 'throttle') {
                 this.batchSizeAdapter.handleThrottle(written);
             }
 
-            if (written > 0) {
+            if (processed > 0) {
                 const remainingCount = outcome.remaining?.length ?? 0;
                 this.logger.debug(
                     `[StreamingWriter] Throttle: wrote ${written} docs, ${remainingCount} remaining in batch`,
@@ -734,6 +734,9 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                 onPartialProgress(outcome.result);
                 attempt = 0;
             } else {
+                if (outcome.result.errors?.length) {
+                    onPartialProgress(outcome.result);
+                }
                 attempt++;
             }
 
@@ -756,6 +759,10 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         // All documents processed via partial progress - return empty result
         // (all progress was already reported via callback)
         return this.progressToResult({ processedCount: 0 }, strategy);
+    }
+
+    private getConfirmedWriteCount(result: StrategyBatchResult<TDocumentId>): number {
+        return isOverwriteResult(result) ? result.replacedCount + result.createdCount : result.insertedCount;
     }
 
     /**

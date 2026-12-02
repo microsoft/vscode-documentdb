@@ -88,6 +88,126 @@ describe('StreamingDocumentWriter batch attempt outcomes', () => {
         expect(writer.extractPartialProgress).not.toHaveBeenCalled();
     });
 
+    it.each(['return', 'throw'] as const)(
+        'uses only confirmed writes for mixed skipped/written throttle capacity on the %s route',
+        async (route) => {
+            const writer = new OutcomeStreamingWriter({
+                batching: {
+                    fast: { initialBatchSize: 8, maxBatchSize: 32, growthFactor: 2 },
+                    ruLimited: { initialBatchSize: 8, maxBatchSize: 32, growthFactor: 2 },
+                },
+            });
+            const documents = createDocuments(12);
+            const remaining = documents.filter(({ id }) => id === 2 || id === 7);
+            const progress = { processedCount: 6, insertedCount: 2, skippedCount: 4 };
+            const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+            writer.writeBatch.mockImplementation(
+                async (batch): Promise<StrategyBatchResult> => ({
+                    processedCount: batch.length,
+                    insertedCount: batch.length,
+                    skippedCount: 0,
+                }),
+            );
+            if (route === 'return') {
+                writer.writeBatch.mockResolvedValueOnce({ result: progress, remaining, errorType: 'throttle' });
+            } else {
+                writer.writeBatch.mockRejectedValueOnce(new Error('throttle'));
+                writer.classifyError.mockReturnValue('throttle');
+                writer.extractPartialProgress.mockReturnValueOnce({ ...progress, remaining });
+            }
+
+            const result = await writer.streamDocuments(
+                createDocumentStream(documents),
+                { conflictResolutionStrategy: ConflictResolutionStrategy.Skip },
+                { onProgress },
+            );
+
+            expect(writer.writeBatch.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+                [1, 2, 3, 4, 5, 6, 7, 8],
+                [2, 7],
+                [9, 10],
+                [11, 12],
+            ]);
+            expect(onProgress.mock.calls.map(([count]) => count)).toEqual([6, 2, 2, 2]);
+            expect(result).toMatchObject({ totalProcessed: 12, insertedCount: 8, skippedCount: 4, flushCount: 3 });
+        },
+    );
+
+    it.each([ConflictResolutionStrategy.GenerateNewIds, ConflictResolutionStrategy.Overwrite])(
+        'retains confirmed %s writes for growth when the final retry result is empty',
+        async (strategy) => {
+            const writer = new OutcomeStreamingWriter({
+                batching: {
+                    fast: { initialBatchSize: 8, maxBatchSize: 32, growthFactor: 2 },
+                    ruLimited: { initialBatchSize: 8, maxBatchSize: 32, growthFactor: 2 },
+                },
+            });
+            const documents = createDocuments(24);
+            const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+            writer.writeBatch.mockImplementation(
+                async (batch): Promise<StrategyBatchResult> =>
+                    strategy === ConflictResolutionStrategy.Overwrite
+                        ? { processedCount: batch.length, replacedCount: batch.length, createdCount: 0 }
+                        : { processedCount: batch.length, insertedCount: batch.length },
+            );
+            writer.writeBatch.mockResolvedValueOnce({
+                result:
+                    strategy === ConflictResolutionStrategy.Overwrite
+                        ? { processedCount: 8, replacedCount: 3, createdCount: 5 }
+                        : { processedCount: 8, insertedCount: 8 },
+                remaining: [],
+                errorType: 'throttle',
+            });
+
+            const result = await writer.streamDocuments(
+                createDocumentStream(documents),
+                { conflictResolutionStrategy: strategy },
+                { onProgress },
+            );
+
+            expect(writer.writeBatch.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+                documents.slice(0, 8).map(({ id }) => id),
+                documents.slice(8).map(({ id }) => id),
+            ]);
+            expect(onProgress.mock.calls.map(([count]) => count)).toEqual([8, 16]);
+            expect(result).toMatchObject({
+                totalProcessed: 24,
+                flushCount: 2,
+                ...(strategy === ConflictResolutionStrategy.Overwrite
+                    ? { replacedCount: 19, createdCount: 5 }
+                    : { insertedCount: 24 }),
+            });
+        },
+    );
+
+    it('remembers conflicts from a zero-progress attempt when a later retry succeeds', async () => {
+        const writer = new OutcomeStreamingWriter({
+            batching: { fast: { initialBatchSize: 4, maxBatchSize: 32, growthFactor: 2 } },
+        });
+        const documents = createDocuments(12);
+        const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+        writer.writeBatch.mockResolvedValueOnce({
+            result: {
+                processedCount: 0,
+                insertedCount: 0,
+                errors: [{ documentId: 1, error: new Error('Document conflict') }],
+            },
+            remaining: documents.slice(0, 4),
+            errorType: 'network',
+        });
+
+        const result = await writer.streamDocuments(createDocumentStream(documents), config, { onProgress });
+
+        expect(writer.writeBatch.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+            [1, 2, 3, 4],
+            [1, 2, 3, 4],
+            [5, 6, 7, 8],
+            [9, 10, 11, 12],
+        ]);
+        expect(onProgress.mock.calls.map(([count]) => count)).toEqual([4, 4, 4]);
+        expect(result).toMatchObject({ totalProcessed: 12, insertedCount: 12, flushCount: 3 });
+    });
+
     it('stops on an Abort conflict in a returned partial throttle outcome', async () => {
         const writer = new OutcomeStreamingWriter();
         const documents = createDocuments(3);

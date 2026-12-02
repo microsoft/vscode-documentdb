@@ -17,7 +17,10 @@ import { BatchSizeAdapter } from './BatchSizeAdapter.js';
 import { StreamingDocumentWriter } from './StreamingDocumentWriter.js';
 
 class ThrottleError extends Error {
-    constructor(public readonly processedCount: number = 0) {
+    constructor(
+        public readonly processedCount: number = 0,
+        public readonly skippedCount: number = 0,
+    ) {
         super('throttle');
     }
 }
@@ -52,7 +55,11 @@ class TestStreamingWriter extends StreamingDocumentWriter<string> {
 
     protected extractPartialProgress(error: unknown): PartialProgress | undefined {
         return error instanceof ThrottleError
-            ? { processedCount: error.processedCount, insertedCount: error.processedCount }
+            ? {
+                  processedCount: error.processedCount,
+                  insertedCount: error.processedCount - error.skippedCount,
+                  skippedCount: error.skippedCount,
+              }
             : undefined;
     }
 }
@@ -136,6 +143,48 @@ describe('StreamingDocumentWriter settings', () => {
         expect(writer.write.mock.calls.map(([batch]): number => batch.length)).toEqual([2, 2, 1, 1]);
         expect(result.totalProcessed).toBe(2);
         expect(result.insertedCount).toBe(2);
+    });
+
+    it('resets the retry budget for skipped progress without treating skips as write capacity', async () => {
+        const writer = new TestStreamingWriter({
+            settings: {
+                batching: {
+                    fast: { initialBatchSize: 6, maxBatchSize: 32, growthFactor: 2 },
+                    ruLimited: { initialBatchSize: 6, maxBatchSize: 32, growthFactor: 2 },
+                },
+                retry: { maxAttemptsWithoutProgress: 2, baseDelayMs: 1, maxDelayMs: 1, jitterFraction: 0 },
+            },
+        });
+        writer.write.mockImplementation(
+            async (batch): Promise<StrategyBatchResult<string>> => ({
+                processedCount: batch.length,
+                insertedCount: batch.length,
+                skippedCount: 0,
+            }),
+        );
+        writer.write
+            .mockRejectedValueOnce(new ThrottleError())
+            .mockRejectedValueOnce(new ThrottleError(2, 2))
+            .mockRejectedValueOnce(new ThrottleError());
+        const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+
+        const result = await writer.streamDocuments(
+            documents(10),
+            { conflictResolutionStrategy: ConflictResolutionStrategy.Skip },
+            { onProgress },
+        );
+
+        expect(writer.write.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+            ['0', '1', '2', '3', '4', '5'],
+            ['0', '1', '2', '3', '4', '5'],
+            ['2', '3', '4', '5'],
+            ['2', '3', '4', '5'],
+            ['6'],
+            ['7', '8'],
+            ['9'],
+        ]);
+        expect(onProgress.mock.calls.map(([count]) => count)).toEqual([2, 4, 1, 2, 1]);
+        expect(result).toMatchObject({ totalProcessed: 10, insertedCount: 8, skippedCount: 2, flushCount: 4 });
     });
 });
 
