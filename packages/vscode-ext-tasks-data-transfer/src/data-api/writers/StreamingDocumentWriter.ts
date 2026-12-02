@@ -380,9 +380,10 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
     /**
      * Ensures the target collection exists, creating it if necessary.
      *
+     * @param signal Optional cancellation signal for adapter-owned preparation
      * @returns Information about whether the target was created
      */
-    public abstract ensureTargetExists(): Promise<EnsureTargetExistsResult>;
+    public abstract ensureTargetExists(signal?: AbortSignal): Promise<EnsureTargetExistsResult>;
 
     // =================================
     // ABSTRACT METHODS (Subclass Contract)
@@ -419,6 +420,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
      * @param documents Batch of documents to write
      * @param strategy Conflict resolution strategy to use
      * @param actionContext Optional context for telemetry
+     * @param signal Optional cancellation signal; adapters own cancellation of active requests
      * @returns Strategy-specific batch result, or an outcome with retry information
      * @throws For throttle/network errors that should be retried
      */
@@ -426,6 +428,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         documents: DocumentDetails[],
         strategy: ConflictResolutionStrategy,
         actionContext?: TaskTelemetryContext,
+        signal?: AbortSignal,
     ): Promise<StrategyBatchResult<TDocumentId> | BatchAttemptOutcome<TDocumentId>>;
 
     /**
@@ -491,11 +494,13 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
      *
      * @param documents Batch of documents to pre-filter
      * @param actionContext Optional context for telemetry
+     * @param signal Optional cancellation signal for adapter-owned preparation
      * @returns Pre-filter result with filtered batch and skipped info, or undefined to skip pre-filtering
      */
     protected preFilterForSkipStrategy(
         _documents: DocumentDetails[],
         _actionContext?: TaskTelemetryContext,
+        _signal?: AbortSignal,
     ): Promise<PreFilterResult<TDocumentId> | undefined> {
         return Promise.resolve(undefined);
     }
@@ -681,9 +686,17 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         let attempt = 0;
         const maxAttempts = this.settings.retry.maxAttemptsWithoutProgress;
 
+        if (abortSignal?.aborted) {
+            return null;
+        }
+
         // For Skip strategy: pre-filter conflicts ONCE before retry loop
         if (strategy === ConflictResolutionStrategy.Skip) {
-            const preFilterResult = await this.preFilterForSkipStrategy(batch, actionContext);
+            const preFilterResult = await this.preFilterForSkipStrategy(batch, actionContext, abortSignal);
+            if (abortSignal?.aborted) {
+                return null;
+            }
+
             if (preFilterResult) {
                 // Report skipped documents immediately
                 if (preFilterResult.skippedResult.skippedCount > 0) {
@@ -708,7 +721,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
 
             let outcome: BatchAttemptOutcome<TDocumentId>;
             try {
-                const result = await this.writeBatch(currentBatch, strategy, actionContext);
+                const result = await this.writeBatch(currentBatch, strategy, actionContext, abortSignal);
                 // Derive omitted `remaining` for outcomes so the success check below sees unwritten documents.
                 // Plain results keep their existing handling.
                 outcome = isBatchAttemptOutcome(result)

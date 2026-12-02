@@ -317,6 +317,40 @@ describe('CopyPasteCollectionTask injected hooks', () => {
         vi.clearAllMocks();
     });
 
+    it('passes the same task signal from source validation to target provisioning', async () => {
+        const validateSource = vi.fn<
+            (signal: AbortSignal, context?: TaskTelemetryContext) => Promise<void>
+        >().mockResolvedValue(undefined);
+        const emptyReader = {
+            countDocuments: vi.fn<DocumentReader['countDocuments']>().mockResolvedValue(0),
+            streamDocuments: vi.fn<DocumentReader['streamDocuments']>(),
+        };
+        const ensureTargetExists = vi.fn<StreamingDocumentWriter['ensureTargetExists']>().mockResolvedValue({
+            targetWasCreated: false,
+        });
+        const targetWriter = {
+            ensureTargetExists,
+            streamDocuments: vi.fn(),
+        } as unknown as StreamingDocumentWriter;
+        const task = new CopyPasteCollectionTask(
+            { ...config, copyIndexes: false },
+            emptyReader,
+            targetWriter,
+            undefined,
+            undefined,
+            { validateSource },
+        );
+
+        await task.start();
+        await whenTerminal(task);
+
+        const signal = validateSource.mock.calls[0]?.[0];
+        expect(signal).toBeInstanceOf(AbortSignal);
+        expect(ensureTargetExists).toHaveBeenCalledOnce();
+        expect(ensureTargetExists.mock.calls[0]?.[0]).toBe(signal);
+        expect(task.getStatus().state).toBe(TaskState.Completed);
+    });
+
     it('rethrows source validation errors unchanged before counting documents', async () => {
         const error = new SourceValidationError('source is unavailable');
         const validateSource = vi.fn().mockRejectedValue(error);
@@ -359,7 +393,7 @@ describe('CopyPasteCollectionTask injected hooks', () => {
 
         expect(collectMetadata).toHaveBeenCalledWith(context);
         expect(reader.countDocuments).toHaveBeenCalledWith(signal, context);
-        expect(writer.ensureTargetExists).toHaveBeenCalledOnce();
+        expect(writer.ensureTargetExists).toHaveBeenCalledExactlyOnceWith(signal);
         expect(context.telemetry.properties).toMatchObject({
             onConflict: config.onConflict,
             copyIndexes: 'true',
@@ -375,6 +409,6 @@ describe('CopyPasteCollectionTask injected hooks', () => {
         await expect(task.runInitializeForTest(signal, context)).resolves.toBeUndefined();
 
         expect(reader.countDocuments).toHaveBeenCalledWith(signal, context);
-        expect(writer.ensureTargetExists).toHaveBeenCalledOnce();
+        expect(writer.ensureTargetExists).toHaveBeenCalledExactlyOnceWith(signal);
     });
 });

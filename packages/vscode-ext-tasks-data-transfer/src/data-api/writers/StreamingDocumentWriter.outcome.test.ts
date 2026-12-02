@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { describe, expect, it, vi } from 'vitest';
+
+import { type TaskTelemetryContext } from '@microsoft/vscode-ext-tasks';
 import {
     type BatchAttemptOutcome,
     ConflictResolutionStrategy,
@@ -11,6 +13,7 @@ import {
     type EnsureTargetExistsResult,
     type ErrorType,
     type PartialProgress,
+    type PreFilterResult,
     type StrategyBatchResult,
     type StreamingWriterSettings,
     type StreamWriteResult,
@@ -28,10 +31,23 @@ class OutcomeStreamingWriter extends StreamingDocumentWriter {
     }
 
     public override writeBatch = vi.fn<
-        (documents: DocumentDetails[]) => Promise<StrategyBatchResult | BatchAttemptOutcome>
+        (
+            documents: DocumentDetails[],
+            strategy: ConflictResolutionStrategy,
+            actionContext?: TaskTelemetryContext,
+            signal?: AbortSignal,
+        ) => Promise<StrategyBatchResult | BatchAttemptOutcome>
     >((documents): Promise<StrategyBatchResult | BatchAttemptOutcome> => {
         return Promise.resolve({ processedCount: documents.length, insertedCount: documents.length });
     });
+
+    public override preFilterForSkipStrategy = vi.fn<
+        (
+            documents: DocumentDetails[],
+            actionContext?: TaskTelemetryContext,
+            signal?: AbortSignal,
+        ) => Promise<PreFilterResult | undefined>
+    >(() => Promise.resolve(undefined));
 
     public override classifyError = vi.fn<(error: unknown) => ErrorType>(() => 'other');
 
@@ -65,6 +81,144 @@ async function* createDocumentStream(documents: DocumentDetails[]): AsyncIterabl
 }
 
 const config = { conflictResolutionStrategy: ConflictResolutionStrategy.GenerateNewIds };
+
+describe('StreamingDocumentWriter adapter cancellation signals', () => {
+    it('passes the caller signal and telemetry context unchanged to preparation and every retry', async () => {
+        const writer = new OutcomeStreamingWriter();
+        const documents = createDocuments(5);
+        const documentsToInsert = documents.filter(({ id }) => id !== 2);
+        const remaining = documents.filter(({ id }) => id === 3 || id === 5);
+        const signal = new AbortController().signal;
+        const context: TaskTelemetryContext = { telemetry: { properties: {}, measurements: {} } };
+        const ensureTargetExists = vi.spyOn(writer, 'ensureTargetExists');
+        writer.preFilterForSkipStrategy.mockResolvedValueOnce({
+            documentsToInsert,
+            skippedResult: { processedCount: 1, insertedCount: 0, skippedCount: 1 },
+        });
+        writer.writeBatch.mockResolvedValueOnce({
+            result: { processedCount: 2, insertedCount: 2, skippedCount: 0 },
+            remaining,
+            errorType: 'throttle',
+        });
+
+        const result = await writer.streamDocuments(
+            createDocumentStream(documents),
+            { conflictResolutionStrategy: ConflictResolutionStrategy.Skip },
+            { abortSignal: signal, actionContext: context },
+        );
+
+        expect(writer.preFilterForSkipStrategy).toHaveBeenCalledExactlyOnceWith(documents, context, signal);
+        expect(writer.preFilterForSkipStrategy.mock.calls[0]?.[2]).toBe(signal);
+        expect(writer.writeBatch.mock.calls.map(([batch]) => batch.map(({ id }) => id))).toEqual([
+            [1, 3, 4, 5],
+            [3, 5],
+        ]);
+        for (const [, strategy, receivedContext, receivedSignal] of writer.writeBatch.mock.calls) {
+            expect(strategy).toBe(ConflictResolutionStrategy.Skip);
+            expect(receivedContext).toBe(context);
+            expect(receivedSignal).toBe(signal);
+        }
+        expect(result).toMatchObject({ totalProcessed: 5, insertedCount: 4, skippedCount: 1, flushCount: 1 });
+        expect(ensureTargetExists).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])(
+        'does not dispatch when cancellation occurs during awaited preparation (filtered: %s)',
+        async (filtered) => {
+            const writer = new OutcomeStreamingWriter();
+            const documents = createDocuments(3);
+            const controller = new AbortController();
+            let finishPreparation = (): void => undefined;
+            const preparation = new Promise<PreFilterResult | undefined>((resolve) => {
+                finishPreparation = (): void => {
+                    resolve(
+                        filtered
+                            ? {
+                                  documentsToInsert: documents.slice(1),
+                                  skippedResult: { processedCount: 1, insertedCount: 0, skippedCount: 1 },
+                              }
+                            : undefined,
+                    );
+                };
+            });
+            const preparationStarted = new Promise<void>((resolve) => {
+                writer.preFilterForSkipStrategy.mockImplementationOnce((): Promise<PreFilterResult | undefined> => {
+                    resolve();
+                    return preparation;
+                });
+            });
+
+            const write = writer.streamDocuments(
+                createDocumentStream(documents),
+                { conflictResolutionStrategy: ConflictResolutionStrategy.Skip },
+                { abortSignal: controller.signal },
+            );
+            await preparationStarted;
+            expect(writer.preFilterForSkipStrategy.mock.calls[0]?.[2]).toBe(controller.signal);
+            controller.abort();
+            finishPreparation();
+            const result = await write;
+
+            expect(writer.writeBatch).not.toHaveBeenCalled();
+            expect(result.totalProcessed).toBe(0);
+        },
+    );
+
+    it('exposes cancellation to an active adapter attempt and waits for that attempt to settle', async () => {
+        const writer = new OutcomeStreamingWriter();
+        const documents = createDocuments(3);
+        const controller = new AbortController();
+        let finishAttempt = (): void => undefined;
+        const attempt = new Promise<StrategyBatchResult>((resolve) => {
+            finishAttempt = (): void => {
+                resolve({ processedCount: 3, insertedCount: 3 });
+            };
+        });
+        const attemptStarted = new Promise<void>((resolve) => {
+            writer.writeBatch.mockImplementationOnce((): Promise<StrategyBatchResult> => {
+                resolve();
+                return attempt;
+            });
+        });
+        let completed = false;
+        const write = (async (): Promise<StreamWriteResult> => {
+            const result = await writer.streamDocuments(createDocumentStream(documents), config, {
+                abortSignal: controller.signal,
+            });
+            completed = true;
+            return result;
+        })();
+        await attemptStarted;
+        const receivedSignal = writer.writeBatch.mock.calls[0]?.[3];
+        expect(receivedSignal).toBe(controller.signal);
+        controller.abort();
+        await Promise.resolve();
+        expect(receivedSignal?.aborted).toBe(true);
+        expect(completed).toBe(false);
+        finishAttempt();
+
+        const result = await write;
+
+        expect(result).toMatchObject({ totalProcessed: 3, insertedCount: 3, flushCount: 1 });
+        expect(writer.writeBatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not prepare or dispatch for an already cancelled stream', async () => {
+        const writer = new OutcomeStreamingWriter();
+        const controller = new AbortController();
+        controller.abort();
+
+        const result = await writer.streamDocuments(
+            createDocumentStream(createDocuments(3)),
+            { conflictResolutionStrategy: ConflictResolutionStrategy.Skip },
+            { abortSignal: controller.signal },
+        );
+
+        expect(writer.preFilterForSkipStrategy).not.toHaveBeenCalled();
+        expect(writer.writeBatch).not.toHaveBeenCalled();
+        expect(result).toMatchObject({ totalProcessed: 0, flushCount: 0 });
+    });
+});
 
 describe('StreamingDocumentWriter batch attempt outcomes', () => {
     it('retries exactly the scattered remaining documents from a returned outcome', async () => {

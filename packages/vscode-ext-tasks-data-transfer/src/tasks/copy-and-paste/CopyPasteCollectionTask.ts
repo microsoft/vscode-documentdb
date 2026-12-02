@@ -180,7 +180,7 @@ export class CopyPasteCollectionTask extends Task implements ResourceTrackingTas
         this.updateStatus(this.getStatus().state, this.copyCollectionStrings.ensuringTargetExists);
 
         try {
-            const ensureTargetResult = await this.documentWriter.ensureTargetExists();
+            const ensureTargetResult = await this.documentWriter.ensureTargetExists(signal);
 
             // Add telemetry about whether the target was created
             if (context) {
