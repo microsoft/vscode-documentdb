@@ -15,10 +15,10 @@ work-item plan. "Available" means available to start, not implemented or verifie
 
 ## Scope and sequencing
 
-The operator's decision on 2026-11-27 is to **park work items 1 and 2 until the grid
-update lands on `main`**. Work items 3-6 are available now and do not need to wait for
-that merge. After the grid update lands, reassess the parked reports against the
-updated implementation before making additional changes.
+The operator's decision on 2026-11-27 was to **park work items 1 and 2 until the grid
+update lands on `main`**. The update merged in [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142)
+on 2026-12-01 and is in this branch. The wait condition is met, but the reports still
+need reassessment against the new grid; the merge does not by itself establish a fix.
 
 The plan for work items 3-6 is in
 [iterations/01-plan-work-items-3-6.md](./iterations/01-plan-work-items-3-6.md); the
@@ -26,9 +26,10 @@ operator's decisions are in [decisions.md](./decisions.md).
 
 Implementation is published in draft [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147),
 targeting `main` with milestone `1.2.0`. The operator explicitly requested both
-Case 1 and Case 2 checks on 2026-11-28; both passed with the local test-run
-conditions recorded in the work-item plan. The PR remains a draft: the formal AI
-pre-review and the remaining workbench gates are still outstanding.
+Case 1 and Case 2 checks on 2026-11-28; both passed before the subsequent merge of
+`main`, with the local test-run conditions recorded in the work-item plan. The PR
+remains a draft: the formal AI pre-review and the remaining workbench gates are
+still outstanding.
 
 The grid update is documented under [data-grid](../data-grid/README.md). The two
 VS Code-owned reports remain a separate upstream-tracking bucket, not presumed fixes
@@ -36,9 +37,22 @@ for this branch.
 
 ## Work items
 
+Status as of 2026-12-02, based on the branch commits, PR scope and session history.
+"Addressed in PR" means implemented, **not** verified by accessibility testers.
+
+| Item | Issues | Status in #1147 | Remaining work |
+| ---- | ------ | --------------- | -------------- |
+| 1. Grid/tree keyboard interaction | #383, #775, #776 | Parked; not addressed by this PR | Grid update merged; reassess navigation, focus contrast and non-drag resizing against it. |
+| 2. Visual contrast | #382, #771, table symptom of #778 | Parked; not addressed by this PR | Grid update merged; reassess the reported grid and Query Insights contrast. |
+| 3. Playground keyboard workflow | #773, #774 | Addressed | Verify in the installed workbench; confirm tester configuration and whether keyboard-only `auto` needs a further decision. |
+| 4. New Document focus | #770, #769 | Partially addressed: #770 implemented; #769 not addressed | Verify initial focus in the workbench; reproduce and classify the F6 target before choosing a fix. |
+| 5. Explorer accessible names | #768 | Addressed for Documents; Indexes guarded | Verify both names with assistive technology; contributor reply remains pending. |
+| 6. Index-creation announcement | #772 | Addressed | Verify actual screen-reader announcements and focus retention. |
+| 7. Accessibility manual | — | Addressed | Keep documentation aligned with the verified behavior. |
+
 ### 1. Collection grid/tree keyboard interaction
 
-**Status:** parked until the grid update lands on `main`.
+**Status:** parked in #1147; grid update merged, reassessment pending.
 **Issues:** [#383](https://github.com/microsoft/vscode-documentdb/issues/383),
 [#775](https://github.com/microsoft/vscode-documentdb/issues/775),
 [#776](https://github.com/microsoft/vscode-documentdb/issues/776).
@@ -56,8 +70,8 @@ still pending. #383 is the severity-1 functionality blocker in the issue reports
 
 ### 2. Collection and Query Insights visual contrast
 
-**Status:** parked until the grid update lands on `main`, including the Query Insights
-portion of this work item.
+**Status:** parked in #1147, including the Query Insights portion; grid update merged,
+reassessment pending.
 **Issues:** [#382](https://github.com/microsoft/vscode-documentdb/issues/382),
 [#771](https://github.com/microsoft/vscode-documentdb/issues/771).
 
@@ -106,10 +120,11 @@ an operator gate, not an assumed upstream issue.
 **Status:** implemented in `04affdf7`; focused tests passed; workbench verification pending.
 **Issue:** [#768](https://github.com/microsoft/vscode-documentdb/issues/768).
 
-Accessible names must include the visible "Documents" label. @Jacquelinezhong's
-2026-08-20 comment reports the same problem for "Indexes" and proposes fixing both
-together. Include both labels and check for overlapping contributor work before
-implementation; the comment alone does not establish that a fix has landed.
+The Documents fix adds its visible label to the accessible name. @Jacquelinezhong's
+2026-08-20 comment also reported a problem for "Indexes"; the implementation added
+an Indexes guard rather than changing its name. A coordination question was posted
+before implementation and remains unanswered; both names still need real
+assistive-technology verification.
 
 ### 6. Index-creation completion announcement
 

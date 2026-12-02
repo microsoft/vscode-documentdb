@@ -8,16 +8,16 @@ prs: [1147]
 
 # Plan: work items 3-6
 
-Plan and suggestions for the four work items that are available now (see the
-[feature README](../README.md)). Work items 1 and 2 stay parked until the grid update
-lands on `main`.
+Plan and suggestions for the four work items available when this iteration began (see
+the [feature README](../README.md)). Work items 1 and 2 were parked until the grid
+update landed on `main`; it has since merged and those items await reassessment.
 
 The issue bodies were re-read and the current code was inspected on 2026-11-27. Every
 "Finding" below cites the code it is based on. Statements marked **verify** are
 platform behavior that has not been confirmed in this session and must be checked
 before relying on them.
 
-## Suggested order and PR shape
+## Suggested order and PR shape (2026-11-27)
 
 | Order | Work item                             | Issues     | Size | Why this order                                                     |
 | ----- | ------------------------------------- | ---------- | ---- | ------------------------------------------------------------------ |
@@ -28,6 +28,12 @@ before relying on them.
 
 One PR per work item keeps each fix independently verifiable by the TCS/C+AI testers,
 who close the issues. Items 5 and 6 are small enough to share a PR if preferred.
+
+**Current status (2026-12-02).** The work was bundled into draft #1147. Items 3, 5,
+6 and 7 and item 4's #770 portion are implemented; #769 remains deferred pending
+installed-workbench reproduction. Real workbench and screen-reader verification
+remain pending. Grid update #1142 has merged; items 1 and 2 still need reassessment
+and were not implemented by this PR. See the [current work-item table](../README.md#work-items).
 
 **Implementation dispatch (2026-11-27).** The operator requested implementation
 on this branch and allowed bundling simple work. Opus (`claude-opus-5.5`) is the
