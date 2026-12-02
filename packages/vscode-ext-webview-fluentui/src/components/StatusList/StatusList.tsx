@@ -29,7 +29,7 @@ const useStyles = makeStyles({
             outline: `${tokens.strokeWidthThin} solid transparent`,
             outlineOffset: `calc(-1 * ${tokens.strokeWidthThin})`,
             transitionProperty: 'background-color',
-            transitionDuration: `var(--documentdb-status-list-hover-transition, ${tokens.durationFaster})`,
+            transitionDuration: `var(--status-list-row-hover-transition, ${tokens.durationFaster})`,
             transitionTimingFunction: tokens.curveEasyEase,
             '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0.01ms' },
         },
@@ -42,8 +42,8 @@ const useStyles = makeStyles({
     },
     highlightRowsOnHover: {
         '& > [role="listitem"]:hover:not(:has(:focus-visible))': {
-            backgroundColor: `var(--documentdb-status-list-hover-background, ${tokens.colorNeutralBackground2})`,
-            outlineColor: `var(--documentdb-status-list-hover-outline, ${tokens.colorTransparentStrokeInteractive})`,
+            backgroundColor: `var(--status-list-row-hover-background, ${tokens.colorNeutralBackground2})`,
+            outlineColor: `var(--status-list-row-hover-outline, ${tokens.colorTransparentStrokeInteractive})`,
         },
     },
 });
@@ -70,6 +70,7 @@ export const StatusList = ({
     ariaLabel,
     statusLabels,
     highlightRowsOnHover,
+    disableHighlightOnHover,
     children,
     className,
     ...rest
@@ -87,7 +88,9 @@ export const StatusList = ({
                 className={mergeClasses(
                     styles.list,
                     highlightRowsOnHover === true ? styles.highlightRows : undefined,
-                    highlightRowsOnHover === true ? styles.highlightRowsOnHover : undefined,
+                    highlightRowsOnHover === true && disableHighlightOnHover !== true
+                        ? styles.highlightRowsOnHover
+                        : undefined,
                     className,
                 )}
                 role="list"

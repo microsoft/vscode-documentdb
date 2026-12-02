@@ -21,6 +21,15 @@ StatusList rows and the Local Quick Start table. No other extension-owned row/it
 surfaces were found. Native VS Code controls and workbench-rendered trees, menus, quick picks
 and notifications remain excluded.
 
+## PR feedback
+
+### C01 — Shareable component API
+
+`StatusList` now exposes `disableHighlightOnHover`, which suppresses pointer-only feedback while
+retaining row layout and keyboard focus. Its CSS customization points use component-neutral
+`--status-list-*` names. Consumers continue to carry VS Code's live reduced-motion instruction
+through those variables, rather than using a DocumentDB-specific class or variable namespace.
+
 ## Author decisions
 
 - Keep the shared accessibility setting; do not add view-specific settings.

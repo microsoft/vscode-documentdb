@@ -29,6 +29,11 @@ export interface StatusListProps extends ComponentPropsWithoutRef<'div'> {
      * default; the layout and focus feedback are omitted with it.
      */
     readonly highlightRowsOnHover?: boolean;
+    /**
+     * Suppress pointer-only row highlighting while retaining the row layout and keyboard-focus
+     * feedback from `highlightRowsOnHover`.
+     */
+    readonly disableHighlightOnHover?: boolean;
     /** `StatusListItem` rows. */
     readonly children: ReactNode;
 }

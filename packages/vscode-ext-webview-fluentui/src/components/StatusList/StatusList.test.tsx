@@ -12,6 +12,18 @@ import { StatusList, StatusListItem, type StatusListItemDisclosure } from './ind
 beforeAll(installTestEnvironment);
 afterEach(cleanupSurfaces);
 
+const stylesFor = (element: Element): string =>
+    [...document.querySelectorAll('style')]
+        .map((style) =>
+            style.textContent !== null && style.textContent !== ''
+                ? style.textContent
+                : [...(style.sheet?.cssRules ?? [])].map((rule) => rule.cssText).join('\n'),
+        )
+        .join('\n')
+        .split('}')
+        .filter((block) => [...element.classList].some((name) => block.includes(`.${name}`)))
+        .join('}');
+
 describe('StatusList', () => {
     test('voices the status as a word after the label, and gives the row no aria-label', async () => {
         const { root } = await renderSurface(
@@ -203,6 +215,18 @@ describe('StatusList', () => {
         };
 
         expect(await rowsMarkup(true)).toBe(await rowsMarkup(false));
+    });
+
+    test('disableHighlightOnHover removes pointer styles but keeps keyboard-focus styles', async () => {
+        const { root } = await renderSurface(
+            <StatusList ariaLabel="Connection checks" highlightRowsOnHover disableHighlightOnHover>
+                <StatusListItem label="Authentication" status="done" />
+            </StatusList>,
+        );
+
+        const styles = stylesFor(root);
+        expect(styles).toContain(':has(:focus-visible)');
+        expect(styles).not.toContain(':hover');
     });
 
     describe('disclosure', () => {

@@ -182,11 +182,12 @@ gets a `colorTransparentStrokeInteractive` outline instead, as Fluent's subtle c
 - **`:focus-visible`, not `:focus-within`.** A mouse click on a row's control would otherwise leave
   that row shaded while the pointer shades another.
 - **It is not a click target.** The cursor stays the default; only controls inside the row act.
-- Pointer-only colours use the `--documentdb-status-list-hover-background` and
-  `--documentdb-status-list-hover-outline` fallbacks, so a VS Code webview can set those inherited
-  variables from its live reduced-motion body class. The matching
-  `--documentdb-status-list-hover-transition` variable lets that class remove the colour transition
-  immediately as well.
+- `disableHighlightOnHover` keeps the row layout and keyboard-focus feedback while omitting only
+  pointer highlighting. This is useful for a setting read when a panel opens.
+- Pointer-only colours use the `--status-list-row-hover-background` and
+  `--status-list-row-hover-outline` fallbacks, so a webview can set those inherited variables from
+  its live reduced-motion state. The matching `--status-list-row-hover-transition` variable lets
+  that state remove the colour transition immediately as well.
 - Off by default; turn it on when rows carry an `aside`.
 
 ## Details content

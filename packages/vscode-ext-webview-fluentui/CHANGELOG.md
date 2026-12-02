@@ -11,7 +11,7 @@
 - The disclosure region sets its content's base type (`fontSizeBase200`, `lineHeightBase200`, `colorNeutralForeground1`), renders `code` as `fontFamilyMonospace` without the chip VS Code's webview default stylesheet gives it, and adds `spacingVerticalXXS` above and below the content inside the left rule. Plain content renders at base200; pass `<Text size={300}>` for larger text, though the README advises against it.
 - Added an optional `aside` to `StatusListItem`: a short value, such as a duration `Badge`, at the end of the label line. It keeps its line while the label wraps, and its box is the label line's height, so a small badge does not make the row taller. The package formats nothing.
 - Added `highlightRowsOnHover` to `StatusList`: it shades the row under the pointer, and the row whose control has keyboard focus (`:focus-visible`), with the subtle `colorNeutralBackground2`, and outlines it with `colorTransparentStrokeInteractive` for high contrast. Padding with an equal negative margin keeps the layout unchanged. Off by default.
-- `StatusList` pointer colours and transition now read `--documentdb-status-list-hover-background`, `--documentdb-status-list-hover-outline`, and `--documentdb-status-list-hover-transition`. Consumers can suppress pointer-only feedback live while retaining the same keyboard-focus fill.
+- Added `disableHighlightOnHover` to `StatusList`. It suppresses pointer-only row highlighting without changing the row layout or keyboard-focus fill. Pointer colours and transition read `--status-list-row-hover-background`, `--status-list-row-hover-outline`, and `--status-list-row-hover-transition`, allowing consumers to apply a live reduced-motion state.
 
 ## 1.2.0
 
