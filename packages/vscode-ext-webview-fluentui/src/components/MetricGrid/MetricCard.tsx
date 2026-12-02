@@ -40,7 +40,13 @@ const useStyles = makeStyles({
         textOverflow: 'ellipsis',
     },
     labelWithGlyph: { display: 'inline-flex', alignItems: 'center' },
-    glyph: { fontSize: '12px', opacity: 0.6, marginLeft: '4px' },
+    // A solid theme color rather than a faded label color: at 60% opacity the glyph fell under the
+    // 3:1 non-text contrast minimum in Light themes.
+    glyph: {
+        fontSize: '12px',
+        marginLeft: '4px',
+        color: `var(--vscode-descriptionForeground, ${tokens.colorNeutralForeground4})`,
+    },
     // The slot is what stops the skeleton to value swap from shifting everything below it, so its
     // height is reserved rather than derived from the content.
     value: {
