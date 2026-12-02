@@ -19,9 +19,9 @@ vi.mock('../_integration/useTrpcClient', () => ({
 }));
 
 const unavailable: ConnectionUnavailableDetails = {
-    reason: 'userDisconnected',
-    title: 'Disconnected',
-    detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+    reason: 'sessionEnded',
+    title: 'Session ended',
+    detail: 'Copy what you need and open a new tab.',
 };
 
 beforeEach((): void => {

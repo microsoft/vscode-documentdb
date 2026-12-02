@@ -119,7 +119,9 @@ Operations
 On `documentDB.rpc.*`, `unavailableReason` is set only for a valid connection-unavailable
 response. Its bounded values are `signInRequired`, `credentialsRejected`, `credentialsMissing`,
 `credentialsUpdating`, `credentialsChanged`, `identityChanged`, `userDisconnected`,
-`connectionRemoved` and `unreachable`. It carries no error text or connection identifiers.
+`connectionRemoved`, `unreachable` and `sessionEnded`. `sessionEnded` identifies a permanently
+retired binding, regardless of how its session ended. It does not replace the current connection's
+failure reason. The property carries no error text or connection identifiers.
 Check that CP-5 can see the property after exercising a typed unavailable response, and that
 an ordinary successful response does not get it.
 

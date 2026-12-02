@@ -14,7 +14,8 @@ export type ConnectionUnavailableReason =
     | 'identityChanged'
     | 'userDisconnected'
     | 'connectionRemoved'
-    | 'unreachable';
+    | 'unreachable'
+    | 'sessionEnded';
 
 export function isDiagnosticAuthenticationHold(reason: ConnectionUnavailableReason | undefined): boolean {
     return reason === 'credentialsRejected' || reason === 'signInRequired' || reason === 'credentialsMissing';

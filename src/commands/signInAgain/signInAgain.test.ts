@@ -60,7 +60,10 @@ vi.mock('../../documentdb/auth/MicrosoftEntraIDAuthHandler', () => ({
         }
     },
 }));
-vi.mock('../retryAuthentication/retryAuthentication', () => ({ refreshAuthenticationNode: vi.fn() }));
+vi.mock(import('../retryAuthentication/retryAuthentication'), async (importOriginal) => ({
+    ...(await importOriginal()),
+    refreshAuthenticationNode: vi.fn(),
+}));
 vi.mock('../../documentdb/showClusterConnectFailure', () => ({ showClusterConnectFailure: vi.fn() }));
 
 function actionContext(): IActionContext {
@@ -246,57 +249,34 @@ describe('signInAgain', () => {
         } as ClusterItemBase;
     }
 
-    describe.each(['connectionRemoved', 'credentialsChanged', 'identityChanged'] as const)(
-        'when %s supersedes a dismissed session acquisition',
-        (reason): void => {
-            it.each([undefined, new Error('User did not consent to login.')])(
-                'keeps genuine tree dismissal quiet (%s)',
-                async (error): Promise<void> => {
-                    vi.mocked(getEntraSession).mockImplementationOnce(async () => {
-                        vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
-                        vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
-                        if (error) {
-                            throw error;
-                        }
-                        return undefined;
-                    });
+    it.each([
+        ['tree', undefined, 'connectionRemoved'],
+        ['worker', new Error('User did not consent to login.'), 'identityChanged'],
+    ] as const)('keeps a superseded %s dismissal quiet', async (caller, error, reason): Promise<void> => {
+        if (caller === 'worker') {
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
+        }
+        vi.mocked(getEntraSession).mockImplementationOnce(async () => {
+            vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
+            if (error) {
+                throw error;
+            }
+            return undefined;
+        });
 
-                    await expect(signInAgain(actionContext(), treeNode())).rejects.toBeInstanceOf(UserCancelledError);
+        const pending =
+            caller === 'tree'
+                ? signInAgain(actionContext(), treeNode())
+                : signInAgainForWorker(actionContext(), clusterId, pin);
+        await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
 
-                    expect(getEntraSession).toHaveBeenCalledTimes(1);
-                    expect(refreshAuthenticationNode).not.toHaveBeenCalled();
-                    expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
-                    expect(showClusterConnectFailure).not.toHaveBeenCalled();
-                    expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
-                },
-            );
-
-            it.each([undefined, new Error('User did not consent to login.')])(
-                'keeps genuine worker dismissal quiet (%s)',
-                async (error): Promise<void> => {
-                    vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
-                    vi.mocked(getEntraSession).mockImplementationOnce(async () => {
-                        vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
-                        vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
-                        if (error) {
-                            throw error;
-                        }
-                        return undefined;
-                    });
-
-                    await expect(signInAgainForWorker(actionContext(), clusterId, pin)).rejects.toBeInstanceOf(
-                        UserCancelledError,
-                    );
-
-                    expect(getEntraSession).toHaveBeenCalledTimes(1);
-                    expect(refreshAuthenticationNode).not.toHaveBeenCalled();
-                    expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
-                    expect(showClusterConnectFailure).not.toHaveBeenCalled();
-                    expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
-                },
-            );
-        },
-    );
+        expect(getEntraSession).toHaveBeenCalledTimes(1);
+        expect(refreshAuthenticationNode).not.toHaveBeenCalled();
+        expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+        expect(showClusterConnectFailure).not.toHaveBeenCalled();
+        expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
+    });
 
     it('preserves a noncancellation session acquisition error', async (): Promise<void> => {
         const error = new Error('Session acquisition failed');
@@ -309,55 +289,115 @@ describe('signInAgain', () => {
         expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
     });
 
-    it.each(['connectionRemoved', 'credentialsChanged', 'identityChanged'] as const)(
-        'refreshes and explains an explicit stale tree sign-in for %s without auth work',
-        async (reason): Promise<void> => {
-            const context = actionContext();
-            const node = treeNode();
-            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
+    it('refreshes and explains an explicit stale tree sign-in without auth work', async (): Promise<void> => {
+        const context = actionContext();
+        const node = treeNode();
+        vi.mocked(ClustersClient.getLatchReason).mockReturnValue('credentialsChanged');
 
-            await signInAgain(context, node);
+        await signInAgain(context, node);
 
-            expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
-            expect(refreshAuthenticationNode).toHaveBeenCalledBefore(vi.mocked(vscode.window.showErrorMessage));
-            expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
-                reason === 'connectionRemoved'
-                    ? 'This connection was removed. Choose another connection.'
-                    : 'This connection changed. Refresh the tree and try again.',
-                { modal: true },
-            );
-            expect(context.errorHandling.suppressDisplay).toBe(true);
-            expect(getEntraSession).not.toHaveBeenCalled();
-            expect(mocks.configureAuth).not.toHaveBeenCalled();
-            expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
-            expect(showClusterConnectFailure).not.toHaveBeenCalled();
-        },
-    );
+        expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
+        expect(refreshAuthenticationNode).toHaveBeenCalledBefore(vi.mocked(vscode.window.showErrorMessage));
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+            'This connection is no longer available for that action. Refresh the tree and try again.',
+            { modal: true },
+        );
+        expect(context.errorHandling.suppressDisplay).toBe(true);
+        expect(getEntraSession).not.toHaveBeenCalled();
+        expect(mocks.configureAuth).not.toHaveBeenCalled();
+        expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
+        expect(showClusterConnectFailure).not.toHaveBeenCalled();
+        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+    });
 
-    it.each([
-        ['connectionRemoved', 'This connection was removed. Choose another connection.'],
-        ['credentialsChanged', 'This connection changed. Refresh the tree and try again.'],
-        ['identityChanged', 'This connection changed. Refresh the tree and try again.'],
-        ['userDisconnected', 'The connection was closed while you were signing in.'],
-    ] as const)(
-        'refreshes before the accurate modal when %s supersedes a pending tree sign-in',
-        async (reason, message): Promise<void> => {
-            const node = treeNode();
-            vi.mocked(getEntraSession).mockImplementationOnce(async () => {
-                vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
-                vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
-                return { account: { id: pin.accountId, label: pin.accountLabel } } as vscode.AuthenticationSession;
-            });
+    it('refreshes before feedback when Disconnect supersedes a pending tree sign-in', async (): Promise<void> => {
+        const node = treeNode();
+        vi.mocked(getEntraSession).mockImplementationOnce(async () => {
+            vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue('userDisconnected');
+            return { account: { id: pin.accountId, label: pin.accountLabel } } as vscode.AuthenticationSession;
+        });
 
-            await signInAgain(actionContext(), node);
+        await signInAgain(actionContext(), node);
 
-            expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
-            expect(refreshAuthenticationNode).toHaveBeenCalledBefore(vi.mocked(vscode.window.showErrorMessage));
-            expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(message, { modal: true });
-            expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
-            expect(showClusterConnectFailure).not.toHaveBeenCalled();
-        },
-    );
+        expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
+        expect(refreshAuthenticationNode).toHaveBeenCalledBefore(vi.mocked(vscode.window.showErrorMessage));
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+            'This connection is no longer available for that action. Refresh the tree and try again.',
+            { modal: true },
+        );
+        expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
+        expect(showClusterConnectFailure).not.toHaveBeenCalled();
+        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+    });
+
+    it('reports an obsolete provider failure instead of its superseded guidance', async (): Promise<void> => {
+        const node = treeNode();
+        mocks.configureAuth.mockImplementationOnce(async () => {
+            vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue('identityChanged');
+            throw new EntraSignInRequiredError('providerChanged');
+        });
+
+        await signInAgain(actionContext(), node);
+
+        expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
+        expect(refreshAuthenticationNode).toHaveBeenCalledBefore(vi.mocked(vscode.window.showErrorMessage));
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+            'This connection is no longer available for that action. Refresh the tree and try again.',
+            { modal: true },
+        );
+        expect(getEntraSession).not.toHaveBeenCalled();
+        expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
+        expect(showClusterConnectFailure).not.toHaveBeenCalled();
+        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+    });
+
+    it('refreshes once when Disconnect supersedes sign-in startup', async (): Promise<void> => {
+        const node = treeNode();
+        vi.mocked(getEntraSession).mockResolvedValueOnce({
+            account: { id: pin.accountId, label: pin.accountLabel },
+        } as vscode.AuthenticationSession);
+        vi.mocked(ClustersClient.startAfterSignIn).mockImplementationOnce(async () => {
+            vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue('userDisconnected');
+            return undefined;
+        });
+
+        await signInAgain(actionContext(), node);
+
+        expect(ClustersClient.startAfterSignIn).toHaveBeenCalledTimes(1);
+        expect(ClustersClient.getExistingClient).not.toHaveBeenCalled();
+        expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
+        expect(refreshAuthenticationNode).toHaveBeenCalledBefore(vi.mocked(vscode.window.showErrorMessage));
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+            'This connection is no longer available for that action. Refresh the tree and try again.',
+            { modal: true },
+        );
+        expect(showClusterConnectFailure).not.toHaveBeenCalled();
+        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when synchronous stale refresh clears the reason', async (): Promise<void> => {
+        const context = actionContext();
+        const node = treeNode();
+        vi.mocked(ClustersClient.getLatchReason).mockReturnValue('connectionRemoved');
+        vi.mocked(refreshAuthenticationNode).mockImplementationOnce(() => {
+            vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
+        });
+
+        await signInAgain(context, node);
+
+        expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
+        expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+        expect(context.errorHandling.suppressDisplay).not.toBe(true);
+        expect(getEntraSession).not.toHaveBeenCalled();
+        expect(mocks.configureAuth).not.toHaveBeenCalled();
+        expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
+        expect(showClusterConnectFailure).not.toHaveBeenCalled();
+        expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+    });
 
     it('refreshes an epoch-only stale tree sign-in quietly', async (): Promise<void> => {
         const node = treeNode();
@@ -410,7 +450,7 @@ describe('signInAgain', () => {
             expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
             expect(refreshAuthenticationNode).toHaveBeenCalledBefore(vi.mocked(vscode.window.showErrorMessage));
             expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
-                'This connection was removed. Choose another connection.',
+                'This connection is no longer available for that action. Refresh the tree and try again.',
                 { modal: true },
             );
             expect(getEntraSession).not.toHaveBeenCalled();

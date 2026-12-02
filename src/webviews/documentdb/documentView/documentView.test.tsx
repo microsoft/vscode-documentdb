@@ -236,9 +236,9 @@ it('ignores a load reply after disable and leaves an edit-mode placeholder unsav
                 data: {
                     type: 'documentView.connectionUnavailable',
                     unavailable: {
-                        reason: 'userDisconnected',
-                        title: 'Disconnected',
-                        detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+                        reason: 'sessionEnded',
+                        title: 'Session ended',
+                        detail: 'Copy what you need and open a new tab.',
                     },
                 },
             }),
@@ -248,7 +248,7 @@ it('ignores a load reply after disable and leaves an edit-mode placeholder unsav
 
     expect(host.querySelector('textarea')?.value).toBe('{"field":"preserved"}');
     expect([...host.querySelectorAll('button')].find((button) => button.textContent === 'Save')?.disabled).toBe(true);
-    expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe('Disconnected');
+    expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe('Session ended');
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
         'Closing this view discards unsaved changes.',
     );

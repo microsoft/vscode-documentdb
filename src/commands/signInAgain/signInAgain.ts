@@ -21,7 +21,7 @@ import { CredentialCache } from '../../documentdb/CredentialCache';
 import { showClusterConnectFailure } from '../../documentdb/showClusterConnectFailure';
 import { Views } from '../../documentdb/Views';
 import { type ClusterItemBase } from '../../tree/documentdb/ClusterItemBase';
-import { refreshAuthenticationNode } from '../retryAuthentication/retryAuthentication';
+import { refreshAuthenticationNode, showObsoleteTreeAction } from '../retryAuthentication/retryAuthentication';
 
 interface WorkerSignInResult {
     readonly identity: VerifiedEntraIdentity;
@@ -106,24 +106,7 @@ async function signInAgainInternal(
             refreshAuthenticationNode(node);
         }
         const currentReason = ClustersClient.getLatchReason(clusterId);
-        if (
-            currentReason === 'connectionRemoved' ||
-            currentReason === 'credentialsChanged' ||
-            currentReason === 'identityChanged'
-        ) {
-            context.errorHandling.suppressDisplay = true;
-            void vscode.window.showErrorMessage(
-                currentReason === 'connectionRemoved'
-                    ? vscode.l10n.t('This connection was removed. Choose another connection.')
-                    : vscode.l10n.t('This connection changed. Refresh the tree and try again.'),
-                { modal: true },
-            );
-        } else if (currentReason === 'userDisconnected' && reason !== 'userDisconnected') {
-            context.errorHandling.suppressDisplay = true;
-            void vscode.window.showErrorMessage(vscode.l10n.t('The connection was closed while you were signing in.'), {
-                modal: true,
-            });
-        }
+        showObsoleteTreeAction(context, currentReason, reason !== 'userDisconnected');
     };
     if (reason && reason !== 'credentialsRejected') {
         reportClosed();

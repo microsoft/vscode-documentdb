@@ -127,6 +127,12 @@ entries are unpublished drafts and do not represent a shipped release.
   It never uses the failed saved authentication or shared authenticated metadata, and does not
   promise that anonymous commands are authorized. Normal context-menu Shell startup is unchanged.
   Pre-terminal failures use a tree modal; later failures stay in the terminal.
+  Extraction or a Connection Diagnostics panel entry is under evaluation, not approved (0036).
+- **Obsolete recovery actions and ended sessions (0036):** one actionable explanation for a stale
+  explicit tree action, and one **Session ended** notice for a retired tab. The current connection
+  still reports its specific failure and repair steps. A single generation cutoff and the lifetime
+  abort signal keep old work from reaching a new session. Azure Discovery/ARM, retained views and
+  Show Connection Stats stay in scope.
 - **Disconnect and Remove Connection** share a teardown and a tab choice. Saving a change to
   connection details uses the disconnected edit flow (0026, 0030), subject to C01's accepted
   concurrency limitation (0033). A connected edit starts with **Disconnect and update**; preserve
@@ -159,6 +165,7 @@ entries are unpublished drafts and do not represent a shipped release.
 | [iterations/02-pr1136-copilot-review.md](./iterations/02-pr1136-copilot-review.md)                 | review    |
 | [iterations/03-complexity-reduction-analysis.md](./iterations/03-complexity-reduction-analysis.md) | analysis  |
 | [iterations/03-pr1149-copilot-review.md](./iterations/03-pr1149-copilot-review.md)                 | review    |
+| [iterations/04-pr1136-scope-and-test-review.md](./iterations/04-pr1136-scope-and-test-review.md)   | analysis  |
 | [iterations/01-pr1136-final-review.md](./iterations/01-pr1136-final-review.md)                     | review    |
 | [iterations/01-pr1136-ux-review.md](./iterations/01-pr1136-ux-review.md)                           | ux-review |
 
@@ -189,7 +196,7 @@ See [decisions.md](./decisions.md):
 - 0021 key the in-memory connection fingerprint per extension host.
 - 0022 separately unauthenticated Shell entry from failure rows only.
 - 0023 retained-view Retry feedback (superseded by 0031).
-- 0024 classify explicit stale recovery clicks without disturbing quiet background paths.
+- 0024 classify explicit stale recovery clicks without disturbing quiet background paths; 0036 simplifies their feedback.
 - 0025 use modal feedback for tree-origin commands, leaving webview feedback unchanged;
   descendant expansion is deferred to #1143 until foreground attribution is supported.
 - 0026 Update Credentials and Update Connection String require a closed connection; Sign in again keeps the pin; A1 refusal replaced by A2 in 0030.
@@ -203,6 +210,8 @@ See [decisions.md](./decisions.md):
 - 0033 approve the PR #1149 review dispositions: accept C01's concurrency edge, clear removed
   Playground selections for C06, leave C08's local editing unchanged, and require manual refresh
   after a stopped index-build poll for C10; C12 remains a no-code disposition.
+- 0036 simplify obsolete actions and ended bindings, retain useful features and trim duplicate tests;
+  isolated Shell extraction and placement remain open.
 
 ## Timeline
 

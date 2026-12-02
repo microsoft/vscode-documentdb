@@ -86,23 +86,20 @@ afterEach((): void => {
     vi.restoreAllMocks();
 });
 
-it.each(['userDisconnected', 'credentialsChanged', 'connectionRemoved'] as const)(
-    'does not sample a replacement after %s during availability',
-    async (reason): Promise<void> => {
-        const availability = deferred<boolean>();
-        vi.mocked(CopilotService.isAvailable).mockReturnValueOnce(availability.promise);
-        const pending = generateQuery(context, queryContext);
-        expect(CopilotService.isAvailable).toHaveBeenCalledOnce();
-        retireConnectionBindings(binding.clusterId, binding.generation, reason);
-        vi.mocked(ClustersClient.getBinding).mockReturnValue({ ...binding, fingerprint: 'replacement', generation: 2 });
-        availability.resolve(true);
+it('does not sample a replacement after retirement during availability', async (): Promise<void> => {
+    const availability = deferred<boolean>();
+    vi.mocked(CopilotService.isAvailable).mockReturnValueOnce(availability.promise);
+    const pending = generateQuery(context, queryContext);
+    expect(CopilotService.isAvailable).toHaveBeenCalledOnce();
+    retireConnectionBindings(binding.clusterId, binding.generation);
+    vi.mocked(ClustersClient.getBinding).mockReturnValue({ ...binding, fingerprint: 'replacement', generation: 2 });
+    availability.resolve(true);
 
-        await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
-        expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
-        expect(sampleDocuments).not.toHaveBeenCalled();
-        expect(CopilotService.sendMessage).not.toHaveBeenCalled();
-    },
-);
+    await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
+    expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
+    expect(sampleDocuments).not.toHaveBeenCalled();
+    expect(CopilotService.sendMessage).not.toHaveBeenCalled();
+});
 
 it('preserves request cancellation during availability without sampling', async (): Promise<void> => {
     const availability = deferred<boolean>();
@@ -153,7 +150,7 @@ it('does not resolve or sample for a pre-aborted request with no cached client',
 
 it('does not sample or send for a retired binding with no cached client', async (): Promise<void> => {
     vi.mocked(ClustersClient.getBinding).mockReturnValue(undefined);
-    retireConnectionBindings(binding.clusterId, binding.generation, 'userDisconnected');
+    retireConnectionBindings(binding.clusterId, binding.generation);
 
     await expect(generateQuery(context, queryContext)).rejects.toBeInstanceOf(UserCancelledError);
     expect(sampleDocuments).not.toHaveBeenCalled();
@@ -217,7 +214,7 @@ it('does not sample after retirement during collection listing', async (): Promi
     listCollections.mockReturnValueOnce(listing.promise);
     const pending = generateQuery(context, { ...queryContext, generationType: QueryGenerationType.CrossCollection });
     await vi.waitFor(() => expect(listCollections).toHaveBeenCalledOnce());
-    retireConnectionBindings(binding.clusterId, binding.generation, 'userDisconnected');
+    retireConnectionBindings(binding.clusterId, binding.generation);
     listing.resolve([{ name: 'first' }]);
 
     await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
@@ -230,7 +227,7 @@ it('does not send after retirement during prompt preparation', async (): Promise
     vi.mocked(PromptTemplateService.getQueryGenerationPromptTemplate).mockReturnValueOnce(template.promise);
     const pending = generateQuery(context, queryContext);
     await vi.waitFor(() => expect(PromptTemplateService.getQueryGenerationPromptTemplate).toHaveBeenCalledOnce());
-    retireConnectionBindings(binding.clusterId, binding.generation, 'credentialsChanged');
+    retireConnectionBindings(binding.clusterId, binding.generation);
     template.resolve('Fake prompt');
 
     await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
@@ -267,7 +264,7 @@ it('cancels a model response after retirement even when the fake model ignores a
     vi.mocked(CopilotService.sendMessage).mockReturnValueOnce(modelResponse.promise);
     const pending = generateQuery(context, queryContext);
     await vi.waitFor(() => expect(CopilotService.sendMessage).toHaveBeenCalledOnce());
-    retireConnectionBindings(binding.clusterId, binding.generation, 'userDisconnected');
+    retireConnectionBindings(binding.clusterId, binding.generation);
     vi.mocked(ClustersClient.getBinding).mockReturnValue({ ...binding, generation: 2 });
     vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
     expect(vi.mocked(CopilotService.sendMessage).mock.calls[0][1]?.signal?.aborted).toBe(true);

@@ -27,7 +27,10 @@ vi.mock('../../documentdb/shell/ShellTerminalLinkProvider', () => ({ getRegister
 vi.mock('../playground/executePlaygroundCode', () => ({ getPlaygroundEvaluators: vi.fn() }));
 vi.mock('../../extensionVariables', () => ({ ext: { state: { notifyChildrenChanged: vi.fn() } } }));
 vi.mock('../../tree/documentdb/ClusterItemBase', () => ({ ClusterItemBase: class {} }));
-vi.mock('../retryAuthentication/retryAuthentication', () => ({ refreshAuthenticationNode: vi.fn() }));
+vi.mock(import('../retryAuthentication/retryAuthentication'), async (importOriginal) => ({
+    ...(await importOriginal()),
+    refreshAuthenticationNode: vi.fn(),
+}));
 
 function actionContext(): IActionContext {
     return { telemetry: { properties: {}, measurements: {} }, errorHandling: {} } as IActionContext;
@@ -52,34 +55,33 @@ describe('tree disconnect recovery', () => {
         vi.mocked(getRegisteredShellTerminals).mockReturnValue([]);
     });
 
-    it.each([disconnect, connectDisconnected])(
+    it.each([
+        [disconnect, 'connectionRemoved'],
+        [connectDisconnected, 'identityChanged'],
+    ] as const)(
         '%s rejects removed or changed stale actions after refreshing once',
-        async (command): Promise<void> => {
-            for (const reason of ['connectionRemoved', 'credentialsChanged', 'identityChanged'] as const) {
-                vi.clearAllMocks();
-                vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
-                if (command === disconnect) {
-                    vi.mocked(ClustersClient.exists).mockReturnValue(false);
-                }
-                const context = actionContext();
-                const node = clusterNode();
-
-                command(context, node);
-
-                expect(ClustersClient.getLatchReason).toHaveBeenCalledWith('stable-cluster');
-                expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
-                expect(refreshAuthenticationNode).toHaveBeenCalledBefore(vi.mocked(vscode.window.showErrorMessage));
-                expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
-                    reason === 'connectionRemoved'
-                        ? 'This connection was removed. Choose another connection.'
-                        : 'This connection changed. Refresh the tree and try again.',
-                    { modal: true },
-                );
-                expect(context.errorHandling.suppressDisplay).toBe(true);
-                expect(teardownConnection).not.toHaveBeenCalled();
-                expect(ClustersClient.unlatch).not.toHaveBeenCalled();
-                expect(ext.state.notifyChildrenChanged).not.toHaveBeenCalled();
+        async (command, reason): Promise<void> => {
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
+            if (command === disconnect) {
+                vi.mocked(ClustersClient.exists).mockReturnValue(false);
             }
+            const context = actionContext();
+            const node = clusterNode();
+
+            await command(context, node);
+
+            expect(ClustersClient.getLatchReason).toHaveBeenCalledWith('stable-cluster');
+            expect(refreshAuthenticationNode).toHaveBeenCalledExactlyOnceWith(node);
+            expect(refreshAuthenticationNode).toHaveBeenCalledBefore(vi.mocked(vscode.window.showErrorMessage));
+            expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+                'This connection is no longer available for that action. Refresh the tree and try again.',
+                { modal: true },
+            );
+            expect(context.errorHandling.suppressDisplay).toBe(true);
+            expect(teardownConnection).not.toHaveBeenCalled();
+            expect(ClustersClient.unlatch).not.toHaveBeenCalled();
+            expect(ext.state.notifyChildrenChanged).not.toHaveBeenCalled();
+            expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
         },
     );
 

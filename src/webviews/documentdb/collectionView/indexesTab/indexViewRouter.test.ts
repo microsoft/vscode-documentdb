@@ -133,7 +133,7 @@ it.each([
             ).toHaveBeenCalledOnce(),
         );
         if (replacement !== 'live') {
-            retireConnectionBindings(binding.clusterId, binding.generation, 'userDisconnected');
+            retireConnectionBindings(binding.clusterId, binding.generation);
         }
         vi.mocked(ClustersClient.getBinding).mockReturnValue(
             replacement === 'disconnect'

@@ -7,6 +7,7 @@ import { UserCancelledError, type IActionContext } from '@microsoft/vscode-azext
 import { TRPCError } from '@trpc/server';
 import { MongoServerError } from 'mongodb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describeUnavailableConnection } from './describeUnavailableConnection';
 import { createCallerFactory, publicProcedureWithTelemetry, router } from './trpc';
 
 const recordedContexts = vi.hoisted((): IActionContext[] => []);
@@ -80,6 +81,7 @@ const unavailableResponse = {
     },
 } as const;
 const ordinaryResponse = { value: 'loaded' } as const;
+const endedResponse = describeUnavailableConnection('sessionEnded');
 const malformedUnavailableResponse = {
     unavailable: {
         reason: 'tokenExpired',
@@ -104,6 +106,7 @@ const testRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'rejected' });
     }),
     unavailable: publicProcedureWithTelemetry.query(() => unavailableResponse),
+    ended: publicProcedureWithTelemetry.query(() => endedResponse),
     ordinary: publicProcedureWithTelemetry.query(() => ordinaryResponse),
     malformedUnavailable: publicProcedureWithTelemetry.query(() => malformedUnavailableResponse),
 });
@@ -151,6 +154,15 @@ describe('publicProcedureWithTelemetry', (): void => {
         expect(recordedContexts[0].telemetry.properties).toMatchObject({
             result: 'Succeeded',
             unavailableReason: 'credentialsRejected',
+        });
+    });
+
+    it('records sessionEnded through the existing safe reason pipeline without adding error fields', async (): Promise<void> => {
+        await expect(caller().ended()).resolves.toBe(endedResponse);
+        expect(recordedContexts).toHaveLength(1);
+        expect(recordedContexts[0].telemetry.properties).toEqual({
+            result: 'Succeeded',
+            unavailableReason: 'sessionEnded',
         });
     });
 
