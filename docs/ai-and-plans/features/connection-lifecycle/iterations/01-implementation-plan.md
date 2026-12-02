@@ -1,7 +1,7 @@
 ---
 feature: connection-lifecycle
 kind: plan
-status: active
+status: historical
 created: 2026-11-19
 code:
     - src/documentdb/auth/MicrosoftEntraIDAuthHandler.ts
@@ -42,9 +42,9 @@ work. **It deliberately does not specify interfaces**: a dedicated agent designs
 following the decisions. Progress is recorded **inline, against each work item**, when that item is
 committed.
 
-**Execution detail:** [01-dev-plan.md](./01-dev-plan.md) expands each work item into steps, cross-PR
-contracts, advisor checkpoints and provisional answers to the open questions. Progress is recorded inline
-there.
+This is the original proposal, not current product policy. The [dev ledger](./01-dev-plan.md) records
+the cross-PR contracts, checkpoints, deviations and actual verification against each WI. See the
+[feature README](../README.md) for what landed.
 
 ## Goal
 
@@ -95,36 +95,12 @@ WI-4 ─┴─> WI-5 ─> WI-6 ─> WI-7 ─> WI-8   (lifecycle core, then Disco
 - **One** final PR, `feature/connection-lifecycle` → `main`, ships everything in a single release.
 - Use ordinary PRs targeting the preceding branch, not GitHub's stack feature.
 
-**How the repository enforces this** (checked 2026-11-19):
-
-- `main.yml` runs on `pull_request` to `feature/**`.
-- The `feature/**` ruleset:
-  - every change goes through a PR with one code-owner approval;
-  - the last push needs approval, and a new push dismisses stale approvals;
-  - required checks are `license/cla` and `Merge gate`;
-  - **force pushes and deletion are blocked**.
-- Repository merge settings: **merge commits only** (squash and rebase are disabled), and head
-  branches are deleted on merge.
-
 ### Rules for stacking sub-PRs
 
-1. **Do not wait for approvals or an intermediate merge to start or open the next PR.** Branch from
-   the preceding PR's head and target that branch while its PR is open. If it has already merged,
-   branch from and target `feature/connection-lifecycle` instead.
-2. **Keep implementation gates.** The stack order does not remove any advisor checkpoint or
-   operator decision or test. Stop at those as specified. Run the existing verification locally
-   even when CI does not run on a PR targeting an intermediate branch.
-3. **Group work items into one PR** when they are strongly coupled and reviewable together. Keep
-   commits per work item inside the PR, so the inline progress notes can name them.
-4. **Integrate bottom-up.** Do not merge a sub-PR into the preceding topic branch. After the
-   predecessor merges, verify the next PR targets `feature/connection-lifecycle` before merging it.
-   To pick up later changes from the base, use `git merge <base>`. Never rebase or force-push after a
-   human review (CONTRIBUTING §1.6).
-5. **Sync `main` into the feature branch** through a PR, because force pushes are blocked:
-   - weekly, and once more right before the final PR;
-   - as a pure merge, with no feature work in it;
-   - on `l10n/bundle.l10n.json` and `package-lock.json` conflicts, take either side and
-     regenerate (`npm run l10n`, `npm install`). Never hand-merge them.
+Branch from the preceding head while it is open; integrate bottom-up into the feature branch.
+Reviews and operator tests still apply on intermediate bases even without CI. Sync `main`
+weekly and before the final PR by merge, not a post-review rebase or force-push. Regenerate
+localization and the lockfile rather than hand-merging them.
 
 ### PR split
 
@@ -155,16 +131,9 @@ WI-4 ─┴─> WI-5 ─> WI-6 ─> WI-7 ─> WI-8   (lifecycle core, then Disco
 
 ### Verification per PR
 
-- **Sub-PRs (draft or in progress):** Case 1, as in the copilot instructions: `npm run build`,
-  plus `npx vitest run <paths touched>`.
-- **Sub-PRs marked ready for review:** Case 2 in full. That includes `l10n:check`, `lint`,
-  `typecheck:tests`, the full Vitest suite and `package`. The AI pre-review is committed under
-  `iterations/` as `01-<pr>-review.md`, following the knowledge-base naming rules.
-- **Final PR F** has three gates:
-  - Case 2;
-  - the CONTRIBUTING §1.4 checklist: packaged-VSIX validation means the operator acceptance tests
-    below; telemetry is WI-9; docs are WI-10;
-  - a ~1-week watch after the merge.
+Case 1 for work in progress, full Case 2 and a committed AI pre-review for handoff
+([contributor workflow](../../../../../CONTRIBUTING.md)). The final PR also required packaged
+operator tests, telemetry and documentation review, and about one week of post-merge observation.
 
 ---
 

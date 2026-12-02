@@ -1,3 +1,10 @@
+---
+feature: connection-lifecycle
+kind: review
+status: historical
+prs: [1133]
+---
+
 # PR6a pre-review: Shell and Playground token relays
 
 [PR #1133](https://github.com/microsoft/vscode-documentdb/pull/1133) · WI-2 · reviewed head `8c2ca3fdc`

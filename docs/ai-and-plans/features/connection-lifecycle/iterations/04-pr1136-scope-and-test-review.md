@@ -8,7 +8,7 @@ created: 2026-12-02
 
 # PR #1136: what to cut from connection recovery
 
-**After operator review: simplify what happens to obsolete work; keep the useful features.** Accepted: one explanation for a stale user action (#2), one terminal “session ended” outcome for an old binding (#3), and trimming duplicate tests. Keep Azure Discovery/ARM **in this PR**, Close/Keep/Cancel for webviews, and Show Connection Stats for debugging. Do not cut ordinary Shell or Playground recovery. [Decision 0036](../decisions.md#0036-simplify-obsolete-actions-and-ended-bindings-without-cutting-useful-features) records the disposition; these changes have not been implemented by this review.
+**After operator review: simplify what happens to obsolete work; keep the useful features.** Accepted: one explanation for a stale user action (#2), one terminal “session ended” outcome for an old binding (#3), and trimming duplicate tests. Keep Azure Discovery/ARM **in this PR**, Close/Keep/Cancel for webviews, and Show Connection Stats for debugging. Do not cut ordinary Shell or Playground recovery. [Decision 0036](../decisions.md#0036-simplify-obsolete-actions-and-ended-bindings-without-cutting-useful-features) records the disposition. The changes landed in #1169; see the [post-merge assessment](#post-merge-assessment).
 
 **One open question: the isolated Shell.** The operator sees value in launching it from Connection Diagnostics, but considers it substantial work for an edge case. Extraction and placement are under evaluation, **not approved for removal or implementation**. Keep the current action and its isolation tests pending that decision. [Options and recommendation below](#isolated-shell-extract-the-feature-or-move-the-button).
 
@@ -148,4 +148,20 @@ The operator chose local-only Case 1 delivery on a branch based on `feature/conn
 
 The operator subsequently authorized publishing [draft #1169](https://github.com/microsoft/vscode-documentdb/pull/1169) against `feature/connection-lifecycle` before running Case 2. All eight checks passed: `npm run l10n`, `npm run prettier-fix`, `npm run l10n:check`, `npm run lint`, `npm run build`, `npm run typecheck:tests`, `npx vitest run` (**11,011 passed, 1 skipped; 473 files**) and `npm run package` (8.65 MB VSIX). Commit `868cfe934` regenerates the localization bundle, applies formatting and replaces two lint-rejected mock type annotations with Vitest's typed mock syntax. Repository-wide lint passed on retry; no production behavior changed.
 
-The PR remains in draft. Local checks do not replace the live workbench checks above or the formal AI pre-review and author decisions for #1169 required before requesting human review.
+At the time of this verification the PR was in draft. Local checks do not replace the live workbench checks above.
+
+### Post-merge assessment
+
+[#1169](https://github.com/microsoft/vscode-documentdb/pull/1169) merged into #1136 as `01590e061`. Compared with its parent `7a1a7f5d2`, all three approved work items landed. **The code now does less; the overall PR did not get smaller.** `git diff --numstat` between those commits gives:
+
+| Category                     |   Added | Removed |      Net |
+| ---------------------------- | ------: | ------: | -------: |
+| Runtime (`src/`, non-test)   |      75 |     142 |      −67 |
+| Named tests (`*.test.*`)     |     692 |     685 |       +7 |
+| Documentation                |     184 |       4 |     +180 |
+| Browser scenarios and locale |       7 |       8 |       −1 |
+| **Total (43 files)**         | **958** | **839** | **+119** |
+
+- **Test trimming was real but local.** WI-1 alone removed 114 net test lines; its five focused suites went from 166 to 143 cases, including 12 superseded-dismissal combinations reduced to two. WI-2 and WI-3 added 90 and 38 net test lines respectively; final formatting/lint fixes removed seven. The tests now distinguish a stale key read, a late sign-in, a pending write and failed removal rather than crossing every reason with every caller. Some modal and “no side effect” assertions still repeat in the [sign-in suite](../../../../../src/commands/signInAgain/signInAgain.test.ts#L285). That's a small test-only opportunity, not an unimplemented feature.
+- **The main benefit is structural.** The four named tree actions use [one feedback policy](../../../../../src/commands/retryAuthentication/retryAuthentication.ts#L71); deliberate quiet refreshes remain quiet. [Retirement](../../../../../src/documentdb/connectionBindingRetirement.ts#L16) stores one cutoff per cluster instead of a growing history of reasons. [Failed Remove](../../../../../src/documentdb/connectionTeardown.ts#L322) still verifies ownership before restoring the current disconnected state without rewriting history or notifying stale panels twice. Keeping Azure Discovery, Show Connection Stats, retained views, ordinary workers and the isolated Shell was intentional. The 876 diagnostic-Shell test lines were never an approved saving.
+- **What is still missing is runtime evidence, not another abstraction.** On the merged head the build and 307 focused cases in 10 suites passed independently, as did 80 browser scenario-definition tests. The latter do not drive a browser. The prior Case 2 results are recorded above, not rerun here. Before release, exercise same-account expiry/idle wake in a real tab, dirty **Keep open → dismiss/copy → reconnect** with the old tab still unable to save, and a tree Retry/sign-in superseded in flight. No blocking implementation omission was found in the accepted scope. Stop cutting unless one of those checks exposes a problem.
