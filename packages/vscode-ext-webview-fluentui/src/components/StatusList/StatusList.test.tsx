@@ -221,7 +221,9 @@ describe('StatusList', () => {
         ['focus', false, true],
         ['hover-and-focus', true, true],
     ] as const)('rowHighlight="%s" preserves rows and enables the requested triggers', async (mode, hover, focus) => {
-        const row = <StatusListItem label="Authentication" status="done" detail={<button type="button">Details</button>} />;
+        const row = (
+            <StatusListItem label="Authentication" status="done" detail={<button type="button">Details</button>} />
+        );
         const { root, rerender } = await renderSurface(<StatusList ariaLabel="Connection checks">{row}</StatusList>);
         const markup = root.innerHTML;
         expect(stylesFor(root)).not.toMatch(/:hover|:focus-visible/);

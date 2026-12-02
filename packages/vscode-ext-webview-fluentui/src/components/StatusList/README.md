@@ -177,12 +177,12 @@ Replacing `highlightRowsOnHover` or `disableHighlightOnHover`? See [Migrating to
 Set on `StatusList` to choose when to highlight a whole row. To type the same choice in a wrapper,
 use `import type { StatusListRowHighlight } from '@microsoft/vscode-ext-webview-fluentui/components'`.
 
-| Value                 | Pointer over the row | Visible keyboard focus inside the row |
-| --------------------- | -------------------- | ------------------------------------- |
-| `'none'` (default)    | No                   | No                                    |
-| `'hover'`             | Yes                  | No                                    |
-| `'focus'`             | No                   | Yes                                   |
-| `'hover-and-focus'`   | Yes                  | Yes                                   |
+| Value               | Pointer over the row | Visible keyboard focus inside the row |
+| ------------------- | -------------------- | ------------------------------------- |
+| `'none'` (default)  | No                   | No                                    |
+| `'hover'`           | Yes                  | No                                    |
+| `'focus'`           | No                   | Yes                                   |
+| `'hover-and-focus'` | Yes                  | Yes                                   |
 
 This affects only the row, not the focus indicator on a button or link inside it. Highlighted rows
 use `colorNeutralBackground2` (VS Code's alternating-row colour) and a `colorTransparentStrokeInteractive`
