@@ -329,7 +329,11 @@ vi.mock('./components/toolbar/ToolbarDocumentManipulation', () => ({
     ToolbarDocumentManipulation: (): React.JSX.Element => <div />,
 }));
 vi.mock('./components/toolbar/ToolbarTableNavigation', () => ({
-    ToolbarTableNavigation: (): React.JSX.Element => <div />,
+    ToolbarTableNavigation: ({ onLevelUp }: { readonly onLevelUp: () => void }): React.JSX.Element => (
+        <button type="button" onClick={onLevelUp}>
+            Level up
+        </button>
+    ),
 }));
 vi.mock('./components/toolbar/ToolbarViewNavigation', () => ({
     ToolbarViewNavigation: (): React.JSX.Element => <div />,
@@ -436,6 +440,124 @@ afterEach(async () => {
         mounted = false;
     }
     host?.remove();
+});
+
+describe('CollectionView mouse Back step-up', (): void => {
+    async function mouse(
+        target: HTMLElement,
+        type: string,
+        buttonNumber = 3,
+        modifiers: MouseEventInit = {},
+    ): Promise<MouseEvent> {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: buttonNumber, ...modifiers });
+        await act(async () => {
+            target.dispatchEvent(event);
+        });
+        await flush();
+        return event;
+    }
+
+    it('steps up once per Back press, not per release event, without paging or reaching the grid handler', async (): Promise<void> => {
+        await render();
+        client.tableResults.push(rootPage);
+        await click(button('Next page'));
+        const queryCalls = client.trpc.mongoClusters.collectionView.runFindQuery.query.mock.calls.length;
+        const first = await keyboardStepIn();
+        await act(async () => first.resolve({ ...rootPage, path: ['details'] }));
+        await flush();
+        const second = await keyboardStepIn();
+        await act(async () => second.resolve({ ...rootPage, path: ['details', 'details'] }));
+        await flush();
+        const cell = button('{...}');
+        const gridMouseDown = vi.fn();
+        cell.addEventListener('mousedown', gridMouseDown);
+        client.trpc.common.reportEvent.mutate.mockClear();
+
+        expect((await mouse(cell, 'mousedown')).defaultPrevented).toBe(true);
+        expect(client.tableRequests.map((request) => request.path)).toEqual([['details']]);
+        expect((await mouse(cell, 'mouseup')).defaultPrevented).toBe(true);
+        expect((await mouse(cell, 'auxclick')).defaultPrevented).toBe(true);
+        expect(client.tableRequests).toHaveLength(1);
+        expect(gridMouseDown).not.toHaveBeenCalled();
+
+        expect((await mouse(cell, 'mousedown')).defaultPrevented).toBe(true);
+        expect((await mouse(cell, 'mouseup')).defaultPrevented).toBe(true);
+        expect((await mouse(cell, 'auxclick')).defaultPrevented).toBe(true);
+        expect(client.tableRequests.map((request) => request.path)).toEqual([['details'], []]);
+        expect(client.trpc.common.reportEvent.mutate.mock.calls).toEqual([
+            [{ eventName: 'stepIn', properties: { source: 'mouse-back-button' }, measurements: { depth: 1 } }],
+            [{ eventName: 'stepIn', properties: { source: 'mouse-back-button' }, measurements: { depth: 0 } }],
+        ]);
+        expect(client.trpc.mongoClusters.collectionView.runFindQuery.query).toHaveBeenCalledTimes(queryCalls);
+
+        expect((await mouse(cell, 'mousedown')).defaultPrevented).toBe(false);
+        expect((await mouse(cell, 'mouseup')).defaultPrevented).toBe(false);
+        expect((await mouse(cell, 'auxclick')).defaultPrevented).toBe(false);
+        expect(client.tableRequests).toHaveLength(2);
+    });
+
+    it('leaves other mouse buttons and modified selection gestures untouched inside a nested table', async (): Promise<void> => {
+        await render();
+        await keyboardStepIn();
+        const cell = button('{...}');
+        const gridMouseDown = vi.fn();
+        cell.addEventListener('mousedown', gridMouseDown);
+        client.trpc.common.reportEvent.mutate.mockClear();
+
+        for (const buttonNumber of [0, 1, 2, 4]) {
+            for (const type of ['mousedown', 'mouseup', 'auxclick']) {
+                expect((await mouse(cell, type, buttonNumber)).defaultPrevented).toBe(false);
+            }
+        }
+        for (const modifiers of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
+            expect((await mouse(cell, 'mousedown', 0, modifiers)).defaultPrevented).toBe(false);
+        }
+        expect(gridMouseDown).toHaveBeenCalledTimes(8);
+        expect(client.tableRequests).toHaveLength(0);
+        expect(client.trpc.common.reportEvent.mutate).not.toHaveBeenCalled();
+    });
+
+    it('ignores Back outside results and in Tree and JSON views even with a retained nested path', async (): Promise<void> => {
+        await render();
+        await keyboardStepIn();
+        client.trpc.common.reportEvent.mutate.mockClear();
+
+        expect((await mouse(button('Execute query'), 'mousedown')).defaultPrevented).toBe(false);
+        await click(button('JSON view'));
+        expect((await mouse(button('Table view'), 'mousedown')).defaultPrevented).toBe(false);
+        await click(button('Table view'));
+        await click(button('Tree view'));
+        expect((await mouse(button('Tree cell'), 'mousedown')).defaultPrevented).toBe(false);
+        expect(client.trpc.common.reportEvent.mutate).not.toHaveBeenCalledWith(
+            expect.objectContaining({ eventName: 'stepIn' }),
+        );
+    });
+
+    it('cancels pending keyboard step-in focus and uses the same step-up action as Level Up', async (): Promise<void> => {
+        await render();
+        const pending = await keyboardStepIn();
+        expect((await mouse(button('{...}'), 'mousedown')).defaultPrevented).toBe(true);
+        const back = client.tableRequests.pop();
+        if (!back) {
+            throw new Error('Missing step-up request');
+        }
+        await act(async () => {
+            pending.resolve(nestedPage);
+            back.resolve(rootPage);
+        });
+        await flush();
+        expect(boundaries.latestTableProps?.page?.path).toEqual([]);
+        expect(focusRequests()).toEqual([]);
+
+        await keyboardStepIn();
+        await click(button('Level up'));
+        expect(client.tableRequests.at(-1)?.path).toEqual([]);
+        expect(client.trpc.common.reportEvent.mutate).toHaveBeenCalledWith({
+            eventName: 'stepIn',
+            properties: { source: 'step-out-button' },
+            measurements: { depth: 0 },
+        });
+    });
 });
 
 describe('CollectionView column width cache', (): void => {

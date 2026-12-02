@@ -11,6 +11,7 @@ import {
     type JSX,
     type KeyboardEvent,
     type FocusEvent as ReactFocusEvent,
+    type MouseEvent as ReactMouseEvent,
     useCallback,
     useEffect,
     useRef,
@@ -200,6 +201,7 @@ export const CollectionView = (): JSX.Element => {
     const gridFocusInsideRef = useRef(false);
     const gridEntryIdRef = useRef(0);
     const pendingTableFocusIntentRef = useRef<PendingTableFocusIntent | undefined>(undefined);
+    const mouseBackHandledRef = useRef(false);
 
     // Track which tab is currently active. Honors `configuration.initialTab`
     // so an external caller (e.g. the "Indexes" tree node) can open the view
@@ -1008,6 +1010,58 @@ export const CollectionView = (): JSX.Element => {
             });
     }
 
+    function handleStepUpRequest(source: 'step-out-button' | 'mouse-back-button'): void {
+        const context = currentContextRef.current;
+        const path = context.currentViewState?.currentPath ?? [];
+        if (context.currentView !== Views.TABLE || path.length === 0) {
+            return;
+        }
+
+        cancelPendingTableFocusIntent();
+        const newPath = path.slice(0, -1);
+        setCurrentContext((prev) => ({
+            ...prev,
+            currentViewState: {
+                ...prev.currentViewState,
+                currentPath: newPath,
+            },
+        }));
+
+        trpcClient.common.reportEvent
+            .mutate({
+                eventName: 'stepIn',
+                properties: { source },
+                measurements: { depth: newPath.length },
+            })
+            .catch((error) => {
+                console.debug('Failed to report an event:', error);
+            });
+    }
+
+    function handleResultsMouseBack(event: ReactMouseEvent<HTMLDivElement>): void {
+        if (event.button !== 3 || event.defaultPrevented) {
+            return;
+        }
+
+        if (event.type === 'mousedown') {
+            mouseBackHandledRef.current =
+                currentContext.currentView === Views.TABLE &&
+                (currentContext.currentViewState?.currentPath.length ?? 0) > 0;
+        }
+        if (!mouseBackHandledRef.current) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.type === 'mousedown') {
+            handleStepUpRequest('mouse-back-button');
+        } else if (event.type === 'auxclick') {
+            // Consume the whole gesture even when mousedown stepped back to the root.
+            mouseBackHandledRef.current = false;
+        }
+    }
+
     function handleResultsKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
         const picker = viewPickerRef.current;
         if (
@@ -1253,7 +1307,7 @@ export const CollectionView = (): JSX.Element => {
                                     <ViewSwitcher onViewChanged={handleViewChanged} focusTargetRef={viewPickerRef} />
                                 </div>
 
-                                {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Delegates Escape from focused RDG cells/headers; the wrapper is not independently interactive. */}
+                                {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Delegates grid Escape and nested Table mouse Back; the wrapper is not independently interactive. */}
                                 <div
                                     className={`resultsDisplayArea${
                                         configuration.disableHighlightOnHover === true ? ' disableHighlightOnHover' : ''
@@ -1270,6 +1324,9 @@ export const CollectionView = (): JSX.Element => {
                                     onFocus={handleGridFocus}
                                     onBlur={handleGridBlur}
                                     onKeyDown={handleResultsKeyDown}
+                                    onMouseDownCapture={handleResultsMouseBack}
+                                    onMouseUpCapture={handleResultsMouseBack}
+                                    onAuxClickCapture={handleResultsMouseBack}
                                 >
                                     {
                                         {
@@ -1297,7 +1354,9 @@ export const CollectionView = (): JSX.Element => {
 
                                 {currentContext.currentView === Views.TABLE && (
                                     <div className="toolbarTableNavigation">
-                                        <ToolbarTableNavigation />
+                                        <ToolbarTableNavigation
+                                            onLevelUp={(): void => handleStepUpRequest('step-out-button')}
+                                        />
                                     </div>
                                 )}
                             </>

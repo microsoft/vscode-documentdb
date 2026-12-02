@@ -72,6 +72,10 @@ values before changing the nested path.
 
 Level Up returns one level. The ancestor breadcrumb jumps to that level, and Root Level returns to
 the document root. The localized help beside the navigation controls explains these actions.
+Mouse Back (button 3) inside the Table results area invokes the same Level Up action only when
+the current field path is nested. Capture-phase handling keeps that gesture out of RDG's cell
+mouse handlers; its matching release and auxiliary click are consumed even after reaching root.
+Other mouse buttons, result paging, other views and input outside the results area are unchanged.
 
 Long cell values ellipsize independently of the BSON type indicator; the full value text remains
 in the DOM, with no additional per-cell Tab stop. For defined values, visually hidden text puts
