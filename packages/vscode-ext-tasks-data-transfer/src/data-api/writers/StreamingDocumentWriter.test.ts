@@ -18,6 +18,7 @@ import {
     type PreFilterResult,
     type SkipBatchResult,
     type StrategyBatchResult,
+    type StreamWriteResult,
 } from '../types.js';
 import { StreamingDocumentWriter, StreamingWriterError } from './StreamingDocumentWriter.js';
 
@@ -421,13 +422,100 @@ describe('StreamingDocumentWriter', () => {
     describe('Core Streaming Operations', () => {
         it('should handle empty stream', async () => {
             const stream = createDocumentStream([]);
+            const onStats = vi.fn<(snapshot: Readonly<StreamWriteResult>) => void>();
 
-            const result = await writer.streamDocuments(stream, {
-                conflictResolutionStrategy: ConflictResolutionStrategy.Abort,
+            const result = await writer.streamDocuments(
+                stream,
+                { conflictResolutionStrategy: ConflictResolutionStrategy.Abort },
+                { onStats },
+            );
+
+            expect(result).toStrictEqual({
+                totalProcessed: 0,
+                flushCount: 0,
+                insertedCount: undefined,
+                skippedCount: undefined,
+                abortedCount: undefined,
+                replacedCount: undefined,
+                createdCount: undefined,
+            });
+            expect(onStats).toHaveBeenCalledExactlyOnceWith(result);
+            expect(onStats.mock.calls[0]?.[0]).not.toBe(result);
+        });
+
+        it('reports cumulative pre-filter skips and writes without changing progress deltas', async () => {
+            const documents = createDocuments(5);
+            writer.seedStorage(documents.filter(({ id }) => id === 'doc2' || id === 'doc4'));
+            writer.enablePreFiltering();
+            const snapshots: Readonly<StreamWriteResult>[] = [];
+            const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+
+            const result = await writer.streamDocuments(
+                createDocumentStream(documents),
+                { conflictResolutionStrategy: ConflictResolutionStrategy.Skip },
+                {
+                    onProgress,
+                    onStats: (snapshot): void => {
+                        snapshots.push(snapshot);
+                    },
+                },
+            );
+
+            expect(snapshots[0]).toMatchObject({
+                totalProcessed: 2,
+                skippedCount: 2,
+                insertedCount: undefined,
+                flushCount: 0,
+            });
+            expect(snapshots[1]).toMatchObject({ totalProcessed: 5, skippedCount: 2, insertedCount: 3 });
+            expect(snapshots.at(-1)).toStrictEqual(result);
+            expect(result).toMatchObject({ totalProcessed: 5, skippedCount: 2, insertedCount: 3, flushCount: 1 });
+            expect(onProgress.mock.calls.map(([count]) => count)).toEqual([2, 3]);
+        });
+
+        it('reports overwrite counters without awaiting promise-returning statistics observers', async () => {
+            const documents = createDocuments(5);
+            writer.seedStorage(documents.slice(0, 2));
+            const snapshots: Readonly<StreamWriteResult>[] = [];
+            const pendingDelivery = new Promise<void>(() => undefined);
+
+            const result = await writer.streamDocuments(
+                createDocumentStream(documents),
+                { conflictResolutionStrategy: ConflictResolutionStrategy.Overwrite },
+                {
+                    onStats: (snapshot): Promise<void> => {
+                        snapshots.push(snapshot);
+                        return pendingDelivery;
+                    },
+                },
+            );
+
+            expect(result).toMatchObject({ totalProcessed: 5, replacedCount: 2, createdCount: 3, flushCount: 1 });
+            expect(snapshots.at(-1)).toStrictEqual(result);
+        });
+
+        it.each([
+            { phase: 'batch', snapshotNumber: 1 },
+            { phase: 'flush', snapshotNumber: 2 },
+            { phase: 'final return', snapshotNumber: 3 },
+        ])('propagates a statistics observer failure after $phase', async ({ snapshotNumber }) => {
+            const observerError = new Error('statistics observer failed');
+            let snapshotCount = 0;
+            const onStats = vi.fn<(snapshot: Readonly<StreamWriteResult>) => void>((): void => {
+                snapshotCount++;
+                if (snapshotCount === snapshotNumber) {
+                    throw observerError;
+                }
             });
 
-            expect(result.totalProcessed).toBe(0);
-            expect(result.flushCount).toBe(0);
+            await expect(
+                writer.streamDocuments(
+                    createDocumentStream(createDocuments(1)),
+                    { conflictResolutionStrategy: ConflictResolutionStrategy.Abort },
+                    { onStats },
+                ),
+            ).rejects.toBe(observerError);
+            expect(onStats).toHaveBeenCalledTimes(snapshotNumber);
         });
 
         it('should process small stream with final flush', async () => {

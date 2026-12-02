@@ -13,6 +13,7 @@ import {
     type PartialProgress,
     type StrategyBatchResult,
     type StreamingWriterSettings,
+    type StreamWriteResult,
 } from '../types.js';
 import { StreamingDocumentWriter, StreamingWriterError } from './StreamingDocumentWriter.js';
 
@@ -71,22 +72,112 @@ describe('StreamingDocumentWriter batch attempt outcomes', () => {
         const documents = createDocuments(10);
         const remaining = documents.filter((document) => [2, 5, 9].includes(Number(document.id)));
         const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+        const snapshots: Readonly<StreamWriteResult>[] = [];
+        const recordedSnapshots: StreamWriteResult[] = [];
         writer.writeBatch.mockResolvedValueOnce({
             result: { processedCount: 7, insertedCount: 7 },
             remaining,
             errorType: 'throttle',
         });
 
-        const result = await writer.streamDocuments(createDocumentStream(documents), config, { onProgress });
+        const result = await writer.streamDocuments(createDocumentStream(documents), config, {
+            onProgress,
+            onStats: (snapshot): void => {
+                snapshots.push(snapshot);
+                recordedSnapshots.push({ ...snapshot });
+            },
+        });
 
         expect(writer.writeBatch).toHaveBeenCalledTimes(2);
         expect(writer.writeBatch.mock.calls[0][0]).toEqual(documents);
         expect(writer.writeBatch.mock.calls[1][0]).toBe(remaining);
         expect(result).toMatchObject({ totalProcessed: 10, insertedCount: 10, flushCount: 1 });
         expect(onProgress.mock.calls.map(([count]) => count)).toEqual([7, 3]);
+        expect(snapshots.map(({ totalProcessed }) => totalProcessed)).toEqual([7, 10, 10, 10]);
+        expect(snapshots[0]).toMatchObject({ totalProcessed: 7, insertedCount: 7, flushCount: 0 });
+        expect(snapshots.at(-1)).toStrictEqual(result);
+        expect(snapshots.at(-1)).not.toBe(result);
+        expect(new Set(snapshots).size).toBe(snapshots.length);
+        expect(snapshots).toStrictEqual(recordedSnapshots);
         expect(writer.classifyError).not.toHaveBeenCalled();
         expect(writer.extractPartialProgress).not.toHaveBeenCalled();
     });
+
+    it('reports final cumulative statistics when cancelled after partial progress', async () => {
+        const writer = new OutcomeStreamingWriter();
+        const documents = createDocuments(10);
+        const controller = new AbortController();
+        const snapshots: Readonly<StreamWriteResult>[] = [];
+        const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+        writer.writeBatch.mockResolvedValueOnce({
+            result: { processedCount: 7, insertedCount: 7 },
+            remaining: documents.filter(({ id }) => [2, 5, 9].includes(Number(id))),
+            errorType: 'throttle',
+        });
+
+        const result = await writer.streamDocuments(createDocumentStream(documents), config, {
+            abortSignal: controller.signal,
+            onProgress,
+            onStats: (snapshot): void => {
+                snapshots.push(snapshot);
+                if (snapshot.totalProcessed > 0) {
+                    controller.abort();
+                }
+            },
+        });
+
+        expect(writer.writeBatch).toHaveBeenCalledTimes(1);
+        expect(onProgress.mock.calls.map(([count]) => count)).toEqual([7]);
+        expect(snapshots[0]).toMatchObject({ totalProcessed: 7, insertedCount: 7, flushCount: 0 });
+        expect(snapshots.at(-1)).toStrictEqual(result);
+        expect(result).toMatchObject({ totalProcessed: 7, insertedCount: 7, flushCount: 1 });
+    });
+
+    it.each([
+        {
+            strategy: ConflictResolutionStrategy.Abort,
+            partialResult: { processedCount: 1, insertedCount: 1, abortedCount: 0 },
+        },
+        {
+            strategy: ConflictResolutionStrategy.Skip,
+            partialResult: { processedCount: 1, insertedCount: 1, skippedCount: 0 },
+        },
+        {
+            strategy: ConflictResolutionStrategy.Overwrite,
+            partialResult: { processedCount: 1, replacedCount: 1, createdCount: 0 },
+        },
+        {
+            strategy: ConflictResolutionStrategy.GenerateNewIds,
+            partialResult: { processedCount: 1, insertedCount: 1 },
+        },
+    ])(
+        'propagates synchronous statistics observer failures without classifying or retrying them ($strategy)',
+        async ({ strategy, partialResult }) => {
+            const writer = new OutcomeStreamingWriter();
+            const documents = createDocuments(3);
+            const observerError = new Error('statistics observer failed');
+            writer.writeBatch.mockResolvedValueOnce({
+                result: partialResult,
+                remaining: documents.slice(1),
+                errorType: 'throttle',
+            });
+            const onStats = vi.fn<(_: Readonly<StreamWriteResult>) => void>((): never => {
+                throw observerError;
+            });
+
+            await expect(
+                writer.streamDocuments(
+                    createDocumentStream(documents),
+                    { conflictResolutionStrategy: strategy },
+                    { onStats },
+                ),
+            ).rejects.toBe(observerError);
+
+            expect(writer.writeBatch).toHaveBeenCalledTimes(1);
+            expect(onStats).toHaveBeenCalledTimes(1);
+            expect(writer.classifyError).not.toHaveBeenCalled();
+        },
+    );
 
     it.each(['return', 'throw'] as const)(
         'uses only confirmed writes for mixed skipped/written throttle capacity on the %s route',

@@ -50,6 +50,12 @@ export interface StreamWriteOptions {
      * The optional details parameter provides a formatted breakdown of statistics.
      */
     onProgress?: (processedCount: number, details?: string) => void;
+    /**
+     * Called synchronously with fresh cumulative statistics after accounting updates and
+     * before normal or graceful-cancellation return. Observer errors propagate; returned promises
+     * are not awaited. A final snapshot is not guaranteed when streaming throws.
+     */
+    onStats?: (snapshot: Readonly<StreamWriteResult>) => void;
     /** Signal to abort the streaming operation */
     abortSignal?: AbortSignal;
     /** Optional action context for telemetry collection */
@@ -314,7 +320,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
      *
      * @param documentStream Source of documents to stream
      * @param config Configuration including conflict resolution strategy
-     * @param options Optional progress callback, abort signal, and telemetry context
+     * @param options Optional progress/statistics callbacks, abort signal, and telemetry context
      * @returns Statistics about the streaming operation
      * @throws StreamingWriterError if conflict resolution strategy is Abort or Overwrite and a write error occurs
      */
@@ -367,6 +373,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
             options.actionContext.telemetry.measurements.streamFlushCount = finalStats.flushCount;
         }
 
+        options?.onStats?.(stats.getFinalStats());
         return stats.getFinalStats();
     }
 
@@ -558,6 +565,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
             let partialProgressCount = 0;
             let confirmedWritesInBatch = 0;
             let hasConflictsInBatch = false;
+            let statsObserverFailed = false;
 
             const recordResult = (result: StrategyBatchResult<TDocumentId>): void => {
                 confirmedWritesInBatch += this.getConfirmedWriteCount(result);
@@ -566,6 +574,13 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                     (isAbortResult(result) && result.abortedCount > 0) ||
                     (result.errors?.length ?? 0) > 0;
                 stats.addBatch(result);
+
+                try {
+                    options?.onStats?.(stats.getFinalStats());
+                } catch (error) {
+                    statsObserverFailed = true;
+                    throw error;
+                }
 
                 if (options?.onProgress && result.processedCount > 0) {
                     const details = stats.formatProgress(config.conflictResolutionStrategy);
@@ -614,6 +629,10 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
                 const totalProcessedInBatch = partialProgressCount + result.processedCount;
                 pendingDocs = pendingDocs.slice(totalProcessedInBatch);
             } catch (error) {
+                if (statsObserverFailed) {
+                    throw error;
+                }
+
                 // Handle fatal errors
                 this.handleWriteError(error, allErrors, config.conflictResolutionStrategy, stats);
             }
@@ -621,6 +640,7 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
 
         // Record flush
         stats.recordFlush();
+        options?.onStats?.(stats.getFinalStats());
 
         this.logger.trace(
             `[StreamingWriter] Buffer flush complete (${stats.getTotalProcessed()} total processed so far)`,
