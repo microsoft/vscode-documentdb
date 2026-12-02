@@ -166,20 +166,19 @@ describe('openClusterDashboardWebview panel lifecycle', () => {
     });
 
     it.each([
-        ['userDisconnected', binding, true],
-        ['userDisconnected', { ...binding, fingerprint: 'other-identity' }, true],
-        ['credentialsChanged', binding, true],
-        ['userDisconnected', binding, false],
+        [binding, true],
+        [{ ...binding, fingerprint: 'other-identity' }, true],
+        [binding, false],
     ] as const)(
-        'opens fresh work without revealing or auto-retrying an ended Dashboard (%s, %j, %s)',
-        (reason, connectedBinding, autoOpen): void => {
+        'opens fresh work without revealing or auto-retrying an ended Dashboard (%j, %s)',
+        (connectedBinding, autoOpen): void => {
             vi.clearAllMocks();
-            const clusterId = `ended-dashboard-${reason}-${connectedBinding.fingerprint}-${autoOpen}`;
+            const clusterId = `ended-dashboard-${connectedBinding.fingerprint}-${autoOpen}`;
             const panel = open(clusterId);
             const { config } = vi.mocked(openAppWebview).mock.calls[0][0];
             const [surface] = getConnectionSurfaces(clusterId);
-            retireConnectionBindings(clusterId, 1, reason);
-            surface.disable(reason);
+            retireConnectionBindings(clusterId, 1);
+            surface.disable('sessionEnded');
             expect(getOpenClusterDashboardSessionId(clusterId)).toBeUndefined();
 
             const fresh = openClusterDashboardWebview(
@@ -195,7 +194,7 @@ describe('openClusterDashboardWebview panel lifecycle', () => {
                 expect.objectContaining({ type: 'clusterDashboard.connectionUnavailable' }),
             );
             const freshSession = getOpenClusterDashboardSessionId(clusterId);
-            surface.disable(reason);
+            surface.disable('sessionEnded');
             expect(getOpenClusterDashboardSessionId(clusterId)).toBe(freshSession);
             const [freshSurface] = getConnectionSurfaces(clusterId);
             freshSurface.dispose();
@@ -233,11 +232,11 @@ describe('openClusterDashboardWebview panel lifecycle', () => {
         const [surface] = getConnectionSurfaces(CLUSTER);
 
         expect(surface).toMatchObject({ kind: 'clusterDashboard' });
-        surface.disable('userDisconnected');
+        surface.disable('sessionEnded');
         expect(controller.panel.webview.postMessage).toHaveBeenCalledWith({
             type: 'clusterDashboard.connectionUnavailable',
             unavailable: {
-                reason: 'userDisconnected',
+                reason: 'sessionEnded',
                 title: expect.any(String),
                 detail: expect.any(String),
             },
@@ -445,8 +444,8 @@ describe('cluster dashboard native context menu commands', () => {
         expect(vscode.commands.executeCommand).toHaveBeenCalledTimes(2);
 
         const [surface] = getConnectionSurfaces(clusterId);
-        retireConnectionBindings(clusterId, 1, 'userDisconnected');
-        surface.disable('userDisconnected');
+        retireConnectionBindings(clusterId, 1);
+        surface.disable('sessionEnded');
         vi.mocked(resolveNamespaceNode).mockClear();
         await exportRow?.(row);
         await handlers.get(CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.copyReference)?.(row);
@@ -599,8 +598,8 @@ describe('cluster dashboard native context menu commands', () => {
                     commandId === CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteCollection ? 'orders' : undefined,
             };
             const [surface] = getConnectionSurfaces(clusterId);
-            retireConnectionBindings(clusterId, 1, 'userDisconnected');
-            surface.disable('userDisconnected');
+            retireConnectionBindings(clusterId, 1);
+            surface.disable('sessionEnded');
             const fresh = open(clusterId, 'sales', 2);
             const freshBinding = { ...binding, clusterId, generation: 2 };
             vi.mocked(ClustersClient.getBinding).mockReturnValue(freshBinding);
@@ -611,7 +610,7 @@ describe('cluster dashboard native context menu commands', () => {
             expect(database).not.toHaveBeenCalled();
             expect(resolveNamespaceNode).not.toHaveBeenCalled();
             expect(fresh.panel.webview.postMessage).not.toHaveBeenCalled();
-            surface.disable('userDisconnected');
+            surface.disable('sessionEnded');
             const freshSession = getOpenClusterDashboardSessionId(clusterId, 'sales');
             expect(freshSession).not.toBe(row.clusterDashboardSessionId);
             expect(freshSession).toBeDefined();

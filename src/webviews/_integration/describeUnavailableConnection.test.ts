@@ -4,6 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { expect, it } from 'vitest';
+import {
+    isConnectionUnavailableMessage,
+    isConnectionUnavailableResponse,
+    isTerminalUnavailable,
+} from './connectionUnavailable';
 import { describeUnavailableConnection } from './describeUnavailableConnection';
 
 it.each(['signInRequired', 'credentialsRejected', 'credentialsMissing', 'credentialsUpdating', 'unreachable'] as const)(
@@ -14,6 +19,23 @@ it.each(['signInRequired', 'credentialsRejected', 'credentialsMissing', 'credent
         expect(unavailable.detail).not.toContain('then click Retry');
     },
 );
+
+it('describes a retired binding as terminal through both response and notification parsing', (): void => {
+    const response = describeUnavailableConnection('sessionEnded');
+    expect(response.unavailable).toEqual({
+        reason: 'sessionEnded',
+        title: 'Session ended',
+        detail: 'Copy what you need and open a new tab.',
+    });
+    expect(isConnectionUnavailableResponse(response)).toBe(true);
+    expect(
+        isConnectionUnavailableMessage({
+            type: 'documentView.connectionUnavailable',
+            ...response,
+        }),
+    ).toBe(true);
+    expect(isTerminalUnavailable(response.unavailable)).toBe(true);
+});
 
 it.each(['userDisconnected', 'identityChanged', 'credentialsChanged', 'connectionRemoved'] as const)(
     'permanently describes ended sessions for %s',

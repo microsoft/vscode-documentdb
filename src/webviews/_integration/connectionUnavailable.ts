@@ -15,6 +15,7 @@ export const connectionUnavailableReasons = [
     'userDisconnected',
     'connectionRemoved',
     'unreachable',
+    'sessionEnded',
 ] as const satisfies readonly ConnectionUnavailableReason[];
 
 export const terminalUnavailableReasons = [
@@ -22,6 +23,7 @@ export const terminalUnavailableReasons = [
     'connectionRemoved',
     'credentialsChanged',
     'identityChanged',
+    'sessionEnded',
 ] as const satisfies readonly ConnectionUnavailableReason[];
 
 export interface ConnectionUnavailableDetails {

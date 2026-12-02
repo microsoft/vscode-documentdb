@@ -275,7 +275,7 @@ describe('disconnected connection edits', () => {
         });
 
         expect(changed).toBe(true);
-        expect(getRetiredBindingReason(original.binding)).toBe('credentialsChanged');
+        expect(getRetiredBindingReason(original.binding)).toBe('sessionEnded');
     });
 
     it('preserves an explicit Disconnect retirement when the edit boundary is reached', async (): Promise<void> => {
@@ -284,7 +284,7 @@ describe('disconnected connection edits', () => {
 
         await saveConnectionEdit(node, async (): Promise<boolean> => false);
 
-        expect(getRetiredBindingReason(original.binding)).toBe('userDisconnected');
+        expect(getRetiredBindingReason(original.binding)).toBe('sessionEnded');
     });
 
     it.each([
@@ -432,12 +432,12 @@ describe('disconnected connection edits', () => {
             expect(connected).not.toBe(original);
             expect(connected?.generation).toBeGreaterThan(original.generation);
             expect(driverConnect).toHaveBeenCalledTimes(2);
-            expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+            expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
             expect(draft.dispose).not.toHaveBeenCalled();
             expect(draft.isDirty()).toBe(true);
             expect(lifetime.aborted).toBe(true);
             await expect(ClustersClient.resolveBoundClient(original.binding)).rejects.toMatchObject({
-                reason: 'userDisconnected',
+                reason: 'sessionEnded',
             });
             if (!connected) {
                 throw new Error('Expected refresh to open a fresh connection.');

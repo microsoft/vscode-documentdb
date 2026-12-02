@@ -112,13 +112,13 @@ function createContext(
 it('closes a retired dashboard without resolving a connection', async () => {
     const retiredBinding = { ...binding, clusterId: 'dashboard-close-retired' };
     const context = createContext(undefined, undefined, retiredBinding);
-    retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation, 'userDisconnected');
+    retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation);
 
     await createCallerFactory(clusterDashboardRouter)(context).closeView();
 
     expect(context.closeView).toHaveBeenCalledOnce();
     expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
-    expect(getRetiredBindingReason(retiredBinding)).toBe('userDisconnected');
+    expect(getRetiredBindingReason(retiredBinding)).toBe('sessionEnded');
 });
 
 describe('collectRawCommandReplies', () => {
@@ -264,11 +264,11 @@ describe('clusterDashboardRouter create actions', () => {
             } as unknown as ClustersClient);
         vi.mocked(ClustersClient.resolveBoundClient).mockImplementation(actualClient.resolveBoundClient);
         vi.mocked(ClustersClient.getBinding).mockReturnValue(fresh);
-        retireConnectionBindings(old.clusterId, old.generation, 'userDisconnected');
+        retireConnectionBindings(old.clusterId, old.generation);
         const frozen = createCallerFactory(clusterDashboardRouter)(createContext(undefined, undefined, old));
         const poll = vi.fn(async (): Promise<void> => {
             await expect(frozen.measureRtt()).resolves.toMatchObject({
-                unavailable: { reason: 'userDisconnected' },
+                unavailable: { reason: 'sessionEnded' },
             });
         });
         vi.useFakeTimers();
@@ -305,12 +305,12 @@ describe('clusterDashboardRouter create actions', () => {
             vi.mocked(ClustersClient.getBinding).mockReturnValue(fresh);
             mockResolveClusterNode.mockResolvedValue({ id: 'cluster-tree-id' });
             mockResolveNamespaceNode.mockResolvedValue({ id: 'database-tree-id' });
-            retireConnectionBindings(old.clusterId, old.generation, 'userDisconnected');
+            retireConnectionBindings(old.clusterId, old.generation);
             const frozen = createCallerFactory(clusterDashboardRouter)(createContext(undefined, undefined, old));
             const input = { databaseName: 'database', activationSource: 'inventoryToolbar' as const };
             await expect(
                 action === 'createDatabase' ? frozen.createDatabase(input) : frozen.createCollection(input),
-            ).resolves.toMatchObject({ unavailable: { reason: 'userDisconnected' } });
+            ).resolves.toMatchObject({ unavailable: { reason: 'sessionEnded' } });
             expect(mockResolveClusterNode).not.toHaveBeenCalled();
             expect(mockResolveNamespaceNode).not.toHaveBeenCalled();
             expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
@@ -462,7 +462,7 @@ describe('clusterDashboardRouter create actions', () => {
         const clusterNode = { id: 'cluster-tree-id' };
         mockResolveClusterNode.mockResolvedValue(clusterNode);
         const retiredBinding = { ...binding, clusterId: 'dashboard-diagnose-retired' };
-        retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation, 'userDisconnected');
+        retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation);
 
         await createCallerFactory(clusterDashboardRouter)(
             createContext(undefined, undefined, retiredBinding),

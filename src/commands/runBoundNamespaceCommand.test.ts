@@ -93,10 +93,10 @@ it.each(createEffects)('does not create a $name after its binding lifetime ends 
     const pending = runBoundNamespaceCommand(binding.clusterId, binding, effect.run);
     expect(replacement[effect.method]).not.toHaveBeenCalled();
 
-    retireConnectionBindings(binding.clusterId, binding.generation, 'credentialsChanged');
+    retireConnectionBindings(binding.clusterId, binding.generation);
     resolution.resolve(replacement.client);
 
-    await expect(pending).rejects.toMatchObject({ reason: 'credentialsChanged' });
+    await expect(pending).rejects.toMatchObject({ reason: 'sessionEnded' });
     expect(ClustersClient.resolveBoundClient).toHaveBeenCalledOnce();
     expect(replacement[effect.method]).not.toHaveBeenCalled();
     expect(ClustersClient.getExistingClient(binding.clusterId)).toBe(replacement.client);
@@ -131,11 +131,11 @@ it.each(createEffects)('does not revive a retired $name binding when its teardow
 
     const pending = runBoundNamespaceCommand(binding.clusterId, binding, effect.run);
     ClustersClient.latch(binding.clusterId, 'credentialsChanged');
-    retireConnectionBindings(binding.clusterId, binding.generation, 'credentialsChanged');
+    retireConnectionBindings(binding.clusterId, binding.generation);
     ClustersClient.unlatch(binding.clusterId);
     resolution.resolve(replacement.client);
 
-    await expect(pending).rejects.toMatchObject({ reason: 'credentialsChanged' });
+    await expect(pending).rejects.toMatchObject({ reason: 'sessionEnded' });
     expect(ClustersClient.resolveBoundClient).toHaveBeenCalledOnce();
     expect(replacement[effect.method]).not.toHaveBeenCalled();
     expect(ClustersClient.getExistingClient(binding.clusterId)).toBe(replacement.client);

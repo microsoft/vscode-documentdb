@@ -54,11 +54,7 @@ import { getAzureHostSuffix } from './auth/oidcAllowedHosts';
 import { readJwtTimes } from './auth/tokenExpiry';
 import { emitTokenRenewal } from './auth/tokenRenewalTelemetry';
 import { QueryInsightsApis, type ExplainVerbosity } from './client/QueryInsightsApis';
-import {
-    getRetiredBindingReason,
-    retireConnectionBindings,
-    type EndedLifetimeReason,
-} from './connectionBindingRetirement';
+import { getRetiredBindingReason, retireConnectionBindings } from './connectionBindingRetirement';
 import { classifyConnectionFailure, type ConnectionFailure } from './connectionFailures';
 import { computeConnectionFingerprint, type ConnectionPrincipal } from './connectionFingerprint';
 import { ConnectionUnavailableError, type ConnectionUnavailableReason } from './ConnectionUnavailableError';
@@ -917,9 +913,9 @@ export class ClustersClient {
         return client;
     }
 
-    public static retireBoundViews(clusterId: string, reason: EndedLifetimeReason = 'credentialsChanged'): number {
+    public static retireBoundViews(clusterId: string): number {
         const generation = ClustersClient._generations.get(clusterId) ?? 0;
-        retireConnectionBindings(clusterId, generation, reason);
+        retireConnectionBindings(clusterId, generation);
         return generation;
     }
 

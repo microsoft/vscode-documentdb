@@ -106,11 +106,11 @@ it('registers the panel, sends typed disable payloads and unregisters on dispose
     const [surface] = getConnectionSurfaces(clusterId);
 
     expect(surface).toMatchObject({ kind: 'documentView' });
-    surface.disable('userDisconnected');
+    surface.disable('sessionEnded');
     expect(mocks.postMessage).toHaveBeenCalledWith({
         type: 'documentView.connectionUnavailable',
         unavailable: {
-            reason: 'userDisconnected',
+            reason: 'sessionEnded',
             title: expect.any(String),
             detail: expect.any(String),
         },
@@ -125,7 +125,7 @@ it('detaches a kept dirty Document snapshot without discarding its panel or the 
     const oldContext = openPanel(originalBinding, 'add');
     const [snapshot] = getConnectionSurfaces(clusterId);
     const oldDispose = vi.spyOn(opened[0], 'dispose');
-    snapshot.disable('userDisconnected');
+    snapshot.disable('sessionEnded');
     expect(snapshot.isDirty?.()).toBe(true);
     expect(oldDispose).not.toHaveBeenCalled();
     expect(getConnectionSurfaces(clusterId)).toEqual([]);
@@ -139,7 +139,7 @@ it('detaches a kept dirty Document snapshot without discarding its panel or the 
 
 it('closes a retained view without resolving its binding', (): void => {
     const context = openPanel();
-    context.describeUnavailable('userDisconnected');
+    context.describeUnavailable('sessionEnded');
 
     context.closeView();
 

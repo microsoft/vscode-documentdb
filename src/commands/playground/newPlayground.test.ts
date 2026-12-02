@@ -156,7 +156,7 @@ describe('Playground origin handoffs', () => {
                 clusterDisplayName: 'Cluster',
                 databaseName: 'database',
             });
-            retireConnectionBindings(binding.clusterId, binding.generation, 'userDisconnected');
+            retireConnectionBindings(binding.clusterId, binding.generation);
             shellCurrent = false;
             vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
             if (replacement === 'disconnect') {
@@ -240,7 +240,7 @@ describe('Playground origin handoffs', () => {
     });
 
     it('still permits an explicit connection re-pick after rejecting an old handoff', async (): Promise<void> => {
-        retireConnectionBindings(binding.clusterId, binding.generation, 'userDisconnected');
+        retireConnectionBindings(binding.clusterId, binding.generation);
         vi.mocked(ClustersClient.getBinding).mockReturnValue({
             ...binding,
             fingerprint: 'replacement',

@@ -11,7 +11,6 @@ import {
     getBindingLifetimeSignal,
     getRetiredBindingReason,
     retireConnectionBindings,
-    type EndedLifetimeReason,
 } from './connectionBindingRetirement';
 import { getConnectionSurfaces, registerConnectionSurface, type ConnectionSurface } from './connectionSurfaces';
 import {
@@ -154,8 +153,8 @@ describe('connection teardown', () => {
         const draft = register('documentView', true);
         const binding = { clusterId, fingerprint: 'same-account', generation: 1 };
         const signal = getBindingLifetimeSignal(binding);
-        mocks.retireBoundViews.mockImplementation((id: string, reason: EndedLifetimeReason): number => {
-            retireConnectionBindings(id, binding.generation, reason);
+        mocks.retireBoundViews.mockImplementation((id: string): number => {
+            retireConnectionBindings(id, binding.generation);
             return binding.generation;
         });
         const untouchedView = register('documentView', true, otherId);
@@ -166,7 +165,7 @@ describe('connection teardown', () => {
             withConnectionRemoval([clusterId, otherId], async (remove) => {
                 await remove(clusterId, async () => {
                     expect(latches.get(otherId)).toBe('connectionRemoved');
-                    expect(draft.disable).toHaveBeenCalledExactlyOnceWith('connectionRemoved');
+                    expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
                     fresh = register('collectionView');
                     throw failedDelete;
                 });
@@ -174,8 +173,8 @@ describe('connection teardown', () => {
         ).rejects.toBe(failedDelete);
 
         expect(latches.get(clusterId)).toBe('userDisconnected');
-        expect(vi.mocked(draft.disable).mock.calls).toEqual([['connectionRemoved'], ['userDisconnected']]);
-        expect(getRetiredBindingReason(binding)).toBe('userDisconnected');
+        expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
+        expect(getRetiredBindingReason(binding)).toBe('sessionEnded');
         expect(signal.aborted).toBe(true);
         expect(getBindingLifetimeSignal(binding).aborted).toBe(true);
         expect(getBindingLifetimeSignal({ ...binding, generation: 2 }).aborted).toBe(false);
@@ -286,7 +285,7 @@ describe('connection teardown', () => {
         expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(clusterId, 'userDisconnected');
         for (const surface of surfaces) {
             expect(mocks.latch).toHaveBeenCalledBefore(vi.mocked(surface.disable));
-            expect(surface.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+            expect(surface.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
             expect(surface.dispose).not.toHaveBeenCalled();
         }
         expect(unrelated.disable).not.toHaveBeenCalled();
@@ -343,14 +342,13 @@ describe('connection teardown', () => {
             if (alreadyLatched) {
                 mocks.getLatchReason.mockReturnValue('connectionRemoved');
             }
-            mocks.retireBoundViews.mockImplementation((id: string, reason: 'connectionRemoved'): number => {
+            mocks.retireBoundViews.mockImplementation((id: string): number => {
                 expect(alreadyLatched || mocks.latch.mock.calls.length === 1).toBe(true);
-                retireConnectionBindings(id, 1, reason);
+                retireConnectionBindings(id, 1);
                 return 1;
             });
-            const onRetired = vi.fn((generation: number, surfaces: readonly ConnectionSurface[]): void => {
+            const onRetired = vi.fn((generation: number): void => {
                 expect(generation).toBe(1);
-                expect(surfaces).toEqual([draft]);
                 expect(signal.aborted).toBe(true);
                 expect(getConnectionSurfaces(target)).toEqual([]);
                 expect(draft.disable).not.toHaveBeenCalled();
@@ -379,12 +377,12 @@ describe('connection teardown', () => {
                 refreshTree,
             });
             expect(signal.aborted).toBe(true);
-            expect(onRetired).toHaveBeenCalledOnce();
+            expect(onRetired).toHaveBeenCalledExactlyOnceWith(1);
             expect(disconnect).toHaveBeenCalledOnce();
             expect(refreshTree).not.toHaveBeenCalled();
             finishClose();
             await expect(teardown).resolves.toBe('committed');
-            expect(mocks.retireBoundViews).toHaveBeenCalledExactlyOnceWith(target, 'connectionRemoved');
+            expect(mocks.retireBoundViews).toHaveBeenCalledExactlyOnceWith(target);
             expect(draft.isDirty?.()).toBe(true);
         },
     );
@@ -400,7 +398,7 @@ describe('connection teardown', () => {
             mocks.getSetting.mockReturnValue('closeAll');
             await teardownConnection(clusterId, reason, refreshTree);
 
-            expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+            expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
             expect(draft.isDirty?.()).toBe(true);
             expect(draft.dispose).not.toHaveBeenCalled();
             expect(collection.dispose).not.toHaveBeenCalled();
@@ -450,11 +448,11 @@ describe('connection teardown', () => {
                 'Disconnect and update',
             );
             expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(clusterId, 'userDisconnected');
-            expect(mocks.retireBoundViews).toHaveBeenCalledExactlyOnceWith(clusterId, 'userDisconnected');
+            expect(mocks.retireBoundViews).toHaveBeenCalledExactlyOnceWith(clusterId);
             expect(mocks.deleteClient).toHaveBeenCalledExactlyOnceWith(clusterId, { alreadyInvalidated: true });
             expect(mocks.stopPlaygroundEvaluator).toHaveBeenCalledExactlyOnceWith(clusterId);
             if (draft) {
-                expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+                expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
                 expect(draft.dispose).not.toHaveBeenCalled();
             }
             if (survivor === 'shell') {
@@ -489,7 +487,7 @@ describe('connection teardown', () => {
             if (outcome === 'close failure') {
                 await expect(pending).rejects.toThrow('Could not finish closing the connection.');
                 expect(latch).toBe('userDisconnected');
-                expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+                expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
                 expect(draft.dispose).not.toHaveBeenCalled();
                 expect(mocks.deleteClient).toHaveBeenCalledExactlyOnceWith(clusterId, { alreadyInvalidated: true });
             } else {
@@ -532,7 +530,7 @@ describe('connection teardown', () => {
         },
     );
 
-    it.each(['epoch', 'laterGeneration'] as const)(
+    it.each(['epoch', 'latch', 'laterGeneration'] as const)(
         'does not correct a failed Remove superseded by %s during storage deletion',
         async (superseding): Promise<void> => {
             const target = `superseded-removal-${superseding}`;
@@ -546,8 +544,8 @@ describe('connection teardown', () => {
                 latch = reason;
                 epoch++;
             });
-            mocks.retireBoundViews.mockImplementation((id: string, reason: EndedLifetimeReason): number => {
-                retireConnectionBindings(id, old.generation, reason);
+            mocks.retireBoundViews.mockImplementation((id: string): number => {
+                retireConnectionBindings(id, old.generation);
                 return old.generation;
             });
             mocks.getSetting.mockReturnValue('keepOpenDisabled');
@@ -562,19 +560,24 @@ describe('connection teardown', () => {
                         fresh = register('collectionView', false, target);
                         if (superseding === 'epoch') {
                             epoch++;
+                        } else if (superseding === 'latch') {
+                            latch = 'credentialsUpdating';
+                        } else {
+                            retireConnectionBindings(target, later.generation);
                         }
-                        retireConnectionBindings(target, later.generation, 'connectionRemoved');
                         throw failedDelete;
                     });
                 }),
             ).rejects.toBe(failedDelete);
 
             expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(target, 'connectionRemoved');
-            expect(latch).toBe('connectionRemoved');
-            expect(getRetiredBindingReason(old)).toBe('connectionRemoved');
-            expect(getRetiredBindingReason(later)).toBe('connectionRemoved');
+            expect(latch).toBe(superseding === 'latch' ? 'credentialsUpdating' : 'connectionRemoved');
+            expect(getRetiredBindingReason(old)).toBe('sessionEnded');
+            expect(getRetiredBindingReason(later)).toBe(
+                superseding === 'laterGeneration' ? 'sessionEnded' : undefined,
+            );
             expect(oldSignal.aborted).toBe(true);
-            expect(draft.disable).toHaveBeenCalledExactlyOnceWith('connectionRemoved');
+            expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
             expect(fresh?.disable).not.toHaveBeenCalled();
             expect(getConnectionSurfaces(target)).toEqual([fresh]);
         },
@@ -595,8 +598,8 @@ describe('connection teardown', () => {
                 latch = reason;
                 epoch++;
             });
-            mocks.retireBoundViews.mockImplementation((id: string, reason: EndedLifetimeReason): number => {
-                retireConnectionBindings(id, binding.generation, reason);
+            mocks.retireBoundViews.mockImplementation((id: string): number => {
+                retireConnectionBindings(id, binding.generation);
                 return binding.generation;
             });
             mocks.getSetting.mockReturnValue('keepOpenDisabled');
@@ -633,9 +636,7 @@ describe('connection teardown', () => {
 
                     expect(deleteStored).toHaveBeenCalledOnce();
                     expect(latch).toBe('userDisconnected');
-                    expect(getRetiredBindingReason(binding)).toBe(
-                        preceding === 'credentialsChanged' ? 'credentialsChanged' : 'userDisconnected',
-                    );
+                    expect(getRetiredBindingReason(binding)).toBe('sessionEnded');
                     expect(signal.aborted).toBe(true);
                     expect(getBindingLifetimeSignal(binding).aborted).toBe(true);
                     const currentNextSignal = getBindingLifetimeSignal({ ...binding, generation: 2 });
@@ -644,10 +645,7 @@ describe('connection teardown', () => {
                         expect(currentNextSignal).toBe(nextSignal);
                     }
                     nextSignal = currentNextSignal;
-                    expect(vi.mocked(captured.disable).mock.calls).toEqual([
-                        ['connectionRemoved'],
-                        ['userDisconnected'],
-                    ]);
+                    expect(captured.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
                     expect(captured.isDirty?.()).toBe(true);
                     expect(captured.dispose).not.toHaveBeenCalled();
                     expect(fresh.disable).not.toHaveBeenCalled();
@@ -658,11 +656,7 @@ describe('connection teardown', () => {
             }
             expect(draft.isDirty?.()).toBe(true);
             expect(draft.dispose).not.toHaveBeenCalled();
-            expect(vi.mocked(draft.disable).mock.calls).toEqual(
-                preceding === 'failedRemove'
-                    ? [['connectionRemoved'], ['userDisconnected']]
-                    : [[preceding === 'disconnect' ? 'userDisconnected' : 'credentialsChanged']],
-            );
+            expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
         },
     );
 
@@ -676,12 +670,12 @@ describe('connection teardown', () => {
         mocks.latch.mockImplementation((_id: string, reason: ConnectionUnavailableReason): void => {
             mocks.getLatchReason.mockReturnValue(reason);
         });
-        mocks.retireBoundViews.mockImplementation((id: string, reason: EndedLifetimeReason): number => {
-            retireConnectionBindings(id, binding.generation, reason);
+        mocks.retireBoundViews.mockImplementation((id: string): number => {
+            retireConnectionBindings(id, binding.generation);
             return binding.generation;
         });
         const deleteStored = vi.fn(async (): Promise<void> => {
-            expect(getRetiredBindingReason(binding)).toBe('connectionRemoved');
+            expect(getRetiredBindingReason(binding)).toBe('sessionEnded');
             expect(signal.aborted).toBe(true);
             expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
         });
@@ -690,8 +684,8 @@ describe('connection teardown', () => {
         });
 
         expect(deleteStored).toHaveBeenCalledOnce();
-        expect(getRetiredBindingReason(binding)).toBe('connectionRemoved');
-        expect(draft.disable).toHaveBeenCalledExactlyOnceWith('connectionRemoved');
+        expect(getRetiredBindingReason(binding)).toBe('sessionEnded');
+        expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
         expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(target, 'connectionRemoved');
         expect(mocks.clearRemovedPlaygroundConnections).toHaveBeenCalledExactlyOnceWith(target);
     });
@@ -750,7 +744,7 @@ describe('connection teardown', () => {
         void disconnecting.then(edited);
         await closingStarted;
         expect(edited).not.toHaveBeenCalled();
-        expect(draft.disable).toHaveBeenCalledExactlyOnceWith('userDisconnected');
+        expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
         finishClose();
         await expect(disconnecting).resolves.toBe(8);
         expect(showWarning).toHaveBeenNthCalledWith(

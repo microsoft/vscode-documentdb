@@ -20,8 +20,8 @@ import { TaskService } from '../services/taskService/taskService';
 import { settingsKeys } from '../settingsKeys';
 import { clearEntraTokenFailure } from './auth/entraErrors/entraTokenFailures';
 import { ClustersClient } from './ClustersClient';
-import { correctFailedRemovalRetirement } from './connectionBindingRetirement';
-import { getConnectionSurfaces, takeConnectionSurfaces, type ConnectionSurface } from './connectionSurfaces';
+import { isLatestRetirement } from './connectionBindingRetirement';
+import { getConnectionSurfaces, takeConnectionSurfaces } from './connectionSurfaces';
 import { CredentialCache } from './CredentialCache';
 import { getRegisteredShellTerminals } from './shell/ShellTerminalLinkProvider';
 
@@ -38,7 +38,7 @@ export interface TeardownOptions {
     readonly dropCredentials?: boolean;
     /** A caller that fenced a batch or a save must still hold the matching latch. */
     readonly alreadyLatched?: boolean;
-    readonly onRetired?: (generation: number, surfaces: readonly ConnectionSurface[]) => void;
+    readonly onRetired?: (generation: number) => void;
     readonly refreshTree: () => void;
 }
 
@@ -201,14 +201,14 @@ export async function commitTeardown(
     }
 
     try {
-        const generation = ClustersClient.retireBoundViews(clusterId, reason);
+        const generation = ClustersClient.retireBoundViews(clusterId);
         const surfaces = takeConnectionSurfaces(clusterId);
-        onRetired?.(generation, surfaces);
+        onRetired?.(generation);
         for (const surface of surfaces) {
             if (choice === 'close') {
                 surface.dispose();
             } else {
-                surface.disable(reason);
+                surface.disable('sessionEnded');
             }
         }
 
@@ -265,7 +265,6 @@ async function removeConnections(
                 epoch: 0,
                 started: false,
                 generation: undefined as number | undefined,
-                surfaces: [] as readonly ConnectionSurface[],
             },
         ]),
     );
@@ -301,9 +300,8 @@ async function removeConnections(
                 choice: confirmed.choice,
                 dropCredentials: true,
                 alreadyLatched: true,
-                onRetired: (generation, surfaces): void => {
+                onRetired: (generation): void => {
                     target.generation = generation;
-                    target.surfaces = surfaces;
                 },
                 refreshTree: () => {},
             });
@@ -324,13 +322,8 @@ async function removeConnections(
             }
             if (target.started) {
                 // A failed storage delete must not leave the surviving connection locked as removed.
-                if (target.generation !== undefined && correctFailedRemovalRetirement(id, target.generation)) {
+                if (target.generation !== undefined && isLatestRetirement(id, target.generation)) {
                     ClustersClient.latch(id, 'userDisconnected');
-                    if (confirmed.choice === 'keepOpenDisabled') {
-                        for (const surface of target.surfaces) {
-                            surface.disable('userDisconnected');
-                        }
-                    }
                 }
             } else if (target.previous) {
                 ClustersClient.latch(id, target.previous);

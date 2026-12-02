@@ -36,13 +36,12 @@ const reportEvent = vi.fn<(input: { eventName: string }) => Promise<unknown>>();
 const displayErrorMessage = vi.fn<(input: { message: string; modal: false; cause: string }) => Promise<unknown>>();
 const onShowUnavailable = vi.fn<() => void>();
 const terminal: ConnectionUnavailableDetails = {
-    reason: 'userDisconnected',
-    title: 'Disconnected',
-    detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+    reason: 'sessionEnded',
+    title: 'Session ended',
+    detail: 'Copy what you need and open a new tab.',
 };
 const newerTerminal: ConnectionUnavailableDetails = {
     ...terminal,
-    reason: 'connectionRemoved',
 };
 
 let state: ReturnType<typeof useBoundViewRecovery>;
@@ -111,11 +110,11 @@ it.each(['signInRequired', 'credentialsRejected', 'credentialsMissing', 'credent
     },
 );
 
-it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged', 'identityChanged'] as const)(
+it.each(['sessionEnded', 'userDisconnected', 'connectionRemoved', 'credentialsChanged', 'identityChanged'] as const)(
     'keeps a view permanently blocked for %s after its notice is dismissed',
     async (reason): Promise<void> => {
         await render();
-        const failure = { ...terminal, reason };
+        const failure = describeUnavailableConnection(reason).unavailable;
         await act(async () => state.showUnavailable(failure));
         const terminalRevision = state.revisionRef.current;
 

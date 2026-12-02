@@ -171,7 +171,7 @@ describe('CopilotService.streamMessage', () => {
                 if (cancellation === 'request-abort') {
                     controller.abort();
                 } else if (cancellation === 'host-retirement') {
-                    retireConnectionBindings(binding.clusterId, binding.generation, 'credentialsChanged');
+                    retireConnectionBindings(binding.clusterId, binding.generation);
                 }
                 releaseSelection([model]);
 

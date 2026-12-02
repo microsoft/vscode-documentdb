@@ -170,13 +170,13 @@ it('closes a retired view without resolving a connection', async (): Promise<voi
         describeUnavailable,
         closeView,
     };
-    retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation, 'connectionRemoved');
+    retireConnectionBindings(retiredBinding.clusterId, retiredBinding.generation);
 
     await callCollectionView(context).closeView();
 
     expect(closeView).toHaveBeenCalledOnce();
     expect(mocks.getBinding).not.toHaveBeenCalled();
-    expect(getRetiredBindingReason(retiredBinding)).toBe('connectionRemoved');
+    expect(getRetiredBindingReason(retiredBinding)).toBe('sessionEnded');
 });
 
 it('captures the transfer binding before asynchronous collection lookup', async (): Promise<void> => {
@@ -283,37 +283,34 @@ it('generates once with the captured binding and preserves unspecified current q
     expect(mocks.generationErrorNotice).not.toHaveBeenCalled();
 });
 
-it.each(['userDisconnected', 'credentialsChanged', 'connectionRemoved'] as const)(
-    'captures the origin before availability and cancels generation after %s without replacement samples',
-    async (reason): Promise<void> => {
-        const { caller, origin } = await generationFixture();
-        const replacementSamples = vi.fn<ClustersClient['getSampleDocuments']>().mockResolvedValue([]);
-        let releaseAvailability!: (available: boolean) => void;
-        mocks.generationAvailable.mockReturnValueOnce(
-            new Promise<boolean>((resolve): void => {
-                releaseAvailability = resolve;
-            }),
-        );
-        const pending = caller.generateQuery(generationInput);
-        await vi.waitFor(() => expect(mocks.generationAvailable).toHaveBeenCalledOnce());
-        expect(mocks.getBinding).toHaveBeenCalledOnce();
-        retireConnectionBindings(origin.clusterId, origin.generation, reason);
-        const replacement = { ...origin, fingerprint: 'replacement', generation: 2 };
-        mocks.getBinding.mockReturnValue(replacement);
-        vi.mocked(ClustersClient.getBinding).mockReturnValue(replacement);
-        vi.mocked(ClustersClient.resolveBoundClient).mockResolvedValue({
-            binding: replacement,
-            getSampleDocuments: replacementSamples,
-        } as unknown as ClustersClient);
-        releaseAvailability(true);
+it('captures the origin before availability and cancels generation after retirement without replacement samples', async (): Promise<void> => {
+    const { caller, origin } = await generationFixture();
+    const replacementSamples = vi.fn<ClustersClient['getSampleDocuments']>().mockResolvedValue([]);
+    let releaseAvailability!: (available: boolean) => void;
+    mocks.generationAvailable.mockReturnValueOnce(
+        new Promise<boolean>((resolve): void => {
+            releaseAvailability = resolve;
+        }),
+    );
+    const pending = caller.generateQuery(generationInput);
+    await vi.waitFor(() => expect(mocks.generationAvailable).toHaveBeenCalledOnce());
+    expect(mocks.getBinding).toHaveBeenCalledOnce();
+    retireConnectionBindings(origin.clusterId, origin.generation);
+    const replacement = { ...origin, fingerprint: 'replacement', generation: 2 };
+    mocks.getBinding.mockReturnValue(replacement);
+    vi.mocked(ClustersClient.getBinding).mockReturnValue(replacement);
+    vi.mocked(ClustersClient.resolveBoundClient).mockResolvedValue({
+        binding: replacement,
+        getSampleDocuments: replacementSamples,
+    } as unknown as ClustersClient);
+    releaseAvailability(true);
 
-        await expect(pending).rejects.toMatchObject({ cause: expect.any(UserCancelledError) });
-        expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
-        expect(replacementSamples).not.toHaveBeenCalled();
-        expect(mocks.generationSend).not.toHaveBeenCalled();
-        expect(mocks.generationErrorNotice).not.toHaveBeenCalled();
-    },
-);
+    await expect(pending).rejects.toMatchObject({ cause: expect.any(UserCancelledError) });
+    expect(ClustersClient.resolveBoundClient).not.toHaveBeenCalled();
+    expect(replacementSamples).not.toHaveBeenCalled();
+    expect(mocks.generationSend).not.toHaveBeenCalled();
+    expect(mocks.generationErrorNotice).not.toHaveBeenCalled();
+});
 
 it('propagates request cancellation through generation without a generic failure or fallback', async (): Promise<void> => {
     const controller = new AbortController();
@@ -359,7 +356,7 @@ it('passes both host retirement and request cancellation to the model service', 
     await caller.generateQuery(generationInput);
     const options = vi.mocked(CopilotService.sendMessage).mock.calls[0][1];
     expect(options?.signal?.aborted).toBe(false);
-    retireConnectionBindings(origin.clusterId, origin.generation, 'userDisconnected');
+    retireConnectionBindings(origin.clusterId, origin.generation);
     expect(options?.signal?.aborted).toBe(true);
 
     const next = await generationFixture(controller.signal);
@@ -462,7 +459,7 @@ describe('Collection View Playground handoff effects', () => {
                 ).toHaveBeenCalledOnce(),
             );
             if (replacement !== 'live') {
-                retireConnectionBindings(origin.clusterId, origin.generation, 'userDisconnected');
+                retireConnectionBindings(origin.clusterId, origin.generation);
             }
             vi.mocked(ClustersClient.getBinding).mockReturnValue(
                 replacement === 'disconnect'
@@ -492,61 +489,60 @@ describe('Collection View Playground handoff effects', () => {
     );
 });
 
-it.each(['userDisconnected', 'connectionRemoved', 'credentialsChanged'] as const)(
-    'preserves the old Collection query and blocks its RPC after %s; a fresh session queries once',
-    async (reason): Promise<void> => {
-        const { ClusterSession } = await vi.importActual<typeof ClusterSessionModule>(
-            '../../../documentdb/ClusterSession',
-        );
-        const old = { ...binding, clusterId: `collection-ended-${reason}` };
-        const fresh = { ...old, generation: 2 };
-        const database = vi.fn<ClustersClient['runFindQuery']>().mockResolvedValue([]);
-        const client = { binding: old, runFindQuery: database } as unknown as ClustersClient;
-        const replacement = { binding: fresh, runFindQuery: database } as unknown as ClustersClient;
-        const getClient = vi.spyOn(ClustersClient, 'getClient').mockResolvedValue(client);
-        const acquisition = vi
-            .spyOn(ClustersClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
-            .mockResolvedValue(client);
-        const getBinding = vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(old);
-        mocks.getSession.mockImplementation((sessionId: string) => ClusterSession.getSession(sessionId));
-        const oldId = await ClusterSession.initNewSession(old.clusterId);
-        let freshId: string | undefined;
-        try {
-            const snapshot = createCaller(oldId, old.clusterId);
-            const query = {
-                filter: '{"field":"snapshot"}',
-                pageNumber: 1,
-                pageSize: 50,
-                executionIntent: 'refresh' as const,
-            };
-            await expect(snapshot.runFindQuery(query)).resolves.toEqual({ documentCount: 0 });
-            expect(database).toHaveBeenCalledOnce();
-            retireConnectionBindings(old.clusterId, old.generation, reason);
-            getBinding.mockReturnValue(fresh);
-            getClient.mockResolvedValue(replacement);
-            acquisition.mockResolvedValue(replacement);
-            freshId = await ClusterSession.initNewSession(old.clusterId);
-            acquisition.mockClear();
-            database.mockClear();
+it('preserves the old Collection query and blocks its retired RPC; a fresh session queries once', async (): Promise<void> => {
+    const { ClusterSession } = await vi.importActual<typeof ClusterSessionModule>(
+        '../../../documentdb/ClusterSession',
+    );
+    const old = { ...binding, clusterId: 'collection-ended' };
+    const fresh = { ...old, generation: 2 };
+    const database = vi.fn<ClustersClient['runFindQuery']>().mockResolvedValue([]);
+    const client = { binding: old, runFindQuery: database } as unknown as ClustersClient;
+    const replacement = { binding: fresh, runFindQuery: database } as unknown as ClustersClient;
+    const getClient = vi.spyOn(ClustersClient, 'getClient').mockResolvedValue(client);
+    const acquisition = vi
+        .spyOn(ClustersClient as unknown as { acquireClient: () => Promise<ClustersClient> }, 'acquireClient')
+        .mockResolvedValue(client);
+    const getBinding = vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(old);
+    mocks.getSession.mockImplementation((sessionId: string) => ClusterSession.getSession(sessionId));
+    const oldId = await ClusterSession.initNewSession(old.clusterId);
+    let freshId: string | undefined;
+    try {
+        const snapshot = createCaller(oldId, old.clusterId);
+        const query = {
+            filter: '{"field":"snapshot"}',
+            pageNumber: 1,
+            pageSize: 50,
+            executionIntent: 'refresh' as const,
+        };
+        await expect(snapshot.runFindQuery(query)).resolves.toEqual({ documentCount: 0 });
+        expect(database).toHaveBeenCalledOnce();
+        retireConnectionBindings(old.clusterId, old.generation);
+        getBinding.mockReturnValue(fresh);
+        getClient.mockResolvedValue(replacement);
+        acquisition.mockResolvedValue(replacement);
+        freshId = await ClusterSession.initNewSession(old.clusterId);
+        acquisition.mockClear();
+        database.mockClear();
 
-            await expect(snapshot.runFindQuery({ ...query, filter: '{"field":"new"}' })).resolves.toMatchObject({
-                unavailable: { reason },
-            });
-            await expect(snapshot.getFieldCompletionData()).resolves.toMatchObject({ unavailable: { reason } });
-            expect(acquisition).not.toHaveBeenCalled();
-            expect(database).not.toHaveBeenCalled();
-            expect(ClusterSession.getSession(oldId).getCurrentFindQueryParams().filter).toBe(query.filter);
+        await expect(snapshot.runFindQuery({ ...query, filter: '{"field":"new"}' })).resolves.toMatchObject({
+            unavailable: { reason: 'sessionEnded' },
+        });
+        await expect(snapshot.getFieldCompletionData()).resolves.toMatchObject({
+            unavailable: { reason: 'sessionEnded' },
+        });
+        expect(acquisition).not.toHaveBeenCalled();
+        expect(database).not.toHaveBeenCalled();
+        expect(ClusterSession.getSession(oldId).getCurrentFindQueryParams().filter).toBe(query.filter);
 
-            await expect(createCaller(freshId, old.clusterId).runFindQuery(query)).resolves.toEqual({
-                documentCount: 0,
-            });
-            expect(acquisition).toHaveBeenCalledOnce();
-            expect(database).toHaveBeenCalledOnce();
-        } finally {
-            ClusterSession.closeSession(oldId);
-            if (freshId) {
-                ClusterSession.closeSession(freshId);
-            }
+        await expect(createCaller(freshId, old.clusterId).runFindQuery(query)).resolves.toEqual({
+            documentCount: 0,
+        });
+        expect(acquisition).toHaveBeenCalledOnce();
+        expect(database).toHaveBeenCalledOnce();
+    } finally {
+        ClusterSession.closeSession(oldId);
+        if (freshId) {
+            ClusterSession.closeSession(freshId);
         }
-    },
-);
+    }
+});

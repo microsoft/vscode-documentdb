@@ -41,6 +41,14 @@ export function describeUnavailableConnection(reason: ConnectionUnavailableReaso
                     detail: l10n.t('Wait for the update to finish.'),
                 },
             };
+        case 'sessionEnded':
+            return {
+                unavailable: {
+                    reason,
+                    title: l10n.t('Session ended'),
+                    detail: l10n.t('Copy what you need and open a new tab.'),
+                },
+            };
         case 'userDisconnected':
         case 'identityChanged':
         case 'credentialsChanged':

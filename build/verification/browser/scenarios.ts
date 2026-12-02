@@ -3999,9 +3999,9 @@ const documentViewBase = defaultScenario('documentView');
 const documentEditReadiness = { ...documentViewBase.readiness, content: ['Save'] };
 const saveDocumentPath = 'mongoClusters.documentView.saveDocument';
 const disconnectedDocument = {
-    reason: 'userDisconnected',
-    title: 'Disconnected',
-    detail: 'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+    reason: 'sessionEnded',
+    title: 'Session ended',
+    detail: 'Copy what you need and open a new tab.',
 } as const;
 const documentEditorName = 'Document Editor: Edit the document in JSON format';
 const firstDocumentEdit = {
@@ -4404,8 +4404,8 @@ const collectionViewLifecycleScenarios = {
                 name: 'the late reply does not change the displayed disconnect reason',
                 selector: '.disconnectedOverlay',
                 includes: [
-                    'Disconnected',
-                    'This tab is disconnected and read-only. You can copy its contents. Open a new tab to run commands.',
+                    'Session ended',
+                    'Copy what you need and open a new tab.',
                 ],
                 excludes: ['Retry sign-in'],
             },

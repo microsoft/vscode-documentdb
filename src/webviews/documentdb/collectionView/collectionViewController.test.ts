@@ -114,11 +114,11 @@ it('registers the Collection View and pushes a typed unavailable payload', (): v
     openPanel();
     const [surface] = getConnectionSurfaces(clusterId);
 
-    surface.disable('userDisconnected');
+    surface.disable('sessionEnded');
     expect(mocks.postMessage).toHaveBeenCalledWith({
         type: 'collectionView.connectionUnavailable',
         unavailable: {
-            reason: 'userDisconnected',
+            reason: 'sessionEnded',
             title: expect.any(String),
             detail: expect.any(String),
         },
@@ -132,7 +132,7 @@ it('detaches a kept Collection snapshot without disposing it or touching the nex
     openPanel();
     const [snapshot] = getConnectionSurfaces(clusterId);
     const oldDispose = vi.spyOn(opened[0], 'dispose');
-    snapshot.disable('userDisconnected');
+    snapshot.disable('sessionEnded');
     expect(getConnectionSurfaces(clusterId)).toEqual([]);
     expect(oldDispose).not.toHaveBeenCalled();
     openPanel('fresh');
@@ -144,7 +144,7 @@ it('detaches a kept Collection snapshot without disposing it or touching the nex
 
 it('closes a retained view without resolving its session', (): void => {
     openPanel();
-    context.describeUnavailable('userDisconnected');
+    context.describeUnavailable('sessionEnded');
 
     context.closeView();
 

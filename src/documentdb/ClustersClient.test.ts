@@ -447,23 +447,31 @@ describe('regular connection startup diagnostics', () => {
         expect(ClustersClient.getBinding(clusterId)).toBe(current.binding);
     });
 
-    it('does not let a retired view use a new client with the same fingerprint', async (): Promise<void> => {
+    it('keeps a disconnected view retired after same-account reconnect while fresh work runs once', async (): Promise<void> => {
         const old = await ClustersClient.connectInteractive(clusterId);
         const session = ClusterSession.getSession(await ClusterSession.initNewSession(clusterId));
-        ClustersClient.latch(clusterId, 'credentialsUpdating');
+        ClustersClient.latch(clusterId, 'userDisconnected');
         ClustersClient.retireBoundViews(clusterId);
         await ClustersClient.deleteClient(clusterId, { alreadyInvalidated: true });
         ClustersClient.unlatch(clusterId);
 
         await expect(ClustersClient.resolveBoundClient(old.binding)).rejects.toMatchObject({
-            reason: 'credentialsChanged',
+            reason: 'sessionEnded',
         });
         expect(mockConnect).toHaveBeenCalledOnce();
         const current = await ClustersClient.getClient(clusterId);
         expect(current.binding.fingerprint).toBe(old.binding.fingerprint);
         expect(current.generation).toBeGreaterThan(old.generation);
-        expect(() => session.assertAvailable()).toThrow(expect.objectContaining({ reason: 'credentialsChanged' }));
+        expect(() => session.assertAvailable()).toThrow(expect.objectContaining({ reason: 'sessionEnded' }));
         await expect(ClustersClient.resolveBoundClient(current.binding)).resolves.toBe(current);
+        const operation = vi.fn(async (client: ClustersClient): Promise<ClustersClient> => client);
+        await expect(runWithClient(old.binding, operation)).resolves.toEqual({
+            unavailable: { reason: 'sessionEnded' },
+        });
+        expect(operation).not.toHaveBeenCalled();
+        await expect(runWithClient(current.binding, operation)).resolves.toBe(current);
+        expect(operation).toHaveBeenCalledExactlyOnceWith(current);
+        expect(mockConnect).toHaveBeenCalledTimes(2);
     });
 
     it.each([false, true])(
@@ -476,7 +484,7 @@ describe('regular connection startup diagnostics', () => {
             await handshake.started;
 
             ClustersClient.latch(clusterId, 'userDisconnected');
-            ClustersClient.retireBoundViews(clusterId, 'userDisconnected');
+            ClustersClient.retireBoundViews(clusterId);
             await ClustersClient.deleteClient(clusterId, { alreadyInvalidated: true });
             if (changedIdentity) {
                 CredentialCache.setAuthCredentials(
@@ -491,7 +499,7 @@ describe('regular connection startup diagnostics', () => {
 
             handshake.resolve();
             await expect(opening).rejects.toMatchObject({
-                reason: changedIdentity ? 'identityChanged' : 'userDisconnected',
+                reason: changedIdentity ? 'identityChanged' : 'sessionEnded',
             });
             expect(ClusterSession._sessions.size).toBe(0);
             expect(ClustersClient.getBinding(clusterId)).toBe(replacement.binding);
