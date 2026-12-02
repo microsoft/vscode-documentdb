@@ -38,15 +38,15 @@ for this branch.
 Status as of 2026-12-02, based on the branch commits, PR scope and session history.
 "Addressed in PR" means implemented, **not** verified by accessibility testers.
 
-| Item                              | Issues                            | Status in #1147                                           | Remaining work                                                                                                             |
-| --------------------------------- | --------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 1. Grid/tree keyboard interaction | #383, #775, #776                  | #383 Backspace added; #775 and #776 addressed             | Verify Backspace and #775 in the workbench; #776 passed operator F5 checks and awaits tester verification.                  |
-| 2. Visual contrast                | #382, #771, table symptom of #778 | Addressed                                                 | Verify in the installed workbench in Light 2026, Dark 2026 and both high-contrast themes.                                  |
-| 3. Playground keyboard workflow   | #773, #774                        | Addressed                                                 | Verify in the installed workbench; confirm tester configuration and whether keyboard-only `auto` needs a further decision. |
-| 4. New Document focus             | #770, #769                        | Partially addressed: #770 implemented; #769 not addressed | Verify initial focus in the workbench; reproduce and classify the F6 target before choosing a fix.                         |
-| 5. Explorer accessible names      | #768                              | Addressed for Documents; Indexes guarded                  | Verify both names with assistive technology; contributor reply remains pending.                                            |
-| 6. Index-creation announcement    | #772                              | Addressed                                                 | Verify actual screen-reader announcements and focus retention.                                                             |
-| 7. Accessibility manual           | —                                 | Addressed                                                 | Keep documentation aligned with the verified behavior.                                                                     |
+| Item                              | Issues                            | Status in #1147                                    | Remaining work                                                                                                             |
+| --------------------------------- | --------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1. Grid/tree keyboard interaction | #383, #775, #776                  | #383 Backspace added; #775 and #776 addressed      | Verify Backspace and #775 in the workbench; #776 passed operator F5 checks and awaits tester verification.                 |
+| 2. Visual contrast                | #382, #771, table symptom of #778 | Addressed                                          | Verify in the installed workbench in Light 2026, Dark 2026 and both high-contrast themes.                                  |
+| 3. Playground keyboard workflow   | #773, #774                        | Addressed                                          | Verify in the installed workbench; confirm tester configuration and whether keyboard-only `auto` needs a further decision. |
+| 4. New Document focus             | #770, #769                        | #770 implemented; #769 classified as VS Code-owned | Verify initial focus in the workbench; testers to confirm #769 with the Markdown Preview reproduction.                     |
+| 5. Explorer accessible names      | #768                              | Addressed for Documents; Indexes guarded           | Verify both names with assistive technology; contributor reply remains pending.                                            |
+| 6. Index-creation announcement    | #772                              | Addressed                                          | Verify actual screen-reader announcements and focus retention.                                                             |
+| 7. Accessibility manual           | —                                 | Addressed                                          | Keep documentation aligned with the verified behavior.                                                                     |
 
 ### 1. Collection grid/tree keyboard interaction
 
@@ -125,7 +125,7 @@ result focus (decisions 0002-0004).
 
 ### 4. New Document focus management
 
-**Status:** initial focus (#770) implemented in `0274a8dd`; automated/browser checks passed. F6 (#769) remains deferred pending installed-workbench reproduction.
+**Status:** initial focus (#770) implemented in `0274a8dd`; automated/browser checks passed. The F6 trap (#769) was traced on 2026-12-02 to VS Code and will not be fixed in the extension ([decision 0013](./decisions.md#0013--keep-native-f6-no-extension-workaround-for-the-vs-code-webview-f6-trap)).
 **Issues:** [#769](https://github.com/microsoft/vscode-documentdb/issues/769),
 [#770](https://github.com/microsoft/vscode-documentdb/issues/770).
 
@@ -134,10 +134,13 @@ result focus (decisions 0002-0004).
   navigating away and back.
 - Cover initial opening and subsequent F6, Tab, and Shift+Tab navigation together.
 
-No F6 redirect or focus-bumper change was made, and the target has not been
-classified as extension-owned or VS Code-owned. **Next (handoff item 3):** trace
-focus after F6 from the JSON editor in installed VS Code and compare Markdown
-Preview before proposing an extension fix or upstream tracking.
+No F6 redirect or focus-bumper change was made. Installed-workbench traces in VS Code
+1.147.0 showed that F6 is trapped in **any** webview tab, including the built-in Markdown
+Preview: VS Code's overlay sometimes loses its link to the editor area, so F6 refocuses the
+same webview. Re-showing the tab repairs it. Evidence, the quick check and the ruled-out
+causes (Monaco, Tabster, the focus-trap bumper) are in
+[iterations/02-f6-webview-trap-investigation.md](./iterations/02-f6-webview-trap-investigation.md).
+The original F6 → Tab / Shift+Tab steps and screen-reader speech were not re-traced.
 
 ### 5. Explorer tree accessible names
 
@@ -182,6 +185,10 @@ corresponding upstream reports:
 
 Upstream issue status was not checked. Keep the focused table-row symptom from #778
 under work item 2 rather than assuming an upstream Quick Pick fix covers it.
+
+[#769](https://github.com/microsoft/vscode-documentdb/issues/769) (F6 trapped in webview
+tabs) is also VS Code-owned ([decision 0013](./decisions.md#0013--keep-native-f6-no-extension-workaround-for-the-vs-code-webview-f6-trap)).
+No upstream VS Code issue was found or filed as of 2026-12-02.
 
 ## Verification and closure
 

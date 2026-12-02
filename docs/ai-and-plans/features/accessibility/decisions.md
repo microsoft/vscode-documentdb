@@ -9,20 +9,21 @@ created: 2026-11-27
 
 > The decisions that shape the accessibility work items, and what was rejected on the way.
 
-| #    | Decision                                                              | Status   | Changed from the proposal?                                  | Date       | PR  |
-| ---- | --------------------------------------------------------------------- | -------- | ----------------------------------------------------------- | ---------- | --- |
-| 0001 | Park work items 1 and 2 until the grid update lands on `main`         | Accepted | Recorded in the README before this file existed             | 2026-11-27 | —   |
-| 0002 | Playground actions use standard VS Code surfaces, no new keybindings  | Accepted | Confirms the 3a recommendation; makes "no keybindings" firm | 2026-11-27 | —   |
-| 0003 | Playground editor-title layout and Connect follow the recommendations | Accepted | Accepted as proposed (3b, 3c)                               | 2026-11-27 | —   |
-| 0004 | After a run, focus moves to the result only in screen-reader mode     | Accepted | Picks option B for `auto`; rejects C' as the default        | 2026-11-27 | —   |
-| 0005 | A dedicated Accessibility page in the user manual                     | Accepted | New; not in the plan                                        | 2026-11-27 | —   |
-| 0006 | Work items 4-6 and #768 proceed as recommended in the plan            | Accepted | Accepted as proposed                                        | 2026-11-27 | —   |
-| 0007 | Playground telemetry groups indistinguishable invocation surfaces     | Accepted | Amends the plan's five-surface attribution requirement      | 2026-11-27 | —   |
-| 0008 | Declare keyborg directly for the Document focus helper                | Accepted | Rejects relying on the transitive dependency                | 2026-11-27 | —   |
-| 0009 | Preserve undefined metadata for truthful completion summaries         | Accepted | Preserve rendered text while retaining the existing flag    | 2026-11-27 | —   |
-| 0010 | Table focus ring uses Fluent's focus color at 2px                     | Accepted | Picks the single Fluent color over a two-tone ring          | 2026-12-02 | —   |
-| 0011 | Query Insights info glyph uses `descriptionForeground`                | Accepted | Replaces the faded label color; no opacity                  | 2026-12-02 | —   |
-| 0012 | Table type markers at 80% opacity of the row color                    | Accepted | Picked over solid and `descriptionForeground`               | 2026-12-02 | —   |
+| #    | Decision                                                                | Status   | Changed from the proposal?                                  | Date       | PR  |
+| ---- | ----------------------------------------------------------------------- | -------- | ----------------------------------------------------------- | ---------- | --- |
+| 0001 | Park work items 1 and 2 until the grid update lands on `main`           | Accepted | Recorded in the README before this file existed             | 2026-11-27 | —   |
+| 0002 | Playground actions use standard VS Code surfaces, no new keybindings    | Accepted | Confirms the 3a recommendation; makes "no keybindings" firm | 2026-11-27 | —   |
+| 0003 | Playground editor-title layout and Connect follow the recommendations   | Accepted | Accepted as proposed (3b, 3c)                               | 2026-11-27 | —   |
+| 0004 | After a run, focus moves to the result only in screen-reader mode       | Accepted | Picks option B for `auto`; rejects C' as the default        | 2026-11-27 | —   |
+| 0005 | A dedicated Accessibility page in the user manual                       | Accepted | New; not in the plan                                        | 2026-11-27 | —   |
+| 0006 | Work items 4-6 and #768 proceed as recommended in the plan              | Accepted | Accepted as proposed                                        | 2026-11-27 | —   |
+| 0007 | Playground telemetry groups indistinguishable invocation surfaces       | Accepted | Amends the plan's five-surface attribution requirement      | 2026-11-27 | —   |
+| 0008 | Declare keyborg directly for the Document focus helper                  | Accepted | Rejects relying on the transitive dependency                | 2026-11-27 | —   |
+| 0009 | Preserve undefined metadata for truthful completion summaries           | Accepted | Preserve rendered text while retaining the existing flag    | 2026-11-27 | —   |
+| 0010 | Table focus ring uses Fluent's focus color at 2px                       | Accepted | Picks the single Fluent color over a two-tone ring          | 2026-12-02 | —   |
+| 0011 | Query Insights info glyph uses `descriptionForeground`                  | Accepted | Replaces the faded label color; no opacity                  | 2026-12-02 | —   |
+| 0012 | Table type markers at 80% opacity of the row color                      | Accepted | Picked over solid and `descriptionForeground`               | 2026-12-02 | —   |
+| 0013 | Keep native F6; no extension workaround for the VS Code webview F6 trap | Accepted | Resolves WI4b/G4: the F6 target is VS Code-owned            | 2026-12-02 | —   |
 
 > Entries below are **semantically** immutable: append new entries rather than
 > rewriting old ones, and record reversals as a new entry plus a status change
@@ -256,3 +257,25 @@ passes in every captured theme and row state is about 67%.
 - `descriptionForeground`: 3.84:1 on a hovered selected row in Dark 2026, because it does
   not follow the selection foreground.
 - Solid: passes (8.12:1) but no longer reads as secondary to the value.
+
+## 0013 — Keep native F6; no extension workaround for the VS Code webview F6 trap
+
+**Context.** #769: F6 from the New Document editor showed no visible focus. The operator
+then found F6 and Shift+F6 trapped in Collection View and Document View. Runtime traces in
+VS Code 1.147.0 traced it to VS Code's webview overlay: an empty
+`data-parent-flow-to-element-id` stops the workbench from recognizing the webview as part
+of the editor area, so F6 falls back to refocusing the same webview. The built-in Markdown
+Preview reproduces it, and re-showing a tab repairs it. Evidence:
+[iterations/02-f6-webview-trap-investigation.md](./iterations/02-f6-webview-trap-investigation.md).
+
+**Decision.** The operator decided not to fix this in the extension. Native F6 stays
+untouched; #769 is explained to the accessibility testers as a VS Code issue, with a
+Markdown Preview reproduction they can verify without the extension.
+
+**Alternatives not used.**
+
+- An extension F6 handler or forced refocus: fights native navigation and would misbehave
+  once VS Code is fixed.
+- Removing the Monaco focus-trap bumper or `useUncontrolledFocus`: not the cause, and it
+  would bring back the Tab-in-Monaco problem from vscode-cosmosdb #2431.
+- Programmatically re-showing panels after opening: a timing hack that can steal focus.
