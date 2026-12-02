@@ -17,19 +17,17 @@ work-item plan. "Available" means available to start, not implemented or verifie
 
 The operator's decision on 2026-11-27 was to **park work items 1 and 2 until the grid
 update lands on `main`**. The update merged in [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142)
-on 2026-12-01 and is in this branch. The wait condition is met, but the reports still
-need reassessment against the new grid; the merge does not by itself establish a fix.
+on 2026-12-01. Grid navigation was checked on the new grid; the additional resize and
+contrast changes are on `dev/tnaum/a11y-issues`, not in that merge.
 
 The plan for work items 3-6 is in
 [iterations/01-plan-work-items-3-6.md](./iterations/01-plan-work-items-3-6.md); the
 operator's decisions are in [decisions.md](./decisions.md).
 
-Implementation is published in draft [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147),
-targeting `main` with milestone `1.2.0`. The operator explicitly requested both
-Case 1 and Case 2 checks on 2026-11-28; both passed before the subsequent merge of
-`main`, with the local test-run conditions recorded in the work-item plan. The PR
-remains a draft: the formal AI pre-review and the remaining workbench gates are
-still outstanding.
+Implementation is published in [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147),
+targeting `main` with milestone `1.2.0`. As of 2026-12-02 at `98d38161e`, the PR is
+open, not merged. Its description records the checks for each change; those checks
+do not replace installed-workbench or accessibility-tester verification.
 
 The grid update is documented under [data-grid](../data-grid/README.md). The two
 VS Code-owned reports remain a separate upstream-tracking bucket, not presumed fixes
@@ -40,38 +38,40 @@ for this branch.
 Status as of 2026-12-02, based on the branch commits, PR scope and session history.
 "Addressed in PR" means implemented, **not** verified by accessibility testers.
 
-| Item                              | Issues                            | Status in #1147                                             | Remaining work                                                                                                             |
-| --------------------------------- | --------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 1. Grid/tree keyboard interaction | #383, #775, #776                  | #775 focus contrast addressed; #383 and #776 not part of it | Verify the #775 focus ring in the workbench. Grid update merged; reassess navigation and non-drag resizing against it.     |
-| 2. Visual contrast                | #382, #771, table symptom of #778 | Addressed                                                   | Verify in the installed workbench in Light 2026, Dark 2026 and both high-contrast themes.                                  |
-| 3. Playground keyboard workflow   | #773, #774                        | Addressed                                                   | Verify in the installed workbench; confirm tester configuration and whether keyboard-only `auto` needs a further decision. |
-| 4. New Document focus             | #770, #769                        | Partially addressed: #770 implemented; #769 not addressed   | Verify initial focus in the workbench; reproduce and classify the F6 target before choosing a fix.                         |
-| 5. Explorer accessible names      | #768                              | Addressed for Documents; Indexes guarded                    | Verify both names with assistive technology; contributor reply remains pending.                                            |
-| 6. Index-creation announcement    | #772                              | Addressed                                                   | Verify actual screen-reader announcements and focus retention.                                                             |
-| 7. Accessibility manual           | —                                 | Addressed                                                   | Keep documentation aligned with the verified behavior.                                                                     |
+| Item                              | Issues                            | Status in #1147                                           | Remaining work                                                                                                             |
+| --------------------------------- | --------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1. Grid/tree keyboard interaction | #383, #775, #776                  | #383 Backspace added; #775 and #776 addressed             | Verify Backspace and #775 in the workbench; #776 passed operator F5 checks and awaits tester verification.                  |
+| 2. Visual contrast                | #382, #771, table symptom of #778 | Addressed                                                 | Verify in the installed workbench in Light 2026, Dark 2026 and both high-contrast themes.                                  |
+| 3. Playground keyboard workflow   | #773, #774                        | Addressed                                                 | Verify in the installed workbench; confirm tester configuration and whether keyboard-only `auto` needs a further decision. |
+| 4. New Document focus             | #770, #769                        | Partially addressed: #770 implemented; #769 not addressed | Verify initial focus in the workbench; reproduce and classify the F6 target before choosing a fix.                         |
+| 5. Explorer accessible names      | #768                              | Addressed for Documents; Indexes guarded                  | Verify both names with assistive technology; contributor reply remains pending.                                            |
+| 6. Index-creation announcement    | #772                              | Addressed                                                 | Verify actual screen-reader announcements and focus retention.                                                             |
+| 7. Accessibility manual           | —                                 | Addressed                                                 | Keep documentation aligned with the verified behavior.                                                                     |
 
 ### 1. Collection grid/tree keyboard interaction
 
-**Status:** #775 addressed by [decision 0010](./decisions.md); workbench verification
-pending. #383 and #776 are not part of that change.
 **Issues:** [#383](https://github.com/microsoft/vscode-documentdb/issues/383),
 [#775](https://github.com/microsoft/vscode-documentdb/issues/775),
 [#776](https://github.com/microsoft/vscode-documentdb/issues/776).
 
-- Keyboard navigation and activation in both table and tree modes, with logical,
-  visible focus.
-- Table-cell focus indicators with at least **3:1 contrast** against adjacent colors
-  in Light 2026 and Dark 2026 themes.
-- Column resizing without dragging, including a **single-pointer alternative** as
-  well as keyboard operation. Keyboard support alone does not satisfy #776.
-
-@tnaum-ms's 2026-10-01 comments already group these reports under the planned grid/tree
-update and explicitly state that implementation and accessibility verification were
-still pending. #383 is the severity-1 functionality blocker in the issue reports.
+- **#383 — navigation:** the operator reports the Table and Tree keyboard checks passed
+  after #1142. Enter steps into an embedded Table object; Level Up and mouse Back
+  already step out. `88e281a44` adds plain Backspace to step up one level while keeping
+  grid focus. From a cell, focus returns to the same document's object cell when available.
+  Case 1 passed (build and 44 focused tests); installed-workbench verification is pending.
+- **#775 — focus contrast:** the Table ring changed in `739fe11f3`; see the four-theme
+  results below. Installed-workbench verification is still pending.
+- **#776 — non-drag sizing:** `22493d7ff` and `7b678f13c` added **Set Column Width…**
+  and **Size Column to Fit** to the native Table and Tree header menus. Fit uses
+  **rendered rows**, not all loaded rows, and leaves an explicit width.
+  [Data-grid decision 0009](../data-grid/decisions.md#0009---header-menu-column-sizing-without-dragging)
+  records that choice. The [operator F5 pass](https://github.com/microsoft/vscode-documentdb/issues/776#issuecomment-7352150921)
+  covered both views with pointer and keyboard. The fix is pushed in #1147; #776
+  stays open for TCS/C+AI. Reset to automatic remains separate under #1161.
 
 ### 2. Collection and Query Insights visual contrast
 
-**Status:** addressed after measuring the merged grid against captured themes
+**Status:** addressed using contrast ratios calculated from captured theme colors
 ([decisions 0010-0012](./decisions.md)); installed-workbench verification pending.
 **Issues:** [#382](https://github.com/microsoft/vscode-documentdb/issues/382),
 [#771](https://github.com/microsoft/vscode-documentdb/issues/771).
@@ -100,6 +100,15 @@ Default High Contrast and Default High Contrast Light, no color customizations):
 | Table cell focus ring (#775)                             | Fluent `colorStrokeFocus2`, 2px as before | 11.97:1, High Contrast selected cell (needs 3:1) |
 | Focused table-row text (#778)                            | None; focus adds only an outline          | 8.12:1, Dark 2026 hovered row (needs 4.5:1)      |
 
+The focus ring, type markers and info glyph landed on the branch in `739fe11f3`,
+`f48c5b770` and `d29f871b4`, respectively. Three follow-ups are also in #1147:
+Query Insights **N/A** placeholders use solid `descriptionForeground` (`6848bb902`,
+calculated 5.47–9.96:1); index key-direction labels use the full badge foreground
+(`7def850a5`, calculated 4.96–21:1); and the Indexes expand/collapse button uses a
+2px Fluent focus ring with a `focusBorder` fallback (`98d38161e`). Its forced-colors
+`Highlight` rule is unchanged. The contrast implementation is complete on the branch;
+the four-theme installed-workbench pass and accessibility-tester verification are not.
+
 ### 3. Query Playground keyboard workflow
 
 **Status:** implemented in `9bee0fb6`, `58c679d3` and `4c65547f`; documented in `66f64d92`; workbench verification pending.
@@ -126,8 +135,9 @@ result focus (decisions 0002-0004).
 - Cover initial opening and subsequent F6, Tab, and Shift+Tab navigation together.
 
 No F6 redirect or focus-bumper change was made, and the target has not been
-classified as extension-owned or VS Code-owned. The remaining reproduction is
-an operator gate, not an assumed upstream issue.
+classified as extension-owned or VS Code-owned. **Next (handoff item 3):** trace
+focus after F6 from the JSON editor in installed VS Code and compare Markdown
+Preview before proposing an extension fix or upstream tracking.
 
 ### 5. Explorer tree accessible names
 
