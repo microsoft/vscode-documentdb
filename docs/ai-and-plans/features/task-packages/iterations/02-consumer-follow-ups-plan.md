@@ -12,7 +12,9 @@ code:
 
 # Iteration 02: Small consumer follow-ups
 
-**Status: W1-W7 implemented, committed, and fresh Case 1-validated; draft PR not yet claimed.**
+**Status: W1-W7 implemented and committed; intentional 2026-12-02 Case 2 checks were run for
+PR [#1165](https://github.com/microsoft/vscode-documentdb/pull/1165), which remains a draft and
+tracks the authorized Case 2 follow-ups.**
 
 Implement the seven low-effort follow-ups identified in the November 30 assessment. Then ask the
 NoSQL team to build its actual workflows against the library and bring concrete integration gaps
@@ -48,8 +50,10 @@ This sequencing is recorded in [decision 0020](../decisions.md#0020--small-follo
   consumer acceptance and publication.
 - **Git/draft authorization addendum (2026-12-02):** the operator explicitly authorized commit,
   push, and a draft PR to `feature/task-engine-refactor` (not merge or publication). This
-  removes the earlier authorization blocker recorded below; no PR creation is claimed until the
-  corresponding PR artifact exists. The historical planning-only restriction remains as history.
+  removed the earlier authorization blocker and resulted in draft PR #1165. The historical
+  planning-only restriction remains as history. A later explicit authorization on the same date
+  covers committing and pushing the Case 2 fixes and this documentation follow-up to that existing
+  draft PR, without authorizing a ready-for-review transition.
 
 ## Work items
 
@@ -57,15 +61,15 @@ All seven items are implemented and covered by the final exact targeted run in t
 branch. XS means a localized fix with focused tests; S means a small API or accounting change
 with compatibility checks. These are relative estimates, not delivery dates.
 
-| Item | Work | Effort | Delivery group |
-| ---- | ---- | ------ | -------------- |
-| W1 | Prevent work from starting after cancellation | XS | A: correctness |
-| W2 | Fix cancellation at the retry limit and release wait listeners | XS | A: correctness |
-| W3 | Use confirmed writes, not skips, as evidence of capacity | S | A: correctness |
-| W4 | Preserve structured partial errors through the copy task | XS | A: correctness |
-| W5 | Expose cumulative snapshots of existing write statistics | S | B: additive seams |
-| W6 | Pass cancellation to writer and preparation hooks | S | B: additive seams |
-| W7 | Enforce declared conflict-strategy capabilities | XS | B: additive seams |
+| Item | Work                                                           | Effort | Delivery group    |
+| ---- | -------------------------------------------------------------- | ------ | ----------------- |
+| W1   | Prevent work from starting after cancellation                  | XS     | A: correctness    |
+| W2   | Fix cancellation at the retry limit and release wait listeners | XS     | A: correctness    |
+| W3   | Use confirmed writes, not skips, as evidence of capacity       | S      | A: correctness    |
+| W4   | Preserve structured partial errors through the copy task       | XS     | A: correctness    |
+| W5   | Expose cumulative snapshots of existing write statistics       | S      | B: additive seams |
+| W6   | Pass cancellation to writer and preparation hooks              | S      | B: additive seams |
+| W7   | Enforce declared conflict-strategy capabilities                | XS     | B: additive seams |
 
 Implement group A before group B. Keep their changes independently reviewable; do not amend the
 original extraction commits. W2, W3, W5, W6, and W7 share the writer, so integrate them serially
@@ -302,10 +306,13 @@ to existing test files rather than creating a parallel acceptance framework. Res
 contract rule if a `TDD:` test fails.
 
 Update the two package guides and existing type-checked examples for the changed contracts;
-keep README snippets synchronized. At an actual ready-for-review handoff, run the full Case 2
-list, including `npm run typecheck:tests` separately from runtime tests. W7 introduces an extension
-localization string, so generation belongs to that handoff, not Case 1. Do not run full checks
-or claim new test success merely for this documentation-only plan.
+keep README snippets synchronized. At an actual ready-for-review handoff, run the full Case 2 list, including
+`npm run typecheck:tests` separately from runtime tests. W7 introduces an extension localization
+string, so generation belongs to that handoff, not Case 1. The 2026-12-02 checks below were
+initially requested and run as Case 2 checks only; that checks-only request did not itself
+authorize commit or push. The operator subsequently authorized those actions for the identified
+Case 2 fixes and this documentation follow-up, while still not authorizing ready-for-review,
+merge, AI review, or publication.
 
 Initial Group A work passed `npm run build`. A later runner invocation accidentally appended `.`
 and therefore ran a broad suite: 440 files, 9,833 passed, and 1 skipped. That is recorded as an
@@ -317,10 +324,12 @@ runner rejection case. After that fix, the final fresh 2026-12-02 CLI runner evi
 - The exact nine-file `npx vitest run` command above after all W1-W7 changes and the review fix:
   exit 0, 9 files, 211 tests passed, 0 failures.
 
-There were no source changes after the 2026-11-30 implementation. The committed package code
-matches the validated final working tree, including the final W1 regression fix; this was not
-re-established by a broad rerun. The initial accidental Group A broad-suite deviation remains
-historical provenance and is not part of the Dec 2 exact acceptance result.
+There were no package production-source changes after the 2026-11-30 implementation. The
+committed package code matches the validated final working tree, including the final W1
+regression fix; this was not re-established by a broad rerun. The later test-only lint
+correction is separate from that production implementation. The initial accidental Group A
+broad-suite deviation remains historical provenance and is not part of the Dec 2 exact
+acceptance result.
 
 The package build/type-check coverage was inspected without running another command: the root
 `prebuild` invokes each workspace build; both changed package builds compile their `type-tests`
@@ -330,19 +339,55 @@ passed and verifies that every TypeScript fence maps to exactly one type-test fi
 contents exactly match the compiled file. README prose outside those fenced examples was not
 typechecked as TypeScript.
 
+**Case 2 evidence (2026-12-02, checks only):** the operator requested all eight Case 2 commands
+without requesting a ready-for-review handoff. The exact results were:
+
+| Command                   | Result                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `npm run l10n`            | Exit 0                                                                                                                    |
+| `npm run prettier-fix`    | Exit 0                                                                                                                    |
+| `npm run l10n:check`      | Exit 0                                                                                                                    |
+| `npm run lint`            | Initially exit 1: `@typescript-eslint/no-misused-promises` on the new promise-returning `onStats` callback at line 559    |
+| `npm run build`           | Exit 0                                                                                                                    |
+| `npm run typecheck:tests` | Exit 0; exact strict package-test script passed separately from runtime Vitest                                            |
+| `npx vitest run`          | Exit 0: 440 files, 9,853 passed, 1 skipped in 137.39 s; intentional full run, not the earlier accidental broad invocation |
+| `npm run package`         | Exit 0: `vscode-documentdb-1.1.1-alpha.0.vsix`, 210 files, 8.99 MB                                                        |
+
+The initial lint failure was a test-only async-callback type issue. A bounded test-only
+typed-spy/options correction was made, after which `npm run lint` and `npm run typecheck:tests`
+each exited 0, and
+`npx vitest run packages/vscode-ext-tasks-data-transfer/src/data-api/writers/StreamingDocumentWriter.test.ts`
+exited 0 with 1 file and 78 tests. No `TDD:` test failed. The successful full runtime and package
+runs above are the fresh full-run evidence from before that test-only correction; neither was
+rerun after it, so they are not claimed as post-correction full runs. No build source or production
+behavior changed in the bounded correction. The formatter has not been claimed to have rerun after
+the subsequent documentation edits.
+
+Draft PR [#1165](https://github.com/microsoft/vscode-documentdb/pull/1165) remains open as a draft
+and is not merged. Case 2 follow-ups are tracked with that draft PR: generated localization is
+committed as `69ca9e4966590a0de1b14aabdba35f1749b80f07`, and the bounded W5 test-only lint fix and
+formatting are committed as `ba72776e4d3d7d18595e309cb25d40b64ed0867a`. The operator's later
+2026-12-02 authorization covers committing and pushing these fixes and this documentation
+follow-up to the same draft PR. The documentation follow-up will be committed and pushed by the
+runner; no documentation commit hash or completed push is claimed here. A formal Iteration 02 AI
+pre-review is not present under `iterations/`; only the iteration 01 review exists, and the
+required operator inline author-decision review is also missing. Those omissions are the remaining
+ready-for-review blockers even though the requested checks have evidence. The commit/push
+authorization does not authorize marking the draft ready or changing its review state.
+
 ## Deferred work and the essential safety boundary
 
 No larger abstraction is essential before a controlled consumer experiment. These seven changes
 do not establish full compliance with the team's A1-A7 acceptance scenarios.
 
-| Deferred area | Interim consumer approach | Evidence that would justify library work |
-| ------------- | ------------------------- | ----------------------------------------- |
-| Minimal function-only transfer API | A small subclass around an already-open target; use a plain async source | Repeated adapter boilerplate or an actual workflow blocked by the current contract |
-| Rich outcomes and unknown-write reconciliation | Adapter normalizes SDK evidence, retries only known-safe subsets, stops on ambiguity, and keeps an honest bounded receipt | A concrete failing case or duplicated accounting that should be common to both extensions |
-| Cleanup-safe completion and active deletion | Keep owned acquisition/work/awaited cleanup together; clean interrupted initialization; do not delete active tasks | A real need for active deletion or cleanup ownership that the host cannot safely express |
-| Batch/attempt events and interactive policies | Own SDK request observations and a bounded UI channel; start with unattended policies | A UI or diagnostic need that coarse snapshots cannot serve; do not parse logs to infer engine events |
-| Strict buffering and keep-alive limits | Bound parser/SDK work, record size and batch sizes; omit keep-alive for file sources | Measured retention or cursor constraints, particularly in our existing keep-alive copy path |
-| Worker support | Consumer-owned Node.js 24 fixture, local clients/sources/signals, explicit final receipt | An actual Worker integration failure; no production IPC layer or worker pool by default |
+| Deferred area                                  | Interim consumer approach                                                                                                 | Evidence that would justify library work                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Minimal function-only transfer API             | A small subclass around an already-open target; use a plain async source                                                  | Repeated adapter boilerplate or an actual workflow blocked by the current contract                   |
+| Rich outcomes and unknown-write reconciliation | Adapter normalizes SDK evidence, retries only known-safe subsets, stops on ambiguity, and keeps an honest bounded receipt | A concrete failing case or duplicated accounting that should be common to both extensions            |
+| Cleanup-safe completion and active deletion    | Keep owned acquisition/work/awaited cleanup together; clean interrupted initialization; do not delete active tasks        | A real need for active deletion or cleanup ownership that the host cannot safely express             |
+| Batch/attempt events and interactive policies  | Own SDK request observations and a bounded UI channel; start with unattended policies                                     | A UI or diagnostic need that coarse snapshots cannot serve; do not parse logs to infer engine events |
+| Strict buffering and keep-alive limits         | Bound parser/SDK work, record size and batch sizes; omit keep-alive for file sources                                      | Measured retention or cursor constraints, particularly in our existing keep-alive copy path          |
+| Worker support                                 | Consumer-owned Node.js 24 fixture, local clients/sources/signals, explicit final receipt                                  | An actual Worker integration failure; no production IPC layer or worker pool by default              |
 
 Before using real target data, the consumer must establish these behaviors:
 
@@ -397,18 +442,23 @@ now recorded in the commit refs inline above.
 Package guides and their type-checked examples are synchronized. The final exact Case 1 evidence
 was freshly validated on 2026-12-02 as the build and 211-test nine-file targeted run above; the
 earlier 210-test integrated run and the accidental broad run are preserved as provenance, not
-substitutes for that result.
+substitutes for that result. The same date's intentional full Case 2 run and its bounded
+post-lint-fix reruns are recorded in the Case 2 evidence above.
 
 Historically, no commit, push, or draft pull request was created while clarification for that
 authorization was unavailable twice. On 2026-12-02 the operator explicitly authorized git
-actions and a draft PR, removing that blocker for the dedicated
-`task-packages-iteration-02` branch and exact base/current target
-`feature/task-engine-refactor` at `86be0fbf77981c381fc61e20f0d799588dfb28a7`. This update does
-not claim that the draft PR has already been created. The five documentation files that were
-already dirty are preserved for the upcoming documentation commit; this is still an addendum to
-the implementation history, not a rewrite of decision 0020 or the planning record. Case 2 checks
-(`l10n`, `prettier-fix`, `l10n:check`, lint, `typecheck:tests`, full runtime suite, and package)
-remain deliberately deferred until ready for review. These committed changes are not production,
-full A1-A7, consumer-acceptance, main-branch, or publication readiness. No consumer pilot, rich
-receipt framework, unknown-write reconciliation, or ownership/deletion redesign is authorized or
-claimed.
+actions and a draft PR for the dedicated `task-packages-iteration-02` branch and exact
+base/current target `feature/task-engine-refactor` at
+`86be0fbf77981c381fc61e20f0d799588dfb28a7`. PR #1165 now exists, remains draft, and is not merged.
+The later request for checks authorized no additional commit, push, ready-for-review transition,
+merge, AI review, or publication at the time it was made. After those checks, the operator
+explicitly authorized committing and pushing the identified localization and bounded test fixes
+plus this documentation follow-up to the same draft PR, still without ready-for-review, merge, AI
+review, or publication authorization. Generated localization is committed as
+`69ca9e4966590a0de1b14aabdba35f1749b80f07`; the bounded W5 test-only lint fix and formatting are
+committed as `ba72776e4d3d7d18595e309cb25d40b64ed0867a`. The documentation follow-up will be
+committed and pushed by the runner, and no documentation commit hash or completed push is claimed.
+This is an addendum to the implementation history, not a rewrite of decision 0020 or the planning
+record. These changes are not production, full A1-A7, consumer-acceptance, main-branch, or
+publication readiness. No consumer pilot, rich receipt framework, unknown-write reconciliation, or
+ownership/deletion redesign is authorized or claimed.

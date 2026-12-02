@@ -275,7 +275,7 @@ target supports, without the package knowing about UI.
 
 ## 6. Consumer-first follow-up scope
 
-**W1-W7 committed and fresh Case 1-validated (2026-12-02):**
+**W1-W7 committed; Case 1 and requested checks-only Case 2 evidence recorded (2026-12-02):**
 [decision 0020](./decisions.md#0020--small-follow-ups-then-consumer-led-integration)
 sets the next iteration's boundary. The seven items in
 [iteration 02](./iterations/02-consumer-follow-ups-plan.md) correct stopped-initialization and
@@ -304,24 +304,41 @@ processed/skipped counts drive capacity growth, and the copy task preserves a
 `StreamingWriterError` as the wrapper error's cause without changing its localized message or
 telemetry.
 
-The final build passed, and the exact nine-file targeted run passed 211 tests with 0 failures
-after a review fix for delayed outer telemetry rejection after Stop (Stopped, zero work, one
-terminal transition). The NoSQL team should next lead a controlled experiment with its actual
-workflows using the public library and return concrete gaps; no pilot is authorized here. Rich
-outcome/reconciliation contracts, a generic function-adapter API, cleanup-safe completion,
-interactive decisions, strict keep-alive bounds, and Worker infrastructure remain deferred
-rather than assumed necessary in advance.
+The final Case 1 build passed, and the exact nine-file targeted run passed 211 tests with 0
+failures after a review fix for delayed outer telemetry rejection after Stop (Stopped, zero work,
+one terminal transition). The separately requested 2026-12-02 Case 2 checks also ran: `l10n`,
+`prettier-fix`, `l10n:check`, lint, build, the exact `typecheck:tests` script, full Vitest, and
+package. The first lint run failed on a promise-returning `onStats` callback in a test; the
+bounded test-only typed-spy/options correction was followed by passing lint, package-test
+typecheck, and the focused writer suite (1 file, 78 tests), with no TDD failures. The intentional
+full run before that correction passed 440 files and 9,853 tests with 1 skipped in 137.39 s; the
+package result was `vscode-documentdb-1.1.1-alpha.0.vsix` (210 files, 8.99 MB). Neither full
+runtime nor package has been claimed as rerun after the correction. The documentation edits do
+not imply a second formatter success.
+
+The NoSQL team should next lead a controlled experiment with its actual workflows using the
+public library and return concrete gaps; no pilot is authorized here. Rich outcome/reconciliation
+contracts, a generic function-adapter API, cleanup-safe completion, interactive decisions, strict
+keep-alive bounds, and Worker infrastructure remain deferred rather than assumed necessary in
+advance.
 
 Before real-data use, the consuming adapter/host must still prevent blind retries of unknown
 writes, report partial outcomes honestly, and await owned work and cleanup. The present DocumentDB
 network-replay path is not made safe by these bounded changes. In particular, no rich outcome,
 unknown-write reconciliation, receipt, active-deletion, owned-cleanup, or generic execution
 framework was added. The committed implementation matches the 2026-11-30 validated working tree;
-there were no later source changes, and the build plus exact nine-file suite were freshly rerun on
-2026-12-02. The Dec 2 authorization to commit, push, and open a draft PR removed the earlier
-git/draft blocker but does not itself claim that a draft PR exists. If a larger shared investment
-is chosen later, retry safety and truthful outcomes have a direct application to our existing copy
-workflow.
+the 2026-12-02 build and exact nine-file suite validated that implementation. PR
+[#1165](https://github.com/microsoft/vscode-documentdb/pull/1165) now exists, remains draft, and is
+not merged. Case 2 follow-ups are tracked with that draft PR: generated localization is committed
+as `69ca9e4966590a0de1b14aabdba35f1749b80f07`, and the bounded W5 test-only lint fix and formatting
+are committed as `ba72776e4d3d7d18595e309cb25d40b64ed0867a`. On 2026-12-02, the operator explicitly
+authorized committing and pushing these fixes and this documentation follow-up to the same draft
+PR. The documentation follow-up will be committed and pushed by the runner; no documentation
+commit hash or completed push is claimed here. The formal Iteration 02 AI pre-review under
+`iterations/` and operator inline author decisions are missing, so ready-for-review remains
+blocked; only the iteration 01 review exists. This update does not mark the PR ready or authorize
+merge, AI review, or publication. If a larger shared investment is chosen later, retry safety and
+truthful outcomes have a direct application to our existing copy workflow.
 
 Such experimentation must keep unknown writes from blind replay, maintain an honest receipt that
 distinguishes confirmed/skipped/failed/unknown outcomes, and await adapter-owned work and cleanup.

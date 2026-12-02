@@ -32,7 +32,7 @@ created: 2026-11-05
 | 0017 | Keep at most N finished tasks, evicted at registration                       | Accepted            | Operator kept `deleteTask` public and asked for a configurable N       | 2026-11-23 | —     |
 | 0018 | Conflict checks stay with the consumer; registerTask does not refuse         | Accepted            | Recommended option, chosen by the operator                             | 2026-11-23 | —     |
 | 0019 | Extraction may start before the NoSQL contract review; only publishing waits | Accepted            | Decided by the operator                                                | 2026-11-23 | —     |
-| 0020 | Small follow-ups first; let consumer integration guide the next iteration   | Accepted            | Operator deferred larger changes pending concrete consumer experience | 2026-11-30 | —     |
+| 0020 | Small follow-ups first; let consumer integration guide the next iteration    | Accepted            | Operator deferred larger changes pending concrete consumer experience  | 2026-11-30 | —     |
 
 > Entries below are semantically immutable. Append a new decision rather than rewriting an old one,
 > and record a reversal as a new entry plus a status change in the table.
