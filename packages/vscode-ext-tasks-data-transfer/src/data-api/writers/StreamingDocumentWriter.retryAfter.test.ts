@@ -21,7 +21,10 @@ class RetryAfterStreamingWriter extends StreamingDocumentWriter {
     constructor(options?: StreamingWriterOptions) {
         super('testdb', 'testcollection', {
             ...options,
-            settings: { retry: { jitterFraction: 0 } },
+            settings: {
+                ...options?.settings,
+                retry: { jitterFraction: 0, ...options?.settings?.retry },
+            },
         });
     }
 
@@ -45,8 +48,8 @@ class SuggestedRetryAfterStreamingWriter extends RetryAfterStreamingWriter {
 const documents: DocumentDetails[] = [{ id: 1, documentContent: { value: 1 } }];
 const config = { conflictResolutionStrategy: ConflictResolutionStrategy.GenerateNewIds };
 
-async function* createDocumentStream(): AsyncIterable<DocumentDetails> {
-    yield* documents;
+async function* createDocumentStream(input: DocumentDetails[] = documents): AsyncIterable<DocumentDetails> {
+    yield* input;
 }
 
 describe('StreamingDocumentWriter server-suggested retry wait', () => {
@@ -142,6 +145,76 @@ describe('StreamingDocumentWriter server-suggested retry wait', () => {
         expect(writer.writeBatch).toHaveBeenCalledTimes(1);
         expect(vi.getTimerCount()).toBe(0);
         expect(result.totalProcessed).toBe(0);
+    });
+
+    it('preserves partial counts when cancelled during the last permitted retry wait', async () => {
+        const writer = new RetryAfterStreamingWriter({
+            settings: { retry: { maxAttemptsWithoutProgress: 1 } },
+        });
+        const controller = new AbortController();
+        const input: DocumentDetails[] = [...documents, { id: 2, documentContent: { value: 2 } }];
+        const remaining = input.slice(1);
+        const onProgress = vi.fn<(processedCount: number, details?: string) => void>();
+        writer.writeBatch
+            .mockResolvedValueOnce({
+                result: { processedCount: 1, insertedCount: 1 },
+                remaining,
+                errorType: 'throttle',
+                retryAfterMs: 1_000,
+            })
+            .mockResolvedValue({
+                result: { processedCount: 0, insertedCount: 0 },
+                remaining,
+                errorType: 'throttle',
+                retryAfterMs: 1_000,
+            });
+
+        const writing = writer.streamDocuments(createDocumentStream(input), config, {
+            abortSignal: controller.signal,
+            onProgress,
+        });
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(writer.writeBatch).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(500);
+        controller.abort();
+
+        await expect(writing).resolves.toMatchObject({ totalProcessed: 1, insertedCount: 1, flushCount: 1 });
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(writer.writeBatch).toHaveBeenCalledTimes(2);
+        expect(onProgress.mock.calls.map(([count]) => count)).toEqual([1]);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it.each(['completed', 'cancelled'] as const)('releases the timer and abort listener after a %s wait', async (end) => {
+        const writer = new RetryAfterStreamingWriter();
+        const controller = new AbortController();
+        const addListener = vi.spyOn(controller.signal, 'addEventListener');
+        const removeListener = vi.spyOn(controller.signal, 'removeEventListener');
+        writer.writeBatch.mockResolvedValueOnce({
+            result: { processedCount: 0, insertedCount: 0 },
+            remaining: documents,
+            errorType: 'throttle',
+            retryAfterMs: 1_000,
+        });
+
+        const writing = writer.streamDocuments(createDocumentStream(), config, { abortSignal: controller.signal });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(vi.getTimerCount()).toBe(1);
+        expect(addListener).toHaveBeenCalledTimes(1);
+        const listener = addListener.mock.calls[0][1];
+        if (end === 'completed') {
+            await vi.advanceTimersByTimeAsync(1_000);
+        } else {
+            controller.abort();
+        }
+        const result = await writing;
+
+        expect(removeListener).toHaveBeenCalledExactlyOnceWith('abort', listener);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(writer.writeBatch).toHaveBeenCalledTimes(end === 'completed' ? 2 : 1);
+        expect(result.totalProcessed).toBe(end === 'completed' ? 1 : 0);
+        controller.abort();
+        expect(removeListener).toHaveBeenCalledTimes(1);
     });
 
     it('does not wait when aborted while the write was in flight', async () => {

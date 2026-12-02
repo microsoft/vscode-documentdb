@@ -745,6 +745,10 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
             await this.retryDelay(attempt, abortSignal, outcome.retryAfterMs);
         }
 
+        if (abortSignal?.aborted) {
+            return null;
+        }
+
         if (currentBatch.length > 0) {
             throw new Error(this.strings.failedAfterAttempts(maxAttempts.toString()));
         }
@@ -816,18 +820,13 @@ export abstract class StreamingDocumentWriter<TDocumentId = unknown> {
         }
 
         await new Promise<void>((resolve) => {
-            const timeout = setTimeout(resolve, delay);
-            if (abortSignal) {
-                abortSignal.addEventListener(
-                    'abort',
-                    () => {
-                        clearTimeout(timeout);
-                        // Resolve gracefully instead of rejecting - caller handles abort
-                        resolve();
-                    },
-                    { once: true },
-                );
-            }
+            const finish = (): void => {
+                clearTimeout(timeout);
+                abortSignal?.removeEventListener('abort', finish);
+                resolve();
+            };
+            const timeout = setTimeout(finish, delay);
+            abortSignal?.addEventListener('abort', finish, { once: true });
         });
     }
 
