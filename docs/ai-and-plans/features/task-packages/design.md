@@ -4,6 +4,8 @@ kind: design
 status: active
 created: 2026-11-05
 code:
+    - packages/vscode-ext-tasks/**
+    - packages/vscode-ext-tasks-data-transfer/**
     - src/services/taskService/**
 ---
 
@@ -270,3 +272,60 @@ target supports, without the package knowing about UI.
 - Partition key in `DocumentDetails`, the Skip pre-filter and Overwrite.
 - The meaning of `GenerateNewIds` for `id` versus `_id`.
 - Using the request charge to size batches before throttling starts (an optional improvement).
+
+## 6. Consumer-first follow-up scope
+
+**W1-W7 committed and fresh Case 1-validated (2026-12-02):**
+[decision 0020](./decisions.md#0020--small-follow-ups-then-consumer-led-integration)
+sets the next iteration's boundary. The seven items in
+[iteration 02](./iterations/02-consumer-follow-ups-plan.md) correct stopped-initialization and
+retry-wait behavior, distinguish confirmed write capacity from skipped work, preserve partial-error
+causes, expose cumulative existing statistics, pass signals to writer hooks, and enforce declared
+strategy capabilities. The operator later explicitly authorized implementation; this changes the
+iteration's status, not the immutable rationale in decision 0020 or its publication and acceptance
+gates.
+
+Existing progress callbacks and result shapes remain compatible. `onStats` is synchronous, receives
+fresh cumulative `Readonly<StreamWriteResult>` snapshots after accounting and on normal/graceful
+cancellation final returns (including final flush and empty input), and preserves the exact
+`getFinalStats()` shape: zero strategy counters remain undefined-valued optional properties rather
+than having keys removed. Observer throws propagate, returned promises are not awaited, and the
+consumer must keep handlers short and bound downstream asynchronous delivery. No exceptional final
+snapshot is promised. Cancellation is appended to `writeBatch` and `preFilterForSkipStrategy`
+after telemetry, and supplied to `ensureTargetExists`; existing fewer-argument overrides remain
+valid. Signal plumbing is not a promise that every SDK can interrupt an active request. Task
+deletion, cleanup ownership, retention, and caller-owned resource checks are not redesigned.
+
+Unsupported advertised strategies are rejected before source consumption or preparation/write
+hooks. `DataTransferStrings.unsupportedConflictStrategy` is a required host function with an English
+default and extension-owned localization; the writer's default capabilities remain all four
+strategies. Cancellation after the final retry wait is graceful, confirmed writes rather than
+processed/skipped counts drive capacity growth, and the copy task preserves a
+`StreamingWriterError` as the wrapper error's cause without changing its localized message or
+telemetry.
+
+The final build passed, and the exact nine-file targeted run passed 211 tests with 0 failures
+after a review fix for delayed outer telemetry rejection after Stop (Stopped, zero work, one
+terminal transition). The NoSQL team should next lead a controlled experiment with its actual
+workflows using the public library and return concrete gaps; no pilot is authorized here. Rich
+outcome/reconciliation contracts, a generic function-adapter API, cleanup-safe completion,
+interactive decisions, strict keep-alive bounds, and Worker infrastructure remain deferred
+rather than assumed necessary in advance.
+
+Before real-data use, the consuming adapter/host must still prevent blind retries of unknown
+writes, report partial outcomes honestly, and await owned work and cleanup. The present DocumentDB
+network-replay path is not made safe by these bounded changes. In particular, no rich outcome,
+unknown-write reconciliation, receipt, active-deletion, owned-cleanup, or generic execution
+framework was added. The committed implementation matches the 2026-11-30 validated working tree;
+there were no later source changes, and the build plus exact nine-file suite were freshly rerun on
+2026-12-02. The Dec 2 authorization to commit, push, and open a draft PR removed the earlier
+git/draft blocker but does not itself claim that a draft PR exists. If a larger shared investment
+is chosen later, retry safety and truthful outcomes have a direct application to our existing copy
+workflow.
+
+Such experimentation must keep unknown writes from blind replay, maintain an honest receipt that
+distinguishes confirmed/skipped/failed/unknown outcomes, and await adapter-owned work and cleanup.
+Consumer experimentation is not full acceptance of the supplied A1-A7 scenarios and does not
+replace decision 0019's contract-review/publication gate. This committed result is not
+production, consumer/main-branch, or publication readiness. The now-committed result should not
+be confused with either integration or publication authorization.

@@ -13,7 +13,8 @@ code:
 
 # Task Service and Data Transfer Packages
 
-**Status:** extraction in progress · **Created:** 2026-11-05
+**Status:** extracted into the feature branch; W1-W7 committed and Case 1-validated on
+`task-packages-iteration-02`, unpublished · **Created:** 2026-11-05
 
 > Extract the Task Service and the database-neutral document transfer engine from this extension
 > into two shareable npm packages, so another VS Code extension can run the same copy-and-paste
@@ -55,6 +56,27 @@ exports, peers for shared runtime dependencies, no product strings, no telemetry
 The second package has the first as a required peer. Product UX, the DocumentDB adapters and all
 product glue stay in this extension. See [design.md](./design.md) for the full boundary.
 
+## Current iteration
+
+The package extraction and documentation merged into the feature branch on 2026-11-24. Older
+"in progress" notes in iteration 01 describe the state before those merges.
+
+[Iteration 02](./iterations/02-consumer-follow-ups-plan.md) records seven small correctness and
+API follow-ups. The operator later authorized implementation, and W1-W7 plus the post-review
+cancellation regression fix are committed on `task-packages-iteration-02`. Final fresh 2026-12-02
+Case 1 evidence is `npm run build` exit 0 and the exact nine-file targeted run at 211 tests passed,
+0 failures; there were no source changes after 2026-11-30. The commit refs and exact commands are
+recorded inline in the iteration plan. On 2026-12-02, explicit git/push/draft authorization
+removed the earlier blocker for a draft PR targeting `feature/task-engine-refactor`; the exact
+branch base is `86be0fbf77981c381fc61e20f0d799588dfb28a7`. No draft PR is claimed here.
+Under
+[decision 0020](./decisions.md#0020--small-follow-ups-then-consumer-led-integration), larger
+changes still wait for the NoSQL team's actual integration experience. The recommended next
+step is a consumer-led controlled workflow experiment, not an authorized pilot. The small
+follow-ups do not establish the full requested consumer contract: safe unknown-write handling,
+an honest bounded receipt, and awaited cleanup remain conditions for real-data use. They are not
+production, A1-A7, consumer/main-branch, or publication readiness.
+
 ## Code map (today)
 
 - `packages/vscode-ext-tasks/src/**`: task core and VS Code presentation
@@ -87,6 +109,8 @@ Recorded in [decisions.md](./decisions.md).
 | Date       | PR  | What changed                         | Docs                                                                   |
 | ---------- | --- | ------------------------------------ | ---------------------------------------------------------------------- |
 | 2026-11-05 | —   | Analysis, package structure and plan | [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md) |
+| 2026-11-24 | #1125, #1126, #1127 | Packages and consumer documentation merged into the feature branch | [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md) |
+| 2026-11-30 / 2026-12-02 | — | Small follow-ups implemented and committed on `task-packages-iteration-02`; fresh exact Case 1 validation passed; larger changes await controlled consumer evidence | [iterations/02-consumer-follow-ups-plan.md](./iterations/02-consumer-follow-ups-plan.md) |
 
 ## Open questions
 
@@ -100,3 +124,4 @@ Recorded in [decisions.md](./decisions.md).
 2. [design.md](./design.md)
 3. [decisions.md](./decisions.md)
 4. [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md)
+5. [iterations/02-consumer-follow-ups-plan.md](./iterations/02-consumer-follow-ups-plan.md)

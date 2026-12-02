@@ -8,7 +8,8 @@ created: 2026-11-05
 # Task Service and Data Transfer Packages Decisions
 
 > Decisions for extracting the Task Service and the document transfer engine into shareable
-> packages. All entries come from the planning discussion on 2026-11-05.
+> packages. The initial entries come from the planning discussion on 2026-11-05; later entries
+> record subsequent operator decisions.
 
 | #    | Decision                                                                     | Status              | Changed from the proposal?                                             | Date       | PR    |
 | ---- | ---------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------- | ---------- | ----- |
@@ -31,6 +32,7 @@ created: 2026-11-05
 | 0017 | Keep at most N finished tasks, evicted at registration                       | Accepted            | Operator kept `deleteTask` public and asked for a configurable N       | 2026-11-23 | —     |
 | 0018 | Conflict checks stay with the consumer; registerTask does not refuse         | Accepted            | Recommended option, chosen by the operator                             | 2026-11-23 | —     |
 | 0019 | Extraction may start before the NoSQL contract review; only publishing waits | Accepted            | Decided by the operator                                                | 2026-11-23 | —     |
+| 0020 | Small follow-ups first; let consumer integration guide the next iteration   | Accepted            | Operator deferred larger changes pending concrete consumer experience | 2026-11-30 | —     |
 
 > Entries below are semantically immutable. Append a new decision rather than rewriting an old one,
 > and record a reversal as a new entry plus a status change in the table.
@@ -473,3 +475,50 @@ step that makes the contract hard to change, and it still waits for the review.
 ### Rejected alternatives
 
 - **Keep Phase 5 entirely behind Phase 4:** stalls the stack until the review has happened.
+
+## 0020 — Small follow-ups, then consumer-led integration
+
+**Status:** Accepted · **Date:** 2026-11-30 · **Raised by:** operator
+
+### Decision
+
+Plan the seven small changes from the consumer-feedback assessment: stopped-initialization
+handling, final-retry cancellation/listener cleanup, confirmed-write capacity accounting,
+preserved partial-error causes, cumulative statistics snapshots, cancellation parameters on
+writer hooks, and enforcement of advertised conflict strategies.
+
+The implementation plan is
+[iteration 02](./iterations/02-consumer-follow-ups-plan.md). Preparing it does not start
+implementation or a consumer pilot.
+
+Defer the larger outcome, lifecycle, interaction, buffering, and generic-adapter redesigns.
+Instead, propose that the NoSQL team attempt its actual workflows with the extracted library and
+bring concrete integration gaps back to guide the next iteration. Individual API details in the
+plan remain planned contracts, not claims about the existing implementation.
+
+The consumer-first approach does not waive safe handling of unknown writes, honest partial
+results, or settlement of owned work before reporting completion. Those behaviors can initially
+be supplied by the consuming adapter/host; a restricted experiment is not full A1-A7 acceptance.
+The existing DocumentDB network-replay risk is not fixed or declared safe by this decision.
+
+Keep the two-package structure, required tasks peer, caller-owned resource checks, and existing
+retention/removal policy. Decision 0019's publication gate and unpublished-workspace policy
+remain in force; any different trial distribution arrangement needs explicit agreement.
+
+### Reasoning
+
+The operator requested a plan for the low-effort suggestions and preferred that the consuming
+team first build what it needs with the new library, then use that experience to choose what
+belongs in the next iteration. The operator did not see a clear larger change to select now
+and asked whether any was essential. After the distinction between necessary safety behavior
+and a larger shared API was explained, the operator approved saving the plan and this sequencing
+decision.
+
+### Alternatives deferred
+
+- **Implement the entire feedback contract before consumer integration:** the operator preferred
+  concrete integration experience before selecting that larger investment.
+- **Select a generic executor, completion API, or interaction framework now:** no larger design
+  was selected. Revisit with actual consumer cases and a clear benefit to our extension.
+- **Treat a consumer experiment as permission to publish:** not selected; the existing contract
+  review and publishing gates remain separate.
