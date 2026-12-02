@@ -27,8 +27,8 @@ vi.mock('../../documentdb/shell/ShellTerminalLinkProvider', () => ({ getRegister
 vi.mock('../playground/executePlaygroundCode', () => ({ getPlaygroundEvaluators: vi.fn() }));
 vi.mock('../../extensionVariables', () => ({ ext: { state: { notifyChildrenChanged: vi.fn() } } }));
 vi.mock('../../tree/documentdb/ClusterItemBase', () => ({ ClusterItemBase: class {} }));
-vi.mock('../retryAuthentication/retryAuthentication', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('../retryAuthentication/retryAuthentication')>()),
+vi.mock(import('../retryAuthentication/retryAuthentication'), async (importOriginal) => ({
+    ...(await importOriginal()),
     refreshAuthenticationNode: vi.fn(),
 }));
 

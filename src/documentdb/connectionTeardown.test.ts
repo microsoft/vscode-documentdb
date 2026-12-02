@@ -573,9 +573,7 @@ describe('connection teardown', () => {
             expect(mocks.latch).toHaveBeenCalledExactlyOnceWith(target, 'connectionRemoved');
             expect(latch).toBe(superseding === 'latch' ? 'credentialsUpdating' : 'connectionRemoved');
             expect(getRetiredBindingReason(old)).toBe('sessionEnded');
-            expect(getRetiredBindingReason(later)).toBe(
-                superseding === 'laterGeneration' ? 'sessionEnded' : undefined,
-            );
+            expect(getRetiredBindingReason(later)).toBe(superseding === 'laterGeneration' ? 'sessionEnded' : undefined);
             expect(oldSignal.aborted).toBe(true);
             expect(draft.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
             expect(fresh?.disable).not.toHaveBeenCalled();

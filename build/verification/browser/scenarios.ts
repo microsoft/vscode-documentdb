@@ -4403,10 +4403,7 @@ const collectionViewLifecycleScenarios = {
                 kind: 'text',
                 name: 'the late reply does not change the displayed disconnect reason',
                 selector: '.disconnectedOverlay',
-                includes: [
-                    'Session ended',
-                    'Copy what you need and open a new tab.',
-                ],
+                includes: ['Session ended', 'Copy what you need and open a new tab.'],
                 excludes: ['Retry sign-in'],
             },
         ],

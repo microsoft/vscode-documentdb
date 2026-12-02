@@ -490,9 +490,7 @@ describe('Collection View Playground handoff effects', () => {
 });
 
 it('preserves the old Collection query and blocks its retired RPC; a fresh session queries once', async (): Promise<void> => {
-    const { ClusterSession } = await vi.importActual<typeof ClusterSessionModule>(
-        '../../../documentdb/ClusterSession',
-    );
+    const { ClusterSession } = await vi.importActual<typeof ClusterSessionModule>('../../../documentdb/ClusterSession');
     const old = { ...binding, clusterId: 'collection-ended' };
     const fresh = { ...old, generation: 2 };
     const database = vi.fn<ClustersClient['runFindQuery']>().mockResolvedValue([]);

@@ -60,8 +60,8 @@ vi.mock('../../documentdb/auth/MicrosoftEntraIDAuthHandler', () => ({
         }
     },
 }));
-vi.mock('../retryAuthentication/retryAuthentication', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('../retryAuthentication/retryAuthentication')>()),
+vi.mock(import('../retryAuthentication/retryAuthentication'), async (importOriginal) => ({
+    ...(await importOriginal()),
     refreshAuthenticationNode: vi.fn(),
 }));
 vi.mock('../../documentdb/showClusterConnectFailure', () => ({ showClusterConnectFailure: vi.fn() }));
@@ -252,34 +252,31 @@ describe('signInAgain', () => {
     it.each([
         ['tree', undefined, 'connectionRemoved'],
         ['worker', new Error('User did not consent to login.'), 'identityChanged'],
-    ] as const)(
-        'keeps a superseded %s dismissal quiet',
-        async (caller, error, reason): Promise<void> => {
-            if (caller === 'worker') {
-                vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
+    ] as const)('keeps a superseded %s dismissal quiet', async (caller, error, reason): Promise<void> => {
+        if (caller === 'worker') {
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(undefined);
+        }
+        vi.mocked(getEntraSession).mockImplementationOnce(async () => {
+            vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
+            if (error) {
+                throw error;
             }
-            vi.mocked(getEntraSession).mockImplementationOnce(async () => {
-                vi.mocked(ClustersClient.getEpoch).mockReturnValue(2);
-                vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
-                if (error) {
-                    throw error;
-                }
-                return undefined;
-            });
+            return undefined;
+        });
 
-            const pending =
-                caller === 'tree'
-                    ? signInAgain(actionContext(), treeNode())
-                    : signInAgainForWorker(actionContext(), clusterId, pin);
-            await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
+        const pending =
+            caller === 'tree'
+                ? signInAgain(actionContext(), treeNode())
+                : signInAgainForWorker(actionContext(), clusterId, pin);
+        await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
 
-            expect(getEntraSession).toHaveBeenCalledTimes(1);
-            expect(refreshAuthenticationNode).not.toHaveBeenCalled();
-            expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
-            expect(showClusterConnectFailure).not.toHaveBeenCalled();
-            expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
-        },
-    );
+        expect(getEntraSession).toHaveBeenCalledTimes(1);
+        expect(refreshAuthenticationNode).not.toHaveBeenCalled();
+        expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+        expect(showClusterConnectFailure).not.toHaveBeenCalled();
+        expect(ClustersClient.startAfterSignIn).not.toHaveBeenCalled();
+    });
 
     it('preserves a noncancellation session acquisition error', async (): Promise<void> => {
         const error = new Error('Session acquisition failed');
