@@ -7,9 +7,10 @@ import { useEffect } from 'react';
 
 /**
  * Custom hook that selectively prevents context menus based on element selectors.
- * Currently allows context menus in Monaco editor elements while preventing them elsewhere.
- * This preserves editor functionality (copy/paste/formatting) while preventing unwanted
- * context menus in data tables and other UI elements.
+ * Allows context menus in Monaco editor elements and on grid column headers that carry a
+ * `data-vscode-context` payload (stamped by a capture-phase listener before this bubble-phase
+ * listener runs), so VS Code can show its native webview menu there. Context menus are
+ * prevented everywhere else, including ordinary data cells and other UI elements.
  *
  * Additional editor selectors can be added to the allowlist as needed.
  */
@@ -36,7 +37,9 @@ export const useSelectiveContextMenuPrevention = (): void => {
             // Check if target is within any allowed element
             const isInAllowedElement = allowedSelectors.some((selector) => target.closest(selector) !== null);
 
-            if (!isInAllowedElement) {
+            const hasNativeWebviewMenu = target.closest('[role="columnheader"][data-vscode-context]') !== null;
+
+            if (!isInAllowedElement && !hasNativeWebviewMenu) {
                 e.preventDefault();
             }
         };

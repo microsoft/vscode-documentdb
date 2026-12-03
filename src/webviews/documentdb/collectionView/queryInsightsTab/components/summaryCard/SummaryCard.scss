@@ -34,8 +34,8 @@
     }
 }
 
-// Styling for null value placeholders (N/A, Not Available, etc.)
+// Null value placeholders (N/A, Not Available, etc.) are content, not disabled controls, so they
+// need 4.5:1: no opacity, and not the disabled color.
 .nullValue {
-    opacity: 0.5;
-    color: var(--vscode-disabledForeground);
+    color: var(--vscode-descriptionForeground, var(--colorNeutralForeground3));
 }

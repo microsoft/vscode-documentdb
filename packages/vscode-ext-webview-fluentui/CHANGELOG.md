@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `MetricCard`'s info glyph is now solid `descriptionForeground` instead of the label color at 60% opacity, which fell under the 3:1 non-text contrast minimum in light themes ([#771](https://github.com/microsoft/vscode-documentdb/issues/771)). Outside VS Code it falls back to `colorNeutralForeground4`.
+
 ## 1.3.0
 
 - The `@fluentui/react-components` peer accepts both 9.74.x and 9.75.1 through 9.75.x.
