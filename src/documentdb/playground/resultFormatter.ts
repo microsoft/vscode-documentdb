@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as l10n from '@vscode/l10n';
-import { EJSON } from 'bson';
+import { Decimal128, Double, EJSON, Int32, Long } from 'bson';
 import { SettingsHintError } from '../shell/SettingsHintError';
 import { extractErrorCode } from '../shell/ShellOutputFormatter';
 import { type ExecutionResult, type PlaygroundConnection } from './types';
@@ -46,7 +46,19 @@ export function describeCompletion(result: ExecutionResult): string | undefined 
     if (result.printableIsUndefined === true) {
         return undefined;
     }
-    return describeResult(result) ?? (result.printable === null ? 'null' : typeof result.printable);
+    const summary = describeResult(result);
+    if (summary !== undefined) {
+        return summary;
+    }
+    if (
+        result.printable instanceof Int32 ||
+        result.printable instanceof Double ||
+        result.printable instanceof Long ||
+        result.printable instanceof Decimal128
+    ) {
+        return 'number';
+    }
+    return result.printable === null ? 'null' : typeof result.printable;
 }
 
 /**
