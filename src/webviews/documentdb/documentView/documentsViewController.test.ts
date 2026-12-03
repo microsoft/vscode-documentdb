@@ -38,7 +38,7 @@ const clusterId = 'cluster';
 const originalBinding = { clusterId, fingerprint: 'identity-a', generation: 1 };
 const opened: { readonly dispose: () => void; readonly context: RouterContext }[] = [];
 
-function openPanel(binding = originalBinding, mode: 'add' | 'edit' = 'edit'): RouterContext {
+function openPanel(binding = originalBinding, mode: 'add' | 'edit' | 'view' = 'edit'): RouterContext {
     const config: DocumentsViewWebviewConfigurationType = {
         id: 'document',
         clusterId,
@@ -99,6 +99,22 @@ it('treats a new document as dirty before reports, and tracks edits per panel', 
     second.setDirty(true);
     expect(draft.isDirty?.()).toBe(false);
     expect(existing.isDirty?.()).toBe(true);
+});
+
+it.each([
+    ['add', true],
+    ['edit', true],
+    ['view', false],
+] as const)('registers %s mode with editable=%s independently of dirty reports', (mode, editable): void => {
+    const context = openPanel(originalBinding, mode);
+    const [surface] = getConnectionSurfaces(clusterId);
+
+    context.setDirty(false);
+    expect(surface.editable).toBe(editable);
+    expect(surface.isDirty?.()).toBe(false);
+    context.setDirty(true);
+    expect(surface.editable).toBe(editable);
+    expect(surface.isDirty?.()).toBe(true);
 });
 
 it('registers the panel, sends typed disable payloads and unregisters on dispose', (): void => {

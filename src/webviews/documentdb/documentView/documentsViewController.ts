@@ -114,6 +114,7 @@ export function openDocumentWebview(
     const registration = registerConnectionSurface({
         clusterId: initialData.clusterId,
         kind: 'documentView',
+        editable: initialData.mode !== 'view',
         disable: postUnavailable,
         dispose: () => controller.dispose(),
         isDirty: () => dirty,

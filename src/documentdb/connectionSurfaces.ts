@@ -9,6 +9,7 @@ import { type ConnectionUnavailableReason } from './ConnectionUnavailableError';
 export interface ConnectionSurface {
     readonly clusterId: string;
     readonly kind: 'collectionView' | 'documentView' | 'clusterDashboard';
+    readonly editable?: boolean;
     disable(reason: ConnectionUnavailableReason): void;
     dispose(): void;
     isDirty?(): boolean;

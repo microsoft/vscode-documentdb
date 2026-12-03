@@ -105,6 +105,8 @@ entries are unpublished drafts and do not represent a shipped release.
   protections remain unchanged (0033).
   **Sign in again** accepts only the pinned account and tenant. Credential repair stays in the tree.
   **Close view** closes directly unless a dirty Document View needs an unsaved-changes warning.
+  By contrast, Disconnect/Remove **Close all** conservatively confirms every editable Document View,
+  even when reported clean; an editable tab not present when that confirmation opens is kept disabled.
   Dashboard **Connection Diagnostics** stays available in a retained view; it opens a separate,
   read-only diagnosis and restores no database access (0035).
   On an ordinary recoverable operation failure, keep the

@@ -21,7 +21,7 @@ import { settingsKeys } from '../settingsKeys';
 import { clearEntraTokenFailure } from './auth/entraErrors/entraTokenFailures';
 import { ClustersClient } from './ClustersClient';
 import { isLatestRetirement } from './connectionBindingRetirement';
-import { getConnectionSurfaces, takeConnectionSurfaces } from './connectionSurfaces';
+import { getConnectionSurfaces, takeConnectionSurfaces, type ConnectionSurface } from './connectionSurfaces';
 import { CredentialCache } from './CredentialCache';
 import { getRegisteredShellTerminals } from './shell/ShellTerminalLinkProvider';
 
@@ -29,12 +29,17 @@ export type TeardownReason = 'userDisconnected' | 'connectionRemoved' | 'credent
 export type TeardownChoice = 'close' | 'keepOpenDisabled';
 
 type TeardownConfirmation =
-    | { readonly outcome: 'confirmed'; readonly choice: TeardownChoice }
+    | {
+          readonly outcome: 'confirmed';
+          readonly choice: TeardownChoice;
+          readonly discardConfirmed?: ReadonlySet<ConnectionSurface>;
+      }
     | { readonly outcome: 'blockedByTask' | 'cancelled' };
 
 export interface TeardownOptions {
     readonly reason: TeardownReason;
     readonly choice: TeardownChoice;
+    readonly discardConfirmed?: ReadonlySet<ConnectionSurface>;
     readonly dropCredentials?: boolean;
     /** A caller that fenced a batch or a save must still hold the matching latch. */
     readonly alreadyLatched?: boolean;
@@ -144,15 +149,21 @@ export async function confirmTeardown(
         choice = selected === closeAll ? 'close' : 'keepOpenDisabled';
     }
 
-    if (choice === 'close' && ids.some((id) => getConnectionSurfaces(id).some((surface) => surface.isDirty?.()))) {
-        const discard = vscode.l10n.t('Discard changes');
-        const selected = await vscode.window.showWarningMessage(
-            vscode.l10n.t('Discard unsaved document changes?'),
-            { modal: true, detail: vscode.l10n.t('Closing these tabs will discard their unsaved changes.') },
-            discard,
+    if (choice === 'close') {
+        const discardConfirmed = new Set(
+            ids.flatMap((id) => getConnectionSurfaces(id).filter((surface) => surface.editable)),
         );
-        if (selected !== discard) {
-            return { outcome: 'cancelled' };
+        if (discardConfirmed.size > 0) {
+            const discard = vscode.l10n.t('Discard changes');
+            const selected = await vscode.window.showWarningMessage(
+                vscode.l10n.t('Discard unsaved document changes?'),
+                { modal: true, detail: vscode.l10n.t('Closing these tabs will discard their unsaved changes.') },
+                discard,
+            );
+            if (selected !== discard) {
+                return { outcome: 'cancelled' };
+            }
+            return { outcome: 'confirmed', choice, discardConfirmed };
         }
     }
 
@@ -178,7 +189,7 @@ export async function commitTeardown(
     clusterId: string,
     options: TeardownOptions,
 ): Promise<'committed' | 'blockedByTask' | 'superseded'> {
-    const { reason, choice, dropCredentials, alreadyLatched, onRetired, refreshTree } = options;
+    const { reason, choice, discardConfirmed, dropCredentials, alreadyLatched, onRetired, refreshTree } = options;
     if (alreadyLatched) {
         if (ClustersClient.getLatchReason(clusterId) !== reason) {
             return 'superseded';
@@ -205,7 +216,7 @@ export async function commitTeardown(
         const surfaces = takeConnectionSurfaces(clusterId);
         onRetired?.(generation);
         for (const surface of surfaces) {
-            if (choice === 'close') {
+            if (choice === 'close' && (!surface.editable || discardConfirmed?.has(surface))) {
                 surface.dispose();
             } else {
                 surface.disable('sessionEnded');
@@ -298,6 +309,7 @@ async function removeConnections(
             const result = await commitTeardown(id, {
                 reason: 'connectionRemoved',
                 choice: confirmed.choice,
+                discardConfirmed: confirmed.discardConfirmed,
                 dropCredentials: true,
                 alreadyLatched: true,
                 onRetired: (generation): void => {
@@ -393,6 +405,7 @@ export async function teardownConnection(
             const result = await commitTeardown(clusterId, {
                 reason,
                 choice: confirmed.choice,
+                discardConfirmed: confirmed.discardConfirmed,
                 dropCredentials: reason === 'connectionRemoved',
                 refreshTree,
             });

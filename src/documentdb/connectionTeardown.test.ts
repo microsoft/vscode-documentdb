@@ -90,8 +90,13 @@ const showWarning = vi.mocked(showWarningMessage);
 const showError = vi.mocked(vscode.window.showErrorMessage);
 const registrations: vscode.Disposable[] = [];
 
-function register(kind: ConnectionSurface['kind'], dirty = false, target = clusterId): ConnectionSurface {
-    const surface = { clusterId: target, kind, isDirty: () => dirty, disable: vi.fn(), dispose: vi.fn() };
+function register(
+    kind: ConnectionSurface['kind'],
+    dirty = false,
+    target = clusterId,
+    editable = kind === 'documentView',
+): ConnectionSurface {
+    const surface = { clusterId: target, kind, editable, isDirty: () => dirty, disable: vi.fn(), dispose: vi.fn() };
     registrations.push(registerConnectionSurface(surface));
     return surface;
 }
@@ -213,6 +218,124 @@ describe('connection teardown', () => {
         },
     );
 
+    it('closes read-only Document Views without discard confirmation', async (): Promise<void> => {
+        const readOnly = register('documentView', false, clusterId, false);
+        mocks.getSetting.mockReturnValue('closeAll');
+
+        await teardownConnection(clusterId, 'userDisconnected', refreshTree);
+
+        expect(readOnly.dispose).toHaveBeenCalledOnce();
+        expect(readOnly.disable).not.toHaveBeenCalled();
+        expect(showWarning).not.toHaveBeenCalled();
+    });
+
+    it.each(['disconnect', 'remove'] as const)(
+        'cancels %s before mutation while a dirty report is delayed',
+        async (route): Promise<void> => {
+            const draft = register('documentView');
+            const hostDraft = { contents: 'original', dirty: false };
+            const editedDraft = { contents: 'unsaved draft', dirty: true };
+            vi.spyOn(draft, 'isDirty').mockImplementation(() => hostDraft.dirty);
+            let deliverReport!: (report: typeof hostDraft) => void;
+            const report = new Promise<typeof hostDraft>((resolve) => {
+                deliverReport = resolve;
+            }).then((value): void => {
+                Object.assign(hostDraft, value);
+            });
+            showWarning.mockImplementationOnce(async () => {
+                expect(draft.isDirty?.()).toBe(false);
+                expect(hostDraft.contents).toBe('original');
+                return undefined;
+            });
+            mocks.getSetting.mockReturnValue('closeAll');
+            const remove = vi.fn();
+            const pending =
+                route === 'remove'
+                    ? withConnectionRemoval([clusterId, otherId], remove)
+                    : teardownConnection(clusterId, 'userDisconnected', refreshTree);
+            await expect(pending).rejects.toBeInstanceOf(UserCancelledError);
+
+            expect(draft.isDirty?.()).toBe(false);
+            expect(hostDraft.contents).toBe('original');
+            expect(getConnectionSurfaces(clusterId)).toEqual([draft]);
+            expect(showWarning).toHaveBeenCalledExactlyOnceWith(
+                'Discard unsaved document changes?',
+                expect.objectContaining({ modal: true }),
+                'Discard changes',
+            );
+            expect(draft.dispose).not.toHaveBeenCalled();
+            expect(draft.disable).not.toHaveBeenCalled();
+            expect(mocks.latch).not.toHaveBeenCalled();
+            expect(mocks.retireBoundViews).not.toHaveBeenCalled();
+            expect(mocks.deleteClient).not.toHaveBeenCalled();
+            expect(mocks.deleteCredentials).not.toHaveBeenCalled();
+            expect(refreshTree).not.toHaveBeenCalled();
+            expect(remove).not.toHaveBeenCalled();
+            expect(mocks.clearRemovedPlaygroundConnections).not.toHaveBeenCalled();
+
+            deliverReport(editedDraft);
+            await report;
+            expect(hostDraft.contents).toBe('unsaved draft');
+            expect(draft.isDirty?.()).toBe(true);
+            expect(getConnectionSurfaces(clusterId)).toEqual([draft]);
+        },
+    );
+
+    it.each(['disconnect', 'batch'] as const)(
+        'only closes the exact editable surfaces confirmed before the discard modal for %s',
+        async (route): Promise<void> => {
+            const draft = register('documentView');
+            const readOnly = register('documentView', false, clusterId, false);
+            const collection = register('collectionView');
+            const dashboard = register('clusterDashboard');
+            const otherDraft = route === 'batch' ? register('documentView', false, otherId) : undefined;
+            const latches = new Map<string, ConnectionUnavailableReason>();
+            mocks.getLatchReason.mockImplementation((id: string) => latches.get(id));
+            mocks.getEpoch.mockReturnValue(1);
+            mocks.latch.mockImplementation((id: string, reason: ConnectionUnavailableReason): void => {
+                latches.set(id, reason);
+            });
+            mocks.getSetting.mockReturnValue('closeAll');
+            let late!: ConnectionSurface;
+            showWarning.mockImplementationOnce(async (_title, _options, ...items) => {
+                late = register('documentView');
+                return items[0];
+            });
+            let afterLatch: ConnectionSurface | undefined;
+            const deleteStored = vi.fn(async (): Promise<void> => {
+                afterLatch = register('documentView', false, otherId);
+            });
+            if (route === 'batch') {
+                await withConnectionRemoval([clusterId, otherId], async (remove) => {
+                    await remove(clusterId, deleteStored);
+                    await remove(otherId, async () => {});
+                });
+            } else {
+                await teardownConnection(clusterId, 'userDisconnected', refreshTree);
+            }
+
+            expect(showWarning).toHaveBeenCalledExactlyOnceWith(
+                'Discard unsaved document changes?',
+                expect.objectContaining({ modal: true }),
+                'Discard changes',
+            );
+            for (const surface of [draft, readOnly, collection, dashboard]) {
+                expect(surface.dispose).toHaveBeenCalledOnce();
+                expect(surface.disable).not.toHaveBeenCalled();
+            }
+            expect(late.dispose).not.toHaveBeenCalled();
+            expect(late.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
+            if (route === 'batch') {
+                expect(otherDraft?.dispose).toHaveBeenCalledOnce();
+                expect(otherDraft?.disable).not.toHaveBeenCalled();
+                expect(afterLatch?.dispose).not.toHaveBeenCalled();
+                expect(afterLatch?.disable).toHaveBeenCalledExactlyOnceWith('sessionEnded');
+                expect(deleteStored).toHaveBeenCalledOnce();
+                expect(mocks.latch.mock.calls.map(([id]) => id)).toEqual([clusterId, otherId]);
+            }
+        },
+    );
+
     it('honors modal cancellation without changing the connection', async () => {
         const draft = register('documentView', true);
         await expect(teardownConnection(clusterId, 'userDisconnected', refreshTree)).rejects.toBeInstanceOf(
@@ -312,6 +435,7 @@ describe('connection teardown', () => {
             commitTeardown(clusterId, {
                 reason: 'connectionRemoved',
                 choice: 'close',
+                discardConfirmed: new Set([draft]),
                 alreadyLatched: true,
                 dropCredentials: true,
                 refreshTree,

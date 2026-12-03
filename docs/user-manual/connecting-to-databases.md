@@ -58,8 +58,9 @@ export, or import is using the cluster, both the task and connection keep runnin
 When open connection views exist and the setting `documentDB.connections.openTabsOnDisconnect` is
 `ask`, the **Disconnect?** modal offers:
 
-- **Close all**, which closes open connection views. Closing a dirty Document View first asks
-  whether to **Discard changes**.
+- **Close all**, which closes open connection views. Closing any editable Document View first
+  asks whether to **Discard changes**, even if no edits have been reported. Read-only Document
+  Views do not need this confirmation.
 - **Keep open**, which retains a copyable snapshot but permanently prevents database operations in
   those views.
 - **Cancel**, by closing the modal, which leaves the connection running.
@@ -69,8 +70,8 @@ the Interactive Shell terminal or the Query Playground file; Disconnect stops th
 workers.
 
 The setting can use `closeAll` or `keepOpenDisabled` as a default instead of showing the choice each
-time. It never bypasses the unsaved-document confirmation. **Delete Connection…** uses the same
-choice, but also removes the saved connection and its cached credentials.
+time. It never bypasses the editable-document confirmation. **Delete Connection…** uses the same
+choice and confirmation, but also removes the saved connection and its cached credentials.
 
 A retained Collection View, Document View, or Cluster Dashboard shows **Session ended**. Copy what
 you need and open a new tab to resume database work:
@@ -93,7 +94,7 @@ commands and evaluations are not replayed.
 
 **Update Credentials…** and **Update Connection String…** cannot edit a live connection. When it
 is connected, choose **Disconnect and update**. The extension performs the ordinary Disconnect
-flow first, including its task checks, tab choice and dirty-document confirmation. When you select
+flow first, including its task checks, tab choice and editable-document confirmation. When you select
 **Disconnect and update**, that command waits for its Disconnect to finish before opening the
 wizard. Cancelling the flow, a task conflict or a Disconnect failure in that command prevents the edit.
 
