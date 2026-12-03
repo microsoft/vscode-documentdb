@@ -8,6 +8,7 @@
 import { act, type ReactNode, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type ConnectionUnavailableResponse } from '../../_integration/connectionUnavailable';
 import { DocumentView } from './documentView';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -22,7 +23,7 @@ const state = vi.hoisted(() => ({
         documentId: 'document',
         mode: 'add',
     },
-    getDocumentByIdQuery: vi.fn<(documentId: string) => Promise<string>>(),
+    getDocumentByIdQuery: vi.fn<(documentId: string) => Promise<string | ConnectionUnavailableResponse>>(),
 }));
 
 vi.mock('@microsoft/vscode-ext-webview/react', () => ({
@@ -127,6 +128,25 @@ describe('DocumentView initial focus', (): void => {
         });
 
         expect(document.activeElement).toBe(host.querySelector('button[aria-label="Save to the database"]'));
+    });
+
+    it('keeps focus in the notice when the initial load finds that the connection ended', async (): Promise<void> => {
+        state.config.mode = 'edit';
+        state.getDocumentByIdQuery.mockResolvedValue({
+            unavailable: { reason: 'sessionEnded', title: 'Session ended', detail: 'Open a new tab.' },
+        });
+        vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+        host = document.createElement('div');
+        document.body.appendChild(host);
+        root = createRoot(host);
+
+        await act(async () => {
+            root.render(<DocumentView />);
+        });
+
+        const notice = document.querySelector('[role="dialog"]');
+        expect(notice?.textContent).toContain('Session ended');
+        expect(notice?.contains(document.activeElement)).toBe(true);
     });
 
     it('does not focus a background document after loading or when focus returns', async (): Promise<void> => {

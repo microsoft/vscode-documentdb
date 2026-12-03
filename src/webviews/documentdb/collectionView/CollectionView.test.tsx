@@ -174,6 +174,22 @@ vi.mock('../../components/accessibility', async () => {
 vi.mock('../../components/useSelectiveContextMenuPrevention', () => ({
     useSelectiveContextMenuPrevention: (): void => undefined,
 }));
+vi.mock('../../components/DisconnectedOverlay', () => ({
+    DisconnectedOverlay: ({
+        children,
+        unavailable,
+        onDismiss,
+    }: {
+        readonly children: ReactNode;
+        readonly unavailable?: { readonly title: string };
+        readonly onDismiss: () => void;
+    }): React.JSX.Element => (
+        <>
+            <div inert={unavailable !== undefined}>{children}</div>
+            {unavailable && <button onClick={onDismiss}>{unavailable.title}</button>}
+        </>
+    ),
+}));
 vi.mock('../../query-language-support', () => ({ setCompletionContext: vi.fn() }));
 vi.mock('@fluentui/react-icons', () => ({ EmojiRegular: (): null => null }));
 vi.mock('@fluentui/react-components', () => ({
@@ -567,6 +583,31 @@ describe('CollectionView Backspace step-up', (): void => {
 
         await key(header(1), 'Backspace');
         expect(client.tableRequests.map(({ path }) => path)).toEqual([['details'], []]);
+    });
+
+    it('reopens the notice without navigating when Backspace is used in a retained table', async () => {
+        await render(rootWithTwoRows);
+        await enter(cell(0, 1), detailsPage);
+        await act(async () => {
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: {
+                        type: 'collectionView.connectionUnavailable',
+                        unavailable: { reason: 'sessionEnded', title: 'Session ended', detail: 'Open a new tab.' },
+                    },
+                }),
+            );
+        });
+        await act(async () => button('Session ended').click());
+        client.trpc.mongoClusters.collectionView.getCurrentPageAsTable.query.mockClear();
+        client.trpc.common.reportEvent.mutate.mockClear();
+
+        await key(cell(0, 0), 'Backspace');
+
+        expect(button('Session ended')).toBeDefined();
+        expect(boundaries.latestTableProps?.page?.path).toEqual(['details']);
+        expect(client.trpc.mongoClusters.collectionView.getCurrentPageAsTable.query).not.toHaveBeenCalled();
+        expect(client.trpc.common.reportEvent.mutate).not.toHaveBeenCalled();
     });
 
     it('leaves Backspace alone at root, on editable controls, with modifiers, or when already handled', async () => {

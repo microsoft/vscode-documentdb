@@ -5,9 +5,15 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createTestActionContext } from '@microsoft/vscode-azext-utils';
 import { EJSON } from 'bson';
+import { createTextDocument } from 'jest-mock-vscode';
 import * as vscode from 'vscode';
 import { HelpProvider } from '../../../packages/documentdb-js-shell-runtime/src/HelpProvider';
+import { newPlaygroundWithContent, type NewPlaygroundWithContentParams } from '../../commands/playground/newPlayground';
+import { ClustersClient } from '../ClustersClient';
+import { PlaygroundService } from '../playground/PlaygroundService';
+import { PLAYGROUND_LANGUAGE_ID } from '../playground/constants';
 import { ShellOutputFormatter } from './ShellOutputFormatter';
 import {
     ACTION_LINE_PREFIX,
@@ -495,12 +501,172 @@ describe('ShellTerminalLinkProvider', () => {
                             clusterId: 'my-cluster',
                             databaseName: 'mydb',
                             content: "db.getCollection('users').find({ })",
+                            origin: { kind: 'none' },
                         }),
                     );
                     spy.mockRestore();
                     resolve();
                 }, 50);
             });
+        });
+    });
+
+    describe('Playground origin effects', () => {
+        let sequence = 0;
+        let service: PlaygroundService;
+        let document: vscode.TextDocument;
+        const identity = {
+            kind: 'entra',
+            providerId: 'microsoft',
+            accountId: 'original-account',
+            accountLabel: 'Original account',
+            tenantId: 'tenant',
+        } as const;
+
+        beforeEach((): void => {
+            sequence++;
+            const uri = vscode.Uri.parse(`untitled:shell-handoff-${sequence}.documentdb.js`);
+            document = createTextDocument(uri, "db.getCollection('users').find({})", PLAYGROUND_LANGUAGE_ID);
+            vi.spyOn(vscode.Uri, 'file').mockReturnValue(uri);
+            vi.spyOn(vscode.workspace, 'applyEdit').mockClear().mockResolvedValue(true);
+            vi.spyOn(vscode.workspace, 'openTextDocument').mockClear().mockResolvedValue(document);
+            vi.spyOn(vscode.window, 'showTextDocument')
+                .mockClear()
+                .mockResolvedValue({ document } as vscode.TextEditor);
+            vi.spyOn(vscode.window, 'showWarningMessage').mockClear().mockResolvedValue(undefined);
+            vi.spyOn(ClustersClient, 'getBinding').mockReturnValue(undefined);
+            vi.spyOn(ClustersClient, 'getExpectedFingerprint').mockReturnValue('original');
+            service = PlaygroundService.getInstance();
+            vi.spyOn(service, 'setConnectionFromHost');
+            vi.spyOn(service, 'removeConnection');
+            vi.spyOn(vscode.commands, 'executeCommand')
+                .mockClear()
+                .mockImplementation(async (_command, ...args) => {
+                    await newPlaygroundWithContent(
+                        await createTestActionContext(),
+                        args[0] as NewPlaygroundWithContentParams,
+                    );
+                    return undefined;
+                });
+        });
+
+        afterEach((): void => {
+            service.dispose();
+            vi.restoreAllMocks();
+        });
+
+        it.each(['open', 'show'] as const)(
+            'leaves a retained Shell draft unbound when %s pauses across password-only teardown',
+            async (boundary): Promise<void> => {
+                let current = true;
+                let release!: () => void;
+                const pause = new Promise<void>((resolve): void => {
+                    release = resolve;
+                });
+                if (boundary === 'open') {
+                    vi.mocked(vscode.workspace.openTextDocument).mockImplementationOnce(async () => {
+                        await pause;
+                        return document;
+                    });
+                } else {
+                    vi.mocked(vscode.window.showTextDocument).mockImplementationOnce(async () => {
+                        await pause;
+                        return { document } as vscode.TextEditor;
+                    });
+                }
+                const getOrigin = vi.fn(() => ({
+                    kind: 'shell' as const,
+                    fingerprint: 'original',
+                    entraIdentity: identity,
+                    isCurrent: () => current,
+                }));
+                registerShellTerminal(mockTerminal, () => ({
+                    ...mockShellInfo('shell-cluster'),
+                    getPlaygroundOrigin: getOrigin,
+                }));
+                const [link] = provider.provideTerminalLinks({
+                    terminal: mockTerminal,
+                    line: `${PLAYGROUND_ACTION_PREFIX}[mydb.users]`,
+                } as vscode.TerminalLinkContext);
+                expect(getOrigin).not.toHaveBeenCalled();
+                provider.handleTerminalLink(link);
+                expect(getOrigin).toHaveBeenCalledOnce();
+                await vi.waitFor(() =>
+                    expect(
+                        boundary === 'open' ? vscode.workspace.openTextDocument : vscode.window.showTextDocument,
+                    ).toHaveBeenCalledOnce(),
+                );
+                current = false;
+                release();
+                await vi.waitFor(() => expect(vscode.window.showWarningMessage).toHaveBeenCalledOnce());
+
+                expect(service.setConnectionFromHost).not.toHaveBeenCalled();
+                expect(service.getConnection(document.uri)).toBeUndefined();
+                expect(vscode.window.showTextDocument).toHaveBeenCalledWith(document, { preview: true });
+                expect(vscode.commands.executeCommand).toHaveBeenCalledOnce();
+            },
+        );
+
+        it('captures an old link at click time and never falls back to saved authentication', async (): Promise<void> => {
+            let ended = false;
+            registerShellTerminal(mockTerminal, () => ({
+                ...mockShellInfo('shell-cluster'),
+                getPlaygroundOrigin: () =>
+                    ended
+                        ? { kind: 'none' }
+                        : { kind: 'shell', fingerprint: 'original', entraIdentity: identity, isCurrent: () => !ended },
+            }));
+            const [link] = provider.provideTerminalLinks({
+                terminal: mockTerminal,
+                line: `${PLAYGROUND_ACTION_PREFIX}[mydb.users]`,
+            } as vscode.TerminalLinkContext);
+            ended = true;
+            provider.handleTerminalLink(link);
+            await vi.waitFor(() => expect(vscode.window.showTextDocument).toHaveBeenCalledOnce());
+            await vi.waitFor(() => expect(service.removeConnection).toHaveBeenCalledExactlyOnceWith(document.uri));
+            expect(service.getConnection(document.uri)).toBeUndefined();
+            expect(service.setConnectionFromHost).not.toHaveBeenCalled();
+            expect(ClustersClient.getExpectedFingerprint).not.toHaveBeenCalled();
+            expect(vscode.commands.executeCommand).toHaveBeenCalledOnce();
+        });
+
+        it('preserves the original Shell pin through host-only repair during display', async (): Promise<void> => {
+            let release!: () => void;
+            const pause = new Promise<void>((resolve): void => {
+                release = resolve;
+            });
+            vi.mocked(vscode.window.showTextDocument).mockImplementationOnce(async () => {
+                await pause;
+                return { document } as vscode.TextEditor;
+            });
+            registerShellTerminal(mockTerminal, () => ({
+                ...mockShellInfo('shell-cluster'),
+                getPlaygroundOrigin: () => ({
+                    kind: 'shell',
+                    fingerprint: 'original',
+                    entraIdentity: identity,
+                    isCurrent: () => true,
+                }),
+            }));
+            const [link] = provider.provideTerminalLinks({
+                terminal: mockTerminal,
+                line: `${PLAYGROUND_ACTION_PREFIX}[mydb.users]`,
+            } as vscode.TerminalLinkContext);
+            provider.handleTerminalLink(link);
+            await vi.waitFor(() => expect(vscode.window.showTextDocument).toHaveBeenCalledOnce());
+            ClustersClient.invalidate('shell-cluster');
+            vi.mocked(ClustersClient.getBinding).mockReturnValue({
+                clusterId: 'shell-cluster',
+                fingerprint: 'original',
+                generation: 2,
+            });
+            release();
+            await vi.waitFor(() => expect(service.setConnectionFromHost).toHaveBeenCalledOnce());
+            expect(service.getConnection(document.uri)).toMatchObject({
+                fingerprint: 'original',
+                entraIdentity: identity,
+            });
+            expect(vscode.commands.executeCommand).toHaveBeenCalledOnce();
         });
     });
 

@@ -37,6 +37,7 @@ import { createMongoDocument } from '../commands/createDocument/createDocument';
 import { deleteCollection } from '../commands/deleteCollection/deleteCollection';
 import { deleteAzureDatabase } from '../commands/deleteDatabase/deleteDatabase';
 import { diagnoseConnection } from '../commands/diagnoseConnection/diagnoseConnection';
+import { connectDisconnected, disconnect } from '../commands/disconnect/disconnect';
 import { filterProviderContent } from '../commands/discoveryService.filterProviderContent/filterProviderContent';
 import { manageCredentials } from '../commands/discoveryService.manageCredentials/manageCredentials';
 import { exportEntireCollection, exportQueryResults } from '../commands/exportDocuments/exportDocuments';
@@ -67,6 +68,7 @@ import { openIndexManagementView } from '../commands/openIndexManagementView/ope
 import {
     openInteractiveShell,
     openInteractiveShellWithInput,
+    openUnauthenticatedShell,
 } from '../commands/openInteractiveShell/openInteractiveShell';
 import { pasteCollection } from '../commands/pasteCollection/pasteCollection';
 import { pasteIndexes } from '../commands/pasteIndexes/pasteIndexes';
@@ -85,9 +87,9 @@ import { removeConnection } from '../commands/removeConnection/removeConnection'
 import { removeDiscoveryRegistry } from '../commands/removeDiscoveryRegistry/removeDiscoveryRegistry';
 import { retryAuthentication } from '../commands/retryAuthentication/retryAuthentication';
 import { revealView } from '../commands/revealView/revealView';
-import { clearSchemaCache } from '../commands/schemaStore/clearSchemaCache';
-import { showSchemaStoreStats } from '../commands/schemaStore/showSchemaStoreStats';
+import { showConnectionStats } from '../commands/showConnectionStats/showConnectionStats';
 import { showWorkerStats } from '../commands/showWorkerStats/showWorkerStats';
+import { signInAgain } from '../commands/signInAgain/signInAgain';
 import { updateConnectionString } from '../commands/updateConnectionString/updateConnectionString';
 import { updateCredentials } from '../commands/updateCredentials/updateCredentials';
 import { isVCoreAndRURolloutEnabled } from '../extension';
@@ -113,7 +115,6 @@ import { disposeQuickStartOutputChannel } from '../services/localQuickStart/Cont
 import { QuickStartErrorExplainer } from '../services/localQuickStart/QuickStartErrorExplainer';
 import { QuickStartService, sweepStaleQuickStartEnvFiles } from '../services/localQuickStart/QuickStartService';
 import { maybeShowReleaseNotesNotification } from '../services/releaseNotesNotification';
-import { DemoTask } from '../services/taskService/tasks/DemoTask';
 import { TaskService } from '../services/taskService/taskService';
 import { TaskProgressReportingService } from '../services/taskService/UI/taskProgressReportingService';
 import { maybeShowWelcomeScreen } from '../services/welcomeScreen';
@@ -145,6 +146,7 @@ import { withCommandCorrelation, withTreeNodeCommandCorrelation } from '../utils
 import { registerClusterDashboardContextMenuCommands } from '../webviews/documentdb/clusterDashboard/clusterDashboardController';
 import { registerCollectionViewColumnContextMenuCommands } from '../webviews/documentdb/collectionView/collectionViewController';
 import { EntraErrorExplainer } from './auth/entraErrors/EntraErrorExplainer';
+import { EntraSignInRequiredErrorExplainer } from './auth/entraErrors/EntraSignInRequiredErrorExplainer';
 import { PLAYGROUND_FILE_EXTENSION, PLAYGROUND_LANGUAGE_ID, PlaygroundCommandIds } from './playground/constants';
 import { PlaygroundBlockHighlighter } from './playground/PlaygroundBlockHighlighter';
 import { PlaygroundCodeLensProvider } from './playground/PlaygroundCodeLensProvider';
@@ -190,6 +192,7 @@ export class ClustersExtension implements vscode.Disposable {
         ErrorExplanationService.registerProvider(new AtlasErrorExplainer());
         // First explanation wins, so source-specific explanations take priority over generic SRV failures.
         ErrorExplanationService.registerProvider(new SrvDnsErrorExplainer());
+        ErrorExplanationService.registerProvider(new EntraSignInRequiredErrorExplainer());
         ErrorExplanationService.registerProvider(new EntraErrorExplainer());
     }
 
@@ -623,13 +626,10 @@ export class ClustersExtension implements vscode.Disposable {
                     },
                 );
 
-                registerCommand('vscode-documentdb.command.clearSchemaCache', withCommandCorrelation(clearSchemaCache));
-
                 registerCommand(
-                    'vscode-documentdb.command.showSchemaStoreStats',
-                    withCommandCorrelation(showSchemaStoreStats),
+                    'vscode-documentdb.command.showConnectionStats',
+                    withCommandCorrelation(showConnectionStats),
                 );
-
                 registerCommand('vscode-documentdb.command.showWorkerStats', withCommandCorrelation(showWorkerStats));
 
                 //// General Commands:
@@ -1015,6 +1015,19 @@ export class ClustersExtension implements vscode.Disposable {
                     'vscode-documentdb.command.internal.retry',
                     withTreeNodeCommandCorrelation(retryAuthentication),
                 );
+                registerCommandWithTreeNodeUnwrapping('vscode-documentdb.command.disconnect', disconnect);
+                registerCommandWithTreeNodeUnwrapping(
+                    'vscode-documentdb.command.internal.connectDisconnected',
+                    withTreeNodeCommandCorrelation(connectDisconnected),
+                );
+                registerCommandWithTreeNodeUnwrapping(
+                    'vscode-documentdb.command.internal.shell.openWithoutAuthentication',
+                    withTreeNodeCommandCorrelation(openUnauthenticatedShell),
+                );
+                registerCommandWithTreeNodeUnwrapping(
+                    'vscode-documentdb.command.signInAgain',
+                    withTreeNodeCommandCorrelation(signInAgain),
+                );
                 registerCommandWithTreeNodeUnwrapping(
                     'vscode-documentdb.command.internal.revealView',
                     withTreeNodeCommandCorrelation(revealView),
@@ -1116,35 +1129,6 @@ export class ClustersExtension implements vscode.Disposable {
                     'vscode-documentdb.command.exportDocuments',
                     withTreeNodeCommandCorrelation(exportEntireCollection),
                 );
-
-                // Testing command for DemoTask
-                registerCommand('vscode-documentdb.command.testing.startDemoTask', async (_context: IActionContext) => {
-                    const failureOptions = [
-                        {
-                            label: vscode.l10n.t('$(check) Success'),
-                            description: vscode.l10n.t('Task will complete successfully'),
-                            shouldFail: false,
-                        },
-                        {
-                            label: vscode.l10n.t('$(error) Failure'),
-                            description: vscode.l10n.t('Task will fail at a random step for testing'),
-                            shouldFail: true,
-                        },
-                    ];
-
-                    const selectedOption = await vscode.window.showQuickPick(failureOptions, {
-                        title: vscode.l10n.t('Demo Task Configuration'),
-                        placeHolder: vscode.l10n.t('Choose whether the task should succeed or fail'),
-                    });
-
-                    if (!selectedOption) {
-                        return; // User cancelled
-                    }
-
-                    const task = new DemoTask(vscode.l10n.t('Demo Task {0}', Date.now()), selectedOption.shouldFail);
-                    TaskService.registerTask(task);
-                    void task.start();
-                });
 
                 void maybeShowWelcomeScreen();
             },

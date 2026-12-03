@@ -11,11 +11,13 @@ import {
     type TableRow,
     type TreeNode,
 } from '../../../src/utils/documentGrid/types';
+import { type ConnectionUnavailableResponse } from '../../../src/webviews/_integration/connectionUnavailable';
 import { type CollectionViewWebviewConfigurationType } from '../../../src/webviews/documentdb/collectionView/collectionViewController';
 import { type FixtureOutputs, type TypedRpcFixtures } from './core/fixtures';
 
 type CollectionOutputs = FixtureOutputs['mongoClusters']['collectionView'];
-type TablePageOutput = CollectionOutputs['getCurrentPageAsTable'];
+type TablePageOutput = Exclude<CollectionOutputs['getCurrentPageAsTable'], ConnectionUnavailableResponse>;
+type TreeNodesOutput = Exclude<CollectionOutputs['getCurrentPageAsTree'], ConnectionUnavailableResponse>;
 type CollectionViewFixture = {
     readonly config?: Partial<CollectionViewWebviewConfigurationType>;
     readonly rpc: TypedRpcFixtures;
@@ -181,7 +183,7 @@ const deepRootKey = JSON.stringify([0]);
 const deepProfileKey = JSON.stringify([0, 'profile']);
 const deepAddressKey = JSON.stringify([0, 'profile', 'address']);
 const deepLocationKey = JSON.stringify([0, 'profile', 'address', 'location']);
-const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
+const deepNestingNodes: TreeNodesOutput = [
     {
         key: deepRootKey,
         parentKey: null,
@@ -269,7 +271,7 @@ const arraysRootKey = JSON.stringify([0]);
 const emptyArrayKey = JSON.stringify([0, 'empty']);
 const tenArrayKey = JSON.stringify([0, 'ten']);
 const elevenArrayKey = JSON.stringify([0, 'eleven']);
-const arrayNodes: CollectionOutputs['getCurrentPageAsTree'] = [
+const arrayNodes: TreeNodesOutput = [
     {
         key: arraysRootKey,
         parentKey: null,
@@ -527,8 +529,8 @@ const arrayJsonDocuments: CollectionOutputs['getCurrentPageAsJson'] = [
         eleven: Array.from({ length: 11 }, (_, index): number => index),
     }),
 ];
-const heterogeneousTreeNodes: CollectionOutputs['getCurrentPageAsTree'] = heterogeneousPage.rows.flatMap(
-    (row): CollectionOutputs['getCurrentPageAsTree'] => [
+const heterogeneousTreeNodes: TreeNodesOutput = heterogeneousPage.rows.flatMap(
+    (row): TreeNodesOutput => [
         {
             key: JSON.stringify([row.rowKey]),
             parentKey: null,

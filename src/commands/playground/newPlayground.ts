@@ -9,8 +9,11 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { modifierKey } from '../../constants';
-import { PlaygroundService } from '../../documentdb/playground/PlaygroundService';
+import { type VerifiedEntraIdentity } from '../../documentdb/auth/AuthHandler';
+import { ClustersClient, type ConnectionBinding } from '../../documentdb/ClustersClient';
+import { isRetiredConnectionBinding } from '../../documentdb/connectionBindingRetirement';
 import { PLAYGROUND_FILE_EXTENSION } from '../../documentdb/playground/constants';
+import { PlaygroundService } from '../../documentdb/playground/PlaygroundService';
 import { type PlaygroundConnection } from '../../documentdb/playground/types';
 import { type CollectionItem } from '../../tree/documentdb/CollectionItem';
 import { type DatabaseItem } from '../../tree/documentdb/DatabaseItem';
@@ -20,6 +23,12 @@ interface PlaygroundFileNameContext {
     readonly clusterDisplayName: string;
     readonly databaseOrCollectionName: string;
 }
+
+export type PlaygroundHandoffOrigin =
+    | { kind: 'binding'; binding: ConnectionBinding; entraIdentity?: VerifiedEntraIdentity; signal?: AbortSignal }
+    | { kind: 'shell'; fingerprint: string; entraIdentity?: VerifiedEntraIdentity; isCurrent: () => boolean }
+    | { kind: 'saved'; epoch: number }
+    | { kind: 'none' };
 
 export function buildPlaygroundHeader(clusterName: string): string[] {
     return [
@@ -47,6 +56,11 @@ export async function newPlayground(context: IActionContext, node?: DatabaseItem
         );
         return;
     }
+    const binding = ClustersClient.getBinding(node.cluster.clusterId);
+    const identity = binding ? ClustersClient.getLastVerifiedIdentity(node.cluster.clusterId) : undefined;
+    const origin: PlaygroundHandoffOrigin = binding
+        ? { kind: 'binding', binding, entraIdentity: identity?.kind === 'entra' ? identity : undefined }
+        : { kind: 'saved', epoch: ClustersClient.getEpoch(node.cluster.clusterId) };
 
     // ── Telemetry: activation source & context ───────────────────────
     context.telemetry.properties.activationSource ??= 'treeNode';
@@ -71,6 +85,7 @@ export async function newPlayground(context: IActionContext, node?: DatabaseItem
             databaseName: node.databaseInfo.name,
             viewId: node.cluster.viewId,
         },
+        origin,
         isCollectionItem(node) ? node.collectionInfo.name : undefined,
     );
 }
@@ -80,6 +95,7 @@ export async function newPlayground(context: IActionContext, node?: DatabaseItem
  * Used by cross-feature navigation links (Collection View → Playground, Shell → Playground).
  */
 export interface NewPlaygroundWithContentParams {
+    readonly origin: PlaygroundHandoffOrigin;
     readonly clusterId: string;
     readonly clusterDisplayName: string;
     readonly databaseName: string;
@@ -107,12 +123,16 @@ export async function newPlaygroundWithContent(
 
     const template = [...buildPlaygroundHeader(params.clusterDisplayName), params.content, ''].join('\n');
 
-    await createPlaygroundWithContent(template, {
-        clusterId: params.clusterId,
-        clusterDisplayName: params.clusterDisplayName,
-        databaseName: params.databaseName,
-        viewId: params.viewId,
-    });
+    await createPlaygroundWithContent(
+        template,
+        {
+            clusterId: params.clusterId,
+            clusterDisplayName: params.clusterDisplayName,
+            databaseName: params.databaseName,
+            viewId: params.viewId,
+        },
+        params.origin,
+    );
 }
 
 /**
@@ -121,6 +141,7 @@ export async function newPlaygroundWithContent(
 async function createPlaygroundWithContent(
     content: string,
     connection: PlaygroundConnection,
+    origin: PlaygroundHandoffOrigin,
     collectionName?: string,
 ): Promise<void> {
     const service = PlaygroundService.getInstance();
@@ -141,8 +162,46 @@ async function createPlaygroundWithContent(
     const doc = await vscode.workspace.openTextDocument(uri);
     await vscode.window.showTextDocument(doc, { preview: true });
 
-    // Bind connection to this specific document
-    service.setConnection(doc.uri, connection);
+    let current = false;
+    switch (origin.kind) {
+        case 'binding': {
+            const hostBinding = ClustersClient.getBinding(connection.clusterId);
+            current =
+                !origin.signal?.aborted &&
+                !isRetiredConnectionBinding(origin.binding) &&
+                (!hostBinding || hostBinding.fingerprint === origin.binding.fingerprint);
+            connection = {
+                ...connection,
+                fingerprint: origin.binding.fingerprint,
+                entraIdentity: origin.entraIdentity,
+            };
+            break;
+        }
+        case 'shell':
+            current =
+                origin.isCurrent() &&
+                ClustersClient.getExpectedFingerprint(connection.clusterId, origin.entraIdentity) ===
+                    origin.fingerprint;
+            connection = { ...connection, fingerprint: origin.fingerprint, entraIdentity: origin.entraIdentity };
+            break;
+        case 'saved':
+            current =
+                ClustersClient.getEpoch(connection.clusterId) === origin.epoch &&
+                !ClustersClient.getLatchReason(connection.clusterId);
+            break;
+        case 'none':
+            break;
+    }
+    if (!current) {
+        service.removeConnection(doc.uri);
+        if (origin.kind !== 'none') {
+            void vscode.window.showWarningMessage(
+                l10n.t('This playground is bound to the previous connection. Re-pick its connection from the tree.'),
+            );
+        }
+        return;
+    }
+    service.setConnectionFromHost(doc.uri, connection);
 }
 
 function isCollectionItem(node: DatabaseItem | CollectionItem | undefined): node is CollectionItem {

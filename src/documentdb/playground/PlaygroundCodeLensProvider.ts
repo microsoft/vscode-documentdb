@@ -66,7 +66,17 @@ export class PlaygroundCodeLensProvider implements vscode.CodeLensProvider, vsco
 
         // 1. Connection status lens
         const displayName = service.getDisplayName(document.uri);
-        if (displayName) {
+        if (service.isUserDisconnected(document.uri)) {
+            lenses.push(
+                new vscode.CodeLens(topRange, {
+                    title: `$(warning) ${l10n.t('Disconnected')}`,
+                    command: PlaygroundCommandIds.showConnectionInfo,
+                    tooltip: l10n.t(
+                        'This connection is disconnected. Reconnect from the tree, then run the script again.',
+                    ),
+                }),
+            );
+        } else if (displayName) {
             lenses.push(
                 new vscode.CodeLens(topRange, {
                     title: `$(plug) ${displayName}`,

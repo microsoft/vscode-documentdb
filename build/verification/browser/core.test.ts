@@ -66,6 +66,39 @@ describe('Shared browser fixture core', (): void => {
         ]);
     });
 
+    it('answers later calls from afterFirst, holds them by tag and lets input cases take precedence', async (): Promise<void> => {
+        const errors: string[] = [];
+        const messages = vi.spyOn(window, 'postMessage').mockImplementation((): void => {});
+        const path = 'localQuickStart.checkPort';
+        const api = fakeVsCodeApi(
+            {
+                [path]: {
+                    ...rpc[path],
+                    cases: [{ input: 'case', results: ['from case'] }],
+                    afterFirst: { results: ['later'], hold: 'later' },
+                },
+            },
+            errors,
+        )();
+        api.postMessage({ id: 'first', op: { type: 'query', path } });
+        api.postMessage({ id: 'second', op: { type: 'query', path } });
+        api.postMessage({ id: 'case', op: { type: 'query', path, input: 'case' } });
+        await Promise.resolve();
+
+        expect(window.__releaseScenarioReply?.isHeld?.('later')).toBe(true);
+        expect(window.__releaseScenarioReply?.('later')).toBe(true);
+        expect(window.__releaseScenarioReply?.isHeld?.('later')).toBe(false);
+        expect(errors).toEqual([]);
+        expect(messages.mock.calls.map((call): unknown => call[0])).toEqual([
+            { id: 'first', result: port },
+            { id: 'first', complete: true },
+            { id: 'case', result: 'from case' },
+            { id: 'case', complete: true },
+            { id: 'second', result: 'later' },
+            { id: 'second', complete: true },
+        ]);
+    });
+
     it('records escaping actions and answers only from fixtures without opening or copying anything', async (): Promise<void> => {
         const errors: string[] = [];
         const messages = vi.spyOn(window, 'postMessage').mockImplementation((): void => {});

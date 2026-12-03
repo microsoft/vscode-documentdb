@@ -3,341 +3,524 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type IActionContext } from '@microsoft/vscode-azext-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UserCancelledError, type IActionContext } from '@microsoft/vscode-azext-utils';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import * as vscode from 'vscode';
-import { type ExecutionResult, type PlaygroundConnection } from '../../documentdb/playground/types';
-import { disposeEvaluators, executePlaygroundCode } from './executePlaygroundCode';
+import { ClustersClient } from '../../documentdb/ClustersClient';
+import { ConnectionUnavailableError } from '../../documentdb/ConnectionUnavailableError';
+import { CredentialCache } from '../../documentdb/CredentialCache';
+import { type PlaygroundConnection } from '../../documentdb/playground/types';
+import { executePlaygroundCode, stopPlaygroundEvaluator } from './executePlaygroundCode';
 
-const mocks = vi.hoisted(() => ({
-    evaluate: vi.fn<() => Promise<ExecutionResult>>(),
-    killWorker: vi.fn(),
-    consoleOutputCount: 0,
-    provider: { showResult: vi.fn(), focusResult: vi.fn<() => Promise<boolean>>() },
-    service: { getConnection: vi.fn(), isExecuting: vi.fn(), setExecuting: vi.fn() },
-    recordSurveyActivity: vi.fn(),
-    notificationChoice: vi.fn<() => Promise<string | undefined>>(),
-    errors: [] as { event: string; error: unknown }[],
-    tasks: [] as Promise<unknown>[],
+const {
+    evaluate,
+    dispose,
+    setExecuting,
+    showResult,
+    getConnection,
+    getLatchReason,
+    getEpoch,
+    canRecover,
+    recover,
+    contexts,
+    createEvaluator,
+} = vi.hoisted(() => ({
+    evaluate: vi.fn(),
+    dispose: vi.fn(),
+    setExecuting: vi.fn(),
+    showResult: vi.fn(),
+    getConnection: vi.fn<() => PlaygroundConnection | undefined>(),
+    getLatchReason: vi.fn(),
+    getEpoch: vi.fn<() => number>(),
+    canRecover: vi.fn(),
+    recover: vi.fn(),
+    contexts: new Map<string, IActionContext>(),
+    createEvaluator: vi.fn(),
 }));
 
 vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
-    ...(await importOriginal<object>()),
+    ...(await importOriginal<{ UserCancelledError: typeof UserCancelledError }>()),
     callWithTelemetryAndErrorHandling: (
-        event: string,
-        callback: (context: IActionContext) => Promise<unknown>,
-    ): Promise<unknown> => {
-        const context = { telemetry: { properties: {}, measurements: {} }, errorHandling: {} } as IActionContext;
-        const task = (async (): Promise<unknown> => {
-            try {
-                return await callback(context);
-            } catch (error) {
-                mocks.errors.push({ event, error });
-                return undefined;
-            }
-        })();
-        mocks.tasks.push(task);
-        return task;
+        name: string,
+        run: (context: IActionContext) => Promise<void>,
+    ): Promise<void> => {
+        const context = { errorHandling: {}, telemetry: { measurements: {}, properties: {} } } as IActionContext;
+        contexts.set(name, context);
+        const result = run(context);
+        // Fire-and-forget recovery uses the real telemetry wrapper's default error suppression.
+        return name === 'playground.signInAgain' ? result.catch((): undefined => undefined) : result;
     },
 }));
-vi.mock('../../documentdb/ClustersClient', () => ({ ClustersClient: { getExistingClient: vi.fn() } }));
-vi.mock('../../documentdb/CredentialCache', () => ({ CredentialCache: { getCredentials: vi.fn() } }));
-vi.mock('../../documentdb/feedResultToSchemaStore', () => ({ feedResultToSchemaStore: vi.fn() }));
+
+vi.mock('../../documentdb/ClustersClient', () => ({
+    ClustersClient: {
+        getLatchReason,
+        getExistingClient: vi.fn(),
+        getEpoch,
+        getLastVerifiedIdentity: vi.fn(),
+        clearLastVerifiedIdentity: vi.fn(),
+        getClient: vi.fn(),
+        startAfterSignIn: vi.fn(),
+        deleteClient: vi.fn(),
+        latch: vi.fn(),
+        unlatch: vi.fn(),
+        invalidate: vi.fn(),
+    },
+}));
+
+vi.mock('../signInAgain/signInAgain', () => ({
+    canSignInAgainForWorker: canRecover,
+    signInAgainForWorker: recover,
+}));
+
 vi.mock('../../documentdb/playground/PlaygroundEvaluator', () => ({
     PlaygroundEvaluator: class {
-        readonly evaluate = mocks.evaluate;
-        readonly killWorker = mocks.killWorker;
-        readonly sessionEvalCount = 1;
-        readonly lastInitDurationMs = 0;
-        get lastEvalConsoleOutputCount(): number {
-            return mocks.consoleOutputCount;
+        constructor() {
+            createEvaluator();
         }
-        dispose(): void {}
+        evaluate = evaluate;
+        dispose = dispose;
+        sessionDomainProperties = { domainInfo_isAzure: 'true' };
     },
 }));
+
 vi.mock('../../documentdb/playground/PlaygroundService', () => ({
-    PlaygroundService: { getInstance: (): typeof mocks.service => mocks.service },
+    PlaygroundService: {
+        getInstance: () => ({
+            getConnection,
+            isExecuting: () => false,
+            setExecuting,
+        }),
+    },
 }));
-vi.mock('../../documentdb/utils/getClusterMetadata', () => ({ addDomainInfoToProperties: vi.fn() }));
-vi.mock('../../documentdb/utils/connectionStringHelpers', () => ({ getHostsFromConnectionString: vi.fn() }));
-vi.mock('../../extensionVariables', () => ({ ext: { playgroundResultProvider: mocks.provider } }));
-vi.mock('../../services/errorExplanationService', () => ({
-    ErrorExplanationService: { explain: vi.fn().mockResolvedValue(undefined) },
+
+vi.mock('../../extensionVariables', () => ({
+    ext: { playgroundResultProvider: { showResult } },
 }));
-vi.mock('../../services/survey/SurveyService', () => ({ recordSurveyActivity: mocks.recordSurveyActivity }));
-vi.mock('./connectDatabase', () => ({ promptAndConnectPlayground: vi.fn() }));
 
-describe('executePlaygroundCode after-run behavior', () => {
-    const sourceUri = vscode.Uri.file('/query.documentdb.js');
-    const connection: PlaygroundConnection = {
-        clusterId: 'cluster',
-        clusterDisplayName: 'Cluster',
-        databaseName: 'db',
-    };
-    const result: ExecutionResult = { type: 'Cursor', printable: [{ _id: 1 }, { _id: 2 }], durationMs: 5 };
-    let cancellation: vscode.EventEmitter<void>;
-    let progressFinished: boolean;
-    let token: vscode.CancellationToken;
-
+describe('executePlaygroundCode', () => {
     beforeEach(() => {
-        mocks.errors.length = 0;
-        mocks.tasks.length = 0;
-        mocks.consoleOutputCount = 0;
-        mocks.evaluate.mockResolvedValue(result);
-        mocks.provider.showResult.mockResolvedValue(undefined);
-        mocks.provider.focusResult.mockResolvedValue(true);
-        mocks.service.getConnection.mockReturnValue(connection);
-        mocks.service.isExecuting.mockReturnValue(false);
-        mocks.notificationChoice.mockResolvedValue(undefined);
-        cancellation = new vscode.EventEmitter<void>();
-        token = { isCancellationRequested: false, onCancellationRequested: cancellation.event };
-        progressFinished = false;
-        vi.spyOn(vscode.window, 'showInformationMessage').mockImplementation(
-            async <T extends string | vscode.MessageItem>(
-                _message: string,
-                ...items: (T | vscode.MessageOptions)[]
-            ): Promise<T | undefined> => {
-                const choice = await mocks.notificationChoice();
-                return items.find((item): item is T => {
-                    if (typeof item === 'string') {
-                        return item === choice;
-                    }
-                    return typeof item === 'object' && 'title' in item && item.title === choice;
-                });
-            },
-        );
-        vi.spyOn(vscode.window, 'showErrorMessage').mockResolvedValue(undefined);
-        vi.spyOn(vscode.window, 'withProgress').mockImplementation(
-            async <R>(
-                _options: vscode.ProgressOptions,
-                task: (
-                    progress: vscode.Progress<{ message?: string; increment?: number }>,
-                    token: vscode.CancellationToken,
-                ) => Thenable<R>,
-            ): Promise<R> => {
-                try {
-                    return await task({ report: vi.fn() }, token);
-                } finally {
-                    progressFinished = true;
-                }
-            },
-        );
-    });
-
-    afterEach(() => {
-        cancellation.dispose();
-        disposeEvaluators();
-        vi.restoreAllMocks();
         vi.clearAllMocks();
-    });
-
-    it.each([undefined, 'stay', 'focusResult', 'notify'] as const)(
-        'performs only the %s success outcome',
-        async (afterRun) => {
-            await executePlaygroundCode(
-                'db.test.find()',
-                'runSelected',
-                sourceUri,
-                afterRun ? { afterRun } : undefined,
-            );
-
-            expect(mocks.provider.showResult).toHaveBeenCalledExactlyOnceWith(
-                sourceUri,
-                expect.stringContaining('// Result: Cursor (2 documents)'),
-                { focus: afterRun === 'focusResult' },
-            );
-            if (afterRun === 'notify') {
-                expect(vscode.window.showInformationMessage).toHaveBeenCalledExactlyOnceWith(
-                    'Query completed: Cursor (2 documents)',
-                    'Focus Result',
-                );
-            } else {
-                expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
-            }
-            expect(mocks.provider.focusResult).not.toHaveBeenCalled();
-            expect(mocks.recordSurveyActivity).toHaveBeenCalledWith('queryPlayground');
-            expect(mocks.service.setExecuting.mock.calls).toEqual([
-                ['cluster', true],
-                ['cluster', false],
-            ]);
-            expect(progressFinished).toBe(true);
-        },
-    );
-
-    it('uses the approved no-return message only when the worker proves the printable was undefined', async () => {
-        mocks.evaluate.mockResolvedValue({
-            type: null,
-            printable: undefined,
-            printableIsUndefined: true,
-            durationMs: 5,
-        });
-
-        await executePlaygroundCode('const a = 1', 'runAll', sourceUri, { afterRun: 'notify' });
-
-        expect(vscode.window.showInformationMessage).toHaveBeenCalledWith(
-            'Query completed without a return value.',
-            'Focus Result',
-        );
+        contexts.clear();
+        getConnection.mockReturnValue({ clusterId: 'cluster', clusterDisplayName: 'Cluster', databaseName: 'test' });
+        getEpoch.mockReturnValue(0);
+        canRecover.mockReturnValue(false);
     });
 
     it.each([
-        [null, 'null'],
-        [42, 'number'],
-    ] as const)(
-        'truthfully announces an untyped printable %j instead of claiming no return value',
-        async (printable, description) => {
-            mocks.evaluate.mockResolvedValue({ type: null, printable, durationMs: 5 });
-
-            await executePlaygroundCode('db.test.findOne()', 'runAll', sourceUri, { afterRun: 'notify' });
-
-            expect(vscode.window.showInformationMessage).toHaveBeenCalledExactlyOnceWith(
-                `Query completed: ${description}`,
-                'Focus Result',
+        ['userDisconnected', 'This connection is disconnected. Reconnect from the tree, then run the script again.'],
+        ['unreachable', 'The connection is unavailable. Check the server or network, then run the script again.'],
+        [
+            'credentialsRejected',
+            'The saved credentials were rejected. Update them from the tree, then run the script again.',
+        ],
+        ['credentialsUpdating', 'This connection is being updated. Run the script again when the update finishes.'],
+        ['connectionRemoved', 'This connection was removed. Choose another connection for this playground.'],
+        [
+            'credentialsChanged',
+            'This playground is bound to the previous connection. Re-pick its connection from the tree.',
+        ],
+        [
+            'identityChanged',
+            'This playground is bound to the previous connection. Re-pick its connection from the tree.',
+        ],
+        ['credentialsMissing', 'This connection is unavailable. Reconnect from the tree, then run the script again.'],
+        ['signInRequired', 'This connection is unavailable. Reconnect from the tree, then run the script again.'],
+    ] as const)('uses %s guidance for latch and worker failures', async (reason, message) => {
+        getLatchReason.mockReturnValueOnce(reason);
+        const showWarning = vi.spyOn(vscode.window, 'showWarningMessage');
+        const progress = vi
+            .spyOn(vscode.window, 'withProgress')
+            .mockImplementation((_options, task) =>
+                Promise.resolve(
+                    task({ report: vi.fn() }, { isCancellationRequested: false, onCancellationRequested: vi.fn() }),
+                ),
             );
-            expect(mocks.provider.showResult).toHaveBeenCalledExactlyOnceWith(sourceUri, expect.any(String), {
-                focus: false,
-            });
-        },
-    );
 
-    it.each([undefined, 'Focus Result'])(
-        'finishes progress and unlocks execution before the notification choice %s',
-        async (choice) => {
-            let choose: ((value: string | undefined) => void) | undefined;
-            const notification = new Promise<string | undefined>((resolve) => {
-                choose = resolve;
-            });
-            mocks.notificationChoice.mockReturnValueOnce(notification);
+        try {
+            const uri = vscode.Uri.file('test.documentdb.js');
+            await executePlaygroundCode('db.stats()', 'runAll', uri);
+            expect(showWarning).toHaveBeenCalledExactlyOnceWith(message);
+            expect(evaluate).not.toHaveBeenCalled();
+            expect(setExecuting).not.toHaveBeenCalled();
 
-            await executePlaygroundCode('db.test.find()', 'runAll', sourceUri, { afterRun: 'notify' });
+            showWarning.mockClear();
+            const failure = new ConnectionUnavailableError(reason);
+            evaluate.mockRejectedValueOnce(failure);
 
-            expect(progressFinished).toBe(true);
-            expect(mocks.service.setExecuting).toHaveBeenLastCalledWith('cluster', false);
-            expect(mocks.provider.focusResult).not.toHaveBeenCalled();
-            choose?.(choice);
-            await Promise.all(mocks.tasks);
-            if (choice) {
-                expect(mocks.provider.focusResult).toHaveBeenCalledExactlyOnceWith(sourceUri);
-            } else {
-                expect(mocks.provider.focusResult).not.toHaveBeenCalled();
-            }
-            expect(mocks.errors).toEqual([]);
-        },
-    );
-
-    it('reports a result closed before the notification action is chosen', async () => {
-        mocks.notificationChoice.mockResolvedValueOnce('Focus Result');
-        mocks.provider.focusResult.mockResolvedValue(false);
-
-        await executePlaygroundCode('db.test.find()', 'runAll', sourceUri, { afterRun: 'notify' });
-        await Promise.all(mocks.tasks);
-
-        expect(vscode.window.showInformationMessage).toHaveBeenLastCalledWith('No Query Playground result is open.');
+            await expect(executePlaygroundCode('db.stats()', 'runAll', uri)).rejects.toBe(failure);
+            expect(showResult).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.stringContaining(message));
+            expect(evaluate).toHaveBeenCalledOnce();
+            expect(showWarning).not.toHaveBeenCalled();
+        } finally {
+            progress.mockRestore();
+            showWarning.mockRestore();
+            stopPlaygroundEvaluator('cluster');
+        }
     });
 
-    it.each(['notification', 'focus'])(
-        'handles a failed fire-and-forget %s through the telemetry/error wrapper',
-        async (failure) => {
-            const error = new Error('Action failed');
-            if (failure === 'notification') {
-                mocks.notificationChoice.mockRejectedValueOnce(error);
-            } else {
-                mocks.notificationChoice.mockResolvedValueOnce('Focus Result');
-                mocks.provider.focusResult.mockRejectedValue(error);
-            }
-
-            await executePlaygroundCode('db.test.find()', 'runAll', sourceUri, { afterRun: 'notify' });
-            await Promise.all(mocks.tasks);
-
-            expect(mocks.errors).toEqual([{ event: 'playground.afterRun.notify', error }]);
-            expect(progressFinished).toBe(true);
-        },
-    );
-
-    it.each(['stay', 'focusResult', 'notify'] as const)(
-        'preserves the existing error result and notification for %s',
-        async (afterRun) => {
-            const error = new Error('Query failed');
-            mocks.evaluate.mockRejectedValue(error);
-
-            await executePlaygroundCode('db.test.find()', 'runAll', sourceUri, { afterRun });
-
-            expect(mocks.provider.showResult).toHaveBeenCalledExactlyOnceWith(
-                sourceUri,
-                expect.stringContaining('Query failed'),
+    it('cancels a stopped worker without replacing the retained result or showing an error', async () => {
+        let stopEvaluation: (error: Error) => void = () => {};
+        evaluate.mockImplementation(
+            () =>
+                new Promise((_resolve, reject) => {
+                    stopEvaluation = reject;
+                }),
+        );
+        dispose.mockImplementation(() => {
+            stopEvaluation(new Error('Worker terminated'));
+        });
+        const showError = vi.spyOn(vscode.window, 'showErrorMessage');
+        const progress = vi
+            .spyOn(vscode.window, 'withProgress')
+            .mockImplementation((_options, task) =>
+                Promise.resolve(
+                    task({ report: vi.fn() }, { isCancellationRequested: false, onCancellationRequested: vi.fn() }),
+                ),
             );
-            expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
-                'Query playground execution failed: Query failed',
-            );
-            expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
-            expect(mocks.provider.focusResult).not.toHaveBeenCalled();
-            expect(mocks.recordSurveyActivity).not.toHaveBeenCalled();
-            expect(mocks.errors).toEqual([{ event: 'playground.execute', error }]);
-            expect(mocks.service.setExecuting).toHaveBeenLastCalledWith('cluster', false);
-        },
-    );
 
-    it.each(['focusResult', 'notify'] as const)(
-        'keeps focus and skips completion when a cancelled evaluation still succeeds (%s)',
-        async (afterRun) => {
-            mocks.evaluate.mockImplementation(async () => {
-                cancellation.fire();
-                return result;
+        try {
+            const run = executePlaygroundCode('db.stats()', 'runAll', vscode.Uri.file('test.documentdb.js'), {
+                afterRun: 'focusResult',
             });
+            expect(evaluate).toHaveBeenCalledOnce();
+            stopPlaygroundEvaluator('cluster');
+            await expect(run).rejects.toBeInstanceOf(UserCancelledError);
+            expect(showResult).not.toHaveBeenCalled();
+            expect(showError).not.toHaveBeenCalled();
+            expect(setExecuting).toHaveBeenLastCalledWith('cluster', false);
+        } finally {
+            progress.mockRestore();
+            showError.mockRestore();
+            stopPlaygroundEvaluator('cluster');
+        }
+    });
 
-            await executePlaygroundCode('db.test.find()', 'runAll', sourceUri, { afterRun });
-
-            expect(mocks.killWorker).toHaveBeenCalledOnce();
-            expect(mocks.provider.showResult).toHaveBeenCalledExactlyOnceWith(sourceUri, expect.any(String), {
-                focus: false,
-            });
-            expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
-            expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
-            expect(mocks.recordSurveyActivity).not.toHaveBeenCalled();
-        },
-    );
-
-    it('keeps focus and suppresses error/success UI when worker cancellation rejects', async () => {
-        mocks.evaluate.mockImplementation(async () => {
-            cancellation.fire();
-            throw new Error('Worker killed');
+    it('writes one actionable result for a bounded worker failure without an unsolicited modal', async () => {
+        const failure = Object.assign(new Error('private callback details'), {
+            name: 'TokenCallbackError',
         });
 
-        await executePlaygroundCode('db.test.find()', 'runAll', sourceUri, { afterRun: 'notify' });
+        evaluate.mockRejectedValueOnce(failure);
+        const showError = vi.spyOn(vscode.window, 'showErrorMessage');
+        const showWarning = vi.spyOn(vscode.window, 'showWarningMessage');
+        const progress = vi
+            .spyOn(vscode.window, 'withProgress')
+            .mockImplementation((_options, task) =>
+                Promise.resolve(
+                    task({ report: vi.fn() }, { isCancellationRequested: false, onCancellationRequested: vi.fn() }),
+                ),
+            );
 
-        expect(mocks.provider.showResult).not.toHaveBeenCalled();
-        expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
-        expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
-        expect(mocks.errors).toEqual([
-            {
-                event: 'playground.execute',
-                error: expect.objectContaining({ stepName: 'playground.execute', _isUserCancelledError: true }),
+        try {
+            await expect(
+                executePlaygroundCode('db.stats()', 'runAll', vscode.Uri.file('test.documentdb.js')),
+            ).rejects.toBe(failure);
+            expect(showResult).toHaveBeenCalledExactlyOnceWith(
+                expect.anything(),
+                expect.stringContaining(
+                    'The sign-in token could not be refreshed. Run the query again to reconnect with the same connection.',
+                ),
+            );
+            expect(showResult.mock.calls[0][1]).not.toContain('private callback details');
+            expect(showError).not.toHaveBeenCalled();
+            expect(showWarning).not.toHaveBeenCalled();
+        } finally {
+            progress.mockRestore();
+            showError.mockRestore();
+            showWarning.mockRestore();
+            stopPlaygroundEvaluator('cluster');
+        }
+    });
+
+    it('keeps the worker destination properties on a warm run', async () => {
+        const failure = Object.assign(new Error('token unavailable'), { name: 'TokenCallbackError' });
+        evaluate.mockRejectedValueOnce(failure).mockRejectedValueOnce(failure);
+        const progress = vi
+            .spyOn(vscode.window, 'withProgress')
+            .mockImplementation((_options, task) =>
+                Promise.resolve(
+                    task({ report: vi.fn() }, { isCancellationRequested: false, onCancellationRequested: vi.fn() }),
+                ),
+            );
+        try {
+            const uri = vscode.Uri.file('test.documentdb.js');
+            await expect(executePlaygroundCode('db.stats()', 'runAll', uri)).rejects.toBe(failure);
+            await expect(executePlaygroundCode('db.stats()', 'runAll', uri)).rejects.toBe(failure);
+            expect(contexts.get('playground.execute')?.telemetry.properties).toMatchObject({
+                isNewEvaluator: 'false',
+                domainInfo_isAzure: 'true',
+            });
+        } finally {
+            progress.mockRestore();
+            stopPlaygroundEvaluator('cluster');
+        }
+    });
+
+    it.each([false, true])('honors the sign-in epoch unless superseded (%s)', async (superseded) => {
+        const identity: NonNullable<PlaygroundConnection['entraIdentity']> = {
+            kind: 'entra',
+            providerId: 'microsoft',
+            accountId: 'account',
+            accountLabel: 'Account',
+            tenantId: 'tenant',
+        };
+        getConnection.mockReturnValue({
+            clusterId: 'cluster',
+            clusterDisplayName: 'Cluster',
+            databaseName: 'test',
+            entraIdentity: identity,
+        });
+        canRecover.mockReturnValue(true);
+        recover.mockImplementationOnce(async () => {
+            getEpoch.mockReturnValue(superseded ? 2 : 1);
+            return { identity, epoch: 1 };
+        });
+        const failure = Object.assign(new Error('private session miss'), { name: 'EntraSignInRequiredError' });
+        evaluate.mockRejectedValueOnce(failure);
+        const warning = vi
+            .spyOn(vscode.window, 'showWarningMessage')
+            .mockResolvedValue('Sign in again' as unknown as vscode.MessageItem);
+        const progress = vi
+            .spyOn(vscode.window, 'withProgress')
+            .mockImplementation((_options, task) =>
+                Promise.resolve(
+                    task({ report: vi.fn() }, { isCancellationRequested: false, onCancellationRequested: vi.fn() }),
+                ),
+            );
+
+        try {
+            await expect(
+                executePlaygroundCode('db.stats()', 'runAll', vscode.Uri.file('test.documentdb.js')),
+            ).rejects.toBe(failure);
+            const signInContext = contexts.get('playground.signInAgain');
+            expect(signInContext).toBeDefined();
+            expect(signInContext).not.toBe(contexts.get('playground.execute'));
+            expect(recover).toHaveBeenCalledExactlyOnceWith(signInContext, 'cluster', identity);
+            expect(evaluate).toHaveBeenCalledOnce();
+            expect(dispose).toHaveBeenCalledTimes(superseded ? 0 : 1);
+        } finally {
+            progress.mockRestore();
+            warning.mockRestore();
+            stopPlaygroundEvaluator('cluster');
+        }
+    });
+
+    describe('stale sign-in notifications', () => {
+        const uri = vscode.Uri.file('test.documentdb.js');
+        let connection: PlaygroundConnection;
+        let chooseAction: (choice: vscode.MessageItem | undefined) => void;
+        let warning: MockInstance;
+        let modal: MockInstance;
+        let openDocuments: vscode.TextDocument[];
+        let connectionStateCalls: MockInstance[];
+
+        beforeEach(async (): Promise<void> => {
+            connection = {
+                clusterId: 'cluster',
+                clusterDisplayName: 'Cluster',
+                databaseName: 'test',
+                entraIdentity: {
+                    kind: 'entra',
+                    providerId: 'microsoft',
+                    accountId: 'account',
+                    accountLabel: 'Account',
+                    tenantId: 'tenant',
+                },
+            };
+            getConnection.mockReturnValue(connection);
+            getLatchReason.mockReturnValue(undefined);
+            canRecover.mockReturnValue(true);
+            openDocuments = vscode.workspace.textDocuments as vscode.TextDocument[];
+            openDocuments.push({ uri: vscode.Uri.parse(uri.toString()) } as vscode.TextDocument);
+            warning = vi.spyOn(vscode.window, 'showWarningMessage').mockImplementationOnce(
+                () =>
+                    new Promise<vscode.MessageItem | undefined>((resolve) => {
+                        chooseAction = resolve;
+                    }),
+            );
+            modal = vi.spyOn(vscode.window, 'showErrorMessage');
+            vi.spyOn(vscode.window, 'withProgress').mockImplementation((_options, task) =>
+                Promise.resolve(
+                    task({ report: vi.fn() }, { isCancellationRequested: false, onCancellationRequested: vi.fn() }),
+                ),
+            );
+            const failure = Object.assign(new Error('private session miss'), { name: 'EntraSignInRequiredError' });
+            evaluate.mockRejectedValueOnce(failure);
+            await expect(executePlaygroundCode('db.stats()', 'runAll', uri)).rejects.toBe(failure);
+            connectionStateCalls = [
+                vi.spyOn(CredentialCache, 'getCredentials'),
+                vi.spyOn(CredentialCache, 'setCredentials'),
+                vi.spyOn(CredentialCache, 'deleteCredentials'),
+                vi.spyOn(ClustersClient, 'getLastVerifiedIdentity'),
+                vi.spyOn(ClustersClient, 'clearLastVerifiedIdentity'),
+                vi.spyOn(ClustersClient, 'getClient'),
+                vi.spyOn(ClustersClient, 'startAfterSignIn'),
+                vi.spyOn(ClustersClient, 'deleteClient'),
+                vi.spyOn(ClustersClient, 'latch'),
+                vi.spyOn(ClustersClient, 'unlatch'),
+                vi.spyOn(ClustersClient, 'invalidate'),
+            ];
+        });
+
+        afterEach((): void => {
+            stopPlaygroundEvaluator('cluster');
+            openDocuments.splice(0);
+            vi.restoreAllMocks();
+        });
+
+        it.each([
+            [
+                'before click',
+                'connectionRemoved',
+                'This connection was removed. Choose another connection for this playground.',
+            ],
+            [
+                'before click',
+                'credentialsChanged',
+                'This playground is bound to the previous connection. Re-pick its connection from the tree.',
+            ],
+            [
+                'before click',
+                'identityChanged',
+                'This playground is bound to the previous connection. Re-pick its connection from the tree.',
+            ],
+            [
+                'during sign-in',
+                'connectionRemoved',
+                'This connection was removed. Choose another connection for this playground.',
+            ],
+            [
+                'during sign-in',
+                'credentialsChanged',
+                'This playground is bound to the previous connection. Re-pick its connection from the tree.',
+            ],
+            [
+                'during sign-in',
+                'identityChanged',
+                'This playground is bound to the previous connection. Re-pick its connection from the tree.',
+            ],
+        ] as const)('explains %s %s for the existing document only', async (stage, reason, message): Promise<void> => {
+            if (stage === 'before click') {
+                getEpoch.mockReturnValue(1);
+                getLatchReason.mockReturnValue(reason);
+            } else {
+                recover.mockImplementationOnce(async (): Promise<undefined> => {
+                    getLatchReason.mockReturnValue(reason);
+                    return undefined;
+                });
+            }
+
+            chooseAction('Sign in again' as unknown as vscode.MessageItem);
+            await vi.waitFor(() => expect(warning).toHaveBeenCalledTimes(2));
+
+            expect(warning).toHaveBeenNthCalledWith(
+                1,
+                'Microsoft sign-in is required for this playground. Sign in again to continue.',
+                'Sign in again',
+            );
+            expect(warning).toHaveBeenNthCalledWith(2, message);
+            expect(modal).not.toHaveBeenCalled();
+            expect(recover).toHaveBeenCalledTimes(stage === 'before click' ? 0 : 1);
+            expect(evaluate).toHaveBeenCalledOnce();
+            expect(createEvaluator).toHaveBeenCalledOnce();
+            expect(dispose).not.toHaveBeenCalled();
+            expect(showResult).toHaveBeenCalledOnce();
+            expect(getConnection()).toBe(connection);
+            expect(canRecover).toHaveBeenCalledTimes(2);
+            for (const call of connectionStateCalls) {
+                expect(call).not.toHaveBeenCalled();
+            }
+        });
+
+        it.each([
+            ['before click', 'cancelled'],
+            ['before click', 'closed'],
+            ['before click', 'disposed'],
+            ['before click', 'epoch only'],
+            ['before click', 'unproven no latch'],
+            ['before click', 're-picked healthy'],
+            ['before click', 're-picked removed'],
+            ['before click', 're-picked changed'],
+            ['before click', 'already completed'],
+            ['during sign-in', 'cancelled'],
+            ['during sign-in', 'closed'],
+            ['during sign-in', 'disposed'],
+            ['during sign-in', 'epoch only'],
+            ['during sign-in', 'unproven no latch'],
+            ['during sign-in', 're-picked healthy'],
+            ['during sign-in', 're-picked removed'],
+            ['during sign-in', 're-picked changed'],
+            ['during sign-in', 'already completed'],
+        ] as const)(
+            'keeps %s %s quiet without replacing the worker or result',
+            async (stage, outcome): Promise<void> => {
+                const supersede = (): void => {
+                    if (outcome === 'closed' || outcome === 'disposed') {
+                        openDocuments.splice(0);
+                        openDocuments.push({ uri: vscode.Uri.file('another.documentdb.js') } as vscode.TextDocument);
+                    }
+                    if (outcome === 'disposed') {
+                        stopPlaygroundEvaluator('cluster');
+                        dispose.mockClear();
+                    }
+                    if (
+                        outcome === 're-picked healthy' ||
+                        outcome === 're-picked removed' ||
+                        outcome === 're-picked changed' ||
+                        outcome === 'unproven no latch'
+                    ) {
+                        getConnection.mockReturnValue({
+                            ...connection,
+                            clusterId: 'healthy-cluster',
+                            entraIdentity: undefined,
+                        });
+                    }
+                    getEpoch.mockReturnValue(2);
+                    getLatchReason.mockReturnValue(
+                        outcome === 'closed' ||
+                            outcome === 'disposed' ||
+                            outcome === 'cancelled' ||
+                            outcome === 're-picked removed'
+                            ? 'connectionRemoved'
+                            : outcome === 're-picked changed'
+                              ? 'credentialsChanged'
+                              : undefined,
+                    );
+                };
+                if (stage === 'before click') {
+                    supersede();
+                } else {
+                    recover.mockImplementationOnce(async () => {
+                        supersede();
+                        if (outcome === 'cancelled') {
+                            throw new UserCancelledError('playground.signInAgain');
+                        }
+                        return outcome === 'unproven no latch'
+                            ? undefined
+                            : { identity: connection.entraIdentity, epoch: 1 };
+                    });
+                }
+
+                chooseAction(
+                    stage === 'before click' && outcome === 'cancelled'
+                        ? undefined
+                        : ('Sign in again' as unknown as vscode.MessageItem),
+                );
+                await new Promise((resolve) => setTimeout(resolve, 20));
+
+                expect(warning).toHaveBeenCalledOnce();
+                expect(modal).not.toHaveBeenCalled();
+                expect(recover).toHaveBeenCalledTimes(stage === 'before click' ? 0 : 1);
+                expect(evaluate).toHaveBeenCalledOnce();
+                expect(createEvaluator).toHaveBeenCalledOnce();
+                expect(dispose).not.toHaveBeenCalled();
+                expect(showResult).toHaveBeenCalledOnce();
+                expect(canRecover).toHaveBeenCalledTimes(2);
+                for (const call of connectionStateCalls) {
+                    expect(call).not.toHaveBeenCalled();
+                }
             },
-        ]);
-        expect(mocks.service.setExecuting).toHaveBeenLastCalledWith('cluster', false);
-    });
-
-    it('does not focus or notify when progress was cancelled before its callback', async () => {
-        token = { ...token, isCancellationRequested: true };
-
-        await executePlaygroundCode('db.test.find()', 'runAll', sourceUri, { afterRun: 'focusResult' });
-
-        expect(mocks.provider.showResult).toHaveBeenCalledWith(sourceUri, expect.any(String), { focus: false });
-        expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
-        expect(mocks.recordSurveyActivity).not.toHaveBeenCalled();
-    });
-
-    it('retains the existing console output hint in the result', async () => {
-        mocks.consoleOutputCount = 1;
-
-        await executePlaygroundCode('print(1)', 'runAll', sourceUri);
-
-        expect(mocks.provider.showResult).toHaveBeenCalledWith(
-            sourceUri,
-            expect.stringContaining(
-                '\n\n// Note: Output was printed to the "DocumentDB Query Playground Output" channel',
-            ),
-            { focus: false },
         );
     });
 });

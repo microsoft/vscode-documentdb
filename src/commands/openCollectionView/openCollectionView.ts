@@ -7,6 +7,7 @@ import { type IActionContext } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
 import { readDeepLinkTelemetry } from '../../deepLinks/deepLinkTelemetry';
 
+import { ClustersClient, type ConnectionBinding } from '../../documentdb/ClustersClient';
 import { ClusterSession } from '../../documentdb/ClusterSession';
 import { inferViewIdFromTreeId } from '../../documentdb/Views';
 import { type CollectionItem } from '../../tree/documentdb/CollectionItem';
@@ -59,13 +60,26 @@ export async function openCollectionViewInternal(
          */
         initialTab?: 'tab_result' | 'tab_indexes' | 'tab_queryInsights';
     },
+    options?: { readonly origin?: ConnectionBinding; readonly signal?: AbortSignal },
 ): Promise<void> {
     /**
      * We're starting a new "session" using the existing connection.
      * A session can cache data, handle paging, and convert data.
      */
-    const sessionId = await ClusterSession.initNewSession(props.clusterId);
+    const sessionId = options
+        ? await ClusterSession.initNewSession(props.clusterId, options)
+        : await ClusterSession.initNewSession(props.clusterId);
     context.telemetry.properties.collectionSessionId = sessionId;
+
+    if (options?.origin) {
+        try {
+            ClustersClient.assertBindingActive(options.origin);
+            ClusterSession.getSession(sessionId).assertAvailable(options.signal);
+        } catch (error) {
+            ClusterSession.closeSession(sessionId);
+            throw error;
+        }
+    }
 
     const view = openCollectionWebview(
         {

@@ -6,24 +6,41 @@
 import { callWithTelemetryAndErrorHandling } from '@microsoft/vscode-azext-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
+import { getConnectionSurfaces } from '../../../documentdb/connectionSurfaces';
 import { DocumentViewMode } from '../../../documentdb/DocumentViewMode';
 import { LiveConfigService } from '../../../services/LiveConfigService';
 import { settingsKeys } from '../../../settingsKeys';
-import { openAppWebview } from '../../_integration/openAppWebview';
+import {
+    type AppWebviewController,
+    openAppWebview,
+    type OpenAppWebviewOptions,
+} from '../../_integration/openAppWebview';
 import {
     openCollectionWebview,
     registerCollectionViewColumnContextMenuCommands,
     validateCollectionViewColumnWidth,
 } from './collectionViewController';
+import { type RouterContext } from './collectionViewRouter';
 import {
     COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS,
     MAX_COLUMN_WIDTH,
 } from './components/resultsTab/collectionViewColumnContextMenu';
 
+const mocks = vi.hoisted(() => ({
+    getBinding: vi.fn(),
+    getEpoch: vi.fn(() => 1),
+    getLatchReason: vi.fn(),
+    resolveBoundClient: vi.fn(),
+    assertBindingActive: vi.fn(),
+    unlatch: vi.fn(),
+    getCredentials: vi.fn(),
+    sessionBinding: vi.fn(),
+}));
 const state = vi.hoisted(() => new Map<string, unknown>());
 const telemetryProperties = vi.hoisted(() => [] as Record<string, string>[]);
 
-vi.mock('@microsoft/vscode-azext-utils', () => ({
+vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
     callWithTelemetryAndErrorHandling: vi.fn(
         async (_eventId: string, callback: (context: unknown) => Promise<void>) => {
             const properties: Record<string, string> = {};
@@ -32,106 +49,186 @@ vi.mock('@microsoft/vscode-azext-utils', () => ({
         },
     ),
 }));
-vi.mock('vscode', () => ({
-    ViewColumn: { One: 1 },
-    Uri: { joinPath: vi.fn() },
-    commands: { registerCommand: vi.fn() },
-    window: { showInputBox: vi.fn() },
-}));
-vi.mock('../../../extensionVariables', () => ({
-    ext: {
-        context: {
-            globalState: {
-                get: (key: string) => state.get(key),
-                update: async (key: string, value: unknown) => {
-                    state.set(key, value);
-                },
-            },
-        },
+vi.mock('../../../documentdb/ClustersClient', () => ({ ClustersClient: mocks }));
+vi.mock('../../../documentdb/ClusterSession', () => ({
+    ClusterSession: {
+        getSession: () => ({
+            getBinding: mocks.sessionBinding,
+        }),
     },
 }));
+vi.mock('../../../documentdb/CredentialCache', () => ({ CredentialCache: { getCredentials: mocks.getCredentials } }));
 vi.mock('../../../services/SettingsService', () => ({
     SettingsService: { getSetting: vi.fn((key: string) => state.get(key)) },
 }));
 vi.mock('../../_integration/openAppWebview', () => ({ openAppWebview: vi.fn() }));
+vi.mock('../../../extensionVariables', async () => {
+    const vscodeMock = await import('vscode');
+    return {
+        ext: {
+            context: {
+                extensionUri: vscodeMock.Uri.file('/fixture/extension'),
+                globalState: {
+                    get: (key: string) => state.get(key),
+                    update: async (key: string, value: unknown) => {
+                        state.set(key, value);
+                    },
+                },
+            },
+        },
+    };
+});
+
+const clusterId = 'cluster';
+const originalBinding = { clusterId, fingerprint: 'identity-a', generation: 1 };
+const opened: FakeController[] = [];
+let context: RouterContext;
+
+beforeEach((): void => {
+    vi.clearAllMocks();
+    state.clear();
+    for (const panel of opened.splice(0)) {
+        panel.dispose();
+    }
+    mocks.getBinding.mockReturnValue(originalBinding);
+    mocks.getLatchReason.mockReturnValue(undefined);
+    mocks.sessionBinding.mockReturnValue(originalBinding);
+    telemetryProperties.length = 0;
+});
 
 interface FakeController {
     readonly isDisposed: boolean;
-    readonly onDisposed: (handler: () => void) => void;
-    readonly panel: { readonly webview: { readonly postMessage: ReturnType<typeof vi.fn> } };
-}
-
-function createFakeController(): FakeController {
-    return {
-        isDisposed: false,
-        onDisposed: vi.fn(),
-        panel: { webview: { postMessage: vi.fn().mockResolvedValue(true) } },
+    readonly dispose: () => void;
+    readonly onDisposed: (listener: () => void) => { dispose: () => void };
+    readonly panel: {
+        readonly title: string;
+        readonly webview: { readonly postMessage: ReturnType<typeof vi.fn> };
     };
 }
 
-function open(collectionName: string, sessionId = 'session'): FakeController {
-    const controller = createFakeController();
-    vi.mocked(openAppWebview).mockReturnValueOnce(controller as never);
+function openPanel(collectionName = 'collection', sessionId = 'session'): FakeController {
+    vi.mocked(openAppWebview).mockImplementationOnce(
+        <T>(options: OpenAppWebviewOptions<T>): AppWebviewController<T> => {
+            const listeners = new Set<() => void>();
+            let disposed = false;
+            const dispose = (): void => {
+                if (disposed) {
+                    return;
+                }
+                disposed = true;
+                for (const listener of listeners) {
+                    listener();
+                }
+            };
+            context = options.context as RouterContext;
+            const controller: FakeController = {
+                panel: { title: options.title, webview: { postMessage: vi.fn().mockResolvedValue(true) } },
+                get isDisposed(): boolean {
+                    return disposed;
+                },
+                onDisposed: (listener: () => void) => {
+                    listeners.add(listener);
+                    return {
+                        dispose: (): void => {
+                            listeners.delete(listener);
+                        },
+                    };
+                },
+                dispose,
+            };
+            opened.push(controller);
+            return controller as unknown as AppWebviewController<T>;
+        },
+    );
     openCollectionWebview({
         sessionId,
-        clusterId: 'cluster',
+        clusterId,
         clusterDisplayName: 'Cluster',
         viewId: 'connectionsView',
-        databaseName: 'test',
+        databaseName: 'database',
         collectionName,
     });
-    return controller;
+    return opened[opened.length - 1];
 }
 
-describe('remembered Collection View layout', () => {
-    beforeEach(() => {
-        state.clear();
-        vi.clearAllMocks();
+it('registers the Collection View and pushes a typed unavailable payload', (): void => {
+    const controller = openPanel();
+    const [surface] = getConnectionSurfaces(clusterId);
+
+    surface.disable('sessionEnded');
+    expect(controller.panel.webview.postMessage).toHaveBeenCalledWith({
+        type: 'collectionView.connectionUnavailable',
+        unavailable: {
+            reason: 'sessionEnded',
+            title: expect.any(String),
+            detail: expect.any(String),
+        },
     });
 
-    it('defaults to Table and uses the latest choice when opening or reopening a collection', async () => {
-        open('first');
-        await LiveConfigService.setCollectionDocumentView(DocumentViewMode.TREE);
-        open('second');
-        await LiveConfigService.setCollectionDocumentView(DocumentViewMode.JSON);
-        open('first');
-        await LiveConfigService.setCollectionDocumentView(DocumentViewMode.TABLE);
-        open('second');
+    opened[0].dispose();
+    expect(getConnectionSurfaces(clusterId)).toEqual([]);
+});
 
-        expect(vi.mocked(openAppWebview).mock.calls.map(([options]) => options.config)).toEqual([
-            expect.objectContaining({ collectionName: 'first', initialDocumentView: DocumentViewMode.TABLE }),
-            expect.objectContaining({ collectionName: 'second', initialDocumentView: DocumentViewMode.TREE }),
-            expect.objectContaining({ collectionName: 'first', initialDocumentView: DocumentViewMode.JSON }),
-            expect.objectContaining({ collectionName: 'second', initialDocumentView: DocumentViewMode.TABLE }),
-        ]);
-    });
+it('detaches a kept Collection snapshot without disposing it or touching the next panel registration', (): void => {
+    openPanel();
+    const [snapshot] = getConnectionSurfaces(clusterId);
+    const oldDispose = vi.spyOn(opened[0], 'dispose');
+    snapshot.disable('sessionEnded');
+    expect(getConnectionSurfaces(clusterId)).toEqual([]);
+    expect(oldDispose).not.toHaveBeenCalled();
+    openPanel('fresh');
+    const [fresh] = getConnectionSurfaces(clusterId);
+    expect(fresh).not.toBe(snapshot);
+    opened[0].dispose();
+    expect(getConnectionSurfaces(clusterId)).toEqual([fresh]);
+});
 
-    it('enables the hover highlight opt-out in the webview configuration', () => {
-        state.set(settingsKeys.disableHighlightOnHover, true);
+it('closes a retained view without resolving its session', (): void => {
+    openPanel();
+    context.describeUnavailable('sessionEnded');
 
-        open('hover-disabled');
+    context.closeView();
 
-        expect(vi.mocked(openAppWebview).mock.calls[0]?.[0].config).toEqual(
-            expect.objectContaining({ disableHighlightOnHover: true }),
-        );
-    });
+    expect(mocks.resolveBoundClient).not.toHaveBeenCalled();
+    expect(getConnectionSurfaces(clusterId)).toEqual([]);
+});
 
-    it('defaults the hover highlight opt-out to false when the setting is unset', () => {
-        open('hover-enabled');
+it('defaults to Table and uses the latest choice when opening or reopening a collection', async (): Promise<void> => {
+    openPanel('first');
+    await LiveConfigService.setCollectionDocumentView(DocumentViewMode.TREE);
+    openPanel('second');
+    await LiveConfigService.setCollectionDocumentView(DocumentViewMode.JSON);
+    openPanel('first');
+    await LiveConfigService.setCollectionDocumentView(DocumentViewMode.TABLE);
+    openPanel('second');
 
-        expect(vi.mocked(openAppWebview).mock.calls[0]?.[0].config).toEqual(
-            expect.objectContaining({ disableHighlightOnHover: false }),
-        );
-    });
+    expect(vi.mocked(openAppWebview).mock.calls.map(([options]) => options.config)).toEqual([
+        expect.objectContaining({ collectionName: 'first', initialDocumentView: DocumentViewMode.TABLE }),
+        expect.objectContaining({ collectionName: 'second', initialDocumentView: DocumentViewMode.TREE }),
+        expect.objectContaining({ collectionName: 'first', initialDocumentView: DocumentViewMode.JSON }),
+        expect.objectContaining({ collectionName: 'second', initialDocumentView: DocumentViewMode.TABLE }),
+    ]);
+});
+
+it('enables the hover highlight opt-out in the webview configuration', (): void => {
+    state.set(settingsKeys.disableHighlightOnHover, true);
+
+    openPanel('hover-disabled');
+
+    expect(vi.mocked(openAppWebview).mock.calls[0]?.[0].config).toEqual(
+        expect.objectContaining({ disableHighlightOnHover: true }),
+    );
+});
+
+it('defaults the hover highlight opt-out to false when the setting is unset', (): void => {
+    openPanel('hover-enabled');
+
+    expect(vi.mocked(openAppWebview).mock.calls[0]?.[0].config).toEqual(
+        expect.objectContaining({ disableHighlightOnHover: false }),
+    );
 });
 
 describe('Collection View column header commands', () => {
-    beforeEach(() => {
-        state.clear();
-        vi.clearAllMocks();
-        telemetryProperties.length = 0;
-    });
-
     it('prompts on the host with the rendered width and posts an exact explicit width', async () => {
         const handlers = new Map<string, (context: unknown) => Promise<void>>();
         vi.mocked(vscode.commands.registerCommand).mockImplementation((commandId, handler) => {
@@ -139,7 +236,7 @@ describe('Collection View column header commands', () => {
             return { dispose: vi.fn() };
         });
         registerCollectionViewColumnContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
-        const controller = open('orders');
+        const controller = openPanel('orders');
         vi.mocked(vscode.window.showInputBox).mockResolvedValue('275');
 
         await handlers.get(COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resize)?.({
@@ -182,7 +279,7 @@ describe('Collection View column header commands', () => {
             return { dispose: vi.fn() };
         });
         registerCollectionViewColumnContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
-        const controller = open('orders', 'cancel-and-fit');
+        const controller = openPanel('orders', 'cancel-and-fit');
         vi.mocked(vscode.window.showInputBox).mockResolvedValue(undefined);
         const menuContext = {
             collectionViewColumnHeader: true,
@@ -227,7 +324,7 @@ describe('Collection View column header commands', () => {
             return { dispose: vi.fn() };
         });
         registerCollectionViewColumnContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
-        const controller = open('orders', 'disposed-during-prompt');
+        const controller = openPanel('orders', 'disposed-during-prompt');
         const postMessage = controller.panel.webview.postMessage;
         let resolveInput!: (value: string | undefined) => void;
         vi.mocked(vscode.window.showInputBox).mockReturnValue(
@@ -267,7 +364,7 @@ describe('Collection View column header commands', () => {
             return { dispose: vi.fn() };
         });
         registerCollectionViewColumnContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
-        const controller = open('orders', 'table-fit');
+        const controller = openPanel('orders', 'table-fit');
 
         await handlers.get(COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resizeByContent)?.({
             collectionViewColumnHeader: true,
@@ -301,8 +398,8 @@ describe('Collection View column header commands', () => {
             return { dispose: vi.fn() };
         });
         registerCollectionViewColumnContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
-        const controller = open('orders', 'live-panel');
-        const disposedController = open('orders', 'disposed-panel');
+        const controller = openPanel('orders', 'live-panel');
+        const disposedController = openPanel('orders', 'disposed-panel');
         Object.defineProperty(disposedController, 'isDisposed', { value: true });
         const menuContext = {
             collectionViewColumnHeader: true,
@@ -343,7 +440,7 @@ describe('Collection View column header commands', () => {
             return { dispose: vi.fn() };
         });
         registerCollectionViewColumnContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
-        open('orders', 'clamp');
+        openPanel('orders', 'clamp');
         vi.mocked(vscode.window.showInputBox).mockResolvedValue(undefined);
         const menuContext = {
             collectionViewColumnHeader: true,

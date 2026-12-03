@@ -196,6 +196,7 @@ describe('TDD: Collection View grid contracts', (): void => {
         const identity: readonly ScenarioAssertion[] = collectionViewContracts.identity;
         const targets = identity.flatMap((assertion): string[] => {
             if (assertion.kind !== 'calls') return [];
+            if (!('input' in assertion)) throw new Error('Identity fixture calls must check their input');
             if (assertion.path === 'mongoClusters.collectionView.deleteDocumentsById') return assertion.input;
             if (
                 assertion.path === 'mongoClusters.collectionView.viewDocumentById' ||
@@ -578,8 +579,8 @@ describe('L2-dev manifest and routes', (): void => {
 
     it('round-trips every scenario and theme, without duplicate routes', (): void => {
         const routes = scenarioRoutes();
-        expect(routes).toHaveLength(228);
-        expect(new Set(routes.map((route): string => route.path)).size).toBe(228);
+        expect(routes).toHaveLength(246);
+        expect(new Set(routes.map((route): string => route.path)).size).toBe(246);
         for (const route of routes) expect(parseScenarioRoute(route.path)).toEqual(route);
     });
 
@@ -699,7 +700,7 @@ describe('L2-dev manifest and routes', (): void => {
     });
 
     it('provides path-only all/view/theme helpers and rejects unknown subsets', (): void => {
-        expect(runnerRoutes('/scenarios/run-all.js')).toHaveLength(228);
+        expect(runnerRoutes('/scenarios/run-all.js')).toHaveLength(246);
         expect(runnerRoutes('/scenarios/run-all/connectionDiagnostics.js')).toHaveLength(84);
         expect(runnerRoutes('/scenarios/run-all/localQuickStart.js')).toHaveLength(75);
         expect(runnerRoutes('/scenarios/run-all/localQuickStart/dark.js')).toHaveLength(25);
