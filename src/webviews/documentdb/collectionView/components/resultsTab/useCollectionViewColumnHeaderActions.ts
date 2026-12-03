@@ -50,12 +50,11 @@ export function useCollectionViewColumnHeaderActions({
         latestRef.current = { sessionId, view, columns };
     }, [columns, sessionId, view]);
 
-    // RDG virtualizes headers, so the menu context is stamped lazily on the header that receives
-    // `contextmenu` (pointer or keyboard). Capture phase runs before VS Code's own listener reads it.
+    // RDG virtualizes headers, so their context is stamped on demand. Body cells already have it.
     const listenerRef = React.useRef<{ readonly grid: HTMLElement; readonly dispose: () => void } | undefined>(
         undefined,
     );
-    const menuColumnIndexRef = React.useRef<number | undefined>(undefined);
+    const menuFocusTargetRef = React.useRef<(() => HTMLElement | undefined) | undefined>(undefined);
     React.useEffect(() => {
         const grid = gridRef.current?.element ?? undefined;
         if (listenerRef.current?.grid === grid) {
@@ -68,16 +67,32 @@ export function useCollectionViewColumnHeaderActions({
         }
 
         const handleContextMenu = (event: MouseEvent): void => {
+            menuFocusTargetRef.current = undefined;
             const target = event.target;
             if (!(target instanceof Element)) {
                 return;
             }
             const header = target.closest<HTMLElement>('[role="columnheader"]');
             if (!header || !grid.contains(header)) {
+                const cell = target.closest('[role="gridcell"][data-vscode-context]');
+                const focused = grid.ownerDocument.activeElement;
+                if (
+                    cell &&
+                    grid.contains(cell) &&
+                    focused instanceof HTMLElement &&
+                    grid.contains(focused) &&
+                    focused.matches('[role="gridcell"], [role="columnheader"]')
+                ) {
+                    // A pointer menu can target a different cell; preserve keyboard focus, not the menu target.
+                    const context = focused.dataset.vscodeContext;
+                    menuFocusTargetRef.current = () =>
+                        grid.contains(focused) && focused.dataset.vscodeContext === context ? focused : undefined;
+                }
                 return;
             }
             const latest = latestRef.current;
-            const column = latest.columns[columnIndexOf(header)];
+            const columnIndex = columnIndexOf(header);
+            const column = latest.columns[columnIndex];
             if (!column) {
                 delete header.dataset.vscodeContext;
                 delete header.dataset.collectionViewColumnKey;
@@ -94,13 +109,52 @@ export function useCollectionViewColumnHeaderActions({
             };
             header.dataset.collectionViewColumnKey = column.key;
             header.dataset.vscodeContext = JSON.stringify(context);
-            menuColumnIndexRef.current = columnIndexOf(header);
+            menuFocusTargetRef.current = () => findHeader(grid, columnIndex);
+        };
+
+        const handleContextMenuKey = (event: KeyboardEvent): void => {
+            const isMenuKey =
+                (event.key === 'F10' && event.shiftKey) || (event.key === 'ContextMenu' && !event.shiftKey);
+            const cell = event.target;
+            if (
+                !isMenuKey ||
+                event.defaultPrevented ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.isComposing ||
+                !(cell instanceof HTMLElement) ||
+                grid.ownerDocument.activeElement !== cell ||
+                !cell.matches('[role="gridcell"][data-vscode-context]')
+            ) {
+                return;
+            }
+
+            // Desktop VS Code does not reliably emit contextmenu for body cells. Dispatch one
+            // at the focused cell for its native menu bridge, and suppress the default to avoid duplicates.
+            event.preventDefault();
+            if (!event.repeat) {
+                const { left, bottom } = cell.getBoundingClientRect();
+                cell.dispatchEvent(
+                    new MouseEvent('contextmenu', {
+                        bubbles: true,
+                        cancelable: true,
+                        button: 2,
+                        clientX: left,
+                        clientY: bottom,
+                    }),
+                );
+            }
         };
 
         grid.addEventListener('contextmenu', handleContextMenu, true);
+        grid.addEventListener('keydown', handleContextMenuKey, true);
         listenerRef.current = {
             grid,
-            dispose: (): void => grid.removeEventListener('contextmenu', handleContextMenu, true),
+            dispose: (): void => {
+                grid.removeEventListener('contextmenu', handleContextMenu, true);
+                grid.removeEventListener('keydown', handleContextMenuKey, true);
+            },
         };
     });
     React.useEffect(
@@ -111,14 +165,14 @@ export function useCollectionViewColumnHeaderActions({
         [],
     );
 
-    // Closing the native menu with Escape refocuses the webview with `body` active, so the
-    // invoking header is restored unless focus has already moved to another element.
+    // Closing the native menu can refocus the webview with `body` active. Restore grid focus
+    // only if the workbench did not already place focus somewhere else.
     React.useEffect(() => {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const handleWindowFocus = (): void => {
-            const columnIndex = menuColumnIndexRef.current;
-            menuColumnIndexRef.current = undefined;
-            if (columnIndex === undefined) {
+            const getTarget = menuFocusTargetRef.current;
+            menuFocusTargetRef.current = undefined;
+            if (!getTarget) {
                 return;
             }
             clearTimeout(timer);
@@ -126,7 +180,10 @@ export function useCollectionViewColumnHeaderActions({
                 const grid = gridRef.current?.element;
                 const active = document.activeElement;
                 if (grid && (active === null || active === document.body || active === document.documentElement)) {
-                    findHeader(grid, columnIndex)?.focus({ preventScroll: true });
+                    const target = getTarget();
+                    if (target && grid.contains(target)) {
+                        target.focus({ preventScroll: true });
+                    }
                 }
             }, 0);
         };

@@ -7,7 +7,7 @@ import { makeStyles, Tooltip } from '@fluentui/react-components';
 import * as l10n from '@vscode/l10n';
 import { type JSX } from 'react';
 import { type GridCellValue } from '../../../../../utils/documentGrid/types';
-import { bsonStringToDisplayString } from '../../../../utils/documentGrid/typeToDisplayString';
+import { bsonStringToDisplayString } from '../../../../../utils/documentGrid/typeToDisplayString';
 
 const typeGlyphs: Readonly<Record<string, string>> = {
     string: 'Ab',

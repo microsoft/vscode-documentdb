@@ -9,7 +9,14 @@ import { act, type ReactNode, type Ref } from 'react';
 import { type ColumnWidth } from 'react-data-grid';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fieldColumnKey, ROOT_ID_COLUMN_KEY, type ColumnKey, type TablePage } from '../../../utils/documentGrid/types';
+import {
+    fieldColumnKey,
+    ROOT_ID_COLUMN_KEY,
+    type ColumnKey,
+    type GridCellAddress,
+    type TablePage,
+    type TreePage,
+} from '../../../utils/documentGrid/types';
 import { CollectionView } from './CollectionView';
 import { Views } from './collectionViewContext';
 import type * as DataViewPanelTableModule from './components/resultsTab/DataViewPanelTable';
@@ -31,6 +38,7 @@ interface TableHostProps {
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
     readonly columnWidthCache: ColumnWidthCache;
     readonly widthScope?: ColumnWidthScope;
+    readonly copyValue?: (address: GridCellAddress) => void;
 }
 
 const rootPage: TablePage = {
@@ -94,6 +102,7 @@ const client = vi.hoisted(() => {
             mongoClusters: {
                 collectionView: {
                     addDocument: mutation(),
+                    copyGridCell: mutation(),
                     deleteDocumentsById: { mutate: vi.fn(async (): Promise<boolean> => true) },
                     editDocumentById: mutation(),
                     getCurrentPageAsJson: { query: vi.fn(async (): Promise<string[]> => []) },
@@ -108,7 +117,9 @@ const client = vi.hoisted(() => {
                             });
                         }),
                     },
-                    getCurrentPageAsTree: { query: vi.fn(async (): Promise<[]> => []) },
+                    getCurrentPageAsTree: {
+                        query: vi.fn(async (): Promise<TreePage> => ({ nodes: [], copyPageId: 'tree-page' })),
+                    },
                     getFieldCompletionData: { query: vi.fn(async (): Promise<[]> => []) },
                     queryInsights: {
                         getQueryInsightsStage1: {
@@ -544,6 +555,42 @@ describe('CollectionView Backspace step-up', (): void => {
         await key(target, 'Enter');
     }
 
+    it('sends Shift+F10 and the Context Menu key to the native menu bridge for the focused populated cell', async (): Promise<void> => {
+        const pageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+        await render({
+            ...rootWithTwoRows,
+            copyPageId: pageId,
+            rows: rootWithTwoRows.rows.map((row, copyRowIndex) => ({ ...row, copyRowIndex })),
+        });
+        const target = cell(1, 1);
+        const events: MouseEvent[] = [];
+        const bridge = (event: MouseEvent): void => {
+            if (!event.defaultPrevented) {
+                events.push(event);
+            }
+        };
+        window.addEventListener('contextmenu', bridge);
+        try {
+            await act(async () => target.focus());
+            expect((await key(target, 'F10', { shiftKey: true })).defaultPrevented).toBe(true);
+            expect((await key(target, 'F10', { shiftKey: true, repeat: true })).defaultPrevented).toBe(true);
+            expect((await key(target, 'ContextMenu')).defaultPrevented).toBe(true);
+            expect((await key(target, 'F10')).defaultPrevented).toBe(false);
+            const missing = cell(1, 0);
+            await act(async () => missing.focus());
+            expect((await key(missing, 'F10', { shiftKey: true })).defaultPrevented).toBe(false);
+            expect(events.map((event) => event.target)).toEqual([target, target]);
+            expect(JSON.parse(target.dataset.vscodeContext ?? '{}')).toMatchObject({
+                view: 'table',
+                pageId,
+                rowIndex: 1,
+                columnIndex: 1,
+            });
+        } finally {
+            window.removeEventListener('contextmenu', bridge);
+        }
+    });
+
     it.each([0, 1])(
         'returns from nested column %i to the object cell in the same document and continues navigating',
         async (column) => {
@@ -780,6 +827,25 @@ describe('CollectionView mouse Back step-up', (): void => {
             measurements: { depth: 0 },
         });
     });
+});
+
+it('wires full-value copy to the displayed Table and rejects its address after navigation', async (): Promise<void> => {
+    const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+    await render({ ...rootPage, copyPageId });
+    const copyValue = boundaries.latestTableProps?.copyValue;
+    if (!copyValue) {
+        throw new Error('Missing Table cell copy handler');
+    }
+    const address = { view: 'table', pageId: copyPageId, rowIndex: 0, columnIndex: 1 } as const;
+    await act(async () => copyValue(address));
+    await flush();
+    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledExactlyOnceWith(address);
+
+    await keyboardStepIn();
+    expect(boundaries.latestTableProps?.copyValue).toBeUndefined();
+    await act(async () => copyValue(address));
+    await flush();
+    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledOnce();
 });
 
 describe('CollectionView column width cache', (): void => {

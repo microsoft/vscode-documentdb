@@ -786,6 +786,34 @@
         "title": "Manage Indexes"
       },
       {
+        "command": "vscode-documentdb.command.collectionView.context.copyCellValue",
+        "title": "%collectionView.copyCellValue%"
+      },
+      {
+        "command": "vscode-documentdb.command.collectionView.context.copyColumnName",
+        "title": "%collectionView.copyColumnName%"
+      },
+      {
+        "command": "vscode-documentdb.command.collectionView.context.copyFieldName",
+        "title": "%collectionView.copyFieldName%"
+      },
+      {
+        "command": "vscode-documentdb.command.collectionView.context.copyTypeName",
+        "title": "%collectionView.copyTypeName%"
+      },
+      {
+        "command": "vscode-documentdb.command.collectionView.context.copyShellLiteral",
+        "title": "%collectionView.copyShellLiteral%"
+      },
+      {
+        "command": "vscode-documentdb.command.collectionView.context.copyDisplayText",
+        "title": "%collectionView.copyDisplayText%"
+      },
+      {
+        "command": "vscode-documentdb.command.collectionView.context.copyCanonicalExtendedJson",
+        "title": "%collectionView.copyCanonicalExtendedJson%"
+      },
+      {
         "command": "vscode-documentdb.command.clusterDashboard.context.copyReference",
         "title": "Copy Reference"
       },
@@ -974,6 +1002,12 @@
         "title": "Show Shell and Playground Sessions"
       }
     ],
+    "submenus": [
+      {
+        "id": "documentdb-collection-view-copy-as",
+        "label": "%collectionView.copyAs%"
+      }
+    ],
     "menus": {
       "view/title": [
         {
@@ -1047,6 +1081,31 @@
         }
       ],
       "webview/context": [
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyCellValue",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewCopyKind == 'value'",
+          "group": "1_copy@1"
+        },
+        {
+          "submenu": "documentdb-collection-view-copy-as",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewCopyKind == 'value'",
+          "group": "1_copy@2"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyColumnName",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewColumnHeader",
+          "group": "1_copy"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyFieldName",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewCopyKind == 'field'",
+          "group": "1_copy"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyTypeName",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewCopyKind == 'type'",
+          "group": "1_copy"
+        },
         {
           "command": "vscode-documentdb.command.collectionView.column.resize",
           "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewColumnHeader",
@@ -1656,8 +1715,50 @@
           "group": "yheAlmostLastGroup@1"
         }
       ],
+      "documentdb-collection-view-copy-as": [
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyShellLiteral",
+          "group": "copy@1"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyDisplayText",
+          "group": "copy@2"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyCanonicalExtendedJson",
+          "group": "copy@3"
+        }
+      ],
       "explorer/context": [],
       "commandPalette": [
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyCellValue",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyColumnName",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyFieldName",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyTypeName",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyShellLiteral",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyDisplayText",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.context.copyCanonicalExtendedJson",
+          "when": "never"
+        },
         {
           "command": "vscode-documentdb.command.disconnect",
           "when": "false"

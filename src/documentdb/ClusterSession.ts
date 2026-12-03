@@ -3,17 +3,32 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type FieldEntry } from '@documentdb-js/schema-analyzer';
+import { BSONTypes, type FieldEntry } from '@documentdb-js/schema-analyzer';
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
 import { ParseMode, parse as parseShellBSON } from '@mongodb-js/shell-bson-parser';
 import * as l10n from '@vscode/l10n';
 import { EJSON } from 'bson';
 import { type Document, type Filter, type WithId } from 'mongodb';
+import { randomUUID } from 'node:crypto';
 import { ext } from '../extensionVariables';
 import { isIdentityTrustedForProjection } from '../utils/documentGrid/documentIdentity';
-import { toTablePage } from '../utils/documentGrid/toTablePage';
+import { formatGridValue } from '../utils/documentGrid/formatGridValue';
+import { getOwnValueAtPath, toTablePage } from '../utils/documentGrid/toTablePage';
 import { toTreeNodes } from '../utils/documentGrid/toTreeNodes';
-import { type TablePage, type TreeNode } from '../utils/documentGrid/types';
+import {
+    fieldColumnKey,
+    fieldFromColumnKey,
+    getCell,
+    ROOT_ID_COLUMN_KEY,
+    type ColumnKey,
+    type GridCellAddress,
+    type GridValueCopyFormat,
+    type TableCellAddress,
+    type TableColumn,
+    type TablePage,
+    type TreePage,
+} from '../utils/documentGrid/types';
+import { treeTypeText } from '../utils/documentGrid/typeToDisplayString';
 import { type QueryInsightsStage2Response } from '../webviews/documentdb/collectionView/types/queryInsights';
 import { ClustersClient, type ConnectionBinding, type FindQueryParams } from './ClustersClient';
 import { getRetiredBindingReason, isRetiredConnectionBinding } from './connectionBindingRetirement';
@@ -149,6 +164,12 @@ export class ClusterSession {
      */
     private _currentRawDocuments: WithId<Document>[] = [];
     private _currentPageIdentityTrusted = false;
+    private _currentPageProjection: Document | undefined;
+    private _queryGeneration = 0;
+    private _currentGridPage:
+        | { view: 'table'; page: TablePage; documents: (Document | undefined)[] }
+        | { view: 'tree'; page: TreePage; documents: readonly Document[] }
+        | undefined;
 
     /**
      * Query Insights caching
@@ -215,6 +236,7 @@ export class ClusterSession {
         this._currentPageSize = null;
         this._currentRawDocuments = [];
         this._currentPageIdentityTrusted = false;
+        this._currentPageProjection = undefined;
         this._lastExecutionTimeMs = undefined;
 
         // Clear query insights caches
@@ -288,6 +310,27 @@ export class ClusterSession {
         executionIntent: 'initial' | 'refresh' | 'pagination' = 'pagination',
         signal?: AbortSignal,
     ): Promise<number> {
+        const generation = ++this._queryGeneration;
+        this._currentGridPage = undefined;
+        let projection: Document | undefined;
+        let identityTrusted = true;
+        if (queryParams.project && queryParams.project.trim() !== '{}') {
+            try {
+                const parsed: unknown = parseShellBSON(queryParams.project, { mode: ParseMode.Loose });
+                if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    if (Object.keys(parsed).length > 0) {
+                        projection = parsed as Document;
+                    }
+                    identityTrusted = isIdentityTrustedForProjection(projection);
+                } else {
+                    identityTrusted = false;
+                }
+            } catch {
+                // The query execution retains its existing projection-error reporting.
+                identityTrusted = false;
+            }
+        }
+
         const querySkip = queryParams.skip ?? 0;
         const queryLimit = queryParams.limit ?? 0;
 
@@ -302,9 +345,13 @@ export class ClusterSession {
         if (queryLimit > 0 && pageOffset >= queryLimit) {
             return this.runWithClient((_client, epoch) => {
                 this.assertCurrent(epoch, signal);
+                if (generation !== this._queryGeneration) {
+                    return Promise.resolve(0);
+                }
                 // We're trying to page beyond the query's limit - return empty results
                 this._currentRawDocuments = [];
                 this._currentPageIdentityTrusted = false;
+                this._currentPageProjection = projection;
                 return Promise.resolve(0);
             });
         }
@@ -324,21 +371,6 @@ export class ClusterSession {
             skip: dbSkip,
             limit: dbLimit,
         };
-
-        let identityTrusted = true;
-        if (paginatedQueryParams.project && paginatedQueryParams.project.trim() !== '{}') {
-            try {
-                const projection: unknown = parseShellBSON(paginatedQueryParams.project, { mode: ParseMode.Loose });
-                identityTrusted =
-                    projection !== null &&
-                    typeof projection === 'object' &&
-                    !Array.isArray(projection) &&
-                    isIdentityTrustedForProjection(projection as Document);
-            } catch {
-                // The query execution retains its existing projection-error reporting.
-                identityTrusted = false;
-            }
-        }
 
         const epoch = this.getEpoch();
         let ran: ConnectionBinding | undefined;
@@ -373,6 +405,9 @@ export class ClusterSession {
         const { documents, executionTimeMs } = queryResult;
 
         this.assertCurrent(epoch, signal);
+        if (generation !== this._queryGeneration) {
+            return documents.length;
+        }
         this.resetCachesIfUserQueryChanged(queryParams);
         this.resetAccumulationIfPageSizeChanged(pageSize);
         if (executionIntent === 'initial' || executionIntent === 'refresh') {
@@ -381,8 +416,10 @@ export class ClusterSession {
         this._lastExecutionTimeMs = executionTimeMs;
 
         // Update current page documents (always replace, not accumulate)
+        this._currentGridPage = undefined;
         this._currentRawDocuments = documents;
         this._currentPageIdentityTrusted = identityTrusted;
+        this._currentPageProjection = projection;
 
         // Store database/collection context for schema operations
         this._databaseName = databaseName;
@@ -403,11 +440,15 @@ export class ClusterSession {
     }
 
     public getCurrentPageAsJson(): string[] {
+        this._currentGridPage = undefined;
         return this._currentRawDocuments.map((doc) => JSON.stringify(doc, null, 4));
     }
 
-    public getCurrentPageAsTree(): TreeNode[] {
-        return toTreeNodes(this._currentRawDocuments);
+    public getCurrentPageAsTree(): TreePage {
+        const documents = this._currentRawDocuments;
+        const page = { nodes: toTreeNodes(documents), copyPageId: randomUUID() };
+        this._currentGridPage = { view: 'tree', page, documents };
+        return page;
     }
 
     public async deleteDocuments(
@@ -423,8 +464,9 @@ export class ClusterSession {
 
         // Acknowledge a completed write, but don't update the page from an old operation.
         if (acknowledged && this.isCurrent(epoch)) {
+            const removed = new Set<Document>();
             this._currentRawDocuments = this._currentRawDocuments.filter((doc) => {
-                return !documentIds.some((id) => {
+                const deleted = documentIds.some((id) => {
                     const parsedId = parseDocumentId(id);
 
                     const docIdStr = EJSON.stringify(doc._id, { relaxed: false }, 0);
@@ -432,19 +474,148 @@ export class ClusterSession {
 
                     return docIdStr === parsedIdStr;
                 });
+                if (deleted) {
+                    removed.add(doc);
+                }
+                return !deleted;
             });
+            const grid = this._currentGridPage;
+            if (grid?.view === 'table') {
+                // The webview also removes rows locally. Keep the remaining original copy indexes stable.
+                grid.documents = grid.documents.map((doc) => (doc && removed.has(doc) ? undefined : doc));
+            } else if (removed.size > 0) {
+                this._currentGridPage = undefined;
+            }
         }
 
         return acknowledged;
     }
 
-    public getCurrentPageAsTable(path: string[]): TablePage {
-        const store = SchemaStore.getInstance();
-        const headers =
-            this._databaseName && this._collectionName
-                ? store.getPropertyNamesAtLevel(this.binding.clusterId, this._databaseName, this._collectionName, path)
-                : [];
-        return toTablePage(this._currentRawDocuments, path, headers, this._currentPageIdentityTrusted);
+    /**
+     * Converts positive selections in the executed projection into additive headers at the current path.
+     * Exclusions supply no hints; expression arguments are not treated as selected field paths.
+     */
+    private getTableHeadersHint(path: readonly string[]): TableColumn[] {
+        const projection = this._currentPageProjection;
+        if (!projection) {
+            return [];
+        }
+        const selectedPaths: string[][] = [];
+
+        /** Flattens dotted and nested selections while keeping computed expressions as output leaves. */
+        function collectSelectedPaths(document: Document, prefix: readonly string[]): void {
+            for (const [field, value] of Object.entries(document)) {
+                if (value === 0 || value === false) {
+                    continue;
+                }
+                const segments = [...prefix, ...field.split('.')];
+                if (
+                    BSONTypes.inferType(value) === BSONTypes.Object &&
+                    !Object.keys(value as Document).some((key) => key.startsWith('$'))
+                ) {
+                    collectSelectedPaths(value as Document, segments);
+                } else {
+                    selectedPaths.push(segments);
+                }
+            }
+        }
+
+        collectSelectedPaths(projection, []);
+        const hints = new Map<ColumnKey, TableColumn>();
+        if (selectedPaths.length > 0 && projection._id !== 0 && projection._id !== false) {
+            hints.set(ROOT_ID_COLUMN_KEY, { key: ROOT_ID_COLUMN_KEY, label: '_id' });
+        }
+        for (const segments of selectedPaths) {
+            if (!path.every((segment, index) => segment === segments[index])) {
+                continue;
+            }
+            const field = segments[path.length];
+            if (field === undefined || field === '$') {
+                continue;
+            }
+            const key = path.length === 0 && field === '_id' ? ROOT_ID_COLUMN_KEY : fieldColumnKey(field);
+            hints.set(key, { key, label: field });
+        }
+        return [...hints.values()];
+    }
+
+    /** Shapes the current results with executed-projection hints and replaces the full-value copy handle. */
+    public getCurrentPageAsTable(path: string[]): TablePage & { readonly copyPageId: string } {
+        let headers: readonly string[] | undefined;
+        if (!this._currentPageProjection) {
+            headers =
+                this._databaseName && this._collectionName
+                    ? SchemaStore.getInstance().getPropertyNamesAtLevel(
+                          this.binding.clusterId,
+                          this._databaseName,
+                          this._collectionName,
+                          path,
+                      )
+                    : [];
+        }
+        const page = {
+            ...toTablePage(
+                this._currentRawDocuments,
+                path,
+                headers,
+                this._currentPageIdentityTrusted,
+                this.getTableHeadersHint(path),
+            ),
+            copyPageId: randomUUID(),
+        };
+        this._currentGridPage = { view: 'table', page, documents: [...this._currentRawDocuments] };
+        return page;
+    }
+
+    public getGridCellCopyText(address: GridCellAddress, format: GridValueCopyFormat = 'shell'): string | undefined {
+        if (address.view === 'table') {
+            return this.getTableCellCopyText(address, format);
+        }
+
+        const tree = this._currentGridPage;
+        if (tree?.view !== 'tree' || tree.page.copyPageId !== address.pageId) {
+            return undefined;
+        }
+        const node = tree.page.nodes[address.nodeIndex];
+        if (!node) {
+            return undefined;
+        }
+        if (address.column === 'field') {
+            return node.field;
+        }
+        if (address.column === 'type') {
+            return treeTypeText(node);
+        }
+
+        // Only keys created by toTreeNodes are decoded; the webview sends an opaque node index.
+        const [index, ...path] = JSON.parse(node.key) as [number, ...(string | number)[]];
+        const document = tree.documents[index];
+        return document === undefined
+            ? undefined
+            : formatGridValue(getOwnValueAtPath(document, path), node.value.display, format);
+    }
+
+    /** Resolves a populated cell's full value from the rendered page; stale or missing cells are not copyable. */
+    private getTableCellCopyText(
+        { pageId, rowIndex, columnIndex }: TableCellAddress,
+        format: GridValueCopyFormat,
+    ): string | undefined {
+        const table = this._currentGridPage;
+        if (table?.view !== 'table' || table.page.copyPageId !== pageId) {
+            return undefined;
+        }
+        const { page, documents } = table;
+        const column = page.columns[columnIndex];
+        const row = page.rows[rowIndex];
+        const document = documents[rowIndex];
+        const cell = column && row && getCell(row, column.key);
+        if (!column || !document || !cell) {
+            return undefined;
+        }
+
+        const field = fieldFromColumnKey(column.key);
+        const path = field === undefined ? ['_id'] : [...page.path, field];
+        return formatGridValue(getOwnValueAtPath(document, path), cell.display, format);
     }
 
     /**

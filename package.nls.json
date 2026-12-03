@@ -1,4 +1,12 @@
 {
+  "collectionView.copyCellValue": "Copy Cell Value",
+  "collectionView.copyColumnName": "Copy Column Name",
+  "collectionView.copyFieldName": "Copy Field Name",
+  "collectionView.copyTypeName": "Copy Type Name",
+  "collectionView.copyAs": "Copy As",
+  "collectionView.copyShellLiteral": "Shell Literal",
+  "collectionView.copyDisplayText": "Display Text",
+  "collectionView.copyCanonicalExtendedJson": "Extended JSON (Canonical)",
   "connections.disconnect": "Disconnect",
   "diagnostics.showConnectionStats": "Show Connection Client Sessions",
   "survey.containerTitle": "DocumentDB Feedback",

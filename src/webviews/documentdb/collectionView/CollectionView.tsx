@@ -22,8 +22,9 @@ import {
     fieldColumnKey,
     fieldFromColumnKey,
     getCell,
+    type GridCellAddress,
     type TablePage,
-    type TreeNode,
+    type TreePage,
 } from '../../../utils/documentGrid/types';
 import {
     isConnectionUnavailableMessage,
@@ -69,9 +70,10 @@ import { extractErrorCode } from './utils/errorCodeExtractor';
 
 interface QueryResults {
     tablePage?: TablePage;
+    tablePageQuery?: CollectionViewContextType['activeQuery'];
     /** The executed query and path that `tablePage` was loaded for; column widths are remembered per scope. */
     tableWidthScope?: ColumnWidthScope;
-    treeNodes?: TreeNode[];
+    treePage?: TreePage;
     jsonDocuments?: string[];
 
     /** Number of documents returned by the query (for screen reader announcements) */
@@ -157,7 +159,7 @@ export const CollectionView = (): JSX.Element => {
         resetColumnWidthCache(columnWidthCacheRef.current, activeColumnWidthQueryKey);
     }, [activeColumnWidthQueryKey]);
 
-    useSelectiveContextMenuPrevention();
+    useSelectiveContextMenuPrevention('.documentDataGrid [role="gridcell"][data-vscode-context]');
 
     // Apply initial query from cross-feature navigation (e.g., Playground → Collection View)
     useEffect(() => {
@@ -231,7 +233,7 @@ export const CollectionView = (): JSX.Element => {
     const currentContextRef = useRef(currentContext);
     const dataRequestRef = useRef(0);
     const cachedQueryRef = useRef<CollectionViewContextType['activeQuery'] | undefined>(undefined);
-    const tablePageRequestRef = useRef<number | undefined>(undefined);
+    const gridPageRequestRef = useRef<number | undefined>(undefined);
     currentQueryResultsRef.current = currentQueryResults;
     currentContextRef.current = currentContext;
     const queryRequestRef = useRef(0);
@@ -309,7 +311,7 @@ export const CollectionView = (): JSX.Element => {
             !context.isLoading &&
             context.currentView === Views.TABLE &&
             page !== undefined &&
-            tablePageRequestRef.current === dataRequestRef.current &&
+            gridPageRequestRef.current === dataRequestRef.current &&
             JSON.stringify(page.path) === JSON.stringify(context.currentViewState?.currentPath ?? [])
         );
     }, []);
@@ -537,16 +539,18 @@ export const CollectionView = (): JSX.Element => {
                         if (claimedFocusIntent?.request === request) {
                             disposePendingTableFocusIntent();
                         }
-                        tablePageRequestRef.current = request;
+                        gridPageRequestRef.current = request;
                         const tableWidthScope = columnWidthScope(requestQuery, result.path);
                         currentQueryResultsRef.current = {
                             ...currentQueryResultsRef.current,
                             tablePage: result,
+                            tablePageQuery: requestQuery,
                             tableWidthScope,
                         };
                         setCurrentQueryResults((prev) => ({
                             ...prev,
                             tablePage: result,
+                            tablePageQuery: requestQuery,
                             tableWidthScope,
                         }));
                         if (completesFocusRequest && claimedFocusIntent !== undefined) {
@@ -582,9 +586,11 @@ export const CollectionView = (): JSX.Element => {
                             showUnavailable(result.unavailable);
                             return;
                         }
+                        gridPageRequestRef.current = request;
+                        currentQueryResultsRef.current = { ...currentQueryResultsRef.current, treePage: result };
                         setCurrentQueryResults((prev) => ({
                             ...prev,
-                            treeNodes: result,
+                            treePage: result,
                         }));
                         settleFirstLoad(firstLoadDocumentCountRef.current === 0 ? 'empty' : 'dataShown');
                     })
@@ -975,6 +981,30 @@ export const CollectionView = (): JSX.Element => {
         }
     }
 
+    async function handleCopyCellValue(address: GridCellAddress): Promise<void> {
+        const context = currentContextRef.current;
+        const results = currentQueryResultsRef.current;
+        const isCurrent =
+            address.view === 'table'
+                ? isCurrentTablePage(context) && results?.tablePage?.copyPageId === address.pageId
+                : !context.isLoading &&
+                  context.currentView === Views.TREE &&
+                  gridPageRequestRef.current === dataRequestRef.current &&
+                  results?.treePage?.copyPageId === address.pageId;
+        if (!isCurrent) {
+            return;
+        }
+        try {
+            await trpcClient.mongoClusters.collectionView.copyGridCell.mutate(address);
+        } catch {
+            void trpcClient.common.displayErrorMessage.mutate({
+                message: l10n.t('An unexpected error occurred'),
+                modal: false,
+                cause: '',
+            });
+        }
+    }
+
     function handleStepInRequest(rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer'): void {
         const page = currentQueryResultsRef.current?.tablePage;
         const context = currentContextRef.current;
@@ -986,8 +1016,6 @@ export const CollectionView = (): JSX.Element => {
             !row ||
             !isCurrentTablePage(context) ||
             field === undefined ||
-            // O1 keeps nested _id fields hidden; only the root ID column is shown.
-            field === '_id' ||
             getCell(row, columnKey)?.type !== 'object'
         ) {
             return;
@@ -1390,12 +1418,29 @@ export const CollectionView = (): JSX.Element => {
                                                     columnWidthCache={columnWidthCacheRef.current}
                                                     widthScope={currentQueryResults?.tableWidthScope}
                                                     focusRequest={tableFocusRequest}
+                                                    copyValue={
+                                                        !currentContext.isLoading &&
+                                                        currentQueryResults?.tablePageQuery ===
+                                                            currentContext.activeQuery &&
+                                                        currentQueryResults.tableWidthScope?.pathKey ===
+                                                            JSON.stringify(
+                                                                currentContext.currentViewState?.currentPath ?? [],
+                                                            )
+                                                            ? (address): void => void handleCopyCellValue(address)
+                                                            : undefined
+                                                    }
                                                 />
                                             ),
                                             'Tree View': (
                                                 <DataViewPanelTree
-                                                    nodes={currentQueryResults?.treeNodes ?? []}
+                                                    nodes={currentQueryResults?.treePage?.nodes ?? []}
                                                     columnResizeSessionId={configuration.sessionId}
+                                                    copyPageId={currentQueryResults?.treePage?.copyPageId}
+                                                    copyValue={
+                                                        currentContext.isLoading
+                                                            ? undefined
+                                                            : (address): void => void handleCopyCellValue(address)
+                                                    }
                                                 />
                                             ),
                                             'JSON View': (

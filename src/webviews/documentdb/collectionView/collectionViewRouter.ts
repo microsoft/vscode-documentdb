@@ -25,6 +25,7 @@ import {
 } from '../../../commands/llmEnhancedCommands/queryGenerationCommands';
 import { getBindingLifetimeSignal } from '../../../documentdb/connectionBindingRetirement';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
+import { type TablePage } from '../../../utils/documentGrid/types';
 
 import {
     ConnectionUnavailableError,
@@ -48,6 +49,7 @@ import { readOnlyJsonDocumentProvider } from '../../../utils/readOnlyJsonDocumen
 import { type BaseRouterContext } from '../../_integration/appRouter';
 import { type ConnectionUnavailableResponse } from '../../_integration/connectionUnavailable';
 import { queryInsightsRouter } from './queryInsights/queryInsightsRouter';
+import { copyGridCell, gridCellAddressSchema } from './tableCellClipboard';
 
 export type RouterContext = BaseRouterContext & {
     sessionId: string;
@@ -338,7 +340,7 @@ export const collectionsViewRouter = router({
         // parameters
         .input(z.array(z.string()))
         // procedure type
-        .query(async ({ input, ctx }) => {
+        .query(async ({ input, ctx }): Promise<TablePage | ConnectionUnavailableResponse> => {
             const myCtx = ctx as RouterContext;
             return runCollectionViewOperation(myCtx, async () => {
                 const session = ClusterSession.getSession(myCtx.sessionId);
@@ -346,6 +348,9 @@ export const collectionsViewRouter = router({
                 return session.getCurrentPageAsTable(input);
             });
         }),
+    copyGridCell: publicProcedureWithTelemetry.input(gridCellAddressSchema).mutation(async ({ input, ctx }) => {
+        await copyGridCell((ctx as RouterContext).sessionId, input);
+    }),
     getCurrentPageAsTree: publicProcedureWithTelemetry
         // procedure type
         .query(async ({ ctx }) => {

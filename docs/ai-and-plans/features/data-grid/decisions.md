@@ -21,6 +21,7 @@ implementation remains subject to the planned work items and later gates.
 | 0007 | Column-width hold release and width scope         | Accepted | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
 | 0008 | Position-based Tree node keys                     | Accepted | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
 | 0009 | Header-menu column sizing without dragging        | Accepted | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
+| 0010 | Additive projection header hints                  | Accepted | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -272,6 +273,9 @@ and platform copy shortcuts such as Ctrl+Insert, rather than restricting the
 implementation to a remembered Ctrl/Cmd+C keydown. This clarifies O3's input
 route; typed copy and range selection remain out of scope.
 
+The display-only restriction was superseded on the unified Table/Tree Copy branch. See
+[the current design](./design.md) for native label and value Copy. Range selection remains out of scope.
+
 ## 0007 - Column-width hold release and width scope
 
 **Status:** Accepted · **Date:** 2026-12-01
@@ -376,3 +380,29 @@ Recheck the synthetic double-click and the header DOM on any RDG upgrade; see
   header rendered after mount, and focus return after focus moved elsewhere.
 - An operator F5 pass on 2026-12-02 confirmed both commands, pointer and keyboard menus,
   scrolled-in headers, Tree sizing and focus after Escape.
+
+## 0010 - Additive projection header hints
+
+**Status:** Accepted · **Date:** 2026-12-03 · **PR:** #1171
+
+### Decision
+
+Merge header hints from the executed projection with columns discovered from the current page.
+Hints retain selected columns even when every returned document lacks the field or the result
+is empty. They never hide fields returned by the data or manufacture rows, cell values,
+document identities or shared completion-schema knowledge.
+
+Root `_id` remains first when returned or hinted. Other hinted columns follow projection order,
+then additional returned columns follow discovery order. Positive selections and computed
+outputs contribute hints at the active nested path; exclusions do not. Inclusion projections
+retain their implicit root `_id` unless explicitly excluded.
+
+### Rationale and alternatives
+
+The operator approved additive hints because "it's just a hint and fields in data will still
+show up." This replaces the draft's result-only discovery and its no-columns-on-empty-result
+behavior, while retaining real data as the source of cell values.
+
+A dummy document was considered and rejected in favor of explicit column metadata: hints do
+not need synthetic result rows and cannot contaminate row identity, copy addresses or schema
+inference.

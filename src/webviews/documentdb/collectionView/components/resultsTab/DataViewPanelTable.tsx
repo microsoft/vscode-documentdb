@@ -8,7 +8,14 @@ import * as React from 'react';
 import { Cell, DataGrid, Row, type Column, type DataGridHandle, type DefaultColumnOptions } from 'react-data-grid';
 // eslint-disable-next-line import/no-internal-modules -- beta.64 explicitly exports this public stylesheet subpath.
 import 'react-data-grid/lib/styles.css';
-import { getCell, type ColumnKey, type TablePage, type TableRow } from '../../../../../utils/documentGrid/types';
+import {
+    getCell,
+    type ColumnKey,
+    type GridCellAddress,
+    type TableCellAddress,
+    type TablePage,
+    type TableRow,
+} from '../../../../../utils/documentGrid/types';
 import { CollectionViewContext } from '../../collectionViewContext';
 import './dataGridTheme.scss';
 import './dataViewPanelTable.scss';
@@ -16,7 +23,7 @@ import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
 import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
 import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
-import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
+import { gridCellCopyContext, useFocusedCellCopy } from './useFocusedCellCopyFallback';
 import { useStableColumnWidths, type ColumnWidthCache, type ColumnWidthScope } from './useStableColumnWidths';
 
 interface DataViewPanelTableProps {
@@ -29,6 +36,7 @@ interface DataViewPanelTableProps {
     /** Decided when the page was accepted; without it, widths are neither restored nor remembered. */
     readonly widthScope?: ColumnWidthScope;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
+    readonly copyValue?: (address: GridCellAddress) => void;
 }
 
 export interface DataViewPanelTableFocusRequest {
@@ -41,8 +49,15 @@ const defaultColumnOptions: DefaultColumnOptions<TableRow, unknown> = {
     resizable: true,
 };
 
-function tableCellText(row: TableRow, key: ColumnKey): string {
-    return getCell(row, key)?.display ?? '';
+function tableCellAddress(
+    page: TablePage | undefined,
+    row: TableRow,
+    columnIndex: number,
+): TableCellAddress | undefined {
+    const column = page?.columns[columnIndex];
+    return page?.copyPageId && row.copyRowIndex !== undefined && column && getCell(row, column.key)
+        ? { view: 'table', pageId: page.copyPageId, rowIndex: row.copyRowIndex, columnIndex }
+        : undefined;
 }
 
 export function DataViewPanelTable({
@@ -54,6 +69,7 @@ export function DataViewPanelTable({
     columnWidthCache,
     widthScope,
     focusRequest,
+    copyValue,
 }: DataViewPanelTableProps): React.JSX.Element {
     const [currentContext] = React.useContext(CollectionViewContext);
     const gridRef = React.useRef<DataGridHandle>(null);
@@ -98,7 +114,8 @@ export function DataViewPanelTable({
         if (
             focusRequest === undefined ||
             handledFocusRequestRef.current === focusRequest ||
-            focusRequest.page !== page
+            focusRequest.page !== page ||
+            page.columns.length === 0
         ) {
             return;
         }
@@ -224,15 +241,19 @@ export function DataViewPanelTable({
             ),
         [page?.columns, overrideFor],
     );
-    const focusedCellText = React.useCallback(
-        (rowIdx: number, columnIdx: number): string | undefined => {
+    useFocusedCellCopy(
+        gridRef,
+        (rowIdx, columnIdx) => {
+            if (rowIdx === -1) {
+                const column = page?.columns[columnIdx];
+                return column && { label: column.label };
+            }
             const row = page?.rows[rowIdx];
-            const key = page?.columns[columnIdx]?.key;
-            return row === undefined || key === undefined ? undefined : tableCellText(row, key);
+            const address = copyValue && row && tableCellAddress(page, row, columnIdx);
+            return address && { address };
         },
-        [page],
+        copyValue,
     );
-    useFocusedCellCopyFallback(gridRef, focusedCellText);
 
     if (currentContext.isFirstTimeLoad) {
         return <LoadingAnimationTable />;
@@ -270,28 +291,25 @@ export function DataViewPanelTable({
                     onStepIn(row.rowKey, columnKey, 'pointer');
                 }
             }}
-            onCellCopy={({ column, row }, event): void => {
-                const columnKey = page?.columns[column.idx]?.key;
-                if (columnKey === undefined) {
-                    return;
-                }
-                event.preventDefault();
-                event.clipboardData.setData('text/plain', tableCellText(row, columnKey));
-            }}
             renderers={{
-                renderCell: (key, props): React.JSX.Element => (
-                    <Cell
-                        key={key}
-                        {...props}
-                        onFocusCapture={(event): void => {
-                            props.onFocusCapture?.(event);
-                            if (!event.defaultPrevented && event.target === event.currentTarget) {
-                                // Native Tab exit uses the remembered position, not the focused DOM cell.
-                                props.setActivePosition({ rowIdx: props.rowIdx, idx: props.column.idx });
-                            }
-                        }}
-                    />
-                ),
+                renderCell: (key, props): React.JSX.Element => {
+                    const address = copyValue && tableCellAddress(page, props.row, props.column.idx);
+                    return (
+                        <Cell
+                            key={key}
+                            {...props}
+                            data-vscode-context={address && gridCellCopyContext(columnResizeSessionId, address)}
+                            aria-keyshortcuts={address ? 'Alt+Shift+C' : undefined}
+                            onFocusCapture={(event): void => {
+                                props.onFocusCapture?.(event);
+                                if (!event.defaultPrevented && event.target === event.currentTarget) {
+                                    // Native Tab exit uses the remembered position, not the focused DOM cell.
+                                    props.setActivePosition({ rowIdx: props.rowIdx, idx: props.column.idx });
+                                }
+                            }}
+                        />
+                    );
+                },
                 renderRow: (key, props): React.JSX.Element => (
                     <Row key={key} {...props} onKeyDown={(event): void => handleRowKeyDown(props.row, event)} />
                 ),

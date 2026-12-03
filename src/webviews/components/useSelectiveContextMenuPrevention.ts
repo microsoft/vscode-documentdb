@@ -7,10 +7,8 @@ import { useEffect } from 'react';
 
 /**
  * Custom hook that selectively prevents context menus based on element selectors.
- * Allows context menus in Monaco editor elements and on grid column headers that carry a
- * `data-vscode-context` payload (stamped by a capture-phase listener before this bubble-phase
- * listener runs), so VS Code can show its native webview menu there. Context menus are
- * prevented everywhere else, including ordinary data cells and other UI elements.
+ * Allows context menus in Monaco, stamped grid column headers and an optional caller-provided
+ * native menu target. Context menus are prevented everywhere else.
  *
  * Additional editor selectors can be added to the allowlist as needed.
  */
@@ -27,17 +25,19 @@ const ALLOWED_SELECTORS = [
     // Add other editor selectors here as needed
 ];
 
-export const useSelectiveContextMenuPrevention = (): void => {
+export const useSelectiveContextMenuPrevention = (nativeMenuSelector?: string): void => {
     useEffect(() => {
-        const allowedSelectors = ALLOWED_SELECTORS;
+        const allowedSelectors = nativeMenuSelector ? [...ALLOWED_SELECTORS, nativeMenuSelector] : ALLOWED_SELECTORS;
 
         const handleContextMenu = (e: MouseEvent): void => {
-            const target = e.target as HTMLElement;
+            const target = e.target;
 
             // Check if target is within any allowed element
-            const isInAllowedElement = allowedSelectors.some((selector) => target.closest(selector) !== null);
+            const isInAllowedElement =
+                target instanceof Element && allowedSelectors.some((selector) => target.closest(selector) !== null);
 
-            const hasNativeWebviewMenu = target.closest('[role="columnheader"][data-vscode-context]') !== null;
+            const hasNativeWebviewMenu =
+                target instanceof Element && target.closest('[role="columnheader"][data-vscode-context]') !== null;
 
             if (!isInAllowedElement && !hasNativeWebviewMenu) {
                 e.preventDefault();
@@ -49,5 +49,5 @@ export const useSelectiveContextMenuPrevention = (): void => {
         return () => {
             document.removeEventListener('contextmenu', handleContextMenu);
         };
-    }, []);
+    }, [nativeMenuSelector]);
 };

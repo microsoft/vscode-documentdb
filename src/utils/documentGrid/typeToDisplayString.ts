@@ -3,6 +3,9 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import * as l10n from '@vscode/l10n';
+import { type TreeNode } from './types';
+
 const bsonToDisplayStringMap: Record<string, string> = {
     string: 'String',
     number: 'Number',
@@ -34,4 +37,8 @@ const bsonToDisplayStringMap: Record<string, string> = {
 
 export function bsonStringToDisplayString(type: string): string {
     return bsonToDisplayStringMap[type] || 'Unknown';
+}
+
+export function treeTypeText(node: TreeNode): string {
+    return node.depth === 0 ? l10n.t('Document') : bsonStringToDisplayString(node.value.type);
 }
