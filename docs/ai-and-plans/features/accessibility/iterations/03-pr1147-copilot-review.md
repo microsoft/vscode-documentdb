@@ -240,7 +240,10 @@ evidence. The operator owns thread resolution and PR state.
   strict `typecheck:tests`, and `package` passed. No runtime translation strings changed,
   so `l10n` generation was not applicable. Full Vitest had 10,336 passing and 37 skipped
   tests; the OIDC harness could not find `openssl` on `PATH` and the Fluent UI
-  components-import invariant timed out. A full rerun is needed.
+  components-import invariant timed out.
+- **Case 2 full Vitest rerun (2026-12-03):** All 446 files passed (10,366 tests passed,
+  8 skipped, no failures). The rerun used Git for Windows' OpenSSL on `PATH` and limited
+  Vitest to two local workers, without changing tests or timeouts.
 - **Workbench (2026-12-03):** Not run. The operator declined launching the locally built
   development extension. The split-title and same-file caret checks (C01), column fit
   checks (C06), and foreground and delayed focus checks (C07) remain unverified. Do not
