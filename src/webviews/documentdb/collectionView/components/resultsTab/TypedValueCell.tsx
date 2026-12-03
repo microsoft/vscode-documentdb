@@ -59,7 +59,9 @@ const useStyles = makeStyles({
         marginInlineStart: 'auto',
         paddingInlineStart: '3px',
         fontSize: 'smaller',
-        opacity: 0.4,
+        // Inherits the row color, so it follows selection and theme overrides. Below about 0.67
+        // the marker drops under 4.5:1 on hovered and selected rows in Dark 2026 (#382, #771).
+        opacity: 0.8,
     },
     srOnly: {
         position: 'absolute',

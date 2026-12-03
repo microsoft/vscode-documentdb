@@ -19,7 +19,10 @@ export interface HarnessCall {
 declare global {
     interface Window {
         __harnessCalls: HarnessCall[];
-        __releaseScenarioReply?: (tag: string) => boolean;
+        __releaseScenarioReply?: ((tag: string) => boolean) & {
+            /** Reports whether a reply is held under `tag`, without recording an error. */
+            readonly isHeld?: (tag: string) => boolean;
+        };
     }
 }
 
@@ -40,9 +43,10 @@ export function fakeVsCodeApi(rpc: RpcFixtures, errors: string[]): typeof window
     window.__harnessCalls = calls;
     const subscriptions = new Set<string>();
     const held = new Map<string, { id: string; reply: () => void }[]>();
+    const seenPaths = new Set<string>();
     let acquired = false;
 
-    window.__releaseScenarioReply = (tag: string): boolean => {
+    const releaseScenarioReply = (tag: string): boolean => {
         const replies = held.get(tag);
         if (!replies?.length) {
             errors.push(`No held scenario reply: ${tag}`);
@@ -52,6 +56,10 @@ export function fakeVsCodeApi(rpc: RpcFixtures, errors: string[]): typeof window
         for (const { reply } of replies) reply();
         return true;
     };
+    // The probe belongs to this installation's release, so replacing the release replaces it too.
+    window.__releaseScenarioReply = Object.assign(releaseScenarioReply, {
+        isHeld: (tag: string): boolean => (held.get(tag)?.length ?? 0) > 0,
+    });
 
     function send(message: VsCodeLinkResponseMessage): void {
         window.postMessage(message, window.location.origin);
@@ -83,9 +91,10 @@ export function fakeVsCodeApi(rpc: RpcFixtures, errors: string[]): typeof window
         if (response.keepOpen) {
             subscriptions.add(id);
         }
-        const selected = response.cases?.find(
-            (item): boolean => JSON.stringify(item.input) === JSON.stringify(op.input),
-        );
+        const selected =
+            response.cases?.find((item): boolean => JSON.stringify(item.input) === JSON.stringify(op.input)) ??
+            (seenPaths.has(op.path) ? response.afterFirst : undefined);
+        seenPaths.add(op.path);
         const reply = (): void => {
             if (response.keepOpen && !subscriptions.has(id)) {
                 return;

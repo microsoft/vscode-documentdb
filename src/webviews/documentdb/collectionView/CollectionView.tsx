@@ -19,17 +19,24 @@ import {
 } from 'react';
 import {
     type ColumnKey,
+    fieldColumnKey,
     fieldFromColumnKey,
     getCell,
     type TableCellAddress,
     type TablePage,
     type TreeNode,
 } from '../../../utils/documentGrid/types';
+import {
+    isConnectionUnavailableMessage,
+    isConnectionUnavailableResponse,
+} from '../../_integration/connectionUnavailable';
 import { useTrpcClient } from '../../_integration/useTrpcClient';
 import { useViewLoadTelemetry } from '../../_integration/useViewLoadTelemetry';
 import { Announcer } from '../../components/accessibility';
+import { DisconnectedOverlay } from '../../components/DisconnectedOverlay';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
 import { setCompletionContext } from '../../query-language-support';
+import { useBoundViewRecovery } from '../useBoundViewRecovery';
 import './collectionView.scss';
 import {
     CollectionViewContext,
@@ -57,7 +64,7 @@ import { ToolbarTableNavigation } from './components/toolbar/ToolbarTableNavigat
 import { ToolbarViewNavigation } from './components/toolbar/ToolbarViewNavigation';
 import { ViewSwitcher } from './components/toolbar/ViewSwitcher';
 import { IndexesTab } from './indexesTab/IndexesTab';
-import { stage1Failed, stage1Succeeded, startStage1Load } from './queryInsightsReducer';
+import { cancelStages12, stage1Failed, stage1Succeeded, startStage1Load } from './queryInsightsReducer';
 import { QueryInsightsMain } from './queryInsightsTab/QueryInsightsTab';
 import { extractErrorCode } from './utils/errorCodeExtractor';
 
@@ -74,7 +81,7 @@ interface QueryResults {
 }
 
 interface PendingTableFocusIntent {
-    readonly rowKey: string;
+    readonly target: Omit<DataViewPanelTableFocusRequest, 'page'>;
     readonly activeQuery: CollectionViewContextType['activeQuery'];
     readonly destinationPath: string[];
     request?: number;
@@ -229,6 +236,54 @@ export const CollectionView = (): JSX.Element => {
     const tablePageRequestRef = useRef<number | undefined>(undefined);
     currentQueryResultsRef.current = currentQueryResults;
     currentContextRef.current = currentContext;
+    const queryRequestRef = useRef(0);
+    const indexPollPausedRef = useRef(false);
+
+    const onShowUnavailable = useCallback((): void => {
+        setCurrentContext((prev) => ({
+            ...prev,
+            isLoading: false,
+            queryInsights: cancelStages12(prev.queryInsights),
+        }));
+    }, []);
+    const {
+        unavailable,
+        setUnavailable,
+        unavailableRef,
+        revisionRef: lifecycleRevisionRef,
+        disposedRef,
+        recovering,
+        showUnavailable,
+        isOperationCurrent,
+        closeView,
+    } = useBoundViewRecovery({
+        close: trpcClient.mongoClusters.collectionView.closeView,
+        common: trpcClient.common,
+        onShowUnavailable,
+    });
+
+    const beginOperation = useCallback((revealUnavailable = true): number | undefined => {
+        if (unavailableRef.current) {
+            if (revealUnavailable) {
+                setUnavailable(unavailableRef.current);
+            }
+            return undefined;
+        }
+        return lifecycleRevisionRef.current;
+    }, []);
+
+    useEffect(() => {
+        const handleMessage = (event: MessageEvent<unknown>): void => {
+            if (isConnectionUnavailableMessage(event.data)) {
+                showUnavailable(event.data.unavailable);
+            }
+        };
+        window.addEventListener('message', handleMessage);
+        return () => {
+            window.removeEventListener('message', handleMessage);
+            disposedRef.current = true;
+        };
+    }, [showUnavailable]);
 
     function disposePendingTableFocusIntent(): void {
         const intent = pendingTableFocusIntentRef.current;
@@ -322,6 +377,10 @@ export const CollectionView = (): JSX.Element => {
      * `startStage1Load` in `queryInsightsReducer.ts`.
      */
     const prefetchQueryInsights = (): void => {
+        const lifecycleRevision = beginOperation(false);
+        if (lifecycleRevision === undefined) {
+            return;
+        }
         // Claim the Stage 1 load from inside the functional updater so the
         // gate reads React's latest queued state via `prev`, never the render
         // closure or a ref. The reset effect's `queryInsights → idle` is
@@ -346,6 +405,13 @@ export const CollectionView = (): JSX.Element => {
         void trpcClient.mongoClusters.collectionView.queryInsights.getQueryInsightsStage1
             .query()
             .then((stage1Data) => {
+                if (!isOperationCurrent(lifecycleRevision)) {
+                    return;
+                }
+                if (isConnectionUnavailableResponse(stage1Data)) {
+                    showUnavailable(stage1Data.unavailable);
+                    return;
+                }
                 // The reducer auto-chains `s1Loading → s2Loading` so the
                 // Stage 2 fetch effect in QueryInsightsTab picks up
                 // immediately when the user lands on the tab.
@@ -366,6 +432,9 @@ export const CollectionView = (): JSX.Element => {
                 console.debug('Stage 1 data prefetched:', stage1Data);
             })
             .catch((error) => {
+                if (!isOperationCurrent(lifecycleRevision)) {
+                    return;
+                }
                 const errorCode = extractErrorCode(error);
                 const message = error instanceof Error ? error.message : String(error);
                 setCurrentContext((prev) => {
@@ -411,6 +480,11 @@ export const CollectionView = (): JSX.Element => {
     }
 
     function getDataForView(selectedView: Views): void {
+        const lifecycleRevision = beginOperation();
+        if (lifecycleRevision === undefined) {
+            settleFirstLoad('failed');
+            return;
+        }
         if (cachedQueryRef.current !== currentContextRef.current.activeQuery) {
             return;
         }
@@ -431,7 +505,8 @@ export const CollectionView = (): JSX.Element => {
                 cancelPendingTableFocusIntent();
             }
         }
-        const isCurrentRequest = (): boolean => request === dataRequestRef.current;
+        const isCurrentRequest = (): boolean =>
+            request === dataRequestRef.current && isOperationCurrent(lifecycleRevision);
         switch (selectedView) {
             case Views.TABLE: {
                 const requestQuery = currentContextRef.current.activeQuery;
@@ -439,6 +514,13 @@ export const CollectionView = (): JSX.Element => {
                     .query(path)
                     .then((result) => {
                         if (!isCurrentRequest()) {
+                            return;
+                        }
+                        if (isConnectionUnavailableResponse(result)) {
+                            if (pendingTableFocusIntentRef.current?.request === request) {
+                                cancelPendingTableFocusIntent();
+                            }
+                            showUnavailable(result.unavailable);
                             return;
                         }
                         const claimedFocusIntent = pendingTableFocusIntentRef.current;
@@ -472,7 +554,7 @@ export const CollectionView = (): JSX.Element => {
                             tableWidthScope,
                         }));
                         if (completesFocusRequest && claimedFocusIntent !== undefined) {
-                            setTableFocusRequest({ page: result, rowKey: claimedFocusIntent.rowKey });
+                            setTableFocusRequest({ page: result, ...claimedFocusIntent.target });
                         }
                         handleSelectedRowKeysChange([]);
                         settleFirstLoad(firstLoadDocumentCountRef.current === 0 ? 'empty' : 'dataShown');
@@ -500,6 +582,10 @@ export const CollectionView = (): JSX.Element => {
                         if (!isCurrentRequest()) {
                             return;
                         }
+                        if (isConnectionUnavailableResponse(result)) {
+                            showUnavailable(result.unavailable);
+                            return;
+                        }
                         setCurrentQueryResults((prev) => ({
                             ...prev,
                             treeNodes: result,
@@ -523,6 +609,10 @@ export const CollectionView = (): JSX.Element => {
                     .query()
                     .then((result) => {
                         if (!isCurrentRequest()) {
+                            return;
+                        }
+                        if (isConnectionUnavailableResponse(result)) {
+                            showUnavailable(result.unavailable);
                             return;
                         }
                         setCurrentQueryResults((prev) => ({
@@ -549,13 +639,26 @@ export const CollectionView = (): JSX.Element => {
         }
     }
 
-    function updateAutoCompletionData(): void {
+    function updateAutoCompletionData(queryRevision: number): void {
+        const lifecycleRevision = beginOperation();
+        if (lifecycleRevision === undefined) {
+            return;
+        }
         trpcClient.mongoClusters.collectionView.getFieldCompletionData
             .query()
             .then((fields) => {
-                setCompletionContext(configuration.sessionId, { fields });
+                if (queryRevision === queryRequestRef.current && isOperationCurrent(lifecycleRevision)) {
+                    if (isConnectionUnavailableResponse(fields)) {
+                        showUnavailable(fields.unavailable);
+                        return;
+                    }
+                    setCompletionContext(configuration.sessionId, { fields });
+                }
             })
             .catch((error) => {
+                if (queryRevision !== queryRequestRef.current || !isOperationCurrent(lifecycleRevision)) {
+                    return;
+                }
                 console.debug('Failed to update field completion data:', error);
                 // Non-blocking — completion will work without fields
                 trpcClient.common.reportEvent
@@ -572,7 +675,17 @@ export const CollectionView = (): JSX.Element => {
     }
 
     useEffect(() => {
+        const lifecycleRevision = beginOperation();
+        if (lifecycleRevision === undefined) {
+            return;
+        }
+        const requestRevision = ++queryRequestRef.current;
         let cancelled = false;
+        const isCurrent = (): boolean =>
+            !cancelled &&
+            currentContext.activeQuery === currentContextRef.current.activeQuery &&
+            requestRevision === queryRequestRef.current &&
+            isOperationCurrent(lifecycleRevision);
         cancelPendingTableFocusIntent();
         cachedQueryRef.current = undefined;
         ++dataRequestRef.current;
@@ -607,7 +720,11 @@ export const CollectionView = (): JSX.Element => {
                 executionIntent: currentContext.activeQuery.executionIntent ?? 'pagination',
             })
             .then((response) => {
-                if (cancelled || currentContext.activeQuery !== currentContextRef.current.activeQuery) {
+                if (!isCurrent()) {
+                    return;
+                }
+                if (isConnectionUnavailableResponse(response)) {
+                    showUnavailable(response.unavailable);
                     return;
                 }
                 cachedQueryRef.current = currentContext.activeQuery;
@@ -619,7 +736,7 @@ export const CollectionView = (): JSX.Element => {
 
                 // 2. This is the time to update the auto-completion data
                 //    Since now we do know more about the data returned from the query
-                updateAutoCompletionData();
+                updateAutoCompletionData(requestRevision);
 
                 // 3. Load the data for the current view
                 getDataForView(currentContextRef.current.currentView);
@@ -638,13 +755,13 @@ export const CollectionView = (): JSX.Element => {
                 setCurrentContext((prev) => ({ ...prev, isLoading: false, isFirstTimeLoad: false }));
             })
             .catch(async (error) => {
-                if (cancelled || currentContext.activeQuery !== currentContextRef.current.activeQuery) {
+                if (!isCurrent()) {
                     return;
                 }
                 settleFirstLoad('failed');
                 const cause = error instanceof Error ? error.message : String(error);
                 const explained = await trpcClient.common.explainOperationFailure.query({ message: cause });
-                if (cancelled || currentContext.activeQuery !== currentContextRef.current.activeQuery) {
+                if (!isCurrent()) {
                     return;
                 }
                 void trpcClient.common.displayErrorMessage.mutate({
@@ -654,7 +771,7 @@ export const CollectionView = (): JSX.Element => {
                 });
             })
             .finally(() => {
-                if (!cancelled && currentContext.activeQuery === currentContextRef.current.activeQuery) {
+                if (isCurrent()) {
                     setCurrentContext((prev) => ({ ...prev, isLoading: false, isFirstTimeLoad: false }));
                 }
             });
@@ -671,6 +788,9 @@ export const CollectionView = (): JSX.Element => {
     }, [currentContext.currentViewState?.currentPath]);
 
     const handleViewChanged = (selection: Views): void => {
+        if (beginOperation() === undefined) {
+            return;
+        }
         cancelPendingTableFocusIntent();
         void trpcClient.mongoClusters.collectionView.setCollectionDocumentView.mutate(selection).catch((error) => {
             console.warn('Failed to remember the document view:', error);
@@ -694,6 +814,10 @@ export const CollectionView = (): JSX.Element => {
     };
 
     function handleDeleteDocumentRequest(): void {
+        const lifecycleRevision = beginOperation();
+        if (lifecycleRevision === undefined) {
+            return;
+        }
         const targets = getSelectedTargets(currentContextRef.current);
         if (!targets?.length) {
             return;
@@ -703,6 +827,13 @@ export const CollectionView = (): JSX.Element => {
         trpcClient.mongoClusters.collectionView.deleteDocumentsById
             .mutate(requestedIds)
             .then((acknowledged) => {
+                if (!isOperationCurrent(lifecycleRevision)) {
+                    return;
+                }
+                if (isConnectionUnavailableResponse(acknowledged)) {
+                    showUnavailable(acknowledged.unavailable);
+                    return;
+                }
                 if (!acknowledged) {
                     return;
                 }
@@ -737,6 +868,9 @@ export const CollectionView = (): JSX.Element => {
                 });
             })
             .catch((error) => {
+                if (!isOperationCurrent(lifecycleRevision)) {
+                    return;
+                }
                 void trpcClient.common.displayErrorMessage.mutate({
                     message: l10n.t('Error deleting selected documents'),
                     modal: false,
@@ -746,17 +880,30 @@ export const CollectionView = (): JSX.Element => {
     }
 
     function openSelectedDocument(open: (documentId: string) => Promise<unknown>): void {
+        const lifecycleRevision = beginOperation();
+        if (lifecycleRevision === undefined) {
+            return;
+        }
         const targets = getSelectedTargets(currentContextRef.current);
         if (targets?.length !== 1) {
             return;
         }
-        open(targets[0].documentId).catch((error) => {
-            void trpcClient.common.displayErrorMessage.mutate({
-                message: l10n.t('Error opening the document view'),
-                modal: false,
-                cause: error instanceof Error ? error.message : String(error),
+        open(targets[0].documentId)
+            .then((response) => {
+                if (isOperationCurrent(lifecycleRevision) && isConnectionUnavailableResponse(response)) {
+                    showUnavailable(response.unavailable);
+                }
+            })
+            .catch((error) => {
+                if (!isOperationCurrent(lifecycleRevision)) {
+                    return;
+                }
+                void trpcClient.common.displayErrorMessage.mutate({
+                    message: l10n.t('Error opening the document view'),
+                    modal: false,
+                    cause: error instanceof Error ? error.message : String(error),
+                });
             });
-        });
     }
 
     function handleViewDocumentRequest(): void {
@@ -772,13 +919,64 @@ export const CollectionView = (): JSX.Element => {
     }
 
     function handleAddDocumentRequest(): void {
-        trpcClient.mongoClusters.collectionView.addDocument.mutate().catch((error) => {
-            void trpcClient.common.displayErrorMessage.mutate({
-                message: l10n.t('Error opening the document view'),
-                modal: false,
-                cause: error instanceof Error ? error.message : String(error),
+        const lifecycleRevision = beginOperation();
+        if (lifecycleRevision === undefined) {
+            return;
+        }
+        trpcClient.mongoClusters.collectionView.addDocument
+            .mutate()
+            .then((response) => {
+                if (isOperationCurrent(lifecycleRevision) && isConnectionUnavailableResponse(response)) {
+                    showUnavailable(response.unavailable);
+                }
+            })
+            .catch((error) => {
+                if (!isOperationCurrent(lifecycleRevision)) {
+                    return;
+                }
+                void trpcClient.common.displayErrorMessage.mutate({
+                    message: l10n.t('Error opening the document view'),
+                    modal: false,
+                    cause: error instanceof Error ? error.message : String(error),
+                });
             });
-        });
+    }
+
+    function requestTableFocus(destinationPath: string[], target: PendingTableFocusIntent['target']): void {
+        cancelPendingTableFocusIntent();
+        const initiatingArea = resultsDisplayAreaRef.current;
+        if (!initiatingArea) {
+            return;
+        }
+
+        const origin = target.stepOut?.origin;
+        const onFocusIn = (event: FocusEvent): void => {
+            const focusMoved = origin
+                ? event.target !== origin
+                : event.target instanceof Node && !initiatingArea.contains(event.target);
+            if (pendingTableFocusIntentRef.current === intent && focusMoved) {
+                cancelPendingTableFocusIntent();
+            }
+        };
+        const onWindowBlur = (): void => {
+            cancelPendingTableFocusIntent();
+        };
+        const intent: PendingTableFocusIntent = {
+            target,
+            activeQuery: currentContextRef.current.activeQuery,
+            destinationPath,
+            dispose: (): void => {
+                document.removeEventListener('focusin', onFocusIn, true);
+                if (origin) {
+                    window.removeEventListener('blur', onWindowBlur);
+                }
+            },
+        };
+        pendingTableFocusIntentRef.current = intent;
+        document.addEventListener('focusin', onFocusIn, true);
+        if (origin) {
+            window.addEventListener('blur', onWindowBlur);
+        }
     }
 
     /** Requests full-value copy only while the addressed table page is still current. */
@@ -815,38 +1013,14 @@ export const CollectionView = (): JSX.Element => {
         ) {
             return;
         }
+        if (beginOperation() === undefined) {
+            return;
+        }
 
         const newPath = [...path, field];
 
         if (gesture === 'keyboard') {
-            cancelPendingTableFocusIntent();
-            const initiatingArea = resultsDisplayAreaRef.current;
-            if (initiatingArea !== undefined && initiatingArea !== null) {
-                let listening = true;
-                const dispose = (): void => {
-                    if (listening) {
-                        document.removeEventListener('focusin', onFocusIn, true);
-                        listening = false;
-                    }
-                };
-                const onFocusIn = (event: FocusEvent): void => {
-                    if (
-                        pendingTableFocusIntentRef.current === intent &&
-                        event.target instanceof Node &&
-                        !initiatingArea.contains(event.target)
-                    ) {
-                        cancelPendingTableFocusIntent();
-                    }
-                };
-                const intent: PendingTableFocusIntent = {
-                    rowKey,
-                    activeQuery: context.activeQuery,
-                    destinationPath: newPath,
-                    dispose,
-                };
-                pendingTableFocusIntentRef.current = intent;
-                document.addEventListener('focusin', onFocusIn, true);
-            }
+            requestTableFocus(newPath, { rowKey });
         }
 
         setCurrentContext((prev) => ({
@@ -871,15 +1045,29 @@ export const CollectionView = (): JSX.Element => {
             });
     }
 
-    function handleStepUpRequest(source: 'step-out-button' | 'mouse-back-button'): void {
+    function handleStepUpRequest(
+        source: 'step-out-button' | 'mouse-back-button' | 'keyboard-backspace',
+        origin?: HTMLElement,
+    ): void {
         const context = currentContextRef.current;
         const path = context.currentViewState?.currentPath ?? [];
-        if (context.currentView !== Views.TABLE || path.length === 0) {
+        const field = path.at(-1);
+        if (context.currentView !== Views.TABLE || field === undefined) {
+            return;
+        }
+        if (beginOperation() === undefined) {
             return;
         }
 
-        cancelPendingTableFocusIntent();
         const newPath = path.slice(0, -1);
+        if (origin) {
+            // RDG has one header row; its first data row has aria-rowindex 2.
+            const rowIdx = Number(origin.parentElement?.getAttribute('aria-rowindex')) - 2;
+            const rowKey = currentQueryResultsRef.current?.tablePage?.rows[rowIdx]?.rowKey;
+            requestTableFocus(newPath, { rowKey, stepOut: { origin, columnKey: fieldColumnKey(field) } });
+        } else {
+            cancelPendingTableFocusIntent();
+        }
         setCurrentContext((prev) => ({
             ...prev,
             currentViewState: {
@@ -924,23 +1112,45 @@ export const CollectionView = (): JSX.Element => {
     }
 
     function handleResultsKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-        const picker = viewPickerRef.current;
+        const target = event.target;
         if (
-            event.key !== 'Escape' ||
+            (event.key !== 'Escape' && event.key !== 'Backspace') ||
             event.defaultPrevented ||
             event.altKey ||
             event.ctrlKey ||
             event.metaKey ||
             event.shiftKey ||
-            !(event.target instanceof HTMLElement) ||
-            !event.target.matches('[role="gridcell"], [role="columnheader"]') ||
-            !event.target.closest('[role="grid"], [role="treegrid"]') ||
-            !picker ||
-            picker.disabled
+            !(target instanceof HTMLElement) ||
+            !target.matches('[role="gridcell"], [role="columnheader"]') ||
+            !closestGrid(target)
         ) {
             return;
         }
-        // Bubble after cell/popup handlers; only grid cells can request this exit.
+        // Bubble after cell and popup handlers so they can handle the key first.
+        if (event.key === 'Backspace') {
+            if (
+                currentContext.currentView !== Views.TABLE ||
+                !currentContext.currentViewState?.currentPath.length ||
+                target !== document.activeElement ||
+                !event.currentTarget.contains(target) ||
+                target.isContentEditable ||
+                target.matches('input, textarea, select') ||
+                event.nativeEvent.isComposing
+            ) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) {
+                handleStepUpRequest('keyboard-backspace', target);
+            }
+            return;
+        }
+
+        const picker = viewPickerRef.current;
+        if (!picker || picker.disabled) {
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         if (currentContext.currentView === Views.TABLE) {
@@ -991,218 +1201,260 @@ export const CollectionView = (): JSX.Element => {
     }
 
     return (
-        <CollectionViewContext.Provider value={[currentContext, setCurrentContext]}>
-            <div className="collectionView">
-                {currentContext.isLoading && (
-                    <ProgressBar thickness="large" shape="square" className="progressBar" aria-hidden={true} />
-                )}
-
-                {/* Screen reader announcement when query completes */}
-                <Announcer
-                    when={!currentContext.isLoading && currentQueryResults?.documentCount !== undefined}
-                    politeness="assertive"
-                    message={
-                        (currentQueryResults?.documentCount ?? 0) > 0
-                            ? l10n.t('Results found')
-                            : l10n.t('No results found')
-                    }
-                />
-                {gridEntryHint !== undefined && (
-                    <Announcer key={gridEntryHint.id} when={true} message={gridEntryHint.message} politeness="polite" />
-                )}
-
-                <div className="collectionTabHeader">
-                    <TabList
-                        aria-label={l10n.t('Collection views')}
-                        className="collectionTabList"
-                        selectedValue={selectedTab}
-                        onTabSelect={(_event, data) => {
-                            const newTab = data.value as 'tab_result' | 'tab_indexes' | 'tab_queryInsights';
-                            cancelPendingTableFocusIntent();
-
-                            // Report tab switching telemetry
-                            trpcClient.common.reportEvent
-                                .mutate({
-                                    eventName: 'tabChanged',
-                                    properties: {
-                                        previousTab: selectedTab,
-                                        newTab: newTab,
-                                    },
-                                })
-                                .catch((error) => {
-                                    console.debug('Failed to report tab change:', error);
-                                });
-
-                            setSelectedTab(newTab);
-                        }}
-                    >
-                        <Tab id="tab.results" value="tab_result" aria-controls="tabpanel.results">
-                            {l10n.t('Documents')}
-                        </Tab>
-                        <Tab id="tab.indexes" value="tab_indexes" aria-controls="tabpanel.indexes">
-                            {l10n.t('Indexes')}
-                        </Tab>
-                        <Tab id="tab.queryInsights" value="tab_queryInsights" aria-controls="tabpanel.queryInsights">
-                            <span className="queryInsightsTabLabel">{l10n.t('Query Insights')}</span>
-                        </Tab>
-                    </TabList>
-                    {configuration.feedbackPermitted === true && (
-                        <Button
-                            appearance="transparent"
-                            size="small"
-                            icon={<EmojiRegular />}
-                            onClick={() =>
-                                void trpcClient.common.openFeedback.mutate({
-                                    collectionTab: feedbackTab[selectedTab],
-                                })
-                            }
-                        >
-                            {l10n.t('Give Feedback')}
-                        </Button>
-                    )}
-                </div>
-
-                <div
-                    id={selectedTabPanelId}
-                    className="collectionTabPanel"
-                    role="tabpanel"
-                    aria-labelledby={selectedTabId}
-                >
-                    {selectedTab !== 'tab_indexes' && (
-                        <div className="primaryActionBar collectionQueryActionBar">
-                            <CollectionQueryActionBar
-                                variant={selectedTab === 'tab_result' ? 'documents' : 'queryInsights'}
-                            />
-                        </div>
+        <DisconnectedOverlay
+            unavailable={unavailable}
+            onDismiss={() => setUnavailable(undefined)}
+            onClose={() => void closeView()}
+            recovering={recovering}
+        >
+            <CollectionViewContext.Provider
+                value={[
+                    {
+                        ...currentContext,
+                        lifecycle: {
+                            unavailable: unavailableRef.current,
+                            indexPollPausedRef,
+                            beginOperation,
+                            isOperationCurrent,
+                            showUnavailable,
+                        },
+                    },
+                    setCurrentContext,
+                ]}
+            >
+                <div className="collectionView">
+                    {currentContext.isLoading && (
+                        <ProgressBar thickness="large" shape="square" className="progressBar" aria-hidden={true} />
                     )}
 
-                    {selectedTab !== 'tab_indexes' && (
-                        <QueryEditor
-                            onExecuteRequest={() => {
-                                // Get all query values from the editor at once
-                                const query = currentContext.queryEditor?.getCurrentQuery() ?? {
-                                    filter: '{  }',
-                                    project: '{  }',
-                                    sort: '{  }',
-                                    skip: 0,
-                                    limit: 0,
-                                };
-
-                                setCurrentContext((prev) => ({
-                                    ...prev,
-                                    activeQuery: {
-                                        ...prev.activeQuery,
-                                        queryText: query.filter, // deprecated: kept in sync with filter
-                                        filter: query.filter,
-                                        project: query.project,
-                                        sort: query.sort,
-                                        skip: query.skip,
-                                        limit: query.limit,
-                                        pageNumber: 1,
-                                        executionIntent: 'initial',
-                                    },
-                                }));
-
-                                trpcClient.common.reportEvent
-                                    .mutate({
-                                        eventName: 'executeQuery',
-                                        properties: {
-                                            ui: 'shortcut',
-                                        },
-                                        measurements: {
-                                            queryLenth: query.filter.length,
-                                        },
-                                    })
-                                    .catch((error) => {
-                                        console.debug('Failed to report an event:', error);
-                                    });
-                            }}
+                    {/* Screen reader announcement when query completes */}
+                    <Announcer
+                        when={!currentContext.isLoading && currentQueryResults?.documentCount !== undefined}
+                        politeness="assertive"
+                        message={
+                            (currentQueryResults?.documentCount ?? 0) > 0
+                                ? l10n.t('Results found')
+                                : l10n.t('No results found')
+                        }
+                    />
+                    {gridEntryHint !== undefined && (
+                        <Announcer
+                            key={gridEntryHint.id}
+                            when={true}
+                            message={gridEntryHint.message}
+                            politeness="polite"
                         />
                     )}
 
-                    {selectedTab === 'tab_result' && (
-                        <>
-                            <div className="resultsActionBar">
-                                <ToolbarViewNavigation />
-                                <ToolbarDocumentManipulation
-                                    onDeleteClick={handleDeleteDocumentRequest}
-                                    onEditClick={handleEditDocumentRequest}
-                                    onViewClick={handleViewDocumentRequest}
-                                    onAddClick={handleAddDocumentRequest}
-                                />
-                                <ViewSwitcher onViewChanged={handleViewChanged} focusTargetRef={viewPickerRef} />
-                            </div>
-
-                            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Delegates grid Escape and nested Table mouse Back; the wrapper is not independently interactive. */}
-                            <div
-                                className={`resultsDisplayArea${
-                                    configuration.disableHighlightOnHover === true ? ' disableHighlightOnHover' : ''
-                                }`}
-                                ref={resultsDisplayAreaRef}
-                                id="resultsDisplayAreaId"
-                                data-tabster={
-                                    // RDG owns cell Tab order, not Tabster's DOM-order traversal.
-                                    currentContext.currentView === Views.TABLE ||
-                                    currentContext.currentView === Views.TREE
-                                        ? JSON.stringify({ focusable: { ignoreKeydown: { Tab: true } } })
-                                        : undefined
+                    <div className="collectionTabHeader">
+                        <TabList
+                            aria-label={l10n.t('Collection views')}
+                            className="collectionTabList"
+                            selectedValue={selectedTab}
+                            onTabSelect={(_event, data) => {
+                                if (beginOperation() === undefined) {
+                                    return;
                                 }
-                                onFocus={handleGridFocus}
-                                onBlur={handleGridBlur}
-                                onKeyDown={handleResultsKeyDown}
-                                onMouseDownCapture={handleResultsMouseBack}
-                                onMouseUpCapture={handleResultsMouseBack}
-                                onAuxClickCapture={handleResultsMouseBack}
+                                const newTab = data.value as 'tab_result' | 'tab_indexes' | 'tab_queryInsights';
+                                cancelPendingTableFocusIntent();
+
+                                // Report tab switching telemetry
+                                trpcClient.common.reportEvent
+                                    .mutate({
+                                        eventName: 'tabChanged',
+                                        properties: {
+                                            previousTab: selectedTab,
+                                            newTab: newTab,
+                                        },
+                                    })
+                                    .catch((error) => {
+                                        console.debug('Failed to report tab change:', error);
+                                    });
+
+                                setSelectedTab(newTab);
+                            }}
+                        >
+                            <Tab id="tab.results" value="tab_result" aria-controls="tabpanel.results">
+                                {l10n.t('Documents')}
+                            </Tab>
+                            <Tab id="tab.indexes" value="tab_indexes" aria-controls="tabpanel.indexes">
+                                {l10n.t('Indexes')}
+                            </Tab>
+                            <Tab
+                                id="tab.queryInsights"
+                                value="tab_queryInsights"
+                                aria-controls="tabpanel.queryInsights"
                             >
-                                {
-                                    {
-                                        'Table View': (
-                                            <DataViewPanelTable
-                                                page={currentQueryResults?.tablePage}
-                                                selectedRowKeys={currentContext.dataSelection.selectedRowKeys}
-                                                onSelectedRowKeysChange={handleSelectedRowKeysChange}
-                                                onStepIn={handleStepInRequest}
-                                                columnWidthCache={columnWidthCacheRef.current}
-                                                widthScope={currentQueryResults?.tableWidthScope}
-                                                focusRequest={tableFocusRequest}
-                                                copyCell={
-                                                    !currentContext.isLoading &&
-                                                    currentQueryResults?.tablePageQuery === currentContext.activeQuery &&
-                                                    currentQueryResults.tableWidthScope?.pathKey ===
-                                                        JSON.stringify(currentContext.currentViewState?.currentPath ?? [])
-                                                        ? {
-                                                              sessionId: configuration.sessionId,
-                                                              copyValue: (address): void =>
-                                                                  void handleCopyCellValue(address),
-                                                          }
-                                                        : undefined
-                                                }
-                                            />
-                                        ),
-                                        'Tree View': <DataViewPanelTree nodes={currentQueryResults?.treeNodes ?? []} />,
-                                        'JSON View': (
-                                            <DataViewPanelJSON value={currentQueryResults?.jsonDocuments ?? []} />
-                                        ),
-                                        default: <div>error &apos;{currentContext.currentView}&apos;</div>,
-                                    }[currentContext.currentView] // switch-statement
+                                <span className="queryInsightsTabLabel">{l10n.t('Query Insights')}</span>
+                            </Tab>
+                        </TabList>
+                        {configuration.feedbackPermitted === true && (
+                            <Button
+                                appearance="transparent"
+                                size="small"
+                                icon={<EmojiRegular />}
+                                onClick={() =>
+                                    void trpcClient.common.openFeedback.mutate({
+                                        collectionTab: feedbackTab[selectedTab],
+                                    })
                                 }
+                            >
+                                {l10n.t('Give Feedback')}
+                            </Button>
+                        )}
+                    </div>
+
+                    <div
+                        id={selectedTabPanelId}
+                        className="collectionTabPanel"
+                        role="tabpanel"
+                        aria-labelledby={selectedTabId}
+                    >
+                        {selectedTab !== 'tab_indexes' && (
+                            <div className="primaryActionBar collectionQueryActionBar">
+                                <CollectionQueryActionBar
+                                    variant={selectedTab === 'tab_result' ? 'documents' : 'queryInsights'}
+                                />
                             </div>
+                        )}
 
-                            {currentContext.currentView === Views.TABLE && (
-                                <div className="toolbarTableNavigation">
-                                    <ToolbarTableNavigation
-                                        onLevelUp={(): void => handleStepUpRequest('step-out-button')}
+                        {selectedTab !== 'tab_indexes' && (
+                            <QueryEditor
+                                onExecuteRequest={() => {
+                                    if (beginOperation() === undefined) {
+                                        return;
+                                    }
+                                    // Get all query values from the editor at once
+                                    const query = currentContext.queryEditor?.getCurrentQuery() ?? {
+                                        filter: '{  }',
+                                        project: '{  }',
+                                        sort: '{  }',
+                                        skip: 0,
+                                        limit: 0,
+                                    };
+
+                                    setCurrentContext((prev) => ({
+                                        ...prev,
+                                        activeQuery: {
+                                            ...prev.activeQuery,
+                                            queryText: query.filter, // deprecated: kept in sync with filter
+                                            filter: query.filter,
+                                            project: query.project,
+                                            sort: query.sort,
+                                            skip: query.skip,
+                                            limit: query.limit,
+                                            pageNumber: 1,
+                                            executionIntent: 'initial',
+                                        },
+                                    }));
+
+                                    trpcClient.common.reportEvent
+                                        .mutate({
+                                            eventName: 'executeQuery',
+                                            properties: {
+                                                ui: 'shortcut',
+                                            },
+                                            measurements: {
+                                                queryLenth: query.filter.length,
+                                            },
+                                        })
+                                        .catch((error) => {
+                                            console.debug('Failed to report an event:', error);
+                                        });
+                                }}
+                            />
+                        )}
+
+                        {selectedTab === 'tab_result' && (
+                            <>
+                                <div className="resultsActionBar">
+                                    <ToolbarViewNavigation />
+                                    <ToolbarDocumentManipulation
+                                        onDeleteClick={handleDeleteDocumentRequest}
+                                        onEditClick={handleEditDocumentRequest}
+                                        onViewClick={handleViewDocumentRequest}
+                                        onAddClick={handleAddDocumentRequest}
                                     />
+                                    <ViewSwitcher onViewChanged={handleViewChanged} focusTargetRef={viewPickerRef} />
                                 </div>
-                            )}
-                        </>
-                    )}
 
-                    {selectedTab === 'tab_indexes' && <IndexesTab />}
+                                {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Delegates grid Escape and nested Table mouse Back; the wrapper is not independently interactive. */}
+                                <div
+                                    className={`resultsDisplayArea${
+                                        configuration.disableHighlightOnHover === true ? ' disableHighlightOnHover' : ''
+                                    }`}
+                                    ref={resultsDisplayAreaRef}
+                                    id="resultsDisplayAreaId"
+                                    data-tabster={
+                                        // RDG owns cell Tab order, not Tabster's DOM-order traversal.
+                                        currentContext.currentView === Views.TABLE ||
+                                        currentContext.currentView === Views.TREE
+                                            ? JSON.stringify({ focusable: { ignoreKeydown: { Tab: true } } })
+                                            : undefined
+                                    }
+                                    onFocus={handleGridFocus}
+                                    onBlur={handleGridBlur}
+                                    onKeyDown={handleResultsKeyDown}
+                                    onMouseDownCapture={handleResultsMouseBack}
+                                    onMouseUpCapture={handleResultsMouseBack}
+                                    onAuxClickCapture={handleResultsMouseBack}
+                                >
+                                    {
+                                        {
+                                            'Table View': (
+                                                <DataViewPanelTable
+                                                    page={currentQueryResults?.tablePage}
+                                                    selectedRowKeys={currentContext.dataSelection.selectedRowKeys}
+                                                    onSelectedRowKeysChange={handleSelectedRowKeysChange}
+                                                    onStepIn={handleStepInRequest}
+                                                    columnResizeSessionId={configuration.sessionId}
+                                                    columnWidthCache={columnWidthCacheRef.current}
+                                                    widthScope={currentQueryResults?.tableWidthScope}
+                                                    focusRequest={tableFocusRequest}
+                                                    copyCell={
+                                                        !currentContext.isLoading &&
+                                                        currentQueryResults?.tablePageQuery === currentContext.activeQuery &&
+                                                        currentQueryResults.tableWidthScope?.pathKey ===
+                                                            JSON.stringify(currentContext.currentViewState?.currentPath ?? [])
+                                                            ? {
+                                                                  sessionId: configuration.sessionId,
+                                                                  copyValue: (address): void =>
+                                                                      void handleCopyCellValue(address),
+                                                              }
+                                                            : undefined
+                                                    }
+                                                />
+                                            ),
+                                            'Tree View': (
+                                                <DataViewPanelTree
+                                                    nodes={currentQueryResults?.treeNodes ?? []}
+                                                    columnResizeSessionId={configuration.sessionId}
+                                                />
+                                            ),
+                                            'JSON View': (
+                                                <DataViewPanelJSON value={currentQueryResults?.jsonDocuments ?? []} />
+                                            ),
+                                            default: <div>error &apos;{currentContext.currentView}&apos;</div>,
+                                        }[currentContext.currentView] // switch-statement
+                                    }
+                                </div>
 
-                    {selectedTab === 'tab_queryInsights' && <QueryInsightsMain />}
+                                {currentContext.currentView === Views.TABLE && (
+                                    <div className="toolbarTableNavigation">
+                                        <ToolbarTableNavigation
+                                            onLevelUp={(): void => handleStepUpRequest('step-out-button')}
+                                        />
+                                    </div>
+                                )}
+                            </>
+                        )}
+
+                        {selectedTab === 'tab_indexes' && <IndexesTab />}
+
+                        {selectedTab === 'tab_queryInsights' && <QueryInsightsMain />}
+                    </div>
                 </div>
-            </div>
-        </CollectionViewContext.Provider>
+            </CollectionViewContext.Provider>
+        </DisconnectedOverlay>
     );
 };

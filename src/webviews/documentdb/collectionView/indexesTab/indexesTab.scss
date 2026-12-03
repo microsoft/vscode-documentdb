@@ -352,9 +352,10 @@
             font-family: var(--fontFamilyMonospace);
         }
 
+        // Full badge color: the tinted badge leaves no contrast headroom for opacity, and the
+        // direction is sometimes a word (text, hashed, 2dsphere).
         .keyBadgeDir {
             margin-left: 6px;
-            opacity: 0.8;
         }
 
         // Present-only facts list (definition list).

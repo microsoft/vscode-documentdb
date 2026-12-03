@@ -40,7 +40,13 @@ const useStyles = makeStyles({
         textOverflow: 'ellipsis',
     },
     labelWithGlyph: { display: 'inline-flex', alignItems: 'center' },
-    glyph: { fontSize: '12px', opacity: 0.6, marginLeft: '4px' },
+    // A solid theme color rather than a faded label color: at 60% opacity the glyph fell under the
+    // 3:1 non-text contrast minimum in Light themes.
+    glyph: {
+        fontSize: '12px',
+        marginLeft: '4px',
+        color: `var(--vscode-descriptionForeground, ${tokens.colorNeutralForeground4})`,
+    },
     // The slot is what stops the skeleton to value swap from shifting everything below it, so its
     // height is reserved rather than derived from the content.
     value: {
@@ -54,7 +60,9 @@ const useStyles = makeStyles({
     },
     valueLarge: { fontSize: '28px', lineHeight: '32px', minHeight: '32px' },
     valueSmall: { fontSize: '14px', lineHeight: '20px', minHeight: '20px' },
-    unavailable: { opacity: 0.5, color: tokens.colorNeutralForegroundDisabled },
+    // "N/A" is content, not a disabled control, so it needs 4.5:1. The disabled color at half
+    // opacity fell to about 1.4:1, and opacity also survives forced-colors mode.
+    unavailable: { color: `var(--vscode-descriptionForeground, ${tokens.colorNeutralForeground3})` },
     tooltip: { padding: '8px' },
     tooltipTitle: { fontWeight: 600, fontSize: '16px', marginBottom: '12px' },
     tooltipBody: { whiteSpace: 'pre-line' },

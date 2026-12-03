@@ -77,3 +77,24 @@ describe('common.confirm', () => {
         );
     });
 });
+
+describe('common.displayErrorMessage', () => {
+    beforeEach(() => {
+        vi.mocked(vscode.window.showErrorMessage).mockReset();
+    });
+
+    it('renders non-modal title and detail without host call-site formatting', async () => {
+        await expect(
+            caller.common.displayErrorMessage({
+                message: 'Sign-in required',
+                modal: false,
+                cause: 'Sign in from the connection tree.',
+            }),
+        ).resolves.toEqual({ action: undefined });
+
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+            'Sign-in required (Sign in from the connection tree.)',
+            { modal: false, detail: undefined },
+        );
+    });
+});

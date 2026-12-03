@@ -175,13 +175,13 @@ node build/verification/bson-identity/check.cjs            # identity
 node build/verification/bson-identity/check.cjs --prove    # identity, then the alias-removed control
 ```
 
-[`lowered-import/check.cjs`](./lowered-import/check.cjs) builds the same way (shared
-[`vite-host-probe.cjs`](./vite-host-probe.cjs)) a CommonJS module containing azureauth's lowered
-`Promise.resolve().then(() => require('@azure/arm-resources-subscriptions'))` and requires the
-result to expose `SubscriptionClient` (G5-I01, [Vite rationale](../vite/README.md)). Its negative
-control removes the package's CommonJS alias; Rolldown 1.0.3 then emits a call to the ESM
-initializer, and the result must be `undefined`. Both run in `npm run test:verification`; add
-`--prove` to the standalone command for the control.
+### Azure ARM ESM (runtime)
+
+[`lowered-import/check.cjs`](./lowered-import/check.cjs) uses the same production host probe to
+bundle the three ARM subscription subpaths azureauth v6 imports. It checks that the bundle
+exports `createSubscription` and both list functions, and that the ARM modules in its graph
+come from `dist/esm`. This runs in `npm run test:verification` and replaces the historical
+G5-I01 alias-removal control, which no longer reproduced after the SDK upgrade.
 
 These probes build and run bundles instead of inspecting the packaged artifact, so they are not part of L1,
 which stays offline and build-free for the ADO release build.
@@ -363,7 +363,8 @@ The serve-only [Vite plugin](../vite/webview-scenarios.mjs) lists every
 No scenario or helper URL uses query strings, which remote port forwarding mangles.
 Nothing is added to production bundles or the packaged-VSIX L2 gate.
 
-[Scenarios](./browser/scenarios.ts) import all six L2 fixtures as `default`, plus nine Local Quick
+[Scenarios](./browser/scenarios.ts) import all six L2 fixtures as `default`, add `add` and `view`
+Document View focus scenarios, plus nine Local Quick
 Start states: `introduction`, `configure`, `provisioning`, `success`, `failed-port-in-use`,
 `failed-timeout`, and `docker-missing-windows`, `docker-missing-mac`, `docker-missing-linux`; and
 nineteen connection diagnosis states beside its connected `default`: `running` (rows 1–3
@@ -457,10 +458,11 @@ npm run test:vsix -- <vsix>
 npm run prove:activation -- <vsix>
 ```
 
-After activation, the probe requires the three registrations at the end of activation
+After activation, the probe requires the two registrations at the end of activation
 (`LATE_COMMANDS` in [`activation/checks.cjs`](./activation/checks.cjs)) and every
-`contributes.commands` entry of the installed extension. A command registered later belongs in
-`LAZY_COMMANDS` with the reason; the list is empty, and an entry for an undeclared command fails.
+`contributes.commands` entry of the installed extension unless it is listed in `LAZY_COMMANDS`
+with a reason (for example, development-only survey and schema commands). An entry for an
+undeclared command fails.
 
 GitHub Actions runs these under Xvfb and caches `.vscode-test/`. The isolated ADO build runs only L1
 before signing; it must not download VS Code. Local L3 requires a display or operator-provided Xvfb,

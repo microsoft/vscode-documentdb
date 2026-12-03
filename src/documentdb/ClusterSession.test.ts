@@ -11,15 +11,30 @@ import { fieldColumnKey, getCell, ROOT_ID_COLUMN_KEY } from '../utils/documentGr
 import { registerTableCellClipboardCommand } from '../webviews/documentdb/collectionView/tableCellClipboard';
 import { ClusterSession } from './ClusterSession';
 
-const { runFindQuery, writeText } = vi.hoisted(() => ({ runFindQuery: vi.fn(), writeText: vi.fn() }));
+const { binding, runFindQuery, writeText } = vi.hoisted(() => ({
+    binding: { clusterId: 'table-test', fingerprint: 'table-test', generation: 1 },
+    runFindQuery: vi.fn(),
+    writeText: vi.fn(),
+}));
 vi.mock('vscode', async (importOriginal) => {
     const original = await importOriginal<typeof vscode>();
     return { ...original, env: { ...original.env, clipboard: { writeText } } };
 });
 
-vi.mock('./ClustersClient', () => ({
-    ClustersClient: { getClient: () => Promise.resolve({ runFindQuery, deleteDocuments: () => Promise.resolve(true) }) },
-}));
+vi.mock('./ClustersClient', () => {
+    const client = { binding, runFindQuery, deleteDocuments: () => Promise.resolve(true) };
+    return {
+        ClustersClient: {
+            getClient: () => Promise.resolve(client),
+            resolveBoundClient: () => Promise.resolve(client),
+            getEpoch: () => 0,
+            getLatchReason: () => undefined,
+            getBinding: () => binding,
+            assertBindingActive: vi.fn(),
+            reportFailure: vi.fn(),
+        },
+    };
+});
 vi.mock('../extensionVariables', () => ({ ext: { outputChannel: { trace: vi.fn() } } }));
 
 describe('ClusterSession Table pages', () => {

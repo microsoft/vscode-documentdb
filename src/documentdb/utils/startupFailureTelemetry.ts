@@ -29,6 +29,7 @@ export type StartupFailureCategory = (typeof STARTUP_FAILURE_CATEGORIES)[number]
 
 /** Which code path asked for the client; recorded as `startupTrigger` on `connect.startup`. */
 export type ClientStartupTrigger =
+    | 'explicitReconnect'
     | 'treeConnect'
     | 'treeChildren'
     | 'collectionView'
@@ -52,6 +53,9 @@ const CREDENTIALS_UNAVAILABLE_NAMES: ReadonlySet<string> = new Set([
 ]);
 const ENTRA_TOKEN_NAMES: ReadonlySet<string> = new Set([
     'EntraDestinationRejectedError',
+    'EntraIdentityMismatchError',
+    'EntraSignInRequiredError',
+    'TokenCallbackError',
     'TokenResourceResolutionError',
     'CredentialUnavailableError',
     'AuthenticationRequiredError',

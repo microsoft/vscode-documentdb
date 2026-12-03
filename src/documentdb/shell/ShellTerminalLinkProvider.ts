@@ -5,6 +5,7 @@
 
 import { callWithTelemetryAndErrorHandling, type IActionContext } from '@microsoft/vscode-azext-utils';
 import * as vscode from 'vscode';
+import { type PlaygroundHandoffOrigin } from '../../commands/playground/newPlayground';
 import { settingsKeys } from '../../settingsKeys';
 import { escapeJsString } from '../../utils/escapeJsString';
 import { PlaygroundCommandIds } from '../playground/constants';
@@ -15,6 +16,7 @@ import { Views } from '../Views';
  * for the link provider and debug stats command.
  */
 export interface ShellTerminalInfo {
+    readonly getPlaygroundOrigin?: () => PlaygroundHandoffOrigin;
     /** Stable cluster ID for CredentialCache and session lookups. */
     readonly clusterId: string;
     /** Human-readable cluster display name. */
@@ -39,7 +41,10 @@ export interface ShellTerminalInfo {
  * Populated by the shell command handler when a terminal is created,
  * queried by the link provider to build navigation actions.
  */
-const shellTerminalRegistry = new Map<vscode.Terminal, ShellTerminalInfoProvider>();
+const shellTerminalRegistry = new Map<
+    vscode.Terminal,
+    { readonly infoProvider: ShellTerminalInfoProvider; readonly disconnect?: () => void }
+>();
 
 /**
  * A function that returns the current {@link ShellTerminalInfo} for a shell terminal.
@@ -51,8 +56,12 @@ export type ShellTerminalInfoProvider = () => ShellTerminalInfo;
  * Register a shell terminal in the link provider registry.
  * Call this after `vscode.window.createTerminal()` in the command handler.
  */
-export function registerShellTerminal(terminal: vscode.Terminal, infoProvider: ShellTerminalInfoProvider): void {
-    shellTerminalRegistry.set(terminal, infoProvider);
+export function registerShellTerminal(
+    terminal: vscode.Terminal,
+    infoProvider: ShellTerminalInfoProvider,
+    disconnect?: () => void,
+): void {
+    shellTerminalRegistry.set(terminal, { infoProvider, disconnect });
 }
 
 /**
@@ -70,10 +79,12 @@ export function unregisterShellTerminal(terminal: vscode.Terminal): void {
 export function getRegisteredShellTerminals(): ReadonlyArray<{
     terminal: vscode.Terminal;
     info: ShellTerminalInfo;
+    disconnect?: () => void;
 }> {
-    return Array.from(shellTerminalRegistry.entries()).map(([terminal, provider]) => ({
+    return Array.from(shellTerminalRegistry.entries()).map(([terminal, { infoProvider, disconnect }]) => ({
         terminal,
-        info: provider(),
+        info: infoProvider(),
+        disconnect,
     }));
 }
 
@@ -175,6 +186,7 @@ interface CollectionViewTerminalLink extends vscode.TerminalLink {
  * Terminal link that opens a Query Playground.
  */
 interface PlaygroundTerminalLink extends vscode.TerminalLink {
+    readonly terminal?: vscode.Terminal;
     readonly linkType: 'playground';
     /** Cluster ID for the playground connection. */
     readonly clusterId: string;
@@ -213,7 +225,7 @@ type ShellTerminalLink = CollectionViewTerminalLink | PlaygroundTerminalLink | S
  */
 export class ShellTerminalLinkProvider implements vscode.TerminalLinkProvider<ShellTerminalLink> {
     provideTerminalLinks(context: vscode.TerminalLinkContext): ShellTerminalLink[] {
-        const infoProvider = shellTerminalRegistry.get(context.terminal);
+        const infoProvider = shellTerminalRegistry.get(context.terminal)?.infoProvider;
         if (!infoProvider) {
             // Not a shell terminal — no links
             return [];
@@ -247,6 +259,7 @@ export class ShellTerminalLinkProvider implements vscode.TerminalLinkProvider<Sh
             const info = infoProvider();
             links.push({
                 linkType: 'playground',
+                terminal: context.terminal,
                 startIndex: playgroundMatch.index,
                 length: playgroundMatch[0].length,
                 tooltip: vscode.l10n.t('Open "{0}.{1}" in Query Playground', playgroundMatch[1], playgroundMatch[2]),
@@ -297,6 +310,8 @@ export class ShellTerminalLinkProvider implements vscode.TerminalLinkProvider<Sh
         }
 
         if (link.linkType === 'playground') {
+            const origin: PlaygroundHandoffOrigin = (link.terminal &&
+                shellTerminalRegistry.get(link.terminal)?.infoProvider().getPlaygroundOrigin?.()) ?? { kind: 'none' };
             void callWithTelemetryAndErrorHandling(
                 'vscode-documentdb.shell.terminalLink.openQueryInPlayground',
                 async (context: IActionContext) => {
@@ -311,6 +326,7 @@ export class ShellTerminalLinkProvider implements vscode.TerminalLinkProvider<Sh
                         clusterDisplayName: link.clusterDisplayName,
                         databaseName: link.databaseName,
                         content,
+                        origin,
                     });
                 },
             );

@@ -9,10 +9,16 @@ import { act, type ReactNode, type Ref } from 'react';
 import { type ColumnWidth } from 'react-data-grid';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fieldColumnKey, ROOT_ID_COLUMN_KEY, type ColumnKey, type TablePage } from '../../../utils/documentGrid/types';
+import {
+    fieldColumnKey,
+    ROOT_ID_COLUMN_KEY,
+    type ColumnKey,
+    type TableCellAddress,
+    type TablePage,
+} from '../../../utils/documentGrid/types';
 import { CollectionView } from './CollectionView';
 import { Views } from './collectionViewContext';
-import { type DataViewPanelTableFocusRequest } from './components/resultsTab/DataViewPanelTable';
+import type * as DataViewPanelTableModule from './components/resultsTab/DataViewPanelTable';
 import { type ColumnWidthCache, type ColumnWidthScope } from './components/resultsTab/useStableColumnWidths';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,12 +31,16 @@ interface DeferredTableRequest {
 
 interface TableHostProps {
     readonly page: TablePage | undefined;
-    readonly focusRequest?: DataViewPanelTableFocusRequest;
+    readonly focusRequest?: DataViewPanelTableModule.DataViewPanelTableFocusRequest;
     readonly selectedRowKeys: readonly string[];
     readonly onSelectedRowKeysChange: (rowKeys: readonly string[]) => void;
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
     readonly columnWidthCache: ColumnWidthCache;
     readonly widthScope?: ColumnWidthScope;
+    readonly copyCell?: {
+        readonly sessionId: string;
+        readonly copyValue: (address: TableCellAddress) => void;
+    };
 }
 
 const rootPage: TablePage = {
@@ -66,6 +76,7 @@ const nestedPage: TablePage = {
 };
 
 const boundaries = vi.hoisted(() => ({
+    useRealTable: false,
     latestTableProps: undefined as TableHostProps | undefined,
     announcerMounts: [] as {
         readonly message: string;
@@ -93,6 +104,7 @@ const client = vi.hoisted(() => {
             mongoClusters: {
                 collectionView: {
                     addDocument: mutation(),
+                    copyTableCellValue: mutation(),
                     deleteDocumentsById: { mutate: vi.fn(async (): Promise<boolean> => true) },
                     editDocumentById: mutation(),
                     getCurrentPageAsJson: { query: vi.fn(async (): Promise<string[]> => []) },
@@ -173,13 +185,33 @@ vi.mock('../../components/accessibility', async () => {
 vi.mock('../../components/useSelectiveContextMenuPrevention', () => ({
     useSelectiveContextMenuPrevention: (): void => undefined,
 }));
+vi.mock('../../components/DisconnectedOverlay', () => ({
+    DisconnectedOverlay: ({
+        children,
+        unavailable,
+        onDismiss,
+    }: {
+        readonly children: ReactNode;
+        readonly unavailable?: { readonly title: string };
+        readonly onDismiss: () => void;
+    }): React.JSX.Element => (
+        <>
+            <div inert={unavailable !== undefined}>{children}</div>
+            {unavailable && <button onClick={onDismiss}>{unavailable.title}</button>}
+        </>
+    ),
+}));
 vi.mock('../../query-language-support', () => ({ setCompletionContext: vi.fn() }));
 vi.mock('@fluentui/react-icons', () => ({ EmojiRegular: (): null => null }));
 vi.mock('@fluentui/react-components', () => ({
     Button: ({ children }: { readonly children?: ReactNode }): React.JSX.Element => <button>{children}</button>,
+    makeStyles: () => (): Record<string, string> => ({}),
     ProgressBar: (): React.JSX.Element => <div role="progressbar" />,
+    Skeleton: ({ children }: { readonly children?: ReactNode }): React.JSX.Element => <div>{children}</div>,
+    SkeletonItem: (): null => null,
     Tab: ({ children }: { readonly children?: ReactNode }): React.JSX.Element => <button>{children}</button>,
     TabList: ({ children }: { readonly children?: ReactNode }): React.JSX.Element => <div>{children}</div>,
+    Tooltip: ({ children }: { readonly children: React.JSX.Element }): React.JSX.Element => children,
 }));
 vi.mock('./components/queryEditor/QueryEditor', () => ({
     QueryEditor: ({ onExecuteRequest }: { readonly onExecuteRequest: () => void }): React.JSX.Element => (
@@ -188,13 +220,17 @@ vi.mock('./components/queryEditor/QueryEditor', () => ({
         </button>
     ),
 }));
-vi.mock('./components/resultsTab/DataViewPanelTable', async () => {
+vi.mock('./components/resultsTab/DataViewPanelTable', async (importOriginal) => {
     const { useContext } = await import('react');
     const { CollectionViewContext: ActualContext } = await import('./collectionViewContext');
+    const { DataViewPanelTable } = await importOriginal<typeof DataViewPanelTableModule>();
     return {
-        DataViewPanelTable: (props: TableHostProps): React.JSX.Element => {
+        DataViewPanelTable: (props: Parameters<typeof DataViewPanelTable>[0]): React.JSX.Element => {
             boundaries.latestTableProps = props;
             const [, setContext] = useContext(ActualContext);
+            if (boundaries.useRealTable) {
+                return <DataViewPanelTable {...props} />;
+            }
             return (
                 <div role="grid" data-focus-row={props.focusRequest?.rowKey}>
                     <button
@@ -360,12 +396,12 @@ async function flush(): Promise<void> {
     });
 }
 
-async function render(): Promise<void> {
+async function render(initialPage = rootPage): Promise<void> {
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
     mounted = true;
-    client.tableResults.push(rootPage);
+    client.tableResults.push(initialPage);
     await act(async () => root.render(<CollectionView />));
     await flush();
 }
@@ -414,7 +450,7 @@ async function keyboardStepIn(): Promise<DeferredTableRequest> {
     return request;
 }
 
-function focusRequests(): readonly DataViewPanelTableFocusRequest[] {
+function focusRequests(): readonly DataViewPanelTableModule.DataViewPanelTableFocusRequest[] {
     return boundaries.latestTableProps?.focusRequest ? [boundaries.latestTableProps.focusRequest] : [];
 }
 
@@ -429,6 +465,7 @@ function tableWidthCache(): ColumnWidthCache {
 beforeEach(() => {
     client.tableResults.length = 0;
     client.tableRequests.length = 0;
+    boundaries.useRealTable = false;
     boundaries.latestTableProps = undefined;
     boundaries.announcerMounts.length = 0;
     vi.clearAllMocks();
@@ -440,6 +477,202 @@ afterEach(async () => {
         mounted = false;
     }
     host?.remove();
+});
+
+describe('CollectionView Backspace step-up', (): void => {
+    const detailKey = fieldColumnKey('details');
+    const nestedColumn = { key: fieldColumnKey('inner'), label: 'inner' };
+    const objectValue = { display: '{...}', type: 'object' };
+    const rootWithTwoRows: TablePage = {
+        ...rootPage,
+        rows: [
+            { rowKey: 'id:1', cells: { [detailKey]: objectValue } },
+            { rowKey: 'id:2', cells: { [detailKey]: objectValue } },
+        ],
+    };
+    const detailsPage: TablePage = {
+        path: ['details'],
+        columns: [rootPage.columns[0], nestedColumn],
+        rows: rootWithTwoRows.rows.map(({ rowKey }) => ({
+            rowKey,
+            cells: { [nestedColumn.key]: objectValue },
+        })),
+    };
+    const innerPage: TablePage = { ...nestedPage, path: ['details', 'inner'], rows: detailsPage.rows };
+
+    beforeEach(() => {
+        boundaries.useRealTable = true;
+        vi.stubGlobal('CSS', { escape: (value: string): string => value });
+        const querySelector = Element.prototype.querySelector;
+        vi.spyOn(Element.prototype, 'querySelector').mockImplementation(function (
+            this: Element,
+            selector: string,
+        ): Element | null {
+            // jsdom's selector engine does not support RDG's nesting selector.
+            return Reflect.apply<Element, [string], Element | null>(querySelector, this, [
+                selector.replace(/^&/, ':scope'),
+            ]);
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    });
+
+    function cell(rowIdx: number, colIdx: number): HTMLElement {
+        const element = host.querySelector<HTMLElement>(
+            `[role="row"][aria-rowindex="${rowIdx + 2}"] [role="gridcell"][aria-colindex="${colIdx + 1}"]`,
+        );
+        if (!element) {
+            throw new Error(`Missing Table cell at ${rowIdx}, ${colIdx}`);
+        }
+        return element;
+    }
+
+    function header(colIdx: number): HTMLElement {
+        const element = host.querySelector<HTMLElement>(`[role="columnheader"][aria-colindex="${colIdx + 1}"]`);
+        if (!element) {
+            throw new Error(`Missing Table header at ${colIdx}`);
+        }
+        return element;
+    }
+
+    async function key(target: HTMLElement, key: string, options: KeyboardEventInit = {}): Promise<KeyboardEvent> {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+        await act(async () => target.dispatchEvent(event));
+        await flush();
+        return event;
+    }
+
+    async function enter(target: HTMLElement, destination: TablePage): Promise<void> {
+        client.tableResults.push(destination);
+        await act(async () => target.focus());
+        await key(target, 'Enter');
+    }
+
+    it.each([0, 1])(
+        'returns from nested column %i to the object cell in the same document and continues navigating',
+        async (column) => {
+            await render(rootWithTwoRows);
+            await enter(cell(1, 1), detailsPage);
+            expect(document.activeElement).toBe(cell(1, 0));
+            if (column === 1) {
+                // Use the same coordinates as the destination, but a different field and DOM node.
+                await key(cell(1, 0), 'ArrowRight');
+                expect(document.activeElement).toBe(cell(1, 1));
+            }
+
+            client.tableResults.push(rootWithTwoRows);
+            expect((await key(cell(1, column), 'Backspace')).defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(cell(1, 1));
+
+            await key(cell(1, 1), 'ArrowUp');
+            expect(document.activeElement).toBe(cell(0, 1));
+        },
+    );
+
+    it('steps one level per distinct press from a header, ignoring repeats before and after the render', async () => {
+        await render(rootWithTwoRows);
+        await enter(cell(0, 1), detailsPage);
+        await enter(cell(0, 1), innerPage);
+        await act(async () => header(1).focus());
+
+        await key(header(1), 'Backspace');
+        const request = client.tableRequests[0];
+        expect(request?.path).toEqual(['details']);
+        await key(header(1), 'Backspace', { repeat: true });
+        await act(async () => request.resolve(detailsPage));
+        await flush();
+        expect(document.activeElement).toBe(header(1));
+        await key(header(1), 'Backspace', { repeat: true });
+        expect(client.tableRequests.map(({ path }) => path)).toEqual([['details']]);
+
+        await key(header(1), 'Backspace');
+        expect(client.tableRequests.map(({ path }) => path)).toEqual([['details'], []]);
+    });
+
+    it('reopens the notice without navigating when Backspace is used in a retained table', async () => {
+        await render(rootWithTwoRows);
+        await enter(cell(0, 1), detailsPage);
+        await act(async () => {
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: {
+                        type: 'collectionView.connectionUnavailable',
+                        unavailable: { reason: 'sessionEnded', title: 'Session ended', detail: 'Open a new tab.' },
+                    },
+                }),
+            );
+        });
+        await act(async () => button('Session ended').click());
+        client.trpc.mongoClusters.collectionView.getCurrentPageAsTable.query.mockClear();
+        client.trpc.common.reportEvent.mutate.mockClear();
+
+        await key(cell(0, 0), 'Backspace');
+
+        expect(button('Session ended')).toBeDefined();
+        expect(boundaries.latestTableProps?.page?.path).toEqual(['details']);
+        expect(client.trpc.mongoClusters.collectionView.getCurrentPageAsTable.query).not.toHaveBeenCalled();
+        expect(client.trpc.common.reportEvent.mutate).not.toHaveBeenCalled();
+    });
+
+    it('leaves Backspace alone at root, on editable controls, with modifiers, or when already handled', async () => {
+        await render(rootWithTwoRows);
+        await act(async () => cell(0, 1).focus());
+        expect((await key(cell(0, 1), 'Backspace')).defaultPrevented).toBe(false);
+        expect(client.tableRequests).toHaveLength(0);
+
+        await enter(cell(0, 1), detailsPage);
+        const focusedCell = cell(0, 0);
+        const input = document.createElement('input');
+        // Even a directly editable gridcell should keep its editing keystrokes.
+        input.setAttribute('role', 'gridcell');
+        focusedCell.append(input);
+        await act(async () => input.focus());
+        expect((await key(input, 'Backspace')).defaultPrevented).toBe(false);
+
+        await act(async () => focusedCell.focus());
+        for (const modifiers of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
+            expect((await key(focusedCell, 'Backspace', modifiers)).defaultPrevented).toBe(false);
+        }
+        focusedCell.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+        await key(focusedCell, 'Backspace');
+        expect(client.tableRequests).toHaveLength(0);
+        expect(document.activeElement).toBe(focusedCell);
+    });
+
+    it('falls back to the ID cell in the same document if the parent object is unavailable', async () => {
+        await render(rootWithTwoRows);
+        await enter(cell(1, 1), detailsPage);
+        client.tableResults.push({
+            ...rootWithTwoRows,
+            rows: [{ rowKey: 'id:2', cells: {} }, rootWithTwoRows.rows[0]],
+        });
+
+        await key(cell(1, 0), 'Backspace');
+        expect(document.activeElement).toBe(cell(0, 0));
+    });
+
+    it.each(['inside', 'outside'])(
+        'does not pull focus back after a focus move %s the grid while the parent was loading',
+        async (location) => {
+            await render(rootWithTwoRows);
+            await enter(cell(1, 1), detailsPage);
+            await key(cell(1, 0), 'Backspace');
+            const destination = location === 'inside' ? cell(0, 0) : button('Execute query');
+            await act(async () => destination.focus());
+
+            await act(async () => client.tableRequests[0].resolve(rootWithTwoRows));
+            await flush();
+
+            expect(document.activeElement).toBe(destination);
+        },
+    );
 });
 
 describe('CollectionView mouse Back step-up', (): void => {
@@ -558,6 +791,28 @@ describe('CollectionView mouse Back step-up', (): void => {
             measurements: { depth: 0 },
         });
     });
+});
+
+it('wires full-value copy to the displayed Table and rejects its address after navigation', async (): Promise<void> => {
+    const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+    await render({ ...rootPage, copyPageId });
+    const copyCell = boundaries.latestTableProps?.copyCell;
+    if (!copyCell) {
+        throw new Error('Missing Table cell copy handler');
+    }
+    expect(copyCell.sessionId).toBe('session');
+    const address = { pageId: copyPageId, rowIndex: 0, columnIndex: 1 };
+    await act(async () => copyCell.copyValue(address));
+    await flush();
+    expect(client.trpc.mongoClusters.collectionView.copyTableCellValue.mutate).toHaveBeenCalledExactlyOnceWith(
+        address,
+    );
+
+    await keyboardStepIn();
+    expect(boundaries.latestTableProps?.copyCell).toBeUndefined();
+    await act(async () => copyCell.copyValue(address));
+    await flush();
+    expect(client.trpc.mongoClusters.collectionView.copyTableCellValue.mutate).toHaveBeenCalledOnce();
 });
 
 describe('CollectionView column width cache', (): void => {

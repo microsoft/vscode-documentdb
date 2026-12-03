@@ -90,8 +90,10 @@
             --vscode-list-activeSelectionForeground,
             var(--vscode-list-inactiveSelectionForeground, var(--vscode-editor-foreground))
         );
-        --rdg-selection-color: var(--vscode-focusBorder);
-        --rdg-checkbox-focus-color: var(--vscode-focusBorder);
+        // Fluent's focus color, as on the extension's other Fluent controls. focusBorder is under
+        // 3:1 on Dark 2026 rows (#775). RDG already draws the ring at Fluent's 2px.
+        --rdg-selection-color: var(--colorStrokeFocus2, var(--vscode-focusBorder));
+        --rdg-checkbox-focus-color: var(--colorStrokeFocus2, var(--vscode-focusBorder));
 
         :is(.disableHighlightOnHover, body.vscode-reduce-motion) & {
             --rdg-row-hover-background-color: var(--rdg-background-color);

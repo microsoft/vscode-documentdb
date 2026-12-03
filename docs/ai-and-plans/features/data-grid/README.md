@@ -32,6 +32,8 @@ released extension version or completion of the remaining handover gates.
   arbitrary-depth document model rather than using RDG's `TreeDataGrid`.
 - Mouse Back inside a nested Table result steps up one embedded-object level, like Level Up.
   It does not change result pages; root-level, other views and other mouse buttons are unchanged.
+- Plain Backspace on a nested Table cell or header also steps up one level. From a cell, focus
+  returns to the same document's object cell when available; from a header, it stays on the header row.
 - Results Tree and Indexes share `ExpandCollapseButton`, a compact Fluent-tree-style rotating
   chevron. Tree keeps cell-owned keyboard focus; Indexes keeps a normally tabbable button.
 - Each Tree depth adds Fluent's `spacingHorizontalXXL` (24 px), independent of the font; leaves
@@ -44,7 +46,7 @@ released extension version or completion of the remaining handover gates.
 - Projected Table pages merge executed-projection header hints with the union of fields returned
   across rows. Selected headers remain even when every row lacks the field or the page is empty;
   hints never create values or hide returned fields. The shared completion schema is not cleared,
-  seeded by hints or used as projected headers. See [decision 0009](./decisions.md#0009---additive-projection-header-hints).
+  seeded by hints or used as projected headers. See [decision 0010](./decisions.md#0010---additive-projection-header-hints).
 - Long Table values ellipsize without hiding the BSON type indicator or adding per-cell Tab stops.
   Defined values expose their full BSON type before the value in the accessible cell name; the
   visual glyph is decorative and there is no BSON type hover tooltip.

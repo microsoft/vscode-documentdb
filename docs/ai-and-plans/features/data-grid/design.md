@@ -30,7 +30,7 @@ arguments as output paths. Selected headers remain on empty pages, but hints nev
 cell values or document identities. Root and nested `_id` columns retain distinct keys.
 An unprojected page keeps the root `_id` column and its collection-schema headers; projection
 does not clear the shared completion schema, and hints never seed it.
-See [decision 0009](./decisions.md#0009---additive-projection-header-hints).
+See [decision 0010](./decisions.md#0010---additive-projection-header-hints).
 Each cell has separate display text and BSON type
 metadata. `toTreeNodes` creates hierarchical nodes from documents; `useTreeRows` sorts siblings by field
 name and exposes only roots and descendants whose ancestors are expanded. Its node keys are
@@ -75,7 +75,7 @@ the successful response matching the current query, request, and destination pat
 once, after the Table page is committed, to the same row's first column using its
 `rowKey`, not its previous column or numeric index. It does not select the row.
 
-The pending focus restoration is permanently cancelled if focus leaves the initiating results
+The pending step-in focus restoration is permanently cancelled if focus leaves the initiating results
 grid, the query or navigation supersedes the request, the load fails, the row disappears, or the
 view unmounts. A stale intent cannot fire on a later load. Pointer step-in has no new focus
 behavior. The handler rejects stale pages, the root `_id` column, and non-object
@@ -87,6 +87,12 @@ Mouse Back (button 3) inside the Table results area invokes the same Level Up ac
 the current field path is nested. Capture-phase handling keeps that gesture out of RDG's cell
 mouse handlers; its matching release and auxiliary click are consumed even after reaching root.
 Other mouse buttons, result paging, other views and input outside the results area are unchanged.
+
+Plain Backspace from a focused cell or column header in a nested Table invokes Level Up once per
+press. Key repeats, modified keys, editing, and keys already handled by a popup do not navigate.
+On the matching parent page, a cell returns to the exited object on the same row, then falls back
+to that row's `_id`, the first row's `_id`, or a header if there are no rows. A header stays in
+the header row. Focus is not restored if the user moved it while the page was loading.
 
 Long cell values ellipsize independently of the BSON type indicator; the full value text remains
 in the DOM, with no additional per-cell Tab stop. For defined values, visually hidden text puts
