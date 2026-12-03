@@ -218,6 +218,46 @@ describe('Collection View column header commands', () => {
         ]);
     });
 
+    it.each(['275', undefined])('ignores width input %s when the view is disposed while prompting', async (value) => {
+        const handlers = new Map<string, (context: unknown) => Promise<void>>();
+        vi.mocked(vscode.commands.registerCommand).mockImplementation((commandId, handler) => {
+            handlers.set(commandId, handler as (context: unknown) => Promise<void>);
+            return { dispose: vi.fn() };
+        });
+        registerCollectionViewColumnContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
+        const controller = open('orders', 'disposed-during-prompt');
+        const postMessage = controller.panel.webview.postMessage;
+        let resolveInput!: (value: string | undefined) => void;
+        vi.mocked(vscode.window.showInputBox).mockReturnValue(
+            new Promise<string | undefined>((resolve) => {
+                resolveInput = resolve;
+            }),
+        );
+
+        const command = handlers.get(COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resize)?.({
+            collectionViewColumnHeader: true,
+            collectionViewSessionId: 'disposed-during-prompt',
+            collectionViewColumnView: 'table',
+            collectionViewColumnKey: 'details',
+            collectionViewColumnLabel: 'Details',
+            collectionViewColumnWidth: 120,
+        });
+        expect(vscode.window.showInputBox).toHaveBeenCalledOnce();
+        Object.defineProperty(controller, 'isDisposed', { value: true });
+        const getWebview = vi.fn(() => {
+            throw new Error('Disposed panel webview accessed');
+        });
+        Object.defineProperty(controller.panel, 'webview', { get: getWebview });
+        resolveInput(value);
+
+        await expect(command).resolves.toBeUndefined();
+        expect(getWebview).not.toHaveBeenCalled();
+        expect(postMessage).not.toHaveBeenCalled();
+        expect(telemetryProperties).toEqual([
+            { contextMenuCommand: COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resize, columnView: 'table' },
+        ]);
+    });
+
     it('records a table fit without user data', async () => {
         const handlers = new Map<string, (context: unknown) => Promise<void>>();
         vi.mocked(vscode.commands.registerCommand).mockImplementation((commandId, handler) => {

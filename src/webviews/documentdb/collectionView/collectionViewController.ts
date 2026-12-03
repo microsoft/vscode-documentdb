@@ -131,6 +131,9 @@ export function registerCollectionViewColumnContextMenuCommands(context: vscode.
                             validateInput: (input): string | undefined =>
                                 validateCollectionViewColumnWidth(input, minimum),
                         });
+                        if (controller.isDisposed) {
+                            return;
+                        }
                         await postColumnResizeMessage(controller, {
                             type: 'collectionView.columnResize',
                             action: 'resize',
