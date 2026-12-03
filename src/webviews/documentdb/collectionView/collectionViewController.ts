@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { callWithTelemetryAndErrorHandling, type IActionContext } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
 import * as vscode from 'vscode';
 import { type DeepLinkTelemetry } from '../../../deepLinks/deepLinkTelemetry';
@@ -112,24 +113,33 @@ export function registerCollectionViewColumnContextMenuCommands(context: vscode.
                 if (!controller || controller.isDisposed) {
                     return;
                 }
-                const minimum = minimumColumnWidth(menuContext);
-                const initialWidth = Math.min(
-                    MAX_COLUMN_WIDTH,
-                    Math.max(minimum, Math.round(menuContext.collectionViewColumnWidth)),
+                await callWithTelemetryAndErrorHandling(
+                    'collectionView.columnContextMenuAction',
+                    async (actionContext: IActionContext) => {
+                        actionContext.telemetry.properties.contextMenuCommand =
+                            COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resize;
+                        actionContext.telemetry.properties.columnView = menuContext.collectionViewColumnView;
+                        const minimum = minimumColumnWidth(menuContext);
+                        const initialWidth = Math.min(
+                            MAX_COLUMN_WIDTH,
+                            Math.max(minimum, Math.round(menuContext.collectionViewColumnWidth)),
+                        );
+                        const value = await vscode.window.showInputBox({
+                            title: l10n.t('Set Column Width'),
+                            prompt: l10n.t('Enter a width in pixels for {0}.', menuContext.collectionViewColumnLabel),
+                            value: String(initialWidth),
+                            validateInput: (input): string | undefined =>
+                                validateCollectionViewColumnWidth(input, minimum),
+                        });
+                        await postColumnResizeMessage(controller, {
+                            type: 'collectionView.columnResize',
+                            action: 'resize',
+                            view: menuContext.collectionViewColumnView,
+                            columnKey: menuContext.collectionViewColumnKey,
+                            width: value === undefined ? undefined : Number(value.trim()),
+                        });
+                    },
                 );
-                const value = await vscode.window.showInputBox({
-                    title: l10n.t('Set Column Width'),
-                    prompt: l10n.t('Enter a width in pixels for {0}.', menuContext.collectionViewColumnLabel),
-                    value: String(initialWidth),
-                    validateInput: (input): string | undefined => validateCollectionViewColumnWidth(input, minimum),
-                });
-                await postColumnResizeMessage(controller, {
-                    type: 'collectionView.columnResize',
-                    action: 'resize',
-                    view: menuContext.collectionViewColumnView,
-                    columnKey: menuContext.collectionViewColumnKey,
-                    width: value === undefined ? undefined : Number(value.trim()),
-                });
             },
         ),
         vscode.commands.registerCommand(
@@ -142,12 +152,20 @@ export function registerCollectionViewColumnContextMenuCommands(context: vscode.
                 if (!controller || controller.isDisposed) {
                     return;
                 }
-                await postColumnResizeMessage(controller, {
-                    type: 'collectionView.columnResize',
-                    action: 'resizeByContent',
-                    view: menuContext.collectionViewColumnView,
-                    columnKey: menuContext.collectionViewColumnKey,
-                });
+                await callWithTelemetryAndErrorHandling(
+                    'collectionView.columnContextMenuAction',
+                    async (actionContext: IActionContext) => {
+                        actionContext.telemetry.properties.contextMenuCommand =
+                            COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resizeByContent;
+                        actionContext.telemetry.properties.columnView = menuContext.collectionViewColumnView;
+                        await postColumnResizeMessage(controller, {
+                            type: 'collectionView.columnResize',
+                            action: 'resizeByContent',
+                            view: menuContext.collectionViewColumnView,
+                            columnKey: menuContext.collectionViewColumnKey,
+                        });
+                    },
+                );
             },
         ),
     );

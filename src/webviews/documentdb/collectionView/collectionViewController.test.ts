@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { callWithTelemetryAndErrorHandling } from '@microsoft/vscode-azext-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { DocumentViewMode } from '../../../documentdb/DocumentViewMode';
@@ -20,7 +21,15 @@ import {
 } from './components/resultsTab/collectionViewColumnContextMenu';
 
 const state = vi.hoisted(() => new Map<string, unknown>());
+const telemetryProperties = vi.hoisted(() => [] as Record<string, string>[]);
 
+vi.mock('@microsoft/vscode-azext-utils', () => ({
+    callWithTelemetryAndErrorHandling: vi.fn(async (_eventId: string, callback: (context: unknown) => Promise<void>) => {
+        const properties: Record<string, string> = {};
+        telemetryProperties.push(properties);
+        await callback({ telemetry: { properties, measurements: {} }, errorHandling: {} });
+    }),
+}));
 vi.mock('vscode', () => ({
     ViewColumn: { One: 1 },
     Uri: { joinPath: vi.fn() },
@@ -118,6 +127,7 @@ describe('Collection View column header commands', () => {
     beforeEach(() => {
         state.clear();
         vi.clearAllMocks();
+        telemetryProperties.length = 0;
     });
 
     it('prompts on the host with the rendered width and posts an exact explicit width', async () => {
@@ -154,6 +164,13 @@ describe('Collection View column header commands', () => {
             columnKey: 'details',
             width: 275,
         });
+        expect(callWithTelemetryAndErrorHandling).toHaveBeenCalledOnce();
+        expect(vi.mocked(callWithTelemetryAndErrorHandling).mock.calls[0]?.[0]).toBe(
+            'collectionView.columnContextMenuAction',
+        );
+        expect(telemetryProperties).toEqual([
+            { contextMenuCommand: COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resize, columnView: 'table' },
+        ]);
     });
 
     it('posts a focus-only resize message on cancellation and fits content without prompting', async () => {
@@ -191,6 +208,80 @@ describe('Collection View column header commands', () => {
             columnKey: 'value',
         });
         expect(vscode.window.showInputBox).toHaveBeenCalledOnce();
+        expect(vi.mocked(callWithTelemetryAndErrorHandling).mock.calls.map(([eventId]) => eventId)).toEqual([
+            'collectionView.columnContextMenuAction',
+            'collectionView.columnContextMenuAction',
+        ]);
+        expect(telemetryProperties).toEqual([
+            { contextMenuCommand: COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resize, columnView: 'tree' },
+            { contextMenuCommand: COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resizeByContent, columnView: 'tree' },
+        ]);
+    });
+
+    it('records a table fit without user data', async () => {
+        const handlers = new Map<string, (context: unknown) => Promise<void>>();
+        vi.mocked(vscode.commands.registerCommand).mockImplementation((commandId, handler) => {
+            handlers.set(commandId, handler as (context: unknown) => Promise<void>);
+            return { dispose: vi.fn() };
+        });
+        registerCollectionViewColumnContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
+        const controller = open('orders', 'table-fit');
+
+        await handlers.get(COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resizeByContent)?.({
+            collectionViewColumnHeader: true,
+            collectionViewSessionId: 'table-fit',
+            collectionViewColumnView: 'table',
+            collectionViewColumnKey: 'details',
+            collectionViewColumnLabel: 'Details',
+            collectionViewColumnWidth: 120,
+        });
+
+        expect(controller.panel.webview.postMessage).toHaveBeenCalledExactlyOnceWith({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'table',
+            columnKey: 'details',
+        });
+        expect(vscode.window.showInputBox).not.toHaveBeenCalled();
+        expect(callWithTelemetryAndErrorHandling).toHaveBeenCalledOnce();
+        expect(vi.mocked(callWithTelemetryAndErrorHandling).mock.calls[0]?.[0]).toBe(
+            'collectionView.columnContextMenuAction',
+        );
+        expect(telemetryProperties).toEqual([
+            { contextMenuCommand: COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS.resizeByContent, columnView: 'table' },
+        ]);
+    });
+
+    it('does not record telemetry for invalid contexts or unavailable panels', async () => {
+        const handlers = new Map<string, (context: unknown) => Promise<void>>();
+        vi.mocked(vscode.commands.registerCommand).mockImplementation((commandId, handler) => {
+            handlers.set(commandId, handler as (context: unknown) => Promise<void>);
+            return { dispose: vi.fn() };
+        });
+        registerCollectionViewColumnContextMenuCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
+        const controller = open('orders', 'live-panel');
+        const disposedController = open('orders', 'disposed-panel');
+        Object.defineProperty(disposedController, 'isDisposed', { value: true });
+        const menuContext = {
+            collectionViewColumnHeader: true,
+            collectionViewSessionId: 'live-panel',
+            collectionViewColumnView: 'table',
+            collectionViewColumnKey: 'details',
+            collectionViewColumnLabel: 'Details',
+            collectionViewColumnWidth: 120,
+        };
+
+        for (const command of Object.values(COLLECTION_VIEW_COLUMN_CONTEXT_MENU_COMMANDS)) {
+            expect(handlers.has(command)).toBe(true);
+            await handlers.get(command)?.({ ...menuContext, collectionViewColumnView: 'invalid' });
+            await handlers.get(command)?.({ ...menuContext, collectionViewSessionId: 'missing-panel' });
+            await handlers.get(command)?.({ ...menuContext, collectionViewSessionId: 'disposed-panel' });
+        }
+
+        expect(callWithTelemetryAndErrorHandling).not.toHaveBeenCalled();
+        expect(vscode.window.showInputBox).not.toHaveBeenCalled();
+        expect(controller.panel.webview.postMessage).not.toHaveBeenCalled();
+        expect(disposedController.panel.webview.postMessage).not.toHaveBeenCalled();
     });
 
     it('rejects non-integer and out-of-range widths', () => {
