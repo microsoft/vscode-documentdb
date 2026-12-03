@@ -17,6 +17,7 @@ interface MenuContribution {
 interface CommandContribution {
     readonly command: string;
     readonly title: string;
+    readonly shortTitle?: string;
     readonly icon?: string;
 }
 
@@ -92,53 +93,63 @@ describe('query playground command contributions', () => {
     it.each([
         'vscode-documentdb.command.playground.openQueryInShell',
         'vscode-documentdb.command.playground.openQueryInCollectionView',
-    ])('gates %s on connection and current-block code in every menu', (command) => {
-        for (const menu of [
-            contributes.menus.commandPalette,
-            contributes.menus['editor/title'],
-            contributes.menus['editor/context'],
-        ]) {
+    ])('gates %s on connection and current-block code in the palette and editor context menu', (command) => {
+        for (const menu of [contributes.menus.commandPalette, contributes.menus['editor/context']]) {
             const entry = menu.find((candidate) => candidate.command === command);
-            expect(entry?.when).toContain("editorLangId == 'documentdb-playground'");
-            expect(entry?.when).toContain('documentdbPlaygroundConnected');
-            expect(entry?.when).toContain('documentdbPlaygroundBlockHasCode');
+            expect(entry?.when).toBe(
+                "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected && documentdbPlaygroundBlockHasCode",
+            );
         }
     });
 
     it('puts only connection and Run All actions inline in the editor title', () => {
-        expect(contributes.menus['editor/title'].filter((entry) => entry.group?.startsWith('navigation'))).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({
-                    command: 'vscode-documentdb.command.playground.connect',
-                    group: 'navigation@1',
-                    when: expect.stringContaining('!documentdbPlaygroundConnected') as string,
-                }),
-                expect.objectContaining({
-                    command: 'vscode-documentdb.command.playground.showConnectionInfo',
-                    group: 'navigation@1',
-                    when: expect.stringContaining('documentdbPlaygroundConnected') as string,
-                }),
-                expect.objectContaining({
-                    command: 'vscode-documentdb.command.playground.runAll',
-                    group: 'navigation@2',
-                }),
-            ]),
+        expect(contributes.menus['editor/title']).toEqual([
+            {
+                command: 'vscode-documentdb.command.playground.showConnectionInfo',
+                when: "resourceLangId == 'documentdb-playground'",
+                group: 'navigation@1',
+            },
+            {
+                command: 'vscode-documentdb.command.playground.runAll',
+                when: "resourceLangId == 'documentdb-playground'",
+                group: 'navigation@2',
+            },
+            {
+                command: 'vscode-documentdb.command.playground.runSelected',
+                when: "resourceLangId == 'documentdb-playground'",
+                group: '2_playground@1',
+            },
+            {
+                command: 'vscode-documentdb.command.playground.openQueryInShell',
+                when: "resourceLangId == 'documentdb-playground'",
+                group: '2_playground@2',
+            },
+            {
+                command: 'vscode-documentdb.command.playground.openQueryInCollectionView',
+                when: "resourceLangId == 'documentdb-playground'",
+                group: '2_playground@3',
+            },
+        ]);
+    });
+
+    it('uses a localized state-neutral short title without changing the full connection command labels', () => {
+        expect(contributes.commands).toContainEqual(
+            expect.objectContaining({
+                command: 'vscode-documentdb.command.playground.showConnectionInfo',
+                title: 'Query Playground: Change Connection',
+                shortTitle: '%playground.connectionShortTitle%',
+            }),
         );
-        expect(
-            contributes.menus['editor/title'].filter((entry) =>
-                [
-                    'vscode-documentdb.command.playground.runSelected',
-                    'vscode-documentdb.command.playground.openQueryInShell',
-                    'vscode-documentdb.command.playground.openQueryInCollectionView',
-                ].includes(entry.command),
-            ),
-        ).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({ group: '2_playground@1' }),
-                expect.objectContaining({ group: '2_playground@2' }),
-                expect.objectContaining({ group: '2_playground@3' }),
-            ]),
+        expect(contributes.commands).toContainEqual(
+            expect.objectContaining({
+                command: 'vscode-documentdb.command.playground.connect',
+                title: 'Query Playground: Connect to Database',
+            }),
         );
+        const localized = JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, '../../../package.nls.json'), 'utf8'),
+        ) as Record<string, string>;
+        expect(localized['playground.connectionShortTitle']).toBe('Playground Connection…');
     });
 
     it('uses state-specific connection commands in the palette', () => {
@@ -162,32 +173,29 @@ describe('query playground command contributions', () => {
             'vscode-documentdb.command.playground.runSelected',
             "editorLangId == 'documentdb-playground'",
         ],
-        ['editor/title', 'vscode-documentdb.command.playground.runSelected', "editorLangId == 'documentdb-playground'"],
+        [
+            'editor/title',
+            'vscode-documentdb.command.playground.runSelected',
+            "resourceLangId == 'documentdb-playground'",
+        ],
     ])('contributes Run Block to %s for playground editors', (menu, command, when) => {
         const entries = contributes.menus[menu as 'editor/context' | 'editor/title'];
         expect(entries).toContainEqual(expect.objectContaining({ command, when }));
     });
 
-    it('gates each inline editor-title action on the accepted state', () => {
+    it('gates each inline editor-title action on its group language', () => {
         const title = contributes.menus['editor/title'];
         expect(title).toContainEqual(
             expect.objectContaining({
                 command: 'vscode-documentdb.command.playground.runAll',
-                when: "editorLangId == 'documentdb-playground'",
+                when: "resourceLangId == 'documentdb-playground'",
                 group: 'navigation@2',
             }),
         );
         expect(title).toContainEqual(
             expect.objectContaining({
-                command: 'vscode-documentdb.command.playground.connect',
-                when: "editorLangId == 'documentdb-playground' && !documentdbPlaygroundConnected",
-                group: 'navigation@1',
-            }),
-        );
-        expect(title).toContainEqual(
-            expect.objectContaining({
                 command: 'vscode-documentdb.command.playground.showConnectionInfo',
-                when: "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected",
+                when: "resourceLangId == 'documentdb-playground'",
                 group: 'navigation@1',
             }),
         );

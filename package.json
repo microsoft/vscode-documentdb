@@ -898,6 +898,7 @@
         "category": "DocumentDB",
         "command": "vscode-documentdb.command.playground.showConnectionInfo",
         "title": "Query Playground: Change Connection",
+        "shortTitle": "%playground.connectionShortTitle%",
         "icon": "$(plug)"
       },
       {
@@ -1023,33 +1024,28 @@
       ],
       "editor/title": [
         {
-          "command": "vscode-documentdb.command.playground.connect",
-          "when": "editorLangId == 'documentdb-playground' && !documentdbPlaygroundConnected",
-          "group": "navigation@1"
-        },
-        {
           "command": "vscode-documentdb.command.playground.showConnectionInfo",
-          "when": "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected",
+          "when": "resourceLangId == 'documentdb-playground'",
           "group": "navigation@1"
         },
         {
           "command": "vscode-documentdb.command.playground.runAll",
-          "when": "editorLangId == 'documentdb-playground'",
+          "when": "resourceLangId == 'documentdb-playground'",
           "group": "navigation@2"
         },
         {
           "command": "vscode-documentdb.command.playground.runSelected",
-          "when": "editorLangId == 'documentdb-playground'",
+          "when": "resourceLangId == 'documentdb-playground'",
           "group": "2_playground@1"
         },
         {
           "command": "vscode-documentdb.command.playground.openQueryInShell",
-          "when": "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected && documentdbPlaygroundBlockHasCode",
+          "when": "resourceLangId == 'documentdb-playground'",
           "group": "2_playground@2"
         },
         {
           "command": "vscode-documentdb.command.playground.openQueryInCollectionView",
-          "when": "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected && documentdbPlaygroundBlockHasCode",
+          "when": "resourceLangId == 'documentdb-playground'",
           "group": "2_playground@3"
         }
       ],

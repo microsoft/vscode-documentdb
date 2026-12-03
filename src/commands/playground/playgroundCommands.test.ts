@@ -237,6 +237,111 @@ describe('playground commands', () => {
         );
     });
 
+    describe.each([
+        [
+            'Shell',
+            playgroundOpenQueryInShell,
+            ShellCommandIds.openWithInput,
+            { initialInput: 'db.target.find({});' },
+        ],
+        [
+            'Collection View',
+            playgroundOpenQueryInCollectionView,
+            'vscode-documentdb.command.internal.containerView.open',
+            { collectionName: 'target' },
+        ],
+    ] as const)('Open Block in %s target validation', (_label, command, destination, expectedPayload) => {
+        it.each(['// db.target.find({});', '/*\ndb.target.find({});\n*/', ' \n\t'])(
+            'rejects a URI-targeted block containing no code: %j',
+            async (text) => {
+                const active = makeEditor(vscode.Uri.file('/active.documentdb.js'), 'db.active.find({});', 0);
+                const target = makeEditor(vscode.Uri.file('/target.documentdb.js'), text, 0);
+                activeEditor = active;
+                visibleEditors = [active, target];
+                service.setConnection(active.document.uri, {
+                    clusterId: 'active-cluster',
+                    clusterDisplayName: 'Active Cluster',
+                    databaseName: 'active-database',
+                });
+                service.setConnection(target.document.uri, {
+                    clusterId: 'target-cluster',
+                    clusterDisplayName: 'Target Cluster',
+                    databaseName: 'target-database',
+                });
+                const context = makeContext();
+
+                await command(context as never, target.document.uri);
+
+                expect(vscode.window.showInformationMessage).toHaveBeenCalledExactlyOnceWith(
+                    'No code to run. Place the cursor in a code block.',
+                );
+                expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+                expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+                expect(context.telemetry.properties.activationSource).toBe('playgroundEditorMenu');
+            },
+        );
+
+        it('rejects a disconnected URI target even when the active playground is connected', async () => {
+            const active = makeEditor(vscode.Uri.file('/active.documentdb.js'), 'db.active.find({});', 0);
+            const target = makeEditor(vscode.Uri.file('/target.documentdb.js'), 'db.target.find({});', 0);
+            activeEditor = active;
+            visibleEditors = [active, target];
+            service.setConnection(active.document.uri, {
+                clusterId: 'active-cluster',
+                clusterDisplayName: 'Active Cluster',
+                databaseName: 'active-database',
+            });
+
+            await command(makeContext() as never, target.document.uri);
+
+            expect(vscode.window.showWarningMessage).toHaveBeenCalledExactlyOnceWith(
+                'This playground has no connection.',
+            );
+            expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
+            expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['editor menu', undefined, 'playgroundEditorMenu'],
+            ['CodeLens', [2, 2], 'playgroundCodeLens'],
+        ] as const)('preserves the valid URI target and connection from %s', async (_source, range, activationSource) => {
+            const active = makeEditor(vscode.Uri.file('/active.documentdb.js'), 'db.active.find({});', 0);
+            const target = makeEditor(
+                vscode.Uri.file('/target.documentdb.js'),
+                'db.first.find({});\n\ndb.target.find({});',
+                range ? 0 : 2,
+            );
+            activeEditor = active;
+            visibleEditors = [active, target];
+            service.setConnection(active.document.uri, {
+                clusterId: 'active-cluster',
+                clusterDisplayName: 'Active Cluster',
+                databaseName: 'active-database',
+            });
+            service.setConnection(target.document.uri, {
+                clusterId: 'target-cluster',
+                clusterDisplayName: 'Target Cluster',
+                databaseName: 'target-database',
+            });
+            const context = makeContext();
+
+            await command(context as never, target.document.uri, ...(range ?? []));
+
+            expect(vscode.commands.executeCommand).toHaveBeenCalledExactlyOnceWith(
+                destination,
+                expect.objectContaining({
+                    clusterId: 'target-cluster',
+                    clusterDisplayName: 'Target Cluster',
+                    databaseName: 'target-database',
+                    ...expectedPayload,
+                }),
+            );
+            expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
+            expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+            expect(context.telemetry.properties.activationSource).toBe(activationSource);
+        });
+    });
+
     it('attributes the explicit Run All CodeLens marker once', async () => {
         const editor = makeEditor(vscode.Uri.file('/active.documentdb.js'), 'db.users.find({});', 0);
         activeEditor = editor;

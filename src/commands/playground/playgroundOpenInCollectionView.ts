@@ -9,7 +9,7 @@ import * as vscode from 'vscode';
 import { extractCollectionName } from '../../documentdb/playground/extractCollectionName';
 import { parseFindExpression } from '../../documentdb/playground/parseFindExpression';
 import { PlaygroundService } from '../../documentdb/playground/PlaygroundService';
-import { detectBlocks, resolveBlockAtLine } from '../../documentdb/playground/statementDetector';
+import { blockContainsCode, detectBlocks, resolveBlockAtLine } from '../../documentdb/playground/statementDetector';
 import { Views } from '../../documentdb/Views';
 import { parsePlaygroundInvocation, resolvePlaygroundEditor } from './playgroundInvocation';
 
@@ -41,7 +41,7 @@ export async function playgroundOpenQueryInCollectionView(context: IActionContex
 
     const range =
         invocation.range ?? resolveBlockAtLine(detectBlocks(editor.document), editor.selection.active.line)?.block;
-    if (!range) {
+    if (!range || (!invocation.range && !blockContainsCode(editor.document, range))) {
         void vscode.window.showInformationMessage(l10n.t('No code to run. Place the cursor in a code block.'));
         return;
     }

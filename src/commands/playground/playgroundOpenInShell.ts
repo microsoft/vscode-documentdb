@@ -7,7 +7,7 @@ import { type IActionContext } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
 import * as vscode from 'vscode';
 import { PlaygroundService } from '../../documentdb/playground/PlaygroundService';
-import { detectBlocks, resolveBlockAtLine } from '../../documentdb/playground/statementDetector';
+import { blockContainsCode, detectBlocks, resolveBlockAtLine } from '../../documentdb/playground/statementDetector';
 import { ShellCommandIds } from '../../documentdb/shell/constants';
 import { parsePlaygroundInvocation, resolvePlaygroundEditor } from './playgroundInvocation';
 
@@ -39,7 +39,7 @@ export async function playgroundOpenQueryInShell(context: IActionContext, ...arg
 
     const range =
         invocation.range ?? resolveBlockAtLine(detectBlocks(editor.document), editor.selection.active.line)?.block;
-    if (!range) {
+    if (!range || (!invocation.range && !blockContainsCode(editor.document, range))) {
         void vscode.window.showInformationMessage(l10n.t('No code to run. Place the cursor in a code block.'));
         return;
     }
