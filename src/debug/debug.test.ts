@@ -129,7 +129,9 @@ it('registers the schema commands with their existing handlers in development mo
     } as unknown as vscode.ExtensionContext;
     await registerDebugCommands(context);
 
-    const registrations = new Map(vi.mocked(registerCommand).mock.calls.map(([command, handler]) => [command, handler]));
+    const registrations = new Map(
+        vi.mocked(registerCommand).mock.calls.map(([command, handler]) => [command, handler]),
+    );
     const actionContext = {} as IActionContext;
     await registrations.get(CLEAR_SCHEMA_CACHE_COMMAND)?.(actionContext);
     await registrations.get(SHOW_SCHEMA_STORE_STATS_COMMAND)?.(actionContext);
