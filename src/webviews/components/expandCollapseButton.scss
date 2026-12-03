@@ -29,9 +29,11 @@
         color: var(--colorNeutralForeground3Pressed, currentColor);
     }
 
+    // Fluent's 2px focus ring, as on the rest of the extension. `--vscode-focusBorder` is
+    // semi-transparent in some themes and fell under 3:1 on a hovered row.
     &:focus-visible {
-        outline: 1px solid var(--vscode-focusBorder);
-        outline-offset: -1px;
+        outline: var(--strokeWidthThick, 2px) solid var(--colorStrokeFocus2, var(--vscode-focusBorder));
+        outline-offset: calc(-1 * var(--strokeWidthThick, 2px));
     }
 
     .expandCollapseButtonIcon {

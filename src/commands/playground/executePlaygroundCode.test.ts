@@ -180,7 +180,9 @@ describe('executePlaygroundCode', () => {
             );
 
         try {
-            const run = executePlaygroundCode('db.stats()', 'runAll', vscode.Uri.file('test.documentdb.js'));
+            const run = executePlaygroundCode('db.stats()', 'runAll', vscode.Uri.file('test.documentdb.js'), {
+                afterRun: 'focusResult',
+            });
             expect(evaluate).toHaveBeenCalledOnce();
             stopPlaygroundEvaluator('cluster');
             await expect(run).rejects.toBeInstanceOf(UserCancelledError);

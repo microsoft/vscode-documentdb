@@ -193,6 +193,7 @@
     "bson": "^7.2.0",
     "denque": "~2.1.0",
     "es-toolkit": "~1.45.1",
+    "keyborg": "~3.498.0",
     "monaco-editor": "~0.52.2",
     "mongodb": "^7.1.0",
     "mongodb-connection-string-url": "~3.0.2",
@@ -817,6 +818,14 @@
         "title": "Delete Collection"
       },
       {
+        "command": "vscode-documentdb.command.collectionView.column.resize",
+        "title": "Set Column Width…"
+      },
+      {
+        "command": "vscode-documentdb.command.collectionView.column.resizeByContent",
+        "title": "Size Column to Fit"
+      },
+      {
         "//": "Open Container View",
         "category": "DocumentDB",
         "command": "vscode-documentdb.command.containerView.open",
@@ -891,7 +900,9 @@
         "//": "[Query Playground] Show Connection Info",
         "category": "DocumentDB",
         "command": "vscode-documentdb.command.playground.showConnectionInfo",
-        "title": "Query Playground: Show Connection Info"
+        "title": "Query Playground: Change Connection",
+        "shortTitle": "%playground.connectionShortTitle%",
+        "icon": "$(plug)"
       },
       {
         "//": "[Query Playground] Connect / Reconnect",
@@ -908,11 +919,35 @@
         "icon": "$(run-all)"
       },
       {
-        "//": "[Query Playground] Run Selected / Current Block",
+        "//": "[Query Playground] Run Current Block",
         "category": "DocumentDB",
         "command": "vscode-documentdb.command.playground.runSelected",
-        "title": "Query Playground: Run Selected",
+        "title": "Query Playground: Run Block",
         "icon": "$(play)"
+      },
+      {
+        "//": "[Query Playground] Open Block in Shell",
+        "category": "DocumentDB",
+        "command": "vscode-documentdb.command.playground.openQueryInShell",
+        "title": "%playground.openBlockInShell%",
+        "icon": "$(terminal)"
+      },
+      {
+        "category": "DocumentDB",
+        "command": "vscode-documentdb.command.playground.focusResult",
+        "title": "%playground.focusResult%"
+      },
+      {
+        "category": "DocumentDB",
+        "command": "vscode-documentdb.command.playground.focusPlayground",
+        "title": "%playground.focusPlayground%"
+      },
+      {
+        "//": "[Query Playground] Open Block in Collection View",
+        "category": "DocumentDB",
+        "command": "vscode-documentdb.command.playground.openQueryInCollectionView",
+        "title": "%playground.openBlockInCollectionView%",
+        "icon": "$(screen-full)"
       },
       {
         "//": "[Query Playground] Scan Collection Schema for field completions",
@@ -967,9 +1002,61 @@
           "group": "navigation@5"
         }
       ],
-      "editor/context": [],
-      "editor/title": [],
+      "editor/context": [
+        {
+          "command": "vscode-documentdb.command.playground.runSelected",
+          "when": "editorLangId == 'documentdb-playground'",
+          "group": "1_documentdb@1"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.openQueryInShell",
+          "when": "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected && documentdbPlaygroundBlockHasCode",
+          "group": "1_documentdb@2"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.openQueryInCollectionView",
+          "when": "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected && documentdbPlaygroundBlockHasCode",
+          "group": "1_documentdb@3"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "vscode-documentdb.command.playground.showConnectionInfo",
+          "when": "resourceLangId == 'documentdb-playground'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.runAll",
+          "when": "resourceLangId == 'documentdb-playground'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.runSelected",
+          "when": "resourceLangId == 'documentdb-playground'",
+          "group": "2_playground@1"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.openQueryInShell",
+          "when": "resourceLangId == 'documentdb-playground'",
+          "group": "2_playground@2"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.openQueryInCollectionView",
+          "when": "resourceLangId == 'documentdb-playground'",
+          "group": "2_playground@3"
+        }
+      ],
       "webview/context": [
+        {
+          "command": "vscode-documentdb.command.collectionView.column.resize",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewColumnHeader",
+          "group": "1_resize@1"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.column.resizeByContent",
+          "when": "webviewId == 'vscode-documentdb-collection-view' && collectionViewColumnHeader",
+          "group": "1_resize@2"
+        },
         {
           "command": "vscode-documentdb.command.clusterDashboard.context.viewCollections",
           "when": "webviewId == 'vscode-documentdb-cluster-dashboard' && clusterDashboardNamespace == database",
@@ -1644,6 +1731,14 @@
           "when": "never"
         },
         {
+          "command": "vscode-documentdb.command.collectionView.column.resize",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.collectionView.column.resizeByContent",
+          "when": "never"
+        },
+        {
           "command": "vscode-documentdb.command.refresh",
           "when": "never"
         },
@@ -1886,19 +1981,35 @@
         },
         {
           "command": "vscode-documentdb.command.playground.showConnectionInfo",
-          "when": "never"
+          "when": "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected"
         },
         {
           "command": "vscode-documentdb.command.playground.connect",
-          "when": "editorLangId == 'documentdb-playground'"
+          "when": "editorLangId == 'documentdb-playground' && !documentdbPlaygroundConnected"
         },
         {
           "command": "vscode-documentdb.command.playground.runAll",
-          "when": "never"
+          "when": "editorLangId == 'documentdb-playground'"
         },
         {
           "command": "vscode-documentdb.command.playground.runSelected",
-          "when": "never"
+          "when": "editorLangId == 'documentdb-playground'"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.openQueryInShell",
+          "when": "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected && documentdbPlaygroundBlockHasCode"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.openQueryInCollectionView",
+          "when": "editorLangId == 'documentdb-playground' && documentdbPlaygroundConnected && documentdbPlaygroundBlockHasCode"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.focusResult",
+          "when": "editorLangId == 'documentdb-playground'"
+        },
+        {
+          "command": "vscode-documentdb.command.playground.focusPlayground",
+          "when": "resourceScheme == 'documentdb-playground-result'"
         }
       ]
     },
@@ -1914,6 +2025,24 @@
         "key": "ctrl+enter",
         "mac": "cmd+enter",
         "when": "editorLangId == 'documentdb-playground' && editorTextFocus"
+      },
+      {
+        "command": "vscode-documentdb.command.playground.runAll",
+        "key": "ctrl+shift+enter",
+        "mac": "cmd+shift+enter",
+        "when": "editorLangId == 'documentdb-playground' && editorTextFocus && accessibilityModeEnabled",
+        "args": {
+          "screenReaderMode": true
+        }
+      },
+      {
+        "command": "vscode-documentdb.command.playground.runSelected",
+        "key": "ctrl+enter",
+        "mac": "cmd+enter",
+        "when": "editorLangId == 'documentdb-playground' && editorTextFocus && accessibilityModeEnabled",
+        "args": {
+          "screenReaderMode": true
+        }
       }
     ],
     "configuration": [
@@ -2078,6 +2207,24 @@
             "type": "boolean",
             "default": true,
             "description": "Show a confirmation dialog before running the entire playground file with Run All."
+          },
+          "documentDB.playground.afterRun": {
+            "order": 2,
+            "type": "string",
+            "default": "auto",
+            "enum": [
+              "auto",
+              "stay",
+              "focusResult",
+              "notify"
+            ],
+            "description": "%playground.afterRun.description%",
+            "enumDescriptions": [
+              "%playground.afterRun.auto%",
+              "%playground.afterRun.stay%",
+              "%playground.afterRun.focusResult%",
+              "%playground.afterRun.notify%"
+            ]
           }
         }
       },

@@ -121,8 +121,7 @@ export const QueryPlanSummary: React.FC<QueryPlanSummaryProps> = ({
                 <Text
                     size={300}
                     style={{
-                        color: tokens.colorNeutralForeground3,
-                        opacity: 0.5,
+                        color: `var(--vscode-descriptionForeground, ${tokens.colorNeutralForeground3})`,
                     }}
                 >
                     {l10n.t('N/A')}

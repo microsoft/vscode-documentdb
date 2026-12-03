@@ -243,10 +243,12 @@ This is a significant improvement over earlier versions of the extension, which 
 
 In **Table View**, focus an object cell and press **Enter**, or double-click the cell, to step into
 that field. After **Enter**, focus moves to the same document row's `_id` cell, so you can continue
-with the arrow keys or press **Space** to select that row. Mouse step-in is unchanged. Use
-**Level Up** to return one level, activate an ancestor breadcrumb to jump back to it, or choose
-**Root Level** to return to the document root. The help beside the navigation controls describes
-these actions.
+with the arrow keys or press **Space** to select that row. To return one level, press
+**Backspace** on a cell or column header in a nested table, or use **Level Up**. After
+**Backspace** from a cell, focus returns to the object cell in the same document if available,
+or to another cell in the grid. From a column header, focus stays in the header row. Activate an
+ancestor breadcrumb to jump back to it, or choose **Root Level** to return to the document root.
+The help beside the navigation controls describes the breadcrumb and Level Up actions.
 
 In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
 The chevron button beside the field also toggles expansion. New results start collapsed. If a
@@ -277,17 +279,31 @@ To suppress row hover highlights in Table and Tree, enable
 `documentDB.accessibility.disableHighlightOnHover` and reopen Collection View. Reduced motion
 also suppresses these highlights, even when the setting is off. Focus and selection remain visible.
 
-### Table Column Widths
+### Results Column Widths
 
-Drag a column header edge to choose its width. Neighboring columns stay still during the drag;
-automatic columns can reflow when the pane changes width, while manually resized columns stay
-fixed. Spare space is shared among automatic columns when they fit. An all-manual layout may
-leave unused space.
+In Table and Tree, drag a column header edge to choose its width. With a header focused, you can
+also use **Ctrl+Arrow Left** or **Ctrl+Arrow Right** (**Cmd+Arrow** on macOS), or double-click the
+resize handle to fit the visible content.
 
-Manual widths are remembered for each inspected Table path while Collection View stays open,
-including across pages and Tree/JSON view switches. Returning to a path restores its manual
-widths. Running a different query or closing the panel clears them; automatic widths are
-measured again for the available pane.
+For a single-pointer or keyboard-only alternative, open the focused column header's context menu
+with a pointer, the **Context Menu** key, or **Shift+F10**, then choose:
+
+- **Set Column Width…** to enter an exact width in pixels: 50–2000 in Table, 100–2000 in Tree.
+  The prompt starts with the column's current rendered width. Cancel leaves the layout unchanged.
+- **Size Column to Fit** to fit the header and the values currently rendered in that column, like
+  double-clicking the column edge. This uses no new database query and is not limited to Table's
+  320 px automatic width.
+
+Both menu actions apply only to the selected column and store an explicit width. Automatic columns
+can reflow when the pane changes width, while explicitly resized or content-fitted columns stay
+fixed. In Table, neighboring columns stay still during pointer resizing, spare space is shared
+among automatic columns when they fit, and an all-manual layout may leave unused space. Tree
+automatic columns keep normal automatic sizing.
+
+Table manual widths are remembered for each inspected Table path while Collection View stays open,
+including across pages and Table/Tree/JSON view switches. Running a different query or closing the
+panel clears them; automatic widths are measured again for the available pane. Tree manual widths
+last while the Tree view stays open and are not remembered across view switches.
 
 ## Navigating to Other Features
 

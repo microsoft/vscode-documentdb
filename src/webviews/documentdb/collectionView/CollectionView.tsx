@@ -19,6 +19,7 @@ import {
 } from 'react';
 import {
     type ColumnKey,
+    fieldColumnKey,
     fieldFromColumnKey,
     getCell,
     type TablePage,
@@ -78,7 +79,7 @@ interface QueryResults {
 }
 
 interface PendingTableFocusIntent {
-    readonly rowKey: string;
+    readonly target: Omit<DataViewPanelTableFocusRequest, 'page'>;
     readonly activeQuery: CollectionViewContextType['activeQuery'];
     readonly destinationPath: string[];
     request?: number;
@@ -549,7 +550,7 @@ export const CollectionView = (): JSX.Element => {
                             tableWidthScope,
                         }));
                         if (completesFocusRequest && claimedFocusIntent !== undefined) {
-                            setTableFocusRequest({ page: result, rowKey: claimedFocusIntent.rowKey });
+                            setTableFocusRequest({ page: result, ...claimedFocusIntent.target });
                         }
                         handleSelectedRowKeysChange([]);
                         settleFirstLoad(firstLoadDocumentCountRef.current === 0 ? 'empty' : 'dataShown');
@@ -937,6 +938,43 @@ export const CollectionView = (): JSX.Element => {
             });
     }
 
+    function requestTableFocus(destinationPath: string[], target: PendingTableFocusIntent['target']): void {
+        cancelPendingTableFocusIntent();
+        const initiatingArea = resultsDisplayAreaRef.current;
+        if (!initiatingArea) {
+            return;
+        }
+
+        const origin = target.stepOut?.origin;
+        const onFocusIn = (event: FocusEvent): void => {
+            const focusMoved = origin
+                ? event.target !== origin
+                : event.target instanceof Node && !initiatingArea.contains(event.target);
+            if (pendingTableFocusIntentRef.current === intent && focusMoved) {
+                cancelPendingTableFocusIntent();
+            }
+        };
+        const onWindowBlur = (): void => {
+            cancelPendingTableFocusIntent();
+        };
+        const intent: PendingTableFocusIntent = {
+            target,
+            activeQuery: currentContextRef.current.activeQuery,
+            destinationPath,
+            dispose: (): void => {
+                document.removeEventListener('focusin', onFocusIn, true);
+                if (origin) {
+                    window.removeEventListener('blur', onWindowBlur);
+                }
+            },
+        };
+        pendingTableFocusIntentRef.current = intent;
+        document.addEventListener('focusin', onFocusIn, true);
+        if (origin) {
+            window.addEventListener('blur', onWindowBlur);
+        }
+    }
+
     function handleStepInRequest(rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer'): void {
         const page = currentQueryResultsRef.current?.tablePage;
         const context = currentContextRef.current;
@@ -954,38 +992,14 @@ export const CollectionView = (): JSX.Element => {
         ) {
             return;
         }
+        if (beginOperation() === undefined) {
+            return;
+        }
 
         const newPath = [...path, field];
 
         if (gesture === 'keyboard') {
-            cancelPendingTableFocusIntent();
-            const initiatingArea = resultsDisplayAreaRef.current;
-            if (initiatingArea !== undefined && initiatingArea !== null) {
-                let listening = true;
-                const dispose = (): void => {
-                    if (listening) {
-                        document.removeEventListener('focusin', onFocusIn, true);
-                        listening = false;
-                    }
-                };
-                const onFocusIn = (event: FocusEvent): void => {
-                    if (
-                        pendingTableFocusIntentRef.current === intent &&
-                        event.target instanceof Node &&
-                        !initiatingArea.contains(event.target)
-                    ) {
-                        cancelPendingTableFocusIntent();
-                    }
-                };
-                const intent: PendingTableFocusIntent = {
-                    rowKey,
-                    activeQuery: context.activeQuery,
-                    destinationPath: newPath,
-                    dispose,
-                };
-                pendingTableFocusIntentRef.current = intent;
-                document.addEventListener('focusin', onFocusIn, true);
-            }
+            requestTableFocus(newPath, { rowKey });
         }
 
         setCurrentContext((prev) => ({
@@ -1010,15 +1024,29 @@ export const CollectionView = (): JSX.Element => {
             });
     }
 
-    function handleStepUpRequest(source: 'step-out-button' | 'mouse-back-button'): void {
+    function handleStepUpRequest(
+        source: 'step-out-button' | 'mouse-back-button' | 'keyboard-backspace',
+        origin?: HTMLElement,
+    ): void {
         const context = currentContextRef.current;
         const path = context.currentViewState?.currentPath ?? [];
-        if (context.currentView !== Views.TABLE || path.length === 0) {
+        const field = path.at(-1);
+        if (context.currentView !== Views.TABLE || field === undefined) {
+            return;
+        }
+        if (beginOperation() === undefined) {
             return;
         }
 
-        cancelPendingTableFocusIntent();
         const newPath = path.slice(0, -1);
+        if (origin) {
+            // RDG has one header row; its first data row has aria-rowindex 2.
+            const rowIdx = Number(origin.parentElement?.getAttribute('aria-rowindex')) - 2;
+            const rowKey = currentQueryResultsRef.current?.tablePage?.rows[rowIdx]?.rowKey;
+            requestTableFocus(newPath, { rowKey, stepOut: { origin, columnKey: fieldColumnKey(field) } });
+        } else {
+            cancelPendingTableFocusIntent();
+        }
         setCurrentContext((prev) => ({
             ...prev,
             currentViewState: {
@@ -1063,23 +1091,45 @@ export const CollectionView = (): JSX.Element => {
     }
 
     function handleResultsKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-        const picker = viewPickerRef.current;
+        const target = event.target;
         if (
-            event.key !== 'Escape' ||
+            (event.key !== 'Escape' && event.key !== 'Backspace') ||
             event.defaultPrevented ||
             event.altKey ||
             event.ctrlKey ||
             event.metaKey ||
             event.shiftKey ||
-            !(event.target instanceof HTMLElement) ||
-            !event.target.matches('[role="gridcell"], [role="columnheader"]') ||
-            !event.target.closest('[role="grid"], [role="treegrid"]') ||
-            !picker ||
-            picker.disabled
+            !(target instanceof HTMLElement) ||
+            !target.matches('[role="gridcell"], [role="columnheader"]') ||
+            !closestGrid(target)
         ) {
             return;
         }
-        // Bubble after cell/popup handlers; only grid cells can request this exit.
+        // Bubble after cell and popup handlers so they can handle the key first.
+        if (event.key === 'Backspace') {
+            if (
+                currentContext.currentView !== Views.TABLE ||
+                !currentContext.currentViewState?.currentPath.length ||
+                target !== document.activeElement ||
+                !event.currentTarget.contains(target) ||
+                target.isContentEditable ||
+                target.matches('input, textarea, select') ||
+                event.nativeEvent.isComposing
+            ) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat) {
+                handleStepUpRequest('keyboard-backspace', target);
+            }
+            return;
+        }
+
+        const picker = viewPickerRef.current;
+        if (!picker || picker.disabled) {
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         if (currentContext.currentView === Views.TABLE) {
@@ -1336,13 +1386,17 @@ export const CollectionView = (): JSX.Element => {
                                                     selectedRowKeys={currentContext.dataSelection.selectedRowKeys}
                                                     onSelectedRowKeysChange={handleSelectedRowKeysChange}
                                                     onStepIn={handleStepInRequest}
+                                                    columnResizeSessionId={configuration.sessionId}
                                                     columnWidthCache={columnWidthCacheRef.current}
                                                     widthScope={currentQueryResults?.tableWidthScope}
                                                     focusRequest={tableFocusRequest}
                                                 />
                                             ),
                                             'Tree View': (
-                                                <DataViewPanelTree nodes={currentQueryResults?.treeNodes ?? []} />
+                                                <DataViewPanelTree
+                                                    nodes={currentQueryResults?.treeNodes ?? []}
+                                                    columnResizeSessionId={configuration.sessionId}
+                                                />
                                             ),
                                             'JSON View': (
                                                 <DataViewPanelJSON value={currentQueryResults?.jsonDocuments ?? []} />

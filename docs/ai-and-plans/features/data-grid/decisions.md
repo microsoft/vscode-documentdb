@@ -20,6 +20,7 @@ implementation remains subject to the planned work items and later gates.
 | 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
 | 0007 | Column-width hold release and width scope         | Accepted | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
 | 0008 | Position-based Tree node keys                     | Accepted | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
+| 0009 | Header-menu column sizing without dragging        | Accepted | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -325,3 +326,53 @@ field/path order, preorder, and the array expansion bound remain unchanged.
 
 This approval is recorded as WI-R1/C4 option A in the
 [Copilot PR review triage table](./iterations/08-copilot-pr-review-triage.md#operator-decisions-2026-12-01).
+
+## 0009 - Header-menu column sizing without dragging
+
+**Status:** Accepted · **Date:** 2026-12-02
+
+### Question
+
+[#776](https://github.com/microsoft/vscode-documentdb/issues/776) needs column resizing in
+Table and Tree with a single pointer, without dragging or a physical keyboard. How should
+**Size Column to Fit** measure the content, and how much of Table's width policy should Tree
+share?
+
+### Decision
+
+- **Native header menu.** **Set Column Width…** and **Size Column to Fit** are host commands
+  under `webview/context`. Each header gets its scoped `data-vscode-context` in a capture-phase
+  `contextmenu` listener, because RDG virtualizes headers. Collection View's context-menu
+  suppression exempts stamped headers, since VS Code ignores a prevented `contextmenu` event.
+- **Set Column Width…** uses a VS Code input box prefilled with the rendered width. It accepts
+  the column minimum up to 2000 px and stores `{ type: 'resized', width }` for that column only.
+- **Size Column to Fit uses RDG's own fit.** It sends a synthetic `dblclick` to the header's
+  `.rdg-resize-handle`, so RDG fits the column to `max-content` and reports a `resized` width.
+  It fits **rendered rows only**. The operator chose this for minimal code and accepted the
+  dependence on scroll position.
+- **Tree keeps RDG's automatic sizing.** Tree has three columns and holds only explicit
+  overrides in a plain `columnWidths` map. It does not use Table's 320 px cap, fill or holds.
+- **Focus.** After a command, and when the webview regains focus after the menu closed with
+  `body` active, focus returns to the invoking header. A later click on a data cell may need
+  a second click; the operator accepted this.
+
+Rejected alternatives:
+
+- **Measuring every loaded row ourselves** with canvas text metrics. It included offscreen
+  rows, but added measurement code that had to mirror cell fonts, padding and type glyphs.
+- **Deleting the width override to refit,** as Cosmos DB's Query Editor does. That is reset to
+  automatic, which belongs to [#1161](https://github.com/microsoft/vscode-documentdb/issues/1161),
+  and the result is not fixed when the pane resizes.
+- **A Fluent menu and dialog in the webview.** Decision 0002 requires native menus.
+- **Sharing `useStableColumnWidths` with Tree.** It imposed Table's automatic-width policy.
+
+Recheck the synthetic double-click and the header DOM on any RDG upgrade; see
+[#1151](https://github.com/microsoft/vscode-documentdb/issues/1151#issuecomment-7349846705).
+
+### Evidence
+
+- `DataViewPanelTable.test.tsx` and `DataViewPanelTree.test.tsx` cover exact width, Cancel,
+  one handle `dblclick` per fit, stable neighbors, pane-resize stability, menu context on a
+  header rendered after mount, and focus return after focus moved elsewhere.
+- An operator F5 pass on 2026-12-02 confirmed both commands, pointer and keyboard menus,
+  scrolled-in headers, Tree sizing and focus after Escape.

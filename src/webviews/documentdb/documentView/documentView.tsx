@@ -16,6 +16,7 @@ import {
 } from '../../_integration/connectionUnavailable';
 import { useTrpcClient } from '../../_integration/useTrpcClient';
 import { useViewLoadTelemetry } from '../../_integration/useViewLoadTelemetry';
+import { focusWithVisibleIndicator } from '../../components/accessibility';
 import { DisconnectedOverlay } from '../../components/DisconnectedOverlay';
 import { MonacoEditor } from '../../components/MonacoEditor';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
@@ -71,9 +72,11 @@ export const DocumentView = (): JSX.Element => {
     const [isDirty, setIsDirty] = useState(configuration.mode === 'add');
     const dirtyRef = useRef(configuration.mode === 'add');
     const [documentLoaded, setDocumentLoaded] = useState(configuration.mode === 'add');
+    const [editorMounted, setEditorMounted] = useState(false);
 
-    // Ref for the Save button to manage focus
     const saveButtonRef = useRef<HTMLButtonElement>(null);
+    const reloadButtonRef = useRef<HTMLButtonElement>(null);
+    const initialFocusAppliedRef = useRef(false);
 
     const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
     // Monaco can mount after the initial document fetch resolves (e.g. fast local emulator
@@ -230,14 +233,20 @@ export const DocumentView = (): JSX.Element => {
         }
 
         handleResize();
-
-        // Accessibility: Focus the Save button instead of the editor
-        // Monaco editor captures Tab/Shift-Tab for document editing, making it difficult
-        // for keyboard users to navigate away. Setting focus on the toolbar button
-        // provides better keyboard navigation until Tab navigation from editor is improved.
-        // Addresses WCAG 2.4.3 Focus Order requirement.
-        saveButtonRef.current?.focus();
+        setEditorMounted(true);
     };
+
+    useEffect(() => {
+        if (!editorMounted || isLoading || initialFocusAppliedRef.current) {
+            return;
+        }
+        initialFocusAppliedRef.current = true;
+
+        const activeElement = document.activeElement;
+        if (document.hasFocus() && (activeElement === null || activeElement === document.body)) {
+            focusWithVisibleIndicator([saveButtonRef.current, reloadButtonRef.current]);
+        }
+    }, [editorMounted, isLoading]);
 
     useEffect(() => {
         // Add the debounced resize event listener
@@ -433,7 +442,7 @@ export const DocumentView = (): JSX.Element => {
 
     // Accessibility: Handle Escape key to exit Monaco editor
     const handleEscapeEditor = useCallback(() => {
-        saveButtonRef.current?.focus();
+        focusWithVisibleIndicator([saveButtonRef.current, reloadButtonRef.current]);
     }, []);
 
     return (
@@ -460,6 +469,7 @@ export const DocumentView = (): JSX.Element => {
                         onValidateRequest={handleOnValidateRequest}
                         onRefreshRequest={handleOnRefreshRequest}
                         saveButtonRef={saveButtonRef}
+                        reloadButtonRef={reloadButtonRef}
                     />
                 </div>
                 <div className="monacoContainer">
