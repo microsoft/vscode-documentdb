@@ -125,7 +125,9 @@ the four-theme installed-workbench pass and accessibility-tester verification ar
 
 Treat these as an editor-to-results workflow. The accepted approach keeps CodeLens
 and adds standard palette/title/context commands, with the `afterRun` setting for
-result focus (decisions 0002-0004).
+result focus (decisions 0002-0004). The editor title uses one **Playground Connection…**
+action in each group; the Command Palette retains the state-specific connection commands
+([decision 0014](./decisions.md#0014--playground-editor-titles-use-one-connection-action)).
 
 ### 4. New Document focus management
 
@@ -137,6 +139,9 @@ result focus (decisions 0002-0004).
 - Save must show a visible focus indicator when initially focused, not only after
   navigating away and back.
 - Cover initial opening and subsequent F6, Tab, and Shift+Tab navigation together.
+
+Initial focus applies only while the Document View has focus; finishing a load in the
+background does not move focus or retry when the user returns.
 
 No F6 redirect or focus-bumper change was made. Installed-workbench traces in VS Code
 1.147.0 showed that F6 can be trapped in a webview tab, including the built-in Markdown

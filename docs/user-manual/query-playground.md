@@ -169,7 +169,7 @@ active file:
 
 - **Multiple playgrounds, multiple connections**: You can have several `.documentdb.js` files open at the same time, each connected to a different server or database.
 - **Status bar indicator**: The VS Code status bar shows the active playground's connection details when the file is focused.
-- **Connection actions**: Use **Query Playground: Connect to Database** or **Query Playground: Change Connection** from the Command Palette or editor title. The CodeLens header and status bar expose the same connection flow.
+- **Connection actions**: Use **Playground Connection…** in the editor title to connect or show the current connection and switch databases. The Command Palette lists **Query Playground: Connect to Database** or **Query Playground: Change Connection**, depending on the active playground. The CodeLens header and status bar expose the same connection flow.
 - **Run with no saved connection**: A playground prompts for a connection when you run it without one.
 
 ## Keyboard Shortcuts

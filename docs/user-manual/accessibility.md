@@ -16,7 +16,7 @@ exposes them through standard VS Code surfaces:
 
 | Action                        | Command Palette | Editor title or overflow menu | Editor context menu |
 | ----------------------------- | --------------- | ----------------------------- | ------------------- |
-| Connect or change connection  | Yes             | Yes, in the title             | No                  |
+| Connect or change connection  | Yes             | **Playground Connection…**   | No                  |
 | Run All                       | Yes             | Yes, in the title             | No                  |
 | Run Block                     | Yes             | Yes, in the overflow menu     | Yes                 |
 | Open Block in Shell           | Yes             | Yes, in the overflow menu     | Yes                 |
@@ -26,8 +26,9 @@ exposes them through standard VS Code surfaces:
 Open the Command Palette and search for **Query Playground**. Open the editor context menu with
 `Shift+F10` or the Menu key. Block actions use the block containing the cursor; on a blank line,
 they fall back to the nearest preceding block. **Open Block in Shell** and **Open Block in
-Collection View** require a connected playground and a block containing code. A collection can only
-be inferred from compatible code.
+Collection View** require a connected playground and a block containing code. The title
+overflow lists both actions and checks those requirements when you invoke them. A collection
+can only be inferred from compatible code.
 
 The existing run shortcuts remain `Ctrl+Enter` for Run Block and `Ctrl+Shift+Enter` for Run All;
 use `Cmd` instead of `Ctrl` on macOS. There are no default shortcuts for Connect, Shell,
