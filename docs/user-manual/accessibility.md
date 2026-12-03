@@ -38,6 +38,10 @@ The palette commands **Query Playground: Focus Result** and **Query Playground: 
 move between an open result and its source playground. They are available without a default
 keybinding.
 
+After saving an untitled Playground for the first time or using **Save As**, rerun the query
+from the saved file to open a result tab linked to it. The original result tab stays open
+but is not relinked. An ordinary save keeps the existing result association.
+
 ## Screen readers
 
 `documentDB.playground.afterRun` controls what happens after a successful Query Playground run.

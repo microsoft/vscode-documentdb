@@ -76,17 +76,17 @@ prove source-to-destination identity: the event only supplies the saved document
 events report separate opens and closes, not replacements. A saved source can also stay open
 in a split. Even an untitled-only heuristic cannot prove identity from tab closure.
 
-**Deferred, escalated (operator, 2026-12-03):** Hold C02 and explain the options in chat before
-asking for a disposition. The advisor and leader recommend recording a known limitation
-without a code change: native first save / Save As can require a rerun. The alternative is
-an explicitly approved extension-owned save flow, where `workspace.save` or `workspace.saveAs`
-returns the destination URI. It would not cover native commands without taking over
-user-facing save behavior. Do not copy the existing content-match heuristic for results.
-Coding model if new behavior is approved: `gpt-6.1-sol` (save lifecycle and cross-module
-behavior).
+**Accepted no-fix disposition (operator, 2026-12-03):** The operator accepted the limitation
+because it does not prevent running queries. A first save or Save As can leave the old result
+tab open without linking it to the saved file. Rerunning from the saved file restores both
+focus directions for the new Playground/result pair; later runs reuse that result tab.
+An ordinary save to the same URI does not change the result association.
 
-**Verification planned:** First save, Save As, ordinary save, identical open Playgrounds,
-and a destination that already has a result. Verify both focus commands and tab reuse.
+**Alternative not chosen:** An extension-owned save flow could use the destination URI returned
+by `workspace.save` or `workspace.saveAs` as proof and transfer the association without guessing.
+It would not cover native commands without taking over user-facing save behavior. Do not copy
+the existing content-match heuristic for results. Advised (`claude-opus-5.5`, high confidence).
+No coding model dispatched and no fix commit. The user manual records the workaround.
 
 ## C03 — BSON numeric results announced as “object”
 
@@ -226,9 +226,8 @@ focused run are deferred to the joint gate.
 
 ## Delivery gates
 
-Implement approved items only. C02 is on hold while the six approved items proceed. Keep a
-focused local commit per implemented fix, with the Cxx ID in the subject, and record the commit
-and verification inline. Run the dedicated Case 1 checks, full Case 2 checks and focused
-workbench checks after all seven dispositions are approved and all fixes are implemented.
+All seven dispositions are approved: six fixes and one accepted limitation (C02). Each fix has
+a focused local commit with the Cxx ID in the subject. Run the dedicated Case 1 checks, full
+Case 2 checks and focused workbench checks before publication.
 Push only after the required checks pass, then reply to each thread with its disposition and
 evidence. The operator owns thread resolution and PR state.
