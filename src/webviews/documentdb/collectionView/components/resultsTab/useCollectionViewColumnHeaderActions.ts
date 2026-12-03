@@ -50,8 +50,7 @@ export function useCollectionViewColumnHeaderActions({
         latestRef.current = { sessionId, view, columns };
     }, [columns, sessionId, view]);
 
-    // RDG virtualizes headers, so their context is stamped on demand. Body cells already have
-    // their context. Both pointer and keyboard menus arrive through the native `contextmenu` event.
+    // RDG virtualizes headers, so their context is stamped on demand. Body cells already have it.
     const listenerRef = React.useRef<{ readonly grid: HTMLElement; readonly dispose: () => void } | undefined>(
         undefined,
     );
@@ -113,10 +112,49 @@ export function useCollectionViewColumnHeaderActions({
             menuFocusTargetRef.current = () => findHeader(grid, columnIndex);
         };
 
+        const handleContextMenuKey = (event: KeyboardEvent): void => {
+            const isMenuKey =
+                (event.key === 'F10' && event.shiftKey) || (event.key === 'ContextMenu' && !event.shiftKey);
+            const cell = event.target;
+            if (
+                !isMenuKey ||
+                event.defaultPrevented ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.isComposing ||
+                !(cell instanceof HTMLElement) ||
+                grid.ownerDocument.activeElement !== cell ||
+                !cell.matches('[role="gridcell"][data-vscode-context]')
+            ) {
+                return;
+            }
+
+            // Desktop VS Code does not reliably emit contextmenu for body cells. Dispatch one
+            // at the focused cell for its native menu bridge, and suppress the default to avoid duplicates.
+            event.preventDefault();
+            if (!event.repeat) {
+                const { left, bottom } = cell.getBoundingClientRect();
+                cell.dispatchEvent(
+                    new MouseEvent('contextmenu', {
+                        bubbles: true,
+                        cancelable: true,
+                        button: 2,
+                        clientX: left,
+                        clientY: bottom,
+                    }),
+                );
+            }
+        };
+
         grid.addEventListener('contextmenu', handleContextMenu, true);
+        grid.addEventListener('keydown', handleContextMenuKey, true);
         listenerRef.current = {
             grid,
-            dispose: (): void => grid.removeEventListener('contextmenu', handleContextMenu, true),
+            dispose: (): void => {
+                grid.removeEventListener('contextmenu', handleContextMenu, true);
+                grid.removeEventListener('keydown', handleContextMenuKey, true);
+            },
         };
     });
     React.useEffect(

@@ -206,8 +206,9 @@ describe('DataViewPanelTree disclosure', (): void => {
             const cell = gridCell(3, 2);
             const openKeyboardMenu = (): void => {
                 cell.focus();
-                // Chromium dispatches contextmenu on the focused element for Shift+F10.
-                cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+                cell.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }),
+                );
                 cell.blur();
             };
             const returnFromMenu = (): void => {

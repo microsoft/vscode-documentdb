@@ -555,6 +555,42 @@ describe('CollectionView Backspace step-up', (): void => {
         await key(target, 'Enter');
     }
 
+    it('sends Shift+F10 and the Context Menu key to the native menu bridge for the focused populated cell', async (): Promise<void> => {
+        const pageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+        await render({
+            ...rootWithTwoRows,
+            copyPageId: pageId,
+            rows: rootWithTwoRows.rows.map((row, copyRowIndex) => ({ ...row, copyRowIndex })),
+        });
+        const target = cell(1, 1);
+        const events: MouseEvent[] = [];
+        const bridge = (event: MouseEvent): void => {
+            if (!event.defaultPrevented) {
+                events.push(event);
+            }
+        };
+        window.addEventListener('contextmenu', bridge);
+        try {
+            await act(async () => target.focus());
+            expect((await key(target, 'F10', { shiftKey: true })).defaultPrevented).toBe(true);
+            expect((await key(target, 'F10', { shiftKey: true, repeat: true })).defaultPrevented).toBe(true);
+            expect((await key(target, 'ContextMenu')).defaultPrevented).toBe(true);
+            expect((await key(target, 'F10')).defaultPrevented).toBe(false);
+            const missing = cell(1, 0);
+            await act(async () => missing.focus());
+            expect((await key(missing, 'F10', { shiftKey: true })).defaultPrevented).toBe(false);
+            expect(events.map((event) => event.target)).toEqual([target, target]);
+            expect(JSON.parse(target.dataset.vscodeContext ?? '{}')).toMatchObject({
+                view: 'table',
+                pageId,
+                rowIndex: 1,
+                columnIndex: 1,
+            });
+        } finally {
+            window.removeEventListener('contextmenu', bridge);
+        }
+    });
+
     it.each([0, 1])(
         'returns from nested column %i to the object cell in the same document and continues navigating',
         async (column) => {

@@ -118,7 +118,8 @@ copies from Monaco, JSON View, inputs, or focus outside the grid. It uses model 
 DOM text with decorations. The ARIA index mapping assumes one header row and no summary rows.
 
 The native context menu targets the clicked cell independently of grid focus or row selection.
-Shift+F10 and the Context Menu key use the same native event on the focused cell or header.
+Shift+F10 and the Context Menu key use the native menu bridge. For body cells the grid explicitly
+dispatches the event on the focused cell because desktop VS Code does not always dispatch it there.
 On menu close, restore the former grid focus only if the workbench leaves focus on the body
 and the target still belongs to the current grid.
 Header resize actions remain alongside **Copy Column Name**. Field and type labels offer only
