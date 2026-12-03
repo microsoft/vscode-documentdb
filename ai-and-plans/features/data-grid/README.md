@@ -25,7 +25,7 @@ released extension version or completion of the remaining handover gates.
 
 - `react-data-grid@7.0.0-beta.64` renders the Table and the application-owned document Tree.
   The independent JSON view remains separate.
-- `src/utils/documentGrid/` defines grid-neutral `TablePage` and `TreeNode` shapes, BSON display
+- `src/utils/documentGrid/` defines grid-neutral `TablePage`, `TreePage`, and `TreeNode` shapes, BSON display
   values, and the identity helpers used by host shaping. `ClusterSession` creates those shapes;
   React components do not depend on database documents directly.
 - The Table supports nested-object step-in. The Tree flattens visible descendants from an
@@ -41,8 +41,12 @@ released extension version or completion of the remaining handover gates.
 - Tree Field content is vertically centered with the other columns and uses Fluent's 2 px
   label padding after the chevron slot. The whole expandable Field cell is a pointer target;
   Value/Type cells and leaves do not toggle expansion.
-- After keyboard step-in, focus moves to the same root row's `_id` cell after the matching Table
+- After keyboard step-in, focus moves to the same row's first column after the matching Table
   page is applied. Pointer step-in is unchanged.
+- Projected Table pages merge executed-projection header hints with the union of fields returned
+  across rows. Selected headers remain even when every row lacks the field or the page is empty;
+  hints never create values or hide returned fields. The shared completion schema is not cleared,
+  seeded by hints or used as projected headers. See [decision 0010](./decisions.md#0010---additive-projection-header-hints).
 - Long Table values ellipsize without hiding the BSON type indicator or adding per-cell Tab stops.
   Defined values expose their full BSON type before the value in the accessible cell name; the
   visual glyph is decorative and there is no BSON type hover tooltip.
@@ -64,8 +68,9 @@ released extension version or completion of the remaining handover gates.
   or both Ctrl and Cmd does not resize a column.
 - Embedded Table objects preview their first two fields without expanding nested values;
   Table arrays retain `array[N]`. Tree containers show direct field/element counts.
-- Native platform Copy copies the active cell's display text, including a preview, without
-  type decorations. Read-only cells do not offer substring selection; typed copy is future work.
+- Native platform Copy copies the focused header, Tree Field, or Tree Type label, or a full Table
+  or Tree value as a shell literal. The native context menu targets the clicked cell and offers
+  **Copy As** on values. Value copy resolves the rendered page's cache without an ID or refetch.
 - The hover opt-out setting or effective reduced motion suppresses Table/Tree hover highlights,
   retaining focus and selection. A polite Escape hint is frozen once per confirmed grid entry.
 
@@ -141,7 +146,7 @@ Operator workbench feedback on 2026-11-30 accepted the hover checks and NVDA ent
 hints. Narrator was not reported. Actual-host Ctrl+C initially retained the previous
 clipboard contents because body-targeted Copy events bypassed RDG's grid-root handler.
 The focused-cell document fallback in `e62dfff69` resolved this: the operator passed
-all listed Table/Tree Copy, header-exclusion and JSON Copy checks. The correction's
+all listed Table/Tree Copy, then-current header-exclusion and JSON Copy checks. The correction's
 Case 1 build and 51 focused tests passed; temporary tracing was removed before commit.
 
 R3's packaged checks are now earned from
