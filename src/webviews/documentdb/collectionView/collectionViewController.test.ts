@@ -40,7 +40,7 @@ const state = vi.hoisted(() => new Map<string, unknown>());
 const telemetryProperties = vi.hoisted(() => [] as Record<string, string>[]);
 
 vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('@microsoft/vscode-azext-utils')>()),
+    ...(await importOriginal<object>()),
     callWithTelemetryAndErrorHandling: vi.fn(
         async (_eventId: string, callback: (context: unknown) => Promise<void>) => {
             const properties: Record<string, string> = {};
@@ -107,37 +107,39 @@ interface FakeController {
 }
 
 function openPanel(collectionName = 'collection', sessionId = 'session'): FakeController {
-    vi.mocked(openAppWebview).mockImplementationOnce(<T>(options: OpenAppWebviewOptions<T>): AppWebviewController<T> => {
-        const listeners = new Set<() => void>();
-        let disposed = false;
-        const dispose = (): void => {
-            if (disposed) {
-                return;
-            }
-            disposed = true;
-            for (const listener of listeners) {
-                listener();
-            }
-        };
-        context = options.context as RouterContext;
-        const controller: FakeController = {
-            panel: { title: options.title, webview: { postMessage: vi.fn().mockResolvedValue(true) } },
-            get isDisposed(): boolean {
-                return disposed;
-            },
-            onDisposed: (listener: () => void) => {
-                listeners.add(listener);
-                return {
-                    dispose: (): void => {
-                        listeners.delete(listener);
-                    },
-                };
-            },
-            dispose,
-        };
-        opened.push(controller);
-        return controller as unknown as AppWebviewController<T>;
-    });
+    vi.mocked(openAppWebview).mockImplementationOnce(
+        <T>(options: OpenAppWebviewOptions<T>): AppWebviewController<T> => {
+            const listeners = new Set<() => void>();
+            let disposed = false;
+            const dispose = (): void => {
+                if (disposed) {
+                    return;
+                }
+                disposed = true;
+                for (const listener of listeners) {
+                    listener();
+                }
+            };
+            context = options.context as RouterContext;
+            const controller: FakeController = {
+                panel: { title: options.title, webview: { postMessage: vi.fn().mockResolvedValue(true) } },
+                get isDisposed(): boolean {
+                    return disposed;
+                },
+                onDisposed: (listener: () => void) => {
+                    listeners.add(listener);
+                    return {
+                        dispose: (): void => {
+                            listeners.delete(listener);
+                        },
+                    };
+                },
+                dispose,
+            };
+            opened.push(controller);
+            return controller as unknown as AppWebviewController<T>;
+        },
+    );
     openCollectionWebview({
         sessionId,
         clusterId,
