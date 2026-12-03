@@ -13,10 +13,9 @@ const TARGET_ID = 'ms-azuretools.vscode-documentdb';
 const LATE_COMMANDS = [
     'vscode-documentdb.command.internal.exportDocuments',
     'vscode-documentdb.command.exportDocuments',
-    'vscode-documentdb.command.testing.startDemoTask',
 ];
 const INJECTION_MARKER = 'L3_INJECTED_SWALLOWED_ACTIVATION_ERROR';
-const SURVEY_DEBUG_REASON =
+const DEVELOPMENT_ONLY_REASON =
     'By design registered only in ExtensionMode.Development (src/debug/registerDebugCommands.ts); hidden from the palette otherwise.';
 /**
  * Contributed commands that an installed (production) activation does not register, by command id,
@@ -24,9 +23,11 @@ const SURVEY_DEBUG_REASON =
  * @type {Readonly<Record<string, string>>}
  */
 const LAZY_COMMANDS = Object.freeze({
-    'vscode-documentdb.debug.survey.showInvitation': SURVEY_DEBUG_REASON,
-    'vscode-documentdb.debug.survey.simulateMilestone': SURVEY_DEBUG_REASON,
-    'vscode-documentdb.debug.survey.resetState': SURVEY_DEBUG_REASON,
+    'vscode-documentdb.debug.survey.showInvitation': DEVELOPMENT_ONLY_REASON,
+    'vscode-documentdb.debug.survey.simulateMilestone': DEVELOPMENT_ONLY_REASON,
+    'vscode-documentdb.debug.survey.resetState': DEVELOPMENT_ONLY_REASON,
+    'vscode-documentdb.command.clearSchemaCache': DEVELOPMENT_ONLY_REASON,
+    'vscode-documentdb.command.showSchemaStoreStats': DEVELOPMENT_ONLY_REASON,
 });
 
 /** @param {string} engine @returns {string} */

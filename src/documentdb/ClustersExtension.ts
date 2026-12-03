@@ -86,8 +86,6 @@ import { removeConnection } from '../commands/removeConnection/removeConnection'
 import { removeDiscoveryRegistry } from '../commands/removeDiscoveryRegistry/removeDiscoveryRegistry';
 import { retryAuthentication } from '../commands/retryAuthentication/retryAuthentication';
 import { revealView } from '../commands/revealView/revealView';
-import { clearSchemaCache } from '../commands/schemaStore/clearSchemaCache';
-import { showSchemaStoreStats } from '../commands/schemaStore/showSchemaStoreStats';
 import { showConnectionStats } from '../commands/showConnectionStats/showConnectionStats';
 import { showWorkerStats } from '../commands/showWorkerStats/showWorkerStats';
 import { signInAgain } from '../commands/signInAgain/signInAgain';
@@ -116,7 +114,6 @@ import { disposeQuickStartOutputChannel } from '../services/localQuickStart/Cont
 import { QuickStartErrorExplainer } from '../services/localQuickStart/QuickStartErrorExplainer';
 import { QuickStartService, sweepStaleQuickStartEnvFiles } from '../services/localQuickStart/QuickStartService';
 import { maybeShowReleaseNotesNotification } from '../services/releaseNotesNotification';
-import { DemoTask } from '../services/taskService/tasks/DemoTask';
 import { TaskService } from '../services/taskService/taskService';
 import { TaskProgressReportingService } from '../services/taskService/UI/taskProgressReportingService';
 import { maybeShowWelcomeScreen } from '../services/welcomeScreen';
@@ -618,13 +615,6 @@ export class ClustersExtension implements vscode.Disposable {
                             sample.measurements[`cat_${normalizedCategory}_src_${normalizedSource}`] = 1;
                         });
                     },
-                );
-
-                registerCommand('vscode-documentdb.command.clearSchemaCache', withCommandCorrelation(clearSchemaCache));
-
-                registerCommand(
-                    'vscode-documentdb.command.showSchemaStoreStats',
-                    withCommandCorrelation(showSchemaStoreStats),
                 );
 
                 registerCommand(
@@ -1130,35 +1120,6 @@ export class ClustersExtension implements vscode.Disposable {
                     'vscode-documentdb.command.exportDocuments',
                     withTreeNodeCommandCorrelation(exportEntireCollection),
                 );
-
-                // Testing command for DemoTask
-                registerCommand('vscode-documentdb.command.testing.startDemoTask', async (_context: IActionContext) => {
-                    const failureOptions = [
-                        {
-                            label: vscode.l10n.t('$(check) Success'),
-                            description: vscode.l10n.t('Task will complete successfully'),
-                            shouldFail: false,
-                        },
-                        {
-                            label: vscode.l10n.t('$(error) Failure'),
-                            description: vscode.l10n.t('Task will fail at a random step for testing'),
-                            shouldFail: true,
-                        },
-                    ];
-
-                    const selectedOption = await vscode.window.showQuickPick(failureOptions, {
-                        title: vscode.l10n.t('Demo Task Configuration'),
-                        placeHolder: vscode.l10n.t('Choose whether the task should succeed or fail'),
-                    });
-
-                    if (!selectedOption) {
-                        return; // User cancelled
-                    }
-
-                    const task = new DemoTask(vscode.l10n.t('Demo Task {0}', Date.now()), selectedOption.shouldFail);
-                    TaskService.registerTask(task);
-                    void task.start();
-                });
 
                 void maybeShowWelcomeScreen();
             },

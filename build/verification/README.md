@@ -457,10 +457,11 @@ npm run test:vsix -- <vsix>
 npm run prove:activation -- <vsix>
 ```
 
-After activation, the probe requires the three registrations at the end of activation
+After activation, the probe requires the two registrations at the end of activation
 (`LATE_COMMANDS` in [`activation/checks.cjs`](./activation/checks.cjs)) and every
-`contributes.commands` entry of the installed extension. A command registered later belongs in
-`LAZY_COMMANDS` with the reason; the list is empty, and an entry for an undeclared command fails.
+`contributes.commands` entry of the installed extension unless it is listed in `LAZY_COMMANDS`
+with a reason (for example, development-only survey and schema commands). An entry for an
+undeclared command fails.
 
 GitHub Actions runs these under Xvfb and caches `.vscode-test/`. The isolated ADO build runs only L1
 before signing; it must not download VS Code. Local L3 requires a display or operator-provided Xvfb,

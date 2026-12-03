@@ -353,15 +353,23 @@
     "commands": [
       {
         "command": "vscode-documentdb.debug.survey.showInvitation",
-        "title": "_DocumentDB: Survey: Show Invitation"
+        "title": "_DocumentDB: Developer: Survey: Show Invitation"
       },
       {
         "command": "vscode-documentdb.debug.survey.simulateMilestone",
-        "title": "_DocumentDB: Survey: Simulate Milestone"
+        "title": "_DocumentDB: Developer: Survey: Simulate Milestone"
       },
       {
         "command": "vscode-documentdb.debug.survey.resetState",
-        "title": "_DocumentDB: Survey: Reset State"
+        "title": "_DocumentDB: Developer: Survey: Reset State"
+      },
+      {
+        "command": "vscode-documentdb.command.clearSchemaCache",
+        "title": "_DocumentDB: Developer: Clear Schema Cache"
+      },
+      {
+        "command": "vscode-documentdb.command.showSchemaStoreStats",
+        "title": "_DocumentDB: Developer: Show Schema Store Stats"
       },
       {
         "category": "DocumentDB",
@@ -522,12 +530,6 @@
         "command": "vscode-documentdb.command.discoveryView.refresh",
         "title": "Refresh",
         "icon": "$(refresh)"
-      },
-      {
-        "//": "[Testing] Start Demo Task",
-        "category": "DocumentDB",
-        "command": "vscode-documentdb.command.testing.startDemoTask",
-        "title": "Start Demo Task"
       },
       {
         "//": "[DiscoveryView] Show Hidden Provider",
@@ -925,28 +927,16 @@
         "title": "Copy Reference…"
       },
       {
-        "//": "[Diagnostics] Clear Schema Cache",
-        "category": "DocumentDB",
-        "command": "vscode-documentdb.command.clearSchemaCache",
-        "title": "Clear Schema Cache"
-      },
-      {
-        "//": "[Diagnostics] Show Schema Store Stats",
-        "category": "DocumentDB",
-        "command": "vscode-documentdb.command.showSchemaStoreStats",
-        "title": "Show Schema Store Stats"
-      },
-      {
-        "//": "[Diagnostics] Show Connection Stats",
-        "category": "DocumentDB",
+        "//": "[Diagnostics] Show Connection Client Sessions",
+        "category": "DocumentDB Developer",
         "command": "vscode-documentdb.command.showConnectionStats",
         "title": "%diagnostics.showConnectionStats%"
       },
       {
-        "//": "[Diagnostics] Show Worker Stats",
-        "category": "DocumentDB",
+        "//": "[Diagnostics] Show Shell and Playground Sessions",
+        "category": "DocumentDB Developer",
         "command": "vscode-documentdb.command.showWorkerStats",
-        "title": "Show Worker Stats"
+        "title": "Show Shell and Playground Sessions"
       }
     ],
     "menus": {
@@ -1595,6 +1585,14 @@
         },
         {
           "command": "vscode-documentdb.debug.survey.resetState",
+          "when": "documentdb-development-mode"
+        },
+        {
+          "command": "vscode-documentdb.command.clearSchemaCache",
+          "when": "documentdb-development-mode"
+        },
+        {
+          "command": "vscode-documentdb.command.showSchemaStoreStats",
           "when": "documentdb-development-mode"
         },
         {
