@@ -24,6 +24,7 @@ interface UseCollectionViewColumnHeaderActionsOptions {
     readonly view: CollectionViewColumnView;
     readonly columns: readonly CollectionViewColumnHeader[];
     readonly resizeColumn: (columnKey: string, width: number) => void;
+    readonly commitFittedWidth: (columnKey: string, width: number) => void;
 }
 
 function columnIndexOf(element: Element): number {
@@ -42,6 +43,7 @@ export function useCollectionViewColumnHeaderActions({
     view,
     columns,
     resizeColumn,
+    commitFittedWidth,
 }: UseCollectionViewColumnHeaderActionsOptions): void {
     const latestRef = React.useRef({ sessionId, view, columns });
     React.useLayoutEffect(() => {
@@ -159,10 +161,15 @@ export function useCollectionViewColumnHeaderActions({
                     resizeColumn(column.key, message.width);
                 }
             } else {
-                // Same as double-clicking the resize handle: RDG fits the rendered rows and reports a `resized` width.
-                findHeader(grid, columnIndex)
-                    ?.querySelector<HTMLElement>('.rdg-resize-handle')
-                    ?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }));
+                const header = findHeader(grid, columnIndex);
+                const resizeHandle = header?.querySelector<HTMLElement>('.rdg-resize-handle');
+                if (header && resizeHandle) {
+                    resizeHandle.dispatchEvent(
+                        new MouseEvent('dblclick', { bubbles: true, cancelable: true, button: 0 }),
+                    );
+                    // RDG reports only changed fits; pin the rendered width when it leaves the column automatic.
+                    commitFittedWidth(column.key, header.getBoundingClientRect().width);
+                }
             }
             queueMicrotask(() => {
                 const currentGrid = gridRef.current?.element;
@@ -174,5 +181,5 @@ export function useCollectionViewColumnHeaderActions({
 
         window.addEventListener('message', handleMessage);
         return () => window.removeEventListener('message', handleMessage);
-    }, [columns, gridRef, resizeColumn, view]);
+    }, [columns, commitFittedWidth, gridRef, resizeColumn, view]);
 }

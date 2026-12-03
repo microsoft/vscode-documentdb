@@ -25,6 +25,7 @@ export interface StableColumnWidths {
     readonly columnWidths: ColumnWidths;
     readonly onColumnWidthsChange: (widths: ColumnWidths) => void;
     readonly resizeColumn: (columnKey: string, width: number) => void;
+    readonly commitFittedWidth: (columnKey: string, width: number) => void;
     readonly overrideFor: (columnKey: string) => {
         readonly width?: number;
         readonly minWidth?: number;
@@ -288,6 +289,23 @@ export function useStableColumnWidths(
         [columnKeySet],
     );
 
+    const commitFittedWidth = React.useCallback(
+        (columnKey: string, width: number): void => {
+            if (!columnKeySet.has(columnKey) || !Number.isFinite(width) || width <= 0) {
+                return;
+            }
+            setState((current) => {
+                if (current.widths.get(columnKey)?.type === 'resized') {
+                    return current;
+                }
+                const widths = new Map(current.widths);
+                widths.set(columnKey, { type: 'resized', width });
+                return { ...current, widths };
+            });
+        },
+        [columnKeySet],
+    );
+
     React.useEffect(() => {
         if (cache.queryKey !== state.queryKey) {
             return;
@@ -439,5 +457,5 @@ export function useStableColumnWidths(
         return () => observer.disconnect();
     }, [attached, gridRef]);
 
-    return { columnWidths, onColumnWidthsChange, resizeColumn, overrideFor };
+    return { columnWidths, onColumnWidthsChange, resizeColumn, commitFittedWidth, overrideFor };
 }

@@ -91,6 +91,7 @@ export function DataViewPanelTable({
         view: 'table',
         columns: headerActions,
         resizeColumn: stableColumnWidths.resizeColumn,
+        commitFittedWidth: stableColumnWidths.commitFittedWidth,
     });
     React.useEffect(() => (): void => onSelectedRowKeysChange([]), [onSelectedRowKeysChange]);
     React.useLayoutEffect(() => {

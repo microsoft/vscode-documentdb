@@ -643,6 +643,7 @@ describe('DataViewPanelTable column widths', (): void => {
             );
         });
         const detailsHeader = header('details');
+        vi.spyOn(detailsHeader, 'getBoundingClientRect').mockReturnValue(rect(150.5));
         const handleOf = (target: HTMLElement): HTMLElement => {
             const handle = target.querySelector<HTMLElement>('.rdg-resize-handle');
             if (!handle) {
@@ -683,6 +684,95 @@ describe('DataViewPanelTable column widths', (): void => {
         notifyPaneResize(900);
 
         expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 420 });
+    });
+
+    it('pins an unchanged fit at its rendered fractional width across pane resize and path changes until the query changes', async (): Promise<void> => {
+        const currentPage = page([firstRow]);
+        await render(currentPage);
+        act(() => {
+            rdg.onColumnWidthsChange?.(
+                new Map([
+                    [ROOT_ID_COLUMN_KEY, { type: 'measured', width: 110 }],
+                    [detailsColumn.key, { type: 'measured', width: 150 }],
+                ]),
+            );
+        });
+        vi.spyOn(header('details'), 'getBoundingClientRect').mockReturnValue(rect(184.5));
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'table',
+            columnKey: detailsColumn.key,
+        });
+
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 184.5 });
+        expect(rdg.columnWidths?.get(ROOT_ID_COLUMN_KEY)).toEqual({ type: 'measured', width: 110 });
+        notifyPaneResize(700);
+        notifyPaneResize(900);
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 184.5 });
+        expect(rdg.columnWidths?.has(ROOT_ID_COLUMN_KEY)).toBe(false);
+        expect(columnWidthCache.byPath.get(JSON.stringify(currentPage.path))?.get(detailsColumn.key)).toEqual({
+            type: 'resized',
+            width: 184.5,
+        });
+
+        await render(page(currentPage.rows, ['other']));
+        expect(rdg.columnWidths?.size).toBe(0);
+        await render(currentPage);
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 184.5 });
+
+        const changedQuery = { ...DefaultCollectionViewContext.activeQuery, filter: '{ "status": "active" }' };
+        resetColumnWidthCache(columnWidthCache, columnWidthQueryKey(changedQuery));
+        await render(
+            currentPage,
+            undefined,
+            vi.fn(),
+            vi.fn(),
+            { activeQuery: changedQuery },
+            columnWidthScope(changedQuery, currentPage.path),
+        );
+        expect(rdg.columnWidths?.size).toBe(0);
+    });
+
+    it('does not replace a previously explicit Table width with the rendered fallback', async (): Promise<void> => {
+        const currentPage = page([firstRow]);
+        columnWidthCache.byPath.set(
+            JSON.stringify(currentPage.path),
+            new Map<string, ColumnWidth>([[detailsColumn.key, { type: 'resized', width: 275 }]]),
+        );
+        await render(currentPage);
+        vi.spyOn(header('details'), 'getBoundingClientRect').mockReturnValue(rect(184.5));
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'table',
+            columnKey: detailsColumn.key,
+        });
+
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 275 });
+    });
+
+    it('does not pin a width when the invoking header has no resize handle but still returns focus', async (): Promise<void> => {
+        await render(page([firstRow]));
+        act(() => {
+            rdg.onColumnWidthsChange?.(new Map([[detailsColumn.key, { type: 'measured', width: 150 }]]));
+        });
+        const detailsHeader = header('details');
+        vi.spyOn(detailsHeader, 'getBoundingClientRect').mockReturnValue(rect(184.5));
+        detailsHeader.querySelector('.rdg-resize-handle')?.remove();
+        focusElsewhere();
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'table',
+            columnKey: detailsColumn.key,
+        });
+
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'measured', width: 150 });
+        expect(document.activeElement).toBe(detailsHeader);
     });
 
     it('stamps scoped native menu context on the header only when its context menu opens', async (): Promise<void> => {

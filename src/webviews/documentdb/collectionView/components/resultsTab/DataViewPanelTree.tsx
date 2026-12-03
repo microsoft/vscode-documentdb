@@ -58,6 +58,16 @@ export const DataViewPanelTree = ({ nodes, columnResizeSessionId }: DataViewPane
         }
         setColumnWidths((previous) => new Map(previous).set(columnKey, { type: 'resized', width }));
     }, []);
+    const commitFittedWidth = React.useCallback((columnKey: string, width: number): void => {
+        if (!TREE_COLUMN_KEYS.has(columnKey) || !Number.isFinite(width) || width <= 0) {
+            return;
+        }
+        setColumnWidths((previous) =>
+            previous.get(columnKey)?.type === 'resized'
+                ? previous
+                : new Map(previous).set(columnKey, { type: 'resized', width }),
+        );
+    }, []);
     const columns = React.useMemo<readonly Column<TreeNode>[]>(
         (): readonly Column<TreeNode>[] => [
             {
@@ -122,6 +132,7 @@ export const DataViewPanelTree = ({ nodes, columnResizeSessionId }: DataViewPane
         view: 'tree',
         columns: headerActions,
         resizeColumn,
+        commitFittedWidth,
     });
     const focusedCellText = React.useCallback(
         (rowIdx: number, columnIdx: number): string | undefined => {

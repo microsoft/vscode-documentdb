@@ -338,6 +338,13 @@ describe('DataViewPanelTree column widths', (): void => {
 
     it('fits by content through the Value header resize handle and returns focus to that header', async (): Promise<void> => {
         await render([nestedNode]);
+        reportColumnWidths(
+            new Map<string, ColumnWidth>([
+                ['field', { type: 'measured', width: 110 }],
+                ['value', { type: 'measured', width: 184.5 }],
+                ['type', { type: 'measured', width: 100 }],
+            ]),
+        );
         const doubleClicks = new Map<string, number>();
         for (const label of ['Field', 'Value', 'Type']) {
             const handle = header(label).querySelector('.rdg-resize-handle');
@@ -350,6 +357,7 @@ describe('DataViewPanelTree column widths', (): void => {
             });
         }
         const valueHeader = header('Value');
+        vi.spyOn(valueHeader, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 184.5, 20));
         focusOutsideGrid();
 
         await sendResizeMessage({
@@ -361,6 +369,75 @@ describe('DataViewPanelTree column widths', (): void => {
 
         expect(Object.fromEntries(doubleClicks)).toEqual({ Field: 0, Value: 1, Type: 0 });
         expect(document.activeElement).toBe(valueHeader);
+        const fitted = rdg.columnWidths?.get('value');
+        expect(fitted).toEqual({ type: 'resized', width: 184.5 });
+        if (!fitted) {
+            throw new Error('Missing fitted width');
+        }
+
+        reportColumnWidths(
+            new Map<string, ColumnWidth>([
+                ['field', { type: 'measured', width: 130 }],
+                ['value', fitted],
+                ['type', { type: 'measured', width: 120 }],
+            ]),
+        );
+
+        expect(rdg.columnWidths?.get('value')).toEqual({ type: 'resized', width: 184.5 });
+        expect(rdg.columnWidths?.get('field')).toEqual({ type: 'measured', width: 130 });
+        expect(rdg.columnWidths?.get('type')).toEqual({ type: 'measured', width: 120 });
+    });
+
+    it('keeps an RDG-reported fractional fit instead of the stale rendered Tree width', async (): Promise<void> => {
+        await render([nestedNode]);
+        reportColumnWidths(
+            new Map<string, ColumnWidth>([
+                ['field', { type: 'measured', width: 110 }],
+                ['value', { type: 'measured', width: 150 }],
+                ['type', { type: 'measured', width: 100 }],
+            ]),
+        );
+        const valueHeader = header('Value');
+        vi.spyOn(valueHeader, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 150.5, 20));
+        const handle = valueHeader.querySelector('.rdg-resize-handle');
+        if (!handle) {
+            throw new Error('Missing Value resize handle');
+        }
+        handle.addEventListener('dblclick', (): void => {
+            rdg.onColumnWidthsChange?.(
+                new Map<string, ColumnWidth>([
+                    ['field', { type: 'measured', width: 110 }],
+                    ['value', { type: 'resized', width: 420.25 }],
+                    ['type', { type: 'measured', width: 100 }],
+                ]),
+            );
+        });
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'tree',
+            columnKey: 'value',
+        });
+
+        expect(rdg.columnWidths?.get('value')).toEqual({ type: 'resized', width: 420.25 });
+        expect(rdg.columnWidths?.get('field')).toEqual({ type: 'measured', width: 110 });
+        expect(rdg.columnWidths?.get('type')).toEqual({ type: 'measured', width: 100 });
+    });
+
+    it('does not replace a previously explicit Tree width with the rendered fallback', async (): Promise<void> => {
+        await render([nestedNode]);
+        reportColumnWidths(new Map<string, ColumnWidth>([['value', { type: 'resized', width: 275 }]]));
+        vi.spyOn(header('Value'), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 184.5, 20));
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'tree',
+            columnKey: 'value',
+        });
+
+        expect(rdg.columnWidths?.get('value')).toEqual({ type: 'resized', width: 275 });
     });
 
     it('keeps an explicit width when RDG re-measures neighboring automatic columns', async (): Promise<void> => {
