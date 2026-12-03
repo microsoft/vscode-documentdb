@@ -13,8 +13,9 @@ import {
     fieldColumnKey,
     ROOT_ID_COLUMN_KEY,
     type ColumnKey,
-    type TableCellAddress,
+    type GridCellAddress,
     type TablePage,
+    type TreePage,
 } from '../../../utils/documentGrid/types';
 import { CollectionView } from './CollectionView';
 import { Views } from './collectionViewContext';
@@ -37,10 +38,7 @@ interface TableHostProps {
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
     readonly columnWidthCache: ColumnWidthCache;
     readonly widthScope?: ColumnWidthScope;
-    readonly copyCell?: {
-        readonly sessionId: string;
-        readonly copyValue: (address: TableCellAddress) => void;
-    };
+    readonly copyValue?: (address: GridCellAddress) => void;
 }
 
 const rootPage: TablePage = {
@@ -104,7 +102,7 @@ const client = vi.hoisted(() => {
             mongoClusters: {
                 collectionView: {
                     addDocument: mutation(),
-                    copyTableCellValue: mutation(),
+                    copyGridCell: mutation(),
                     deleteDocumentsById: { mutate: vi.fn(async (): Promise<boolean> => true) },
                     editDocumentById: mutation(),
                     getCurrentPageAsJson: { query: vi.fn(async (): Promise<string[]> => []) },
@@ -119,7 +117,9 @@ const client = vi.hoisted(() => {
                             });
                         }),
                     },
-                    getCurrentPageAsTree: { query: vi.fn(async (): Promise<[]> => []) },
+                    getCurrentPageAsTree: {
+                        query: vi.fn(async (): Promise<TreePage> => ({ nodes: [], copyPageId: 'tree-page' })),
+                    },
                     getFieldCompletionData: { query: vi.fn(async (): Promise<[]> => []) },
                     queryInsights: {
                         getQueryInsightsStage1: {
@@ -796,23 +796,22 @@ describe('CollectionView mouse Back step-up', (): void => {
 it('wires full-value copy to the displayed Table and rejects its address after navigation', async (): Promise<void> => {
     const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
     await render({ ...rootPage, copyPageId });
-    const copyCell = boundaries.latestTableProps?.copyCell;
-    if (!copyCell) {
+    const copyValue = boundaries.latestTableProps?.copyValue;
+    if (!copyValue) {
         throw new Error('Missing Table cell copy handler');
     }
-    expect(copyCell.sessionId).toBe('session');
-    const address = { pageId: copyPageId, rowIndex: 0, columnIndex: 1 };
-    await act(async () => copyCell.copyValue(address));
+    const address = { view: 'table', pageId: copyPageId, rowIndex: 0, columnIndex: 1 } as const;
+    await act(async () => copyValue(address));
     await flush();
-    expect(client.trpc.mongoClusters.collectionView.copyTableCellValue.mutate).toHaveBeenCalledExactlyOnceWith(
+    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledExactlyOnceWith(
         address,
     );
 
     await keyboardStepIn();
-    expect(boundaries.latestTableProps?.copyCell).toBeUndefined();
-    await act(async () => copyCell.copyValue(address));
+    expect(boundaries.latestTableProps?.copyValue).toBeUndefined();
+    await act(async () => copyValue(address));
     await flush();
-    expect(client.trpc.mongoClusters.collectionView.copyTableCellValue.mutate).toHaveBeenCalledOnce();
+    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledOnce();
 });
 
 describe('CollectionView column width cache', (): void => {

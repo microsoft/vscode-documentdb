@@ -5,12 +5,7 @@
 
 // @vitest-environment jsdom
 
-import {
-    act,
-    type ClipboardEvent as ReactClipboardEvent,
-    type KeyboardEvent as ReactKeyboardEvent,
-    type ReactNode,
-} from 'react';
+import { act, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import {
     type Column,
     type ColumnWidth,
@@ -48,7 +43,6 @@ import {
 
 const rdg = vi.hoisted(() => ({
     setActivePosition: vi.fn(),
-    onCellCopy: undefined as DataGridProps<TableRow>['onCellCopy'],
     onColumnWidthsChange: undefined as DataGridProps<TableRow>['onColumnWidthsChange'],
     columnWidths: undefined as DataGridProps<TableRow>['columnWidths'],
 }));
@@ -73,7 +67,6 @@ vi.mock('react-data-grid', async () => {
 
     const DataGrid = React.forwardRef<DataGridHandle, DataGridProps<TableRow>>(function MockDataGrid(props, ref) {
         React.useLayoutEffect(() => {
-            rdg.onCellCopy = props.onCellCopy;
             rdg.onColumnWidthsChange = props.onColumnWidthsChange;
             rdg.columnWidths = props.columnWidths;
         });
@@ -177,6 +170,7 @@ const positionalRow: TableRow = {
 let host: HTMLDivElement;
 let root: Root;
 let columnWidthCache: ColumnWidthCache;
+const copyValue = vi.fn();
 let resizeObservers: Array<{
     readonly callback: ResizeObserverCallback;
     readonly targets: Set<Element>;
@@ -209,6 +203,7 @@ async function render(
                     columnWidthCache={columnWidthCache}
                     widthScope={widthScope}
                     focusRequest={focusRequest}
+                    copyValue={copyValue}
                 />
             </CollectionViewContext.Provider>,
         );
@@ -303,30 +298,6 @@ function notifyPaneResize(inlineSize: number): void {
     });
 }
 
-function copyCell(
-    row: TableRow,
-    columnIdx: number,
-): { readonly preventDefault: ReturnType<typeof vi.fn>; readonly setData: ReturnType<typeof vi.fn> } {
-    const handler = rdg.onCellCopy;
-    if (!handler) {
-        throw new Error('Missing onCellCopy handler');
-    }
-    const preventDefault = vi.fn();
-    const setData = vi.fn();
-    const event = {
-        preventDefault,
-        clipboardData: { setData },
-    } as unknown as ReactClipboardEvent<HTMLDivElement>;
-    handler(
-        {
-            row,
-            column: { idx: columnIdx } as Parameters<typeof handler>[0]['column'],
-        },
-        event,
-    );
-    return { preventDefault, setData };
-}
-
 function copyFrom(target: Node): {
     readonly event: Event;
     readonly setData: ReturnType<typeof vi.fn>;
@@ -343,7 +314,7 @@ beforeEach(() => {
     document.body.appendChild(host);
     root = createRoot(host);
     rdg.setActivePosition.mockReset();
-    rdg.onCellCopy = undefined;
+    copyValue.mockClear();
     rdg.onColumnWidthsChange = undefined;
     rdg.columnWidths = undefined;
     columnWidthCache = createColumnWidthCache();
@@ -431,28 +402,56 @@ describe('TDD: DataViewPanelTable keyboard step-in focus', (): void => {
 });
 
 describe('DataViewPanelTable copy', (): void => {
-    it('copies the focused display cell when the host retargets Copy to the body', async (): Promise<void> => {
-        await render(page([firstRow]));
-        gridCell('{...}').focus();
+    it.each([{ rows: [], name: 'empty' }, { rows: [firstRow], name: 'populated' }])(
+        'copies the exact header label on a $name page',
+        async ({ rows }): Promise<void> => {
+            await render(page(rows));
+            const column = header('details');
+            column.focus();
 
-        const { event, setData } = copyFrom(document.body);
+            for (const target of [document.body, column]) {
+                const { event, setData } = copyFrom(target);
+                expect(event.defaultPrevented).toBe(true);
+                expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', 'details');
+            }
+        },
+    );
 
-        expect(event.defaultPrevented).toBe(true);
-        expect(setData).toHaveBeenCalledWith('text/plain', '{...}');
+    it('routes native Copy and the value shortcut to the same focused address, once per event', async (): Promise<void> => {
+        const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+        await render({ ...page([{ ...firstRow, copyRowIndex: 5 }]), copyPageId });
+        const focused = gridCell('{...}');
+        focused.focus();
+
+        for (const target of [document.body, gridCell('first')]) {
+            const { event, setData } = copyFrom(target);
+            expect(event.defaultPrevented).toBe(false);
+            expect(setData).not.toHaveBeenCalled();
+        }
+        focused.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: 'C',
+                code: 'KeyC',
+                shiftKey: true,
+                altKey: true,
+                bubbles: true,
+                cancelable: true,
+            }),
+        );
+        const expected = { view: 'table', pageId: copyPageId, rowIndex: 5, columnIndex: 1 };
+        expect(copyValue.mock.calls).toEqual([[expected], [expected], [expected]]);
     });
 
-    it('copies empty text for a missing focused field', async (): Promise<void> => {
-        await render(page([positionalRow]));
+    it('leaves the clipboard alone for missing fields, prevented events, and editors or focus outside the grid', async (): Promise<void> => {
+        await render({
+            ...page([{ ...positionalRow, copyRowIndex: 0 }]),
+            copyPageId: 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a',
+        });
         gridCell('').focus();
+        const missing = copyFrom(document.body);
+        expect(missing.event.defaultPrevented).toBe(false);
+        expect(missing.setData).not.toHaveBeenCalled();
 
-        const { event, setData } = copyFrom(document.body);
-
-        expect(event.defaultPrevented).toBe(true);
-        expect(setData).toHaveBeenCalledWith('text/plain', '');
-    });
-
-    it('ignores prevented, grid-origin, header, editor and outside Copy targets', async (): Promise<void> => {
-        await render(page([firstRow]));
         const cell = gridCell('{...}');
         cell.focus();
 
@@ -464,91 +463,15 @@ describe('DataViewPanelTable copy', (): void => {
         expect(prevented.defaultPrevented).toBe(true);
         expect(preventedSetData).not.toHaveBeenCalled();
 
-        const gridOrigin = copyFrom(cell);
-        expect(gridOrigin.event.defaultPrevented).toBe(false);
-        expect(gridOrigin.setData).not.toHaveBeenCalled();
-
-        const grid = host.querySelector<HTMLElement>('[role="grid"]');
-        if (!grid) {
-            throw new Error('Missing grid');
-        }
-        const header = document.createElement('div');
-        header.setAttribute('role', 'columnheader');
-        header.tabIndex = -1;
-        grid.append(header);
-        header.focus();
-        expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
-
         const editor = document.createElement('input');
         cell.append(editor);
+        expect(copyFrom(editor).setData).not.toHaveBeenCalled();
         editor.focus();
         expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
 
-        const outside = document.createElement('button');
-        document.body.append(outside);
-        outside.focus();
+        focusElsewhere();
         expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
-    });
-
-    it('uses the latest rendered page for body-targeted Copy', async (): Promise<void> => {
-        await render(page([firstRow]));
-        const replacement: TableRow = {
-            rowKey: 'id:"second"',
-            cells: {
-                [ROOT_ID_COLUMN_KEY]: { display: 'second', type: 'string' },
-                [detailsColumn.key]: { display: '{ fresh: true }', type: 'object' },
-            },
-        };
-        await render(page([replacement]));
-        gridCell('{ fresh: true }').focus();
-
-        const { setData } = copyFrom(document.body);
-
-        expect(setData).toHaveBeenCalledWith('text/plain', '{ fresh: true }');
-    });
-
-    it('copies the display string for a populated cell', async (): Promise<void> => {
-        await render(page([firstRow]));
-
-        const event = copyCell(firstRow, 0);
-
-        expect(event.preventDefault).toHaveBeenCalledTimes(1);
-        expect(event.setData).toHaveBeenCalledWith('text/plain', firstRow.cells[ROOT_ID_COLUMN_KEY]?.display);
-    });
-
-    it('copies an object preview as stored without truncating the display string', async (): Promise<void> => {
-        const preview = '{ name: "Ada", profile: {...}, totals: [ 3 elements ] }';
-        const row: TableRow = {
-            ...firstRow,
-            cells: {
-                ...firstRow.cells,
-                [detailsColumn.key]: { display: preview, type: 'object' },
-            },
-        };
-        await render(page([row]));
-
-        const event = copyCell(row, 1);
-
-        expect(event.preventDefault).toHaveBeenCalledTimes(1);
-        expect(event.setData).toHaveBeenCalledWith('text/plain', preview);
-    });
-
-    it('copies empty text for a missing cell', async (): Promise<void> => {
-        await render(page([positionalRow]));
-
-        const event = copyCell(positionalRow, 0);
-
-        expect(event.preventDefault).toHaveBeenCalledTimes(1);
-        expect(event.setData).toHaveBeenCalledWith('text/plain', '');
-    });
-
-    it('leaves the default copy untouched when the column key cannot be resolved', async (): Promise<void> => {
-        await render(page([firstRow]));
-
-        const event = copyCell(firstRow, 2);
-
-        expect(event.preventDefault).not.toHaveBeenCalled();
-        expect(event.setData).not.toHaveBeenCalled();
+        expect(copyValue).not.toHaveBeenCalled();
     });
 });
 

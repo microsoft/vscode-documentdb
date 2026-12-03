@@ -50,10 +50,29 @@ export interface TablePage {
 }
 
 export interface TableCellAddress {
+    readonly view: 'table';
     readonly pageId: string;
     readonly rowIndex: number;
     readonly columnIndex: number;
 }
+
+export interface TreePage {
+    readonly nodes: readonly TreeNode[];
+    readonly copyPageId: string;
+}
+
+export type TreeColumnKey = 'field' | 'value' | 'type';
+
+export interface TreeCellAddress {
+    readonly view: 'tree';
+    readonly pageId: string;
+    /** Index in the complete page, not the flattened list of visible nodes. */
+    readonly nodeIndex: number;
+    readonly column: TreeColumnKey;
+}
+
+export type GridCellAddress = TableCellAddress | TreeCellAddress;
+export type GridValueCopyFormat = 'shell' | 'display' | 'canonical';
 
 export interface TreeNode {
     /** JSON.stringify([index, ...segments]); index is zero-based page position; segments retain string/number types. */

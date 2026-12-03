@@ -1072,8 +1072,8 @@ export const collectionViewContracts = {
             kind: 'calls',
             name: 'Full-value shortcut targets the focused object cell without a document ID',
             requiresGrid: 'grid',
-            path: 'mongoClusters.collectionView.copyTableCellValue',
-            input: { pageId: '4bf66698-74a7-4547-ad4c-607bc11a0f73', rowIndex: 0, columnIndex: 2 },
+            path: 'mongoClusters.collectionView.copyGridCell',
+            input: { view: 'table', pageId: '4bf66698-74a7-4547-ad4c-607bc11a0f73', rowIndex: 0, columnIndex: 2 },
             count: 1,
             steps: [
                 { action: 'focus', role: 'gridcell', name: '{...}' },

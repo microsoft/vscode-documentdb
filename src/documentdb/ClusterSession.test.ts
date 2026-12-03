@@ -3,13 +3,14 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BSONRegExp, Long } from 'bson';
+import { BSONRegExp, BSONSymbol, EJSON, Int32, Long, ObjectId } from 'bson';
 import { type Document } from 'mongodb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
-import { fieldColumnKey, getCell, ROOT_ID_COLUMN_KEY } from '../utils/documentGrid/types';
-import { registerTableCellClipboardCommand } from '../webviews/documentdb/collectionView/tableCellClipboard';
+import { fieldColumnKey, getCell, ROOT_ID_COLUMN_KEY, type TreeColumnKey } from '../utils/documentGrid/types';
+import { copyGridCell, registerGridClipboardCommands } from '../webviews/documentdb/collectionView/tableCellClipboard';
 import { ClusterSession } from './ClusterSession';
+import { toFilterQueryObj } from './utils/toFilterQuery';
 
 const { binding, runFindQuery, writeText } = vi.hoisted(() => ({
     binding: { clusterId: 'table-test', fingerprint: 'table-test', generation: 1 },
@@ -169,8 +170,9 @@ describe('ClusterSession Table pages', () => {
 
         expect(page.columns.map(({ label }) => label)).toEqual(['_id', 'address', 'extra']);
         expect(session.getKnownFields().some(({ path }) => path === 'address')).toBe(false);
-        expect(session.getTableCellCopyText({ pageId: page.copyPageId, rowIndex: 0, columnIndex: 1 })).toBeUndefined();
-        expect(session.getTableCellCopyText({ pageId: page.copyPageId, rowIndex: 0, columnIndex: 2 })).toBe('returned');
+        const address = { view: 'table', pageId: page.copyPageId, rowIndex: 0 } as const;
+        expect(session.getGridCellCopyText({ ...address, columnIndex: 1 })).toBeUndefined();
+        expect(session.getGridCellCopyText({ ...address, columnIndex: 2 })).toBe('"returned"');
     });
 
     it('updates hints for a page beyond the query limit without querying the database', async (): Promise<void> => {
@@ -197,65 +199,147 @@ describe('ClusterSession Table pages', () => {
         await session.runFindQueryWithCache('db', 'copy', { project: '{ nested: 1, _id: 0 }' }, 1, 50);
         const root = session.getCurrentPageAsTable([]);
         const nested = session.getCurrentPageAsTable(['nested']);
-        const address = { pageId: nested.copyPageId, rowIndex: 0, columnIndex: 0 };
+        const address = { view: 'table', pageId: nested.copyPageId, rowIndex: 0, columnIndex: 0 } as const;
         expect(nested.rows[0].documentId).toBeUndefined();
-        expect(session.getTableCellCopyText(address)).toBe(
+        expect(session.getGridCellCopyText(address, 'canonical')).toBe(
             JSON.stringify({
                 first: longText,
                 second: false,
                 third: { $regularExpression: { pattern: 'a.b', options: 's' } },
             }),
         );
-        expect(session.getTableCellCopyText({ ...address, rowIndex: 1 })).toBe(
+        expect(session.getGridCellCopyText({ ...address, rowIndex: 1 }, 'canonical')).toBe(
             JSON.stringify([longText, { $numberLong: '9007199254740993' }]),
         );
-        expect(session.getTableCellCopyText({ ...address, columnIndex: 1 })).toBeUndefined();
-        expect(session.getTableCellCopyText({ ...address, rowIndex: 1, columnIndex: 1 })).toBe('null');
-        expect(session.getTableCellCopyText({ ...address, pageId: root.copyPageId })).toBeUndefined();
+        expect(session.getGridCellCopyText({ ...address, columnIndex: 1 })).toBeUndefined();
+        expect(session.getGridCellCopyText({ ...address, rowIndex: 1, columnIndex: 1 })).toBe('null');
+        expect(session.getGridCellCopyText({ ...address, pageId: root.copyPageId })).toBeUndefined();
         expect(runFindQuery).toHaveBeenCalledTimes(1);
 
         runFindQuery.mockResolvedValueOnce([{ nested: { 'field.with.dots': 'replacement' } }]);
         await session.runFindQueryWithCache('db', 'copy', { project: '{ nested: 1, _id: 0 }' }, 2, 50);
         const replacement = session.getCurrentPageAsTable(['nested']);
-        expect(session.getTableCellCopyText(address)).toBeUndefined();
-        expect(session.getTableCellCopyText({ ...address, pageId: replacement.copyPageId })).toBe('replacement');
+        expect(session.getGridCellCopyText(address)).toBeUndefined();
+        expect(session.getGridCellCopyText({ ...address, pageId: replacement.copyPageId })).toBe('"replacement"');
     });
 
-    it('writes only the clicked cell through the native command and rejects a stale or invalid context', async () => {
-        runFindQuery.mockResolvedValue([{ item: ['a', 'b'] }]);
+    function registerCopyMenu(): (command: string, context: object) => Promise<void> {
+        const registerCommand = vi.spyOn(vscode.commands, 'registerCommand');
+        registerGridClipboardCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);
+        return async (command, context) => {
+            const handler = registerCommand.mock.calls.find(
+                ([id]) => id === `vscode-documentdb.command.collectionView.context.${command}`,
+            )?.[1];
+            if (!handler) {
+                throw new Error(`Missing context-menu command ${command}`);
+            }
+            await handler({ collectionViewSessionId: sessionId, ...context });
+        };
+    }
+
+    it('writes the clicked value in each native menu format and skips stale or invalid addresses', async () => {
+        runFindQuery.mockResolvedValue([{ item: ['a', 'b'] }, { item: [new Int32(7), { _bsontype: 'data' }] }]);
         await session.runFindQueryWithCache('db', 'copy', { project: '{ item: 1, _id: 0 }' }, 1, 50);
         const page = session.getCurrentPageAsTable([]);
-        const registerCommand = vi.spyOn(vscode.commands, 'registerCommand');
-        registerTableCellClipboardCommand({ subscriptions: [] } as unknown as vscode.ExtensionContext);
-        const [command, run] = registerCommand.mock.calls[0];
-        expect(command).toBe('vscode-documentdb.command.collectionView.context.copyCellValue');
+        const run = registerCopyMenu();
         const context = {
-            preventDefaultContextMenuItems: true,
-            collectionViewTableCell: true,
-            collectionViewSessionId: sessionId,
+            view: 'table',
             pageId: page.copyPageId,
-            rowIndex: 0,
+            rowIndex: 1,
             columnIndex: 0,
         };
-        await run({ ...context, rowIndex: -1 });
-        await run({ ...context, collectionViewTableCell: false });
+        await run('copyCellValue', { ...context, rowIndex: -1 });
+        await run('copyFieldName', context);
         expect(writeText).not.toHaveBeenCalled();
-        await run(context);
-        expect(writeText).toHaveBeenCalledExactlyOnceWith('["a","b"]');
+        await run('copyCellValue', context);
+        await run('copyShellLiteral', context);
+        await run('copyDisplayText', context);
+        await run('copyCanonicalExtendedJson', context);
+        expect(writeText.mock.calls).toEqual([
+            ['[NumberInt(7), {"_bsontype": "data"}]'],
+            ['[NumberInt(7), {"_bsontype": "data"}]'],
+            ['array[2]'],
+            ['[{"$numberInt":"7"},{"_bsontype":"data"}]'],
+        ]);
         await session.runFindQueryWithCache('db', 'copy', { project: '{ item: 1, _id: 0 }' }, 2, 50);
-        await run(context);
-        expect(writeText).toHaveBeenCalledTimes(1);
+        await run('copyCellValue', context);
+        expect(writeText).toHaveBeenCalledTimes(4);
+    });
+
+    it('writes distinct strings for ObjectId, a look-alike, null and empty, but leaves missing alone', async () => {
+        const hex = '507f1f77bcf86cd799439011';
+        runFindQuery.mockResolvedValueOnce([{ item: new ObjectId(hex) }, { item: hex }, { item: null }, {}, { item: '' }]);
+        await session.runFindQueryWithCache('db', 'copy', { project: '{ item: 1, _id: 0 }' }, 1, 50);
+        const { copyPageId: pageId } = session.getCurrentPageAsTable([]);
+        for (const rowIndex of [0, 1, 2, 3, 4]) {
+            await copyGridCell(sessionId, { view: 'table', pageId, rowIndex, columnIndex: 0 });
+        }
+        expect(writeText.mock.calls).toEqual([[`ObjectId("${hex}")`], [`"${hex}"`], ['null'], ['""']]);
+    });
+
+    it('copies native Tree names, types, and full projected values at literal paths without fetching again', async () => {
+        runFindQuery.mockResolvedValueOnce([{ _id: 'root', 'a.b': [new Int32(7), 'item'], a: { b: 'nested' } }]);
+        await session.runFindQueryWithCache('db', 'copy', { project: '{ a: 1 }' }, 1, 50);
+        const page = session.getCurrentPageAsTree();
+        const run = registerCopyMenu();
+        const address = (key: string, column: TreeColumnKey): object => ({
+            view: 'tree',
+            pageId: page.copyPageId,
+            nodeIndex: page.nodes.findIndex((node) => node.key === key),
+            column,
+        });
+        await run('copyColumnName', { collectionViewColumnHeader: true, collectionViewColumnLabel: 'Value' });
+        await run('copyFieldName', address('[0]', 'field'));
+        await run('copyFieldName', address('[0,"a.b",0]', 'field'));
+        await run('copyTypeName', address('[0,"a.b",0]', 'type'));
+        await run('copyTypeName', address('[0]', 'type'));
+        await run('copyCellValue', address('[0,"a.b"]', 'value'));
+        await run('copyDisplayText', address('[0,"a.b"]', 'value'));
+        await run('copyCellValue', address('[0,"a","b"]', 'value'));
+        await run('copyCellValue', address('[0]', 'value'));
+        expect(writeText.mock.calls).toEqual([
+            ['Value'],
+            ['"root"'],
+            ['a.b[0]'],
+            ['Int32'],
+            ['Document'],
+            ['[NumberInt(7), "item"]'],
+            ['[ 2 elements ]'],
+            ['"nested"'],
+            ['{"_id": "root", "a.b": [NumberInt(7), "item"], "a": {"b": "nested"}}'],
+        ]);
+        session.getCurrentPageAsTable([]);
+        await run('copyCellValue', address('[0]', 'value'));
+        expect(writeText).toHaveBeenCalledTimes(9);
+        expect(runFindQuery).toHaveBeenCalledOnce();
+    });
+
+    it('copies a literal that round-trips through the Collection View filter parser', async () => {
+        const item = {
+            ['__proto__']: { escaped: 'a"\\\n\u2028' },
+            array: ['BSONRegExp("not a call")', new BSONRegExp('a.b', 'sx'), new BSONSymbol('symbol')],
+        };
+        runFindQuery.mockResolvedValueOnce([{ item }]);
+        await session.runFindQueryWithCache('db', 'copy', { project: '{ item: 1, _id: 0 }' }, 1, 50);
+        const { copyPageId: pageId } = session.getCurrentPageAsTable([]);
+        await copyGridCell(sessionId, { view: 'table', pageId, rowIndex: 0, columnIndex: 0 });
+        const literal = writeText.mock.lastCall?.[0];
+        expect(literal).toBe(
+            '{["__proto__"]: {"escaped": "a\\"\\\\\\n\\u2028"}, "array": ["BSONRegExp(\\"not a call\\")", BSONRegExp("a.b", "sx"), BSONSymbol("symbol")]}',
+        );
+        const parsed = toFilterQueryObj(`{ item: ${literal} }`);
+        expect(EJSON.stringify(parsed, { relaxed: false })).toBe(EJSON.stringify({ item }, { relaxed: false }));
     });
 
     it('keeps surviving cell addresses stable after deleting an earlier row', async () => {
         runFindQuery.mockResolvedValue([{ _id: 'first', name: 'first' }, { _id: 'second', name: 'second' }]);
         await session.runFindQueryWithCache('db', 'delete', {}, 1, 50);
         const page = session.getCurrentPageAsTable([]);
-        const address = { pageId: page.copyPageId, columnIndex: 1 };
+        const address = { view: 'table', pageId: page.copyPageId, columnIndex: 1 } as const;
         expect(page.rows.map((row) => row.copyRowIndex)).toEqual([0, 1]);
         await session.deleteDocuments('db', 'delete', ['"first"']);
-        expect(session.getTableCellCopyText({ ...address, rowIndex: 0 })).toBeUndefined();
-        expect(session.getTableCellCopyText({ ...address, rowIndex: 1 })).toBe('second');
+        expect(session.getGridCellCopyText({ ...address, rowIndex: 0 })).toBeUndefined();
+        expect(session.getGridCellCopyText({ ...address, rowIndex: 1 })).toBe('"second"');
     });
 
     it('keeps a newer page copyable when an older query finishes late', async () => {
@@ -269,6 +353,8 @@ describe('ClusterSession Table pages', () => {
         const page = session.getCurrentPageAsTable([]);
         resolveOlder([{ _id: 1, item: 'old' }]);
         await oldRun;
-        expect(session.getTableCellCopyText({ pageId: page.copyPageId, rowIndex: 0, columnIndex: 0 })).toBe('current');
+        expect(session.getGridCellCopyText({ view: 'table', pageId: page.copyPageId, rowIndex: 0, columnIndex: 0 })).toBe(
+            '"current"',
+        );
     });
 });

@@ -273,6 +273,9 @@ and platform copy shortcuts such as Ctrl+Insert, rather than restricting the
 implementation to a remembered Ctrl/Cmd+C keydown. This clarifies O3's input
 route; typed copy and range selection remain out of scope.
 
+The display-only restriction was superseded on the unified Table/Tree Copy branch. See
+[the current design](./design.md) for native label and value Copy. Range selection remains out of scope.
+
 ## 0007 - Column-width hold release and width scope
 
 **Status:** Accepted · **Date:** 2026-12-01

@@ -49,7 +49,7 @@ import { readOnlyJsonDocumentProvider } from '../../../utils/readOnlyJsonDocumen
 import { type BaseRouterContext } from '../../_integration/appRouter';
 import { type ConnectionUnavailableResponse } from '../../_integration/connectionUnavailable';
 import { queryInsightsRouter } from './queryInsights/queryInsightsRouter';
-import { copyTableCellValue, tableCellAddressSchema } from './tableCellClipboard';
+import { copyGridCell, gridCellAddressSchema } from './tableCellClipboard';
 
 export type RouterContext = BaseRouterContext & {
     sessionId: string;
@@ -348,8 +348,8 @@ export const collectionsViewRouter = router({
                 return session.getCurrentPageAsTable(input);
             });
         }),
-    copyTableCellValue: publicProcedureWithTelemetry.input(tableCellAddressSchema).mutation(async ({ input, ctx }) => {
-        await copyTableCellValue((ctx as RouterContext).sessionId, input);
+    copyGridCell: publicProcedureWithTelemetry.input(gridCellAddressSchema).mutation(async ({ input, ctx }) => {
+        await copyGridCell((ctx as RouterContext).sessionId, input);
     }),
     getCurrentPageAsTree: publicProcedureWithTelemetry
         // procedure type

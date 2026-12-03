@@ -7,23 +7,27 @@ import { BSONTypes, type FieldEntry } from '@documentdb-js/schema-analyzer';
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
 import { ParseMode, parse as parseShellBSON } from '@mongodb-js/shell-bson-parser';
 import * as l10n from '@vscode/l10n';
-import { EJSON, ObjectId } from 'bson';
+import { EJSON } from 'bson';
 import { type Document, type Filter, type WithId } from 'mongodb';
 import { randomUUID } from 'node:crypto';
 import { ext } from '../extensionVariables';
 import { isIdentityTrustedForProjection } from '../utils/documentGrid/documentIdentity';
+import { formatGridValue } from '../utils/documentGrid/formatGridValue';
 import { getOwnValueAtPath, toTablePage } from '../utils/documentGrid/toTablePage';
 import { toTreeNodes } from '../utils/documentGrid/toTreeNodes';
+import { treeTypeText } from '../utils/documentGrid/typeToDisplayString';
 import {
     fieldColumnKey,
     fieldFromColumnKey,
     getCell,
     ROOT_ID_COLUMN_KEY,
     type ColumnKey,
+    type GridCellAddress,
+    type GridValueCopyFormat,
     type TableCellAddress,
     type TableColumn,
     type TablePage,
-    type TreeNode,
+    type TreePage,
 } from '../utils/documentGrid/types';
 import { type QueryInsightsStage2Response } from '../webviews/documentdb/collectionView/types/queryInsights';
 import { ClustersClient, type ConnectionBinding, type FindQueryParams } from './ClustersClient';
@@ -162,7 +166,10 @@ export class ClusterSession {
     private _currentPageIdentityTrusted = false;
     private _currentPageProjection: Document | undefined;
     private _queryGeneration = 0;
-    private _currentTablePage: { page: TablePage; documents: (Document | undefined)[] } | undefined;
+    private _currentGridPage:
+        | { view: 'table'; page: TablePage; documents: (Document | undefined)[] }
+        | { view: 'tree'; page: TreePage; documents: readonly Document[] }
+        | undefined;
 
     /**
      * Query Insights caching
@@ -304,7 +311,7 @@ export class ClusterSession {
         signal?: AbortSignal,
     ): Promise<number> {
         const generation = ++this._queryGeneration;
-        this._currentTablePage = undefined;
+        this._currentGridPage = undefined;
         let projection: Document | undefined;
         let identityTrusted = true;
         if (queryParams.project && queryParams.project.trim() !== '{}') {
@@ -409,7 +416,7 @@ export class ClusterSession {
         this._lastExecutionTimeMs = executionTimeMs;
 
         // Update current page documents (always replace, not accumulate)
-        this._currentTablePage = undefined;
+        this._currentGridPage = undefined;
         this._currentRawDocuments = documents;
         this._currentPageIdentityTrusted = identityTrusted;
         this._currentPageProjection = projection;
@@ -433,11 +440,15 @@ export class ClusterSession {
     }
 
     public getCurrentPageAsJson(): string[] {
+        this._currentGridPage = undefined;
         return this._currentRawDocuments.map((doc) => JSON.stringify(doc, null, 4));
     }
 
-    public getCurrentPageAsTree(): TreeNode[] {
-        return toTreeNodes(this._currentRawDocuments);
+    public getCurrentPageAsTree(): TreePage {
+        const documents = this._currentRawDocuments;
+        const page = { nodes: toTreeNodes(documents), copyPageId: randomUUID() };
+        this._currentGridPage = { view: 'tree', page, documents };
+        return page;
     }
 
     public async deleteDocuments(
@@ -468,10 +479,12 @@ export class ClusterSession {
                 }
                 return !deleted;
             });
-            const table = this._currentTablePage;
-            if (table) {
+            const grid = this._currentGridPage;
+            if (grid?.view === 'table') {
                 // The webview also removes rows locally. Keep the remaining original copy indexes stable.
-                table.documents = table.documents.map((doc) => (doc && removed.has(doc) ? undefined : doc));
+                grid.documents = grid.documents.map((doc) => (doc && removed.has(doc) ? undefined : doc));
+            } else if (removed.size > 0) {
+                this._currentGridPage = undefined;
             }
         }
 
@@ -550,34 +563,59 @@ export class ClusterSession {
             ),
             copyPageId: randomUUID(),
         };
-        this._currentTablePage = { page, documents: [...this._currentRawDocuments] };
+        this._currentGridPage = { view: 'table', page, documents: [...this._currentRawDocuments] };
         return page;
     }
 
+    public getGridCellCopyText(address: GridCellAddress, format: GridValueCopyFormat = 'shell'): string | undefined {
+        if (address.view === 'table') {
+            return this.getTableCellCopyText(address, format);
+        }
+
+        const tree = this._currentGridPage;
+        if (tree?.view !== 'tree' || tree.page.copyPageId !== address.pageId) {
+            return undefined;
+        }
+        const node = tree.page.nodes[address.nodeIndex];
+        if (!node) {
+            return undefined;
+        }
+        if (address.column === 'field') {
+            return node.field;
+        }
+        if (address.column === 'type') {
+            return treeTypeText(node);
+        }
+
+        // Only keys created by toTreeNodes are decoded; the webview sends an opaque node index.
+        const [index, ...path] = JSON.parse(node.key) as [number, ...(string | number)[]];
+        const document = tree.documents[index];
+        return document === undefined
+            ? undefined
+            : formatGridValue(getOwnValueAtPath(document, path), node.value.display, format);
+    }
+
     /** Resolves a populated cell's full value from the rendered page; stale or missing cells are not copyable. */
-    public getTableCellCopyText({ pageId, rowIndex, columnIndex }: TableCellAddress): string | undefined {
-        const table = this._currentTablePage;
-        if (!table || table.page.copyPageId !== pageId) {
+    private getTableCellCopyText(
+        { pageId, rowIndex, columnIndex }: TableCellAddress,
+        format: GridValueCopyFormat,
+    ): string | undefined {
+        const table = this._currentGridPage;
+        if (table?.view !== 'table' || table.page.copyPageId !== pageId) {
             return undefined;
         }
         const { page, documents } = table;
         const column = page.columns[columnIndex];
         const row = page.rows[rowIndex];
         const document = documents[rowIndex];
-        if (!column || !row || !document || !getCell(row, column.key)) {
+        const cell = column && row && getCell(row, column.key);
+        if (!column || !document || !cell) {
             return undefined;
         }
 
         const field = fieldFromColumnKey(column.key);
         const path = field === undefined ? ['_id'] : [...page.path, field];
-        const value = getOwnValueAtPath(document, path);
-        if (value instanceof ObjectId) {
-            return value.toHexString();
-        }
-        if (value === null || typeof value !== 'object') {
-            return Object.is(value, -0) ? '-0' : String(value);
-        }
-        return EJSON.stringify(value, { relaxed: false });
+        return formatGridValue(getOwnValueAtPath(document, path), cell.display, format);
     }
 
     /**

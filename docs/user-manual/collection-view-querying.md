@@ -101,11 +101,21 @@ The project editor controls which fields appear in the results. Use `1` to inclu
 
 In Table View, selected projection fields remain as columns even when no returned document contains them or the query returns no documents. Missing values are shown as unset, not as `null`. Fields actually returned on the current page also appear, including fields missing from some rows. Root `_id` stays first when returned or included by the projection. Exclusion-only projections discover columns from returned documents. Clear the projection and run the query again to restore normal column discovery.
 
-### Copy a Table cell
+### Copy a Table or Tree cell
 
-Right-click a populated cell and choose **Copy Cell Value**, or focus the cell and press **Alt+Shift+C** (**Option+Shift+C** on macOS). This copies one full value, including all fields of an object or all elements of an array, even when the projection excludes `_id`. Structured values use Extended JSON; strings and ObjectId hex values are copied as plain text.
+Press **Ctrl+C** (**Cmd+C** on macOS) to copy the focused cell, or right-click a cell to copy that cell regardless of focus or row selection.
 
-Ordinary **Ctrl+C** (**Cmd+C** on macOS) still copies the cell's display text, such as an object preview or array count. Neither action copies the entire document.
+- A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
+- Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.
+- Table cells and Tree **Value** cells copy the full returned value by default. Choose **Copy Cell Value**, or press **Alt+Shift+C** (**Option+Shift+C** on macOS) on the focused value. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` is required.
+
+Value cells also offer **Copy As**:
+
+- **Shell Literal**: The default, ready to paste into a filter or shell expression. A string is quoted and escaped; an ObjectId is copied as `ObjectId("...")`.
+- **Display Text**: The text shown in the grid, including a preview or count when applicable, without icons or accessibility labels.
+- **Extended JSON (Canonical)**: The full value with the BSON type information available from the driver. It cannot recover numeric subtypes the driver already converted.
+
+A missing field or stale result leaves the clipboard unchanged. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
 
 ## Writing Sort Expressions
 

@@ -11,6 +11,7 @@ import 'react-data-grid/lib/styles.css';
 import {
     getCell,
     type ColumnKey,
+    type GridCellAddress,
     type TableCellAddress,
     type TablePage,
     type TableRow,
@@ -22,7 +23,7 @@ import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
 import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
 import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
-import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
+import { gridCellCopyContext, useFocusedCellCopy } from './useFocusedCellCopyFallback';
 import { useStableColumnWidths, type ColumnWidthCache, type ColumnWidthScope } from './useStableColumnWidths';
 
 interface DataViewPanelTableProps {
@@ -35,10 +36,7 @@ interface DataViewPanelTableProps {
     /** Decided when the page was accepted; without it, widths are neither restored nor remembered. */
     readonly widthScope?: ColumnWidthScope;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
-    readonly copyCell?: {
-        readonly sessionId: string;
-        readonly copyValue: (address: TableCellAddress) => void;
-    };
+    readonly copyValue?: (address: GridCellAddress) => void;
 }
 
 export interface DataViewPanelTableFocusRequest {
@@ -51,8 +49,11 @@ const defaultColumnOptions: DefaultColumnOptions<TableRow, unknown> = {
     resizable: true,
 };
 
-function tableCellText(row: TableRow, key: ColumnKey): string {
-    return getCell(row, key)?.display ?? '';
+function tableCellAddress(page: TablePage | undefined, row: TableRow, columnIndex: number): TableCellAddress | undefined {
+    const column = page?.columns[columnIndex];
+    return page?.copyPageId && row.copyRowIndex !== undefined && column && getCell(row, column.key)
+        ? { view: 'table', pageId: page.copyPageId, rowIndex: row.copyRowIndex, columnIndex }
+        : undefined;
 }
 
 export function DataViewPanelTable({
@@ -64,7 +65,7 @@ export function DataViewPanelTable({
     columnWidthCache,
     widthScope,
     focusRequest,
-    copyCell,
+    copyValue,
 }: DataViewPanelTableProps): React.JSX.Element {
     const [currentContext] = React.useContext(CollectionViewContext);
     const gridRef = React.useRef<DataGridHandle>(null);
@@ -236,15 +237,19 @@ export function DataViewPanelTable({
             ),
         [page?.columns, overrideFor],
     );
-    const focusedCellText = React.useCallback(
-        (rowIdx: number, columnIdx: number): string | undefined => {
+    useFocusedCellCopy(
+        gridRef,
+        (rowIdx, columnIdx) => {
+            if (rowIdx === -1) {
+                const column = page?.columns[columnIdx];
+                return column && { label: column.label };
+            }
             const row = page?.rows[rowIdx];
-            const key = page?.columns[columnIdx]?.key;
-            return row === undefined || key === undefined ? undefined : tableCellText(row, key);
+            const address = copyValue && row && tableCellAddress(page, row, columnIdx);
+            return address && { address };
         },
-        [page],
+        copyValue,
     );
-    useFocusedCellCopyFallback(gridRef, focusedCellText);
 
     if (currentContext.isFirstTimeLoad) {
         return <LoadingAnimationTable />;
@@ -282,62 +287,15 @@ export function DataViewPanelTable({
                     onStepIn(row.rowKey, columnKey, 'pointer');
                 }
             }}
-            onCellCopy={({ column, row }, event): void => {
-                const columnKey = page?.columns[column.idx]?.key;
-                if (columnKey === undefined) {
-                    return;
-                }
-                event.preventDefault();
-                event.clipboardData.setData('text/plain', tableCellText(row, columnKey));
-            }}
             renderers={{
                 renderCell: (key, props): React.JSX.Element => {
-                    const columnKey = page?.columns[props.column.idx]?.key;
-                    const rowIndex = props.row.copyRowIndex;
-                    const address: TableCellAddress | undefined =
-                        copyCell &&
-                        page?.copyPageId &&
-                        rowIndex !== undefined &&
-                        columnKey !== undefined &&
-                        getCell(props.row, columnKey)
-                            ? { pageId: page.copyPageId, rowIndex, columnIndex: props.column.idx }
-                            : undefined;
+                    const address = copyValue && tableCellAddress(page, props.row, props.column.idx);
                     return (
                         <Cell
                             key={key}
                             {...props}
-                            data-vscode-context={
-                                copyCell && address
-                                    ? JSON.stringify({
-                                          preventDefaultContextMenuItems: true,
-                                          collectionViewTableCell: true,
-                                          collectionViewSessionId: copyCell.sessionId,
-                                          ...address,
-                                      })
-                                    : undefined
-                            }
+                            data-vscode-context={address && gridCellCopyContext(columnResizeSessionId, address)}
                             aria-keyshortcuts={address ? 'Alt+Shift+C' : undefined}
-                            onKeyDown={(event): void => {
-                                props.onKeyDown?.(event);
-                                if (
-                                    !copyCell ||
-                                    !address ||
-                                    event.defaultPrevented ||
-                                    event.target !== event.currentTarget ||
-                                    !event.altKey ||
-                                    !event.shiftKey ||
-                                    event.ctrlKey ||
-                                    event.metaKey ||
-                                    (event.code !== 'KeyC' && event.key.toLowerCase() !== 'c')
-                                ) {
-                                    return;
-                                }
-                                event.preventDefault();
-                                event.stopPropagation();
-                                if (!event.repeat) {
-                                    copyCell.copyValue(address);
-                                }
-                            }}
                             onFocusCapture={(event): void => {
                                 props.onFocusCapture?.(event);
                                 if (!event.defaultPrevented && event.target === event.currentTarget) {

@@ -99,7 +99,7 @@ export function toGridCellValue(value: unknown): GridCellValue {
 }
 
 /** Resolves literal path segments through own properties only, without interpreting dots in field names. */
-export function getOwnValueAtPath(value: unknown, path: readonly string[]): unknown {
+export function getOwnValueAtPath(value: unknown, path: readonly (string | number)[]): unknown {
     for (const field of path) {
         if (value === null || typeof value !== 'object' || !Object.hasOwn(value, field)) {
             return undefined;

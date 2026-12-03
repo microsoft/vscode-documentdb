@@ -145,7 +145,7 @@ import {
 import { withCommandCorrelation, withTreeNodeCommandCorrelation } from '../utils/commandTelemetry';
 import { registerClusterDashboardContextMenuCommands } from '../webviews/documentdb/clusterDashboard/clusterDashboardController';
 import { registerCollectionViewColumnContextMenuCommands } from '../webviews/documentdb/collectionView/collectionViewController';
-import { registerTableCellClipboardCommand } from '../webviews/documentdb/collectionView/tableCellClipboard';
+import { registerGridClipboardCommands } from '../webviews/documentdb/collectionView/tableCellClipboard';
 import { EntraErrorExplainer } from './auth/entraErrors/EntraErrorExplainer';
 import { EntraSignInRequiredErrorExplainer } from './auth/entraErrors/EntraSignInRequiredErrorExplainer';
 import { PLAYGROUND_FILE_EXTENSION, PLAYGROUND_LANGUAGE_ID, PlaygroundCommandIds } from './playground/constants';
@@ -295,7 +295,7 @@ export class ClustersExtension implements vscode.Disposable {
                 this.registerDiscoveryTree(activateContext);
                 this.registerHelpAndFeedbackTree(activateContext);
                 registerClusterDashboardContextMenuCommands(ext.context);
-                registerTableCellClipboardCommand(ext.context);
+                registerGridClipboardCommands(ext.context);
                 registerCollectionViewColumnContextMenuCommands(ext.context);
 
                 // Initialize TaskService and TaskProgressReportingService

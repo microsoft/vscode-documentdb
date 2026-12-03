@@ -106,24 +106,30 @@ Embedded objects use a bounded, shallow preview of the first two own enumerable 
 Nested objects and arrays use placeholders rather than recursive formatting; a third field
 adds an omission marker without reading its value. Table arrays retain `array[N]`.
 
-Native platform Copy, including Ctrl/Cmd+C, copies the active body cell's full display string,
-not the type glyph, accessible type label or selected rows. A missing field copies empty text.
-Preview copy is not typed BSON/EJSON export. Read-only Table/Tree cells disable native substring
-selection and the text cursor. Tree Copy shares the Field/Value/Type rendering text.
+Native platform Copy targets the focused Table or Tree cell. Column headers (even with no rows),
+Tree Field cells, and Tree Type cells copy their visible labels. Table data and Tree Value cells
+copy the full returned value as a shell literal by default, including collapsed containers and
+the whole returned document at a Tree root. Alt+Shift+C (Option+Shift+C on macOS) is an alias
+for default value copy. Missing and stale values leave the clipboard unchanged.
 
-A document-level native Copy fallback covers desktop-host events targeted at the
-document body, which do not reach RDG's grid-root handler. It acts only while an actual
-body gridcell in the current grid has focus; headers, editors, outside focus and
-already-handled events are excluded. In-grid events still use RDG. The fallback resolves
-the current Table page or visible Tree rows, not DOM text containing type decorations.
-Its ARIA index mapping assumes the existing single header row and no summary rows.
+A single native document-level Copy listener covers both grid-origin events and desktop-host
+events targeted at the document body. It resolves the actual focused header or cell and never
+copies from Monaco, JSON View, inputs, or focus outside the grid. It uses model text rather than
+DOM text with decorations. The ARIA index mapping assumes one header row and no summary rows.
 
-Table **Copy Cell Value** uses a native VS Code context menu on populated cells and
-Alt+Shift+C (Option+Shift+C on macOS) on the focused cell. Both routes use the same host
-clipboard writer. The address contains the rendered page ID, original row index, and column
-index. The host resolves the column against the rendered path and the row against that page's
-cached documents, without parsing previews or refetching. Replaced pages and deleted rows are
-unresolvable. Strings and ObjectIds copy as plain text; structured values use Extended JSON.
+The native context menu targets the clicked cell independently of grid focus or row selection.
+Header resize actions remain alongside **Copy Column Name**. Field and type labels offer only
+their label action. Populated values offer **Copy Cell Value** and **Copy As**: **Shell Literal**,
+**Display Text**, and **Extended JSON (Canonical)**. Value copy shares a host formatter across
+menu and keyboard, using display text only when explicitly requested. Canonical Extended JSON
+preserves the driver-returned BSON type information, not types already promoted by the driver.
+
+Menu metadata carries opaque addresses, not document contents. Table addresses use the rendered
+page ID, original row index, and column index. Tree addresses use the rendered page ID and a node
+index in the complete Tree, not its visible row index. The host resolves that node's typed path
+segments against the cached documents, preserving literal dots in field names. Neither view
+requires an `_id` or refetches values. Display-only native Copy and header exclusion are superseded;
+copy remains a single target, not a row or range export.
 
 In Table and Tree headers, Ctrl/Cmd+Left/Right Arrow resizes the focused column only
 when no other modifiers are held. Shift, Alt, or holding both Ctrl and Cmd suppresses
@@ -206,8 +212,8 @@ chosen from the entry view/selection and stays frozen during cell moves or selec
 so delayed delivery is not cancelled. A known focus destination outside the grid rearms it;
 null focus targets, including window/webview switching, do not. Re-entry gets a fresh keyed
 Announcer. Existing selection-first Escape and popup precedence are unchanged.
-The operator passed NVDA entry-hint delivery and, after the document-Copy correction,
-the listed Table/Tree/header/JSON host clipboard checks. Narrator remains unreported.
+The operator passed NVDA entry-hint delivery and the previous Table/Tree/header/JSON clipboard
+contract after the document-Copy correction. Narrator remains unreported.
 
 ## Verification and limits
 
