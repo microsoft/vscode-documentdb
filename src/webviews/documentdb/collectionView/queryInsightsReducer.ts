@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { isTerminalUnavailable } from '../../_integration/connectionUnavailable';
 import {
     type QueryInsightsStage3Phase,
     type QueryInsightsStage3Streaming,
@@ -41,7 +42,7 @@ import { type QueryInsightsStreamEvent } from './types/queryInsightsStream';
 //   stage2Failed      :  s2Loading                      → s2Error
 //
 //   startStage3Load   :  s3Idle | s3Error | s3Cancelled → s3Loading      (mint new requestKey, drop prior streaming)
-//   applyStage3Event  :  s3Loading [matching requestKey] → s3Loading | s3Success
+//   applyStage3Event  :  s3Loading [matching requestKey] → s3Loading | s3Success | s3Idle (recoverable unavailable)
 //   failStage3        :  s3Loading [matching requestKey] → s3Error
 //   cancelStage3      :  s3Loading                      → s3Cancelled
 //
@@ -388,7 +389,14 @@ export function applyStage3Event(
             });
 
         case 'unavailable':
-            return prev;
+            if (isTerminalUnavailable(event.unavailable)) {
+                return prev;
+            }
+            return trace('applyStage3Event[unavailable]', prev, {
+                kind: 's3Idle',
+                stage1: prev.stage1,
+                stage2: prev.stage2,
+            });
 
         default:
             // Exhaustiveness: the switch must cover every event kind.

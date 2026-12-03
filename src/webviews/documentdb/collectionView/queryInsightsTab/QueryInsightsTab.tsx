@@ -42,9 +42,7 @@ import { useTrpcClient } from '../../../_integration/useTrpcClient';
 import { CollectionViewContext } from '../collectionViewContext';
 import { type CollectionViewWebviewConfigurationType } from '../collectionViewController';
 import {
-    applyStage3Event,
     cancelStage3,
-    failStage3,
     stage1Failed,
     stage1Succeeded,
     stage2Failed,
@@ -70,6 +68,7 @@ import { QueryPlanSummary } from './components/queryPlanSummary';
 import { GenericCell, PerformanceRatingCell, SummaryCard } from './components/summaryCard';
 import './queryInsights.scss';
 import './QueryInsightsTab.scss';
+import { createStage3Observer } from './stage3Observer';
 
 export const QueryInsightsMain = (): JSX.Element => {
     // The query-insights pipeline (`pipeline` below) is a single
@@ -608,36 +607,18 @@ export const QueryInsightsMain = (): JSX.Element => {
 
         const subscription = trpcClient.mongoClusters.collectionView.queryInsights.streamStage3.subscribe(
             { requestKey },
-            {
-                onData(event) {
-                    if (!isOperationCurrent(lifecycleRevision)) {
-                        return;
-                    }
-                    if (event.type === 'unavailable') {
-                        showUnavailable(event.unavailable);
-                        return;
-                    }
-                    dispatch((prev) => applyStage3Event(prev, requestKey, event));
-                },
-                onError(error) {
-                    if (!isOperationCurrent(lifecycleRevision)) {
-                        return;
-                    }
-                    const errorMessage = error instanceof Error ? error.message : String(error);
-                    const errorCode = extractErrorCode(error);
-                    dispatch((prev) => failStage3(prev, requestKey, errorMessage, errorCode));
+            createStage3Observer({
+                requestKey,
+                isCurrent: (): boolean =>
+                    stage3SubscriptionRef.current === subscription && isOperationCurrent(lifecycleRevision),
+                clearIfCurrent: (): void => {
                     if (stage3SubscriptionRef.current === subscription) {
                         stage3SubscriptionRef.current = null;
                     }
                 },
-                onComplete() {
-                    // UI state was driven by the terminal `complete` event
-                    // in onData; nothing else to do here.
-                    if (stage3SubscriptionRef.current === subscription) {
-                        stage3SubscriptionRef.current = null;
-                    }
-                },
-            },
+                dispatch,
+                showUnavailable,
+            }),
         );
         stage3SubscriptionRef.current = subscription;
     };

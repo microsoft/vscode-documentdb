@@ -51,6 +51,33 @@ describe('queryInsightsReducer — interrupted early stages', () => {
     });
 });
 
+describe('queryInsightsReducer — Stage 3 unavailability', () => {
+    const unavailable: QueryInsightsStreamEvent = {
+        type: 'unavailable',
+        unavailable: { reason: 'signInRequired', title: 'Sign in required', detail: 'Sign in again.' },
+    };
+
+    it('applies recoverable unavailability only to the matching loading request', () => {
+        const loading = loadingState();
+        const idle = applyStage3Event(loading, 'rk-1', unavailable);
+
+        expect(idle.kind).toBe('s3Idle');
+        expect(applyStage3Event(loading, 'stale-key', unavailable)).toBe(loading);
+        expect(applyStage3Event(idle, 'rk-1', unavailable)).toBe(idle);
+    });
+
+    it('leaves terminal unavailability to the lifecycle overlay and cancellation effect', () => {
+        const loading = loadingState();
+
+        expect(
+            applyStage3Event(loading, 'rk-1', {
+                type: 'unavailable',
+                unavailable: { reason: 'sessionEnded', title: 'Session ended', detail: 'Open a new view.' },
+            }),
+        ).toBe(loading);
+    });
+});
+
 /** Build an `s3Loading` state with a fresh empty streaming buffer. */
 function loadingState(requestKey = 'rk-1'): QueryInsightsState {
     const idle: QueryInsightsState = { kind: 's3Idle', stage1: STAGE1, stage2: STAGE2 };
