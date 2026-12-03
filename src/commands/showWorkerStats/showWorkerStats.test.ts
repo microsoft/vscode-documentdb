@@ -48,14 +48,15 @@ beforeEach(() => {
     vi.mocked(getPlaygroundEvaluators).mockReturnValue(new Map());
 });
 
-it('prints explicit zero counts and shared record headings', (): void => {
+it('prints only the summary when no sessions exist', (): void => {
     showWorkerStats({} as IActionContext);
 
-    const output = vi.mocked(ext.outputChannel.appendLog).mock.calls.map(([line]) => line);
-    expect(output).toEqual(['[Worker Stats]', '  Shell sessions: 0', '  Playground sessions: 0']);
+    expect(vi.mocked(ext.outputChannel.appendLog).mock.lastCall?.[0]).toBe(
+        'SHELL AND PLAYGROUND SESSIONS · 0 Shell · 0 Playground',
+    );
 });
 
-it('distinguishes shell and playground worker state from missing session values', (): void => {
+it('separates Shell and Playground blocks and shows worker state even when session values are missing', (): void => {
     vi.mocked(getRegisteredShellTerminals).mockReturnValueOnce([
         {
             terminal: { name: 'DocumentDB Shell' } as ReturnType<
@@ -80,21 +81,20 @@ it('distinguishes shell and playground worker state from missing session values'
 
     showWorkerStats({} as IActionContext);
 
-    const output = vi.mocked(ext.outputChannel.appendLog).mock.calls.map(([line]) => line);
-    expect(output).toEqual(
+    const output = vi.mocked(ext.outputChannel.appendLog).mock.lastCall?.[0];
+    expect(output).toContain('SHELL AND PLAYGROUND SESSIONS · 1 Shell · 1 Playground\n\n--- Shell 1 · spawning ---');
+    expect(output).toContain('   • Username: (not available)\n\n--- Playground 1 · idle ---');
+    expect(output?.split('\n')).toEqual(
         expect.arrayContaining([
-            '  Shell sessions: 1',
-            '  Playground sessions: 1',
-            '  Shell 1:',
-            '    Initialized: false',
-            '    Worker state: spawning',
-            '    Auth method: (not available)',
-            '    Username: (not available)',
-            '  Playground 1:',
-            '    Worker alive: false',
-            '    Worker state: idle',
-            '    Session ID: (not available)',
-            '    Last init duration (ms): 0',
+            '   • Initialized: no',
+            '   • Evaluating: no',
+            '   • Worker state: spawning',
+            '   • Auth method: (not available)',
+            '   • Worker alive: no',
+            '   • Worker state: idle',
+            '   • Session ID: (not available)',
+            '   • Evaluations this session: 0',
+            '   • Last init duration (ms): 0',
         ]),
     );
 });

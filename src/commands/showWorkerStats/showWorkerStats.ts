@@ -13,37 +13,43 @@ import { getPlaygroundEvaluators } from '../playground/executePlaygroundCode';
  * Displays all playground workers (one per cluster) and all active interactive shell sessions.
  */
 export function showWorkerStats(_context: IActionContext): void {
-    const log = (msg: string): void => ext.outputChannel.appendLog(msg);
     const evaluators = getPlaygroundEvaluators();
     const shellTerminals = getRegisteredShellTerminals();
-
-    log('[Worker Stats]');
-    log(`  Shell sessions: ${String(shellTerminals.length)}`);
-    log(`  Playground sessions: ${String(evaluators.size)}`);
+    const lines = [
+        `SHELL AND PLAYGROUND SESSIONS · ${String(shellTerminals.length)} Shell · ${String(evaluators.size)} Playground`,
+    ];
 
     for (const [index, { terminal, info }] of shellTerminals.entries()) {
-        log(`  Shell ${String(index + 1)}:`);
-        log(`    Terminal: ${terminal.name}`);
-        log(`    Cluster: ${info.clusterDisplayName}`);
-        log(`    Cluster ID: ${info.clusterId}`);
-        log(`    Database: ${info.activeDatabase || '(not available)'}`);
-        log(`    Worker state: ${info.workerState}`);
-        log(`    Initialized: ${String(info.isInitialized)}`);
-        log(`    Evaluating: ${String(info.isEvaluating)}`);
-        log(`    Auth method: ${info.authMethod ?? '(not available)'}`);
-        log(`    Username: ${info.username ?? '(not available)'}`);
+        lines.push(
+            '',
+            `--- Shell ${String(index + 1)} · ${info.workerState} ---`,
+            `   • Terminal: ${terminal.name}`,
+            `   • Cluster: ${info.clusterDisplayName}`,
+            `   • Cluster ID: ${info.clusterId}`,
+            `   • Database: ${info.activeDatabase || '(not available)'}`,
+            `   • Worker state: ${info.workerState}`,
+            `   • Initialized: ${info.isInitialized ? 'yes' : 'no'}`,
+            `   • Evaluating: ${info.isEvaluating ? 'yes' : 'no'}`,
+            `   • Auth method: ${info.authMethod ?? '(not available)'}`,
+            `   • Username: ${info.username ?? '(not available)'}`,
+        );
     }
 
     for (const [index, [clusterId, evaluator]] of Array.from(evaluators).entries()) {
-        log(`  Playground ${String(index + 1)}:`);
-        log(`    Cluster ID: ${clusterId}`);
-        log(`    Worker alive: ${String(evaluator.isAlive)}`);
-        log(`    Worker state: ${evaluator.workerState}`);
-        log(`    Session ID: ${evaluator.sessionId ?? '(not available)'}`);
-        log(`    Eval count (session): ${String(evaluator.sessionEvalCount)}`);
-        log(`    Auth method: ${evaluator.sessionAuthMethod ?? '(not available)'}`);
-        log(`    Last init duration (ms): ${String(evaluator.lastInitDurationMs)}`);
+        const workerState = evaluator.workerState;
+        lines.push(
+            '',
+            `--- Playground ${String(index + 1)} · ${workerState} ---`,
+            `   • Cluster ID: ${clusterId}`,
+            `   • Worker alive: ${evaluator.isAlive ? 'yes' : 'no'}`,
+            `   • Worker state: ${workerState}`,
+            `   • Session ID: ${evaluator.sessionId ?? '(not available)'}`,
+            `   • Evaluations this session: ${String(evaluator.sessionEvalCount)}`,
+            `   • Auth method: ${evaluator.sessionAuthMethod ?? '(not available)'}`,
+            `   • Last init duration (ms): ${String(evaluator.lastInitDurationMs)}`,
+        );
     }
 
+    ext.outputChannel.appendLog(lines.join('\n'));
     ext.outputChannel.show();
 }

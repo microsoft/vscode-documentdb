@@ -44,10 +44,12 @@ it.each([
 
     showConnectionStats({} as IActionContext);
 
-    expect(ext.outputChannel.appendLog).toHaveBeenCalledWith(`    Last Entra token expires at: ${expected}`);
+    expect(vi.mocked(ext.outputChannel.appendLog).mock.lastCall?.[0]).toContain(
+        `\n   • Last Entra token expires at: ${expected}`,
+    );
 });
 
-it('formats host records with units, availability, and lifecycle facts', (): void => {
+it('separates cached and pending client entries while retaining lifecycle details', (): void => {
     vi.mocked(ClustersClient.getDiagnosticsSnapshot).mockReturnValueOnce([
         {
             client: {
@@ -62,26 +64,32 @@ it('formats host records with units, availability, and lifecycle facts', (): voi
             held: 'credentialsUpdating',
             lastFailedStartupId: 'failed-startup',
         },
+        { pending: { startupId: 'new-startup', superseded: false } },
     ]);
 
     showConnectionStats({} as IActionContext);
 
-    const output = vi.mocked(ext.outputChannel.appendLog).mock.calls.map(([line]) => line);
-    expect(output).toEqual(
-        expect.arrayContaining([
-            '[Connection Stats]',
-            '  Entries: 1',
-            '  Connection 1:',
-            '    Client state: cached',
-            '    Generation: 4',
-            '    Age (ms): 32000',
-            '    Startup ID: (not available)',
-            '    Socket trace: false',
-            '    Pending state: superseded',
-            '    Pending startup ID: pending-startup',
-            '    Held reason: credentialsUpdating',
-            '    Last failed startup ID: failed-startup',
-        ]),
+    const output = vi.mocked(ext.outputChannel.appendLog).mock.lastCall?.[0];
+    expect(output).toContain('CONNECTION CLIENT SESSIONS · 2 entries · Extension host');
+    expect(output).toContain(
+        [
+            '\n--- Connection 1 · cached ---',
+            '   • Client state: cached',
+            '   • Generation: 4',
+            '   • Age (ms): 32000',
+            '   • Auth method: NativeAuth',
+            '   • Startup ID: (not available)',
+            '   • Socket trace: false',
+            '   • Pending state: superseded',
+            '   • Pending startup ID: pending-startup',
+            '   • Held reason: credentialsUpdating',
+            '   • Last failed startup ID: failed-startup',
+            '',
+            '--- Connection 2 · startup pending ---',
+            '   • Client state: (not available)',
+            '   • Pending state: current',
+            '   • Pending startup ID: new-startup',
+        ].join('\n'),
     );
 });
 
@@ -103,7 +111,7 @@ it('does not expose values outside the diagnostics fields', (): void => {
 
     showConnectionStats({} as IActionContext);
 
-    const output = JSON.stringify(vi.mocked(ext.outputChannel.appendLog).mock.calls);
+    const output = vi.mocked(ext.outputChannel.appendLog).mock.lastCall?.[0];
     expect(output).not.toContain('password');
     expect(output).not.toContain('secret-access-token');
     expect(output).not.toContain('mongodb://');

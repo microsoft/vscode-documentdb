@@ -28,37 +28,45 @@ function formatEntraExpiry(expiresAt: string | undefined, now: number): string {
 export function showConnectionStats(_context: IActionContext): void {
     const snapshot = ClustersClient.getDiagnosticsSnapshot();
     const now = Date.now();
-    ext.outputChannel.appendLog('[Connection Stats]');
-    ext.outputChannel.appendLog(`  Entries: ${String(snapshot.length)}`);
-    ext.outputChannel.appendLog('  Source: Extension host');
-    ext.outputChannel.appendLog(
-        '  Socket counts: (not available); each cached client can own multiple sockets. For Shell and Playground, use Show Worker Stats.',
-    );
+    const entryLabel = snapshot.length === 1 ? 'entry' : 'entries';
+    const lines = [
+        `CONNECTION CLIENT SESSIONS · ${String(snapshot.length)} ${entryLabel} · Extension host`,
+        'Socket counts: (not available); each cached client can own multiple sockets.',
+        'For workers, use DocumentDB Developer: Show Shell and Playground Sessions.',
+    ];
+
     for (const [index, { client, pending, held, lastFailedStartupId }] of snapshot.entries()) {
-        ext.outputChannel.appendLog(`  Connection ${String(index + 1)}:`);
-        ext.outputChannel.appendLog(`    Client state: ${client?.state ?? '(not available)'}`);
-        if (client) {
-            ext.outputChannel.appendLog(`    Generation: ${String(client.generation)}`);
-            ext.outputChannel.appendLog(`    Age (ms): ${String(client.ageMs)}`);
-            ext.outputChannel.appendLog(`    Auth method: ${client.authMethod ?? '(not available)'}`);
-            ext.outputChannel.appendLog(`    Startup ID: ${client.startupId ?? '(not available)'}`);
-            ext.outputChannel.appendLog(`    Socket trace: ${String(client.socketTrace)}`);
+        const clientState = client?.state ?? '(not available)';
+        let status = clientState;
+        if (!client && pending) {
+            status = pending.superseded ? 'startup superseded' : 'startup pending';
         }
-        if (client?.authMethod === AuthMethodId.MicrosoftEntraID) {
-            ext.outputChannel.appendLog(
-                `    Last Entra token expires at: ${formatEntraExpiry(client.lastEntraTokenExpiresAt, now)}`,
+        lines.push('', `--- Connection ${String(index + 1)} · ${status} ---`, `   • Client state: ${clientState}`);
+        if (client) {
+            lines.push(
+                `   • Generation: ${String(client.generation)}`,
+                `   • Age (ms): ${String(client.ageMs)}`,
+                `   • Auth method: ${client.authMethod ?? '(not available)'}`,
+                `   • Startup ID: ${client.startupId ?? '(not available)'}`,
+                `   • Socket trace: ${String(client.socketTrace)}`,
             );
         }
+        if (client?.authMethod === AuthMethodId.MicrosoftEntraID) {
+            lines.push(`   • Last Entra token expires at: ${formatEntraExpiry(client.lastEntraTokenExpiresAt, now)}`);
+        }
         if (pending) {
-            ext.outputChannel.appendLog(`    Pending state: ${pending.superseded ? 'superseded' : 'current'}`);
-            ext.outputChannel.appendLog(`    Pending startup ID: ${pending.startupId}`);
+            lines.push(
+                `   • Pending state: ${pending.superseded ? 'superseded' : 'current'}`,
+                `   • Pending startup ID: ${pending.startupId}`,
+            );
         }
         if (held) {
-            ext.outputChannel.appendLog(`    Held reason: ${held}`);
+            lines.push(`   • Held reason: ${held}`);
         }
         if (lastFailedStartupId) {
-            ext.outputChannel.appendLog(`    Last failed startup ID: ${lastFailedStartupId}`);
+            lines.push(`   • Last failed startup ID: ${lastFailedStartupId}`);
         }
     }
+    ext.outputChannel.appendLog(lines.join('\n'));
     ext.outputChannel.show();
 }

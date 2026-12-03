@@ -132,7 +132,10 @@ entries are unpublished drafts and do not represent a shipped release.
   explicit tree action, and one **Session ended** notice for a retired tab. The current connection
   still reports its specific failure and repair steps. A single generation cutoff and the lifetime
   abort signal keep old work from reaching a new session. Azure Discovery/ARM, retained views and
-  Show Connection Stats stay in scope.
+  **DocumentDB Developer: Show Connection Client Sessions** stay in scope.
+- **Session reports:** **Show Connection Client Sessions** covers the extension host, and
+  **Show Shell and Playground Sessions** covers workers. Both reports show counts followed by
+  separate session blocks with state in each heading.
 - **Disconnect and Remove Connection** share a teardown and a tab choice. Saving a change to
   connection details uses the disconnected edit flow (0026, 0030), subject to C01's accepted
   concurrency limitation (0033). A connected edit starts with **Disconnect and update**; preserve
