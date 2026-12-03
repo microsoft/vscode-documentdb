@@ -81,6 +81,8 @@ because it does not prevent running queries. A first save or Save As can leave t
 tab open without linking it to the saved file. Rerunning from the saved file restores both
 focus directions for the new Playground/result pair; later runs reuse that result tab.
 An ordinary save to the same URI does not change the result association.
+[Known issue #1172](https://github.com/microsoft/vscode-documentdb/issues/1172), labeled `wontfix`,
+records the reproduction, workaround, and reason.
 
 **Alternative not chosen:** An extension-owned save flow could use the destination URI returned
 by `workspace.save` or `workspace.saveAs` as proof and transfer the association without guessing.
@@ -231,3 +233,15 @@ a focused local commit with the Cxx ID in the subject. Run the dedicated Case 1 
 Case 2 checks and focused workbench checks before publication.
 Push only after the required checks pass, then reply to each thread with its disposition and
 evidence. The operator owns thread resolution and PR state.
+
+- **Case 1 (2026-12-03):** `npm run build` passed; the single focused Vitest run passed
+  193 tests across 11 files.
+- **Case 2 initial pass (2026-12-03):** `prettier-fix`, `l10n:check`, `lint`, `build`,
+  strict `typecheck:tests`, and `package` passed. No runtime translation strings changed,
+  so `l10n` generation was not applicable. Full Vitest had 10,336 passing and 37 skipped
+  tests; the OIDC harness could not find `openssl` on `PATH` and the Fluent UI
+  components-import invariant timed out. A full rerun is needed.
+- **Workbench (2026-12-03):** Not run. The operator declined launching the locally built
+  development extension. The split-title and same-file caret checks (C01), column fit
+  checks (C06), and foreground and delayed focus checks (C07) remain unverified. Do not
+  push or reply until the publication gate is satisfied.

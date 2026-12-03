@@ -88,6 +88,9 @@ the constraints and design forks behind connection persistence are in
 
 ## Open gaps
 
+- **Result navigation after first save or Save As** ([#1172](https://github.com/microsoft/vscode-documentdb/issues/1172),
+  `wontfix`): an open result keeps its original source URI. Rerun from the saved Playground to
+  restore both focus commands for that file. Ordinary saves to the same URI are unaffected.
 - [future-work.md](./future-work.md) — deferred playground enhancements
 - [future-work-aggregation-pipeline.md](./future-work-aggregation-pipeline.md) — the aggregation
   pipeline editor and its completion provider, scoped as a separate work item
