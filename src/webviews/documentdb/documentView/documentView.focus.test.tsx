@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
         documentId: 'document',
         mode: 'add',
     },
+    getDocumentByIdQuery: vi.fn<(documentId: string) => Promise<string>>(),
 }));
 
 vi.mock('@microsoft/vscode-ext-webview/react', () => ({
@@ -36,7 +37,7 @@ vi.mock('../../_integration/useTrpcClient', () => ({
     useTrpcClient: () => ({
         mongoClusters: {
             documentView: {
-                getDocumentById: { query: vi.fn() },
+                getDocumentById: { query: state.getDocumentByIdQuery },
                 saveDocument: { mutate: vi.fn() },
             },
         },
@@ -86,9 +87,13 @@ describe('DocumentView initial focus', (): void => {
     afterEach((): void => {
         act(() => root?.unmount());
         host?.remove();
+        vi.restoreAllMocks();
+        state.config.mode = 'add';
+        state.getDocumentByIdQuery.mockReset();
     });
 
     it('does not steal focus from an element the user already focused', async (): Promise<void> => {
+        vi.spyOn(document, 'hasFocus').mockReturnValue(true);
         host = document.createElement('div');
         document.body.appendChild(host);
         root = createRoot(host);
@@ -109,5 +114,49 @@ describe('DocumentView initial focus', (): void => {
         });
 
         expect(document.activeElement).toBe(host.querySelector('[data-user-focus]'));
+    });
+
+    it('focuses Save in a foreground add document when the body is active', async (): Promise<void> => {
+        vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+        host = document.createElement('div');
+        document.body.appendChild(host);
+        root = createRoot(host);
+
+        await act(async () => {
+            root.render(<DocumentView />);
+        });
+
+        expect(document.activeElement).toBe(host.querySelector('button[aria-label="Save to the database"]'));
+    });
+
+    it('does not focus a background document after loading or when focus returns', async (): Promise<void> => {
+        state.config.mode = 'edit';
+        let resolveDocument!: (response: string) => void;
+        state.getDocumentByIdQuery.mockImplementation(
+            () =>
+                new Promise<string>((resolve) => {
+                    resolveDocument = resolve;
+                }),
+        );
+        const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+        host = document.createElement('div');
+        document.body.appendChild(host);
+        root = createRoot(host);
+
+        await act(async () => {
+            root.render(<DocumentView />);
+        });
+
+        await act(async () => {
+            resolveDocument('{"_id":"document"}');
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        });
+
+        expect(document.activeElement).toBe(document.body);
+
+        hasFocus.mockReturnValue(true);
+        window.dispatchEvent(new Event('focus'));
+
+        expect(document.activeElement).toBe(document.body);
     });
 });
