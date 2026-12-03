@@ -1420,9 +1420,12 @@ export const CollectionView = (): JSX.Element => {
                                                     focusRequest={tableFocusRequest}
                                                     copyValue={
                                                         !currentContext.isLoading &&
-                                                        currentQueryResults?.tablePageQuery === currentContext.activeQuery &&
+                                                        currentQueryResults?.tablePageQuery ===
+                                                            currentContext.activeQuery &&
                                                         currentQueryResults.tableWidthScope?.pathKey ===
-                                                            JSON.stringify(currentContext.currentViewState?.currentPath ?? [])
+                                                            JSON.stringify(
+                                                                currentContext.currentViewState?.currentPath ?? [],
+                                                            )
                                                             ? (address): void => void handleCopyCellValue(address)
                                                             : undefined
                                                     }

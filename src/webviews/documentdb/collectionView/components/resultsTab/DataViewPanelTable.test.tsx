@@ -402,20 +402,20 @@ describe('TDD: DataViewPanelTable keyboard step-in focus', (): void => {
 });
 
 describe('DataViewPanelTable copy', (): void => {
-    it.each([{ rows: [], name: 'empty' }, { rows: [firstRow], name: 'populated' }])(
-        'copies the exact header label on a $name page',
-        async ({ rows }): Promise<void> => {
-            await render(page(rows));
-            const column = header('details');
-            column.focus();
+    it.each([
+        { rows: [], name: 'empty' },
+        { rows: [firstRow], name: 'populated' },
+    ])('copies the exact header label on a $name page', async ({ rows }): Promise<void> => {
+        await render(page(rows));
+        const column = header('details');
+        column.focus();
 
-            for (const target of [document.body, column]) {
-                const { event, setData } = copyFrom(target);
-                expect(event.defaultPrevented).toBe(true);
-                expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', 'details');
-            }
-        },
-    );
+        for (const target of [document.body, column]) {
+            const { event, setData } = copyFrom(target);
+            expect(event.defaultPrevented).toBe(true);
+            expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', 'details');
+        }
+    });
 
     it('routes native Copy and the value shortcut to the same focused address, once per event', async (): Promise<void> => {
         const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';

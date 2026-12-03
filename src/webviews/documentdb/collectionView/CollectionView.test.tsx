@@ -803,9 +803,7 @@ it('wires full-value copy to the displayed Table and rejects its address after n
     const address = { view: 'table', pageId: copyPageId, rowIndex: 0, columnIndex: 1 } as const;
     await act(async () => copyValue(address));
     await flush();
-    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledExactlyOnceWith(
-        address,
-    );
+    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledExactlyOnceWith(address);
 
     await keyboardStepIn();
     expect(boundaries.latestTableProps?.copyValue).toBeUndefined();

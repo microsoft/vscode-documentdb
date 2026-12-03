@@ -118,6 +118,9 @@ copies from Monaco, JSON View, inputs, or focus outside the grid. It uses model 
 DOM text with decorations. The ARIA index mapping assumes one header row and no summary rows.
 
 The native context menu targets the clicked cell independently of grid focus or row selection.
+Shift+F10 and the Context Menu key use the same native event on the focused cell or header.
+On menu close, restore the former grid focus only if the workbench leaves focus on the body
+and the target still belongs to the current grid.
 Header resize actions remain alongside **Copy Column Name**. Field and type labels offer only
 their label action. Populated values offer **Copy Cell Value** and **Copy As**: **Shell Literal**,
 **Display Text**, and **Extended JSON (Canonical)**. Value copy shares a host formatter across

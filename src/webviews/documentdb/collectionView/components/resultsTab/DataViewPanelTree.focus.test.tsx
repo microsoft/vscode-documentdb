@@ -123,20 +123,20 @@ describe('DataViewPanelTree disclosure', (): void => {
     });
 
     describe('DataViewPanelTree native Copy', (): void => {
-        it.each([{ rows: [], name: 'empty' }, { rows: nodes, name: 'populated' }])(
-            'copies exact header labels on a $name page',
-            async ({ rows }): Promise<void> => {
-                await act(async () => root.render(<DataViewPanelTree nodes={rows} columnResizeSessionId="session-tree" />));
-                for (const [index, label] of ['Field', 'Value', 'Type'].entries()) {
-                    const header = host.querySelector<HTMLElement>(`[role="columnheader"][aria-colindex="${index + 1}"]`);
-                    if (!header) {
-                        throw new Error(`Missing header ${label}`);
-                    }
-                    await act(async () => header.focus());
-                    expect(copyFrom(document.body)).toHaveBeenCalledExactlyOnceWith('text/plain', label);
+        it.each([
+            { rows: [], name: 'empty' },
+            { rows: nodes, name: 'populated' },
+        ])('copies exact header labels on a $name page', async ({ rows }): Promise<void> => {
+            await act(async () => root.render(<DataViewPanelTree nodes={rows} columnResizeSessionId="session-tree" />));
+            for (const [index, label] of ['Field', 'Value', 'Type'].entries()) {
+                const header = host.querySelector<HTMLElement>(`[role="columnheader"][aria-colindex="${index + 1}"]`);
+                if (!header) {
+                    throw new Error(`Missing header ${label}`);
                 }
-            },
-        );
+                await act(async () => header.focus());
+                expect(copyFrom(document.body)).toHaveBeenCalledExactlyOnceWith('text/plain', label);
+            }
+        });
 
         it('copies focused Field and Type labels, but addresses Value copy and right clicks by node, not visible row', async (): Promise<void> => {
             const pageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
@@ -177,8 +177,64 @@ describe('DataViewPanelTree disclosure', (): void => {
                 collectionViewCopyKind: 'value',
                 collectionViewSessionId: 'session-tree',
             });
+            vi.useFakeTimers();
+            try {
+                act(() => {
+                    focused.blur();
+                    window.dispatchEvent(new FocusEvent('focus'));
+                    vi.advanceTimersByTime(0);
+                });
+                expect(document.activeElement).toBe(focused);
+            } finally {
+                vi.useRealTimers();
+            }
             await act(async () => rootField.click());
             expect(clicked.isConnected).toBe(false);
+        });
+
+        it('restores the keyboard menu cell only if the workbench leaves focus on the body', async (): Promise<void> => {
+            await act(async () =>
+                root.render(
+                    <DataViewPanelTree
+                        nodes={nodes}
+                        columnResizeSessionId="session-tree"
+                        copyPageId="c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a"
+                        copyValue={vi.fn()}
+                    />,
+                ),
+            );
+            const cell = gridCell(3, 2);
+            const openKeyboardMenu = (): void => {
+                cell.focus();
+                // Chromium dispatches contextmenu on the focused element for Shift+F10.
+                cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+                cell.blur();
+            };
+            const returnFromMenu = (): void => {
+                window.dispatchEvent(new FocusEvent('focus'));
+                vi.advanceTimersByTime(0);
+            };
+
+            vi.useFakeTimers();
+            try {
+                act(() => {
+                    openKeyboardMenu();
+                    expect(document.activeElement).toBe(document.body);
+                    returnFromMenu();
+                });
+                expect(document.activeElement).toBe(cell);
+
+                const outside = document.createElement('button');
+                host.appendChild(outside);
+                act(() => {
+                    openKeyboardMenu();
+                    outside.focus();
+                    returnFromMenu();
+                });
+                expect(document.activeElement).toBe(outside);
+            } finally {
+                vi.useRealTimers();
+            }
         });
     });
 

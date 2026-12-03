@@ -68,11 +68,12 @@ export const DataViewPanelTree = ({
         );
     }, []);
     const headerActions = React.useMemo(
-        () => [
-            { key: 'field', label: l10n.t('Field'), minWidth: TREE_COLUMN_MIN_WIDTH },
-            { key: 'value', label: l10n.t('Value'), minWidth: TREE_COLUMN_MIN_WIDTH },
-            { key: 'type', label: l10n.t('Type'), minWidth: TREE_COLUMN_MIN_WIDTH },
-        ] as const,
+        () =>
+            [
+                { key: 'field', label: l10n.t('Field'), minWidth: TREE_COLUMN_MIN_WIDTH },
+                { key: 'value', label: l10n.t('Value'), minWidth: TREE_COLUMN_MIN_WIDTH },
+                { key: 'type', label: l10n.t('Type'), minWidth: TREE_COLUMN_MIN_WIDTH },
+            ] as const,
         [],
     );
     const columns = React.useMemo<readonly Column<TreeNode>[]>(

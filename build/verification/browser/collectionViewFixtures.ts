@@ -704,7 +704,10 @@ export const collectionViewFixtures = {
         rpc: {
             'mongoClusters.collectionView.runFindQuery': { type: 'query', results: [{ documentCount: 3 }] },
             'mongoClusters.collectionView.getCurrentPageAsTable': { type: 'query', results: [heterogeneousPage] },
-            'mongoClusters.collectionView.getCurrentPageAsTree': { type: 'query', results: [treePage(heterogeneousTreeNodes)] },
+            'mongoClusters.collectionView.getCurrentPageAsTree': {
+                type: 'query',
+                results: [treePage(heterogeneousTreeNodes)],
+            },
         },
     },
     identity: {
@@ -754,7 +757,10 @@ export const collectionViewFixtures = {
         rpc: {
             'mongoClusters.collectionView.runFindQuery': { type: 'query', results: [{ documentCount: 3 }] },
             'mongoClusters.collectionView.getCurrentPageAsTable': { type: 'query', results: [heterogeneousPage] },
-            'mongoClusters.collectionView.getCurrentPageAsTree': { type: 'query', results: [treePage(heterogeneousTreeNodes)] },
+            'mongoClusters.collectionView.getCurrentPageAsTree': {
+                type: 'query',
+                results: [treePage(heterogeneousTreeNodes)],
+            },
         },
     },
 } as const satisfies Readonly<

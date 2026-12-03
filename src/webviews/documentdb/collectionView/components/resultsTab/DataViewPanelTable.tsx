@@ -49,7 +49,11 @@ const defaultColumnOptions: DefaultColumnOptions<TableRow, unknown> = {
     resizable: true,
 };
 
-function tableCellAddress(page: TablePage | undefined, row: TableRow, columnIndex: number): TableCellAddress | undefined {
+function tableCellAddress(
+    page: TablePage | undefined,
+    row: TableRow,
+    columnIndex: number,
+): TableCellAddress | undefined {
     const column = page?.columns[columnIndex];
     return page?.copyPageId && row.copyRowIndex !== undefined && column && getCell(row, column.key)
         ? { view: 'table', pageId: page.copyPageId, rowIndex: row.copyRowIndex, columnIndex }

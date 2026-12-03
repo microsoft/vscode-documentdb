@@ -22,7 +22,9 @@ import {
 import { type GridValueCopyFormat } from './types';
 
 function quote(text: string): string {
-    return JSON.stringify(text).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    return JSON.stringify(text)
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
 }
 
 function numberText(value: number): string {

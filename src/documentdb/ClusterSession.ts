@@ -15,7 +15,6 @@ import { isIdentityTrustedForProjection } from '../utils/documentGrid/documentId
 import { formatGridValue } from '../utils/documentGrid/formatGridValue';
 import { getOwnValueAtPath, toTablePage } from '../utils/documentGrid/toTablePage';
 import { toTreeNodes } from '../utils/documentGrid/toTreeNodes';
-import { treeTypeText } from '../utils/documentGrid/typeToDisplayString';
 import {
     fieldColumnKey,
     fieldFromColumnKey,
@@ -29,6 +28,7 @@ import {
     type TablePage,
     type TreePage,
 } from '../utils/documentGrid/types';
+import { treeTypeText } from '../utils/documentGrid/typeToDisplayString';
 import { type QueryInsightsStage2Response } from '../webviews/documentdb/collectionView/types/queryInsights';
 import { ClustersClient, type ConnectionBinding, type FindQueryParams } from './ClustersClient';
 import { getRetiredBindingReason, isRetiredConnectionBinding } from './connectionBindingRetirement';

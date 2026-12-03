@@ -103,7 +103,7 @@ In Table View, selected projection fields remain as columns even when no returne
 
 ### Copy a Table or Tree cell
 
-Press **Ctrl+C** (**Cmd+C** on macOS) to copy the focused cell, or right-click a cell to copy that cell regardless of focus or row selection.
+Press **Ctrl+C** (**Cmd+C** on macOS) to copy the focused cell. To open its menu, press **Shift+F10** or the **Context Menu** key. Right-clicking instead opens the menu for the clicked cell, regardless of focus or row selection.
 
 - A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
 - Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.

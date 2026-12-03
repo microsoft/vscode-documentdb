@@ -178,13 +178,7 @@ describe('ClusterSession Table pages', () => {
     it('updates hints for a page beyond the query limit without querying the database', async (): Promise<void> => {
         runFindQuery.mockResolvedValueOnce([{ old: 'previous' }]);
         await session.runFindQueryWithCache('db', 'hint-limit', { project: '{ old: 1, _id: 0 }' }, 1, 1);
-        await session.runFindQueryWithCache(
-            'db',
-            'hint-limit',
-            { project: '{ address: 1, _id: 0 }', limit: 1 },
-            2,
-            1,
-        );
+        await session.runFindQueryWithCache('db', 'hint-limit', { project: '{ address: 1, _id: 0 }', limit: 1 }, 2, 1);
 
         expect(session.getCurrentPageAsTable([]).columns.map(({ label }) => label)).toEqual(['address']);
         expect(runFindQuery).toHaveBeenCalledTimes(1);
@@ -268,7 +262,13 @@ describe('ClusterSession Table pages', () => {
 
     it('writes distinct strings for ObjectId, a look-alike, null and empty, but leaves missing alone', async () => {
         const hex = '507f1f77bcf86cd799439011';
-        runFindQuery.mockResolvedValueOnce([{ item: new ObjectId(hex) }, { item: hex }, { item: null }, {}, { item: '' }]);
+        runFindQuery.mockResolvedValueOnce([
+            { item: new ObjectId(hex) },
+            { item: hex },
+            { item: null },
+            {},
+            { item: '' },
+        ]);
         await session.runFindQueryWithCache('db', 'copy', { project: '{ item: 1, _id: 0 }' }, 1, 50);
         const { copyPageId: pageId } = session.getCurrentPageAsTable([]);
         for (const rowIndex of [0, 1, 2, 3, 4]) {
@@ -332,7 +332,10 @@ describe('ClusterSession Table pages', () => {
     });
 
     it('keeps surviving cell addresses stable after deleting an earlier row', async () => {
-        runFindQuery.mockResolvedValue([{ _id: 'first', name: 'first' }, { _id: 'second', name: 'second' }]);
+        runFindQuery.mockResolvedValue([
+            { _id: 'first', name: 'first' },
+            { _id: 'second', name: 'second' },
+        ]);
         await session.runFindQueryWithCache('db', 'delete', {}, 1, 50);
         const page = session.getCurrentPageAsTable([]);
         const address = { view: 'table', pageId: page.copyPageId, columnIndex: 1 } as const;
@@ -353,8 +356,8 @@ describe('ClusterSession Table pages', () => {
         const page = session.getCurrentPageAsTable([]);
         resolveOlder([{ _id: 1, item: 'old' }]);
         await oldRun;
-        expect(session.getGridCellCopyText({ view: 'table', pageId: page.copyPageId, rowIndex: 0, columnIndex: 0 })).toBe(
-            '"current"',
-        );
+        expect(
+            session.getGridCellCopyText({ view: 'table', pageId: page.copyPageId, rowIndex: 0, columnIndex: 0 }),
+        ).toBe('"current"');
     });
 });
