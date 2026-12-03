@@ -5,8 +5,8 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { Decimal128, Double, EJSON, Int32, Long } from 'bson';
 import * as l10n from '@vscode/l10n';
+import { Decimal128, Double, EJSON, Int32, Long } from 'bson';
 import { describeCompletion, describeResult, formatError, formatResult } from './resultFormatter';
 import { type ExecutionResult, type PlaygroundConnection } from './types';
 
@@ -85,18 +85,15 @@ describe('resultFormatter', () => {
         },
     );
 
-    it.each([
-        new Int32(42),
-        new Double(42.5),
-        Long.fromString('9223372036854775807'),
-        Decimal128.fromString('42.5'),
-    ])('describes canonical EJSON numeric wrappers as numbers', (value) => {
-        const printable = EJSON.parse(
-            EJSON.stringify(value, undefined, undefined, { relaxed: false }),
-            { relaxed: false },
-        );
-        expect(describeCompletion({ type: null, printable, durationMs: 10 })).toBe('number');
-    });
+    it.each([new Int32(42), new Double(42.5), Long.fromString('9223372036854775807'), Decimal128.fromString('42.5')])(
+        'describes canonical EJSON numeric wrappers as numbers',
+        (value) => {
+            const printable = EJSON.parse(EJSON.stringify(value, undefined, undefined, { relaxed: false }), {
+                relaxed: false,
+            });
+            expect(describeCompletion({ type: null, printable, durationMs: 10 })).toBe('number');
+        },
+    );
 
     it.each([
         ['ordinary object', { _id: 1 }],
@@ -104,10 +101,9 @@ describe('resultFormatter', () => {
     ] satisfies readonly (readonly [string, Record<string, unknown>])[])(
         'keeps canonical EJSON %s classified as an object',
         (_label, value) => {
-            const printable = EJSON.parse(
-                EJSON.stringify(value, undefined, undefined, { relaxed: false }),
-                { relaxed: false },
-            );
+            const printable = EJSON.parse(EJSON.stringify(value, undefined, undefined, { relaxed: false }), {
+                relaxed: false,
+            });
             expect(describeCompletion({ type: null, printable, durationMs: 10 })).toBe('object');
         },
     );

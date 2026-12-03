@@ -16,7 +16,7 @@ exposes them through standard VS Code surfaces:
 
 | Action                        | Command Palette | Editor title or overflow menu | Editor context menu |
 | ----------------------------- | --------------- | ----------------------------- | ------------------- |
-| Connect or change connection  | Yes             | **Playground Connection…**   | No                  |
+| Connect or change connection  | Yes             | **Playground Connection…**    | No                  |
 | Run All                       | Yes             | Yes, in the title             | No                  |
 | Run Block                     | Yes             | Yes, in the overflow menu     | Yes                 |
 | Open Block in Shell           | Yes             | Yes, in the overflow menu     | Yes                 |

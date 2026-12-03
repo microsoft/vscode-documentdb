@@ -24,11 +24,13 @@ const state = vi.hoisted(() => new Map<string, unknown>());
 const telemetryProperties = vi.hoisted(() => [] as Record<string, string>[]);
 
 vi.mock('@microsoft/vscode-azext-utils', () => ({
-    callWithTelemetryAndErrorHandling: vi.fn(async (_eventId: string, callback: (context: unknown) => Promise<void>) => {
-        const properties: Record<string, string> = {};
-        telemetryProperties.push(properties);
-        await callback({ telemetry: { properties, measurements: {} }, errorHandling: {} });
-    }),
+    callWithTelemetryAndErrorHandling: vi.fn(
+        async (_eventId: string, callback: (context: unknown) => Promise<void>) => {
+            const properties: Record<string, string> = {};
+            telemetryProperties.push(properties);
+            await callback({ telemetry: { properties, measurements: {} }, errorHandling: {} });
+        },
+    ),
 }));
 vi.mock('vscode', () => ({
     ViewColumn: { One: 1 },

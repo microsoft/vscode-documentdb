@@ -238,12 +238,7 @@ describe('playground commands', () => {
     });
 
     describe.each([
-        [
-            'Shell',
-            playgroundOpenQueryInShell,
-            ShellCommandIds.openWithInput,
-            { initialInput: 'db.target.find({});' },
-        ],
+        ['Shell', playgroundOpenQueryInShell, ShellCommandIds.openWithInput, { initialInput: 'db.target.find({});' }],
         [
             'Collection View',
             playgroundOpenQueryInCollectionView,
@@ -304,42 +299,45 @@ describe('playground commands', () => {
         it.each([
             ['editor menu', undefined, 'playgroundEditorMenu'],
             ['CodeLens', [2, 2], 'playgroundCodeLens'],
-        ] as const)('preserves the valid URI target and connection from %s', async (_source, range, activationSource) => {
-            const active = makeEditor(vscode.Uri.file('/active.documentdb.js'), 'db.active.find({});', 0);
-            const target = makeEditor(
-                vscode.Uri.file('/target.documentdb.js'),
-                'db.first.find({});\n\ndb.target.find({});',
-                range ? 0 : 2,
-            );
-            activeEditor = active;
-            visibleEditors = [active, target];
-            service.setConnection(active.document.uri, {
-                clusterId: 'active-cluster',
-                clusterDisplayName: 'Active Cluster',
-                databaseName: 'active-database',
-            });
-            service.setConnection(target.document.uri, {
-                clusterId: 'target-cluster',
-                clusterDisplayName: 'Target Cluster',
-                databaseName: 'target-database',
-            });
-            const context = makeContext();
-
-            await command(context as never, target.document.uri, ...(range ?? []));
-
-            expect(vscode.commands.executeCommand).toHaveBeenCalledExactlyOnceWith(
-                destination,
-                expect.objectContaining({
+        ] as const)(
+            'preserves the valid URI target and connection from %s',
+            async (_source, range, activationSource) => {
+                const active = makeEditor(vscode.Uri.file('/active.documentdb.js'), 'db.active.find({});', 0);
+                const target = makeEditor(
+                    vscode.Uri.file('/target.documentdb.js'),
+                    'db.first.find({});\n\ndb.target.find({});',
+                    range ? 0 : 2,
+                );
+                activeEditor = active;
+                visibleEditors = [active, target];
+                service.setConnection(active.document.uri, {
+                    clusterId: 'active-cluster',
+                    clusterDisplayName: 'Active Cluster',
+                    databaseName: 'active-database',
+                });
+                service.setConnection(target.document.uri, {
                     clusterId: 'target-cluster',
                     clusterDisplayName: 'Target Cluster',
                     databaseName: 'target-database',
-                    ...expectedPayload,
-                }),
-            );
-            expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
-            expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
-            expect(context.telemetry.properties.activationSource).toBe(activationSource);
-        });
+                });
+                const context = makeContext();
+
+                await command(context as never, target.document.uri, ...(range ?? []));
+
+                expect(vscode.commands.executeCommand).toHaveBeenCalledExactlyOnceWith(
+                    destination,
+                    expect.objectContaining({
+                        clusterId: 'target-cluster',
+                        clusterDisplayName: 'Target Cluster',
+                        databaseName: 'target-database',
+                        ...expectedPayload,
+                    }),
+                );
+                expect(vscode.window.showInformationMessage).not.toHaveBeenCalled();
+                expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+                expect(context.telemetry.properties.activationSource).toBe(activationSource);
+            },
+        );
     });
 
     it('attributes the explicit Run All CodeLens marker once', async () => {

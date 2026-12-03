@@ -149,10 +149,7 @@ export const DocumentView = (): JSX.Element => {
         initialFocusAppliedRef.current = true;
 
         const activeElement = document.activeElement;
-        if (
-            document.hasFocus() &&
-            (activeElement === null || activeElement === document.body)
-        ) {
+        if (document.hasFocus() && (activeElement === null || activeElement === document.body)) {
             focusWithVisibleIndicator([saveButtonRef.current, reloadButtonRef.current]);
         }
     }, [editorMounted, isLoading]);

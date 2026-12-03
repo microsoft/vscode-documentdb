@@ -9,22 +9,22 @@ created: 2026-11-27
 
 > The decisions that shape the accessibility work items, and what was rejected on the way.
 
-| #    | Decision                                                                | Status   | Changed from the proposal?                                  | Date       | PR  |
-| ---- | ----------------------------------------------------------------------- | -------- | ----------------------------------------------------------- | ---------- | --- |
-| 0001 | Park work items 1 and 2 until the grid update lands on `main`           | Accepted | Recorded in the README before this file existed             | 2026-11-27 | —   |
-| 0002 | Playground actions use standard VS Code surfaces, no new keybindings    | Accepted | Confirms the 3a recommendation; makes "no keybindings" firm | 2026-11-27 | —   |
-| 0003 | Playground editor-title layout and Connect follow the recommendations   | Partly superseded by 0014 | Accepted as proposed (3b, 3c)                               | 2026-11-27 | —   |
-| 0004 | After a run, focus moves to the result only in screen-reader mode       | Accepted | Picks option B for `auto`; rejects C' as the default        | 2026-11-27 | —   |
-| 0005 | A dedicated Accessibility page in the user manual                       | Accepted | New; not in the plan                                        | 2026-11-27 | —   |
-| 0006 | Work items 4-6 and #768 proceed as recommended in the plan              | Accepted | Accepted as proposed                                        | 2026-11-27 | —   |
-| 0007 | Playground telemetry groups indistinguishable invocation surfaces       | Accepted | Amends the plan's five-surface attribution requirement      | 2026-11-27 | —   |
-| 0008 | Declare keyborg directly for the Document focus helper                  | Accepted | Rejects relying on the transitive dependency                | 2026-11-27 | —   |
-| 0009 | Preserve undefined metadata for truthful completion summaries           | Accepted | Preserve rendered text while retaining the existing flag    | 2026-11-27 | —   |
-| 0010 | Table focus ring uses Fluent's focus color at 2px                       | Accepted | Picks the single Fluent color over a two-tone ring          | 2026-12-02 | —   |
-| 0011 | Query Insights info glyph uses `descriptionForeground`                  | Accepted | Replaces the faded label color; no opacity                  | 2026-12-02 | —   |
-| 0012 | Table type markers at 80% opacity of the row color                      | Accepted | Picked over solid and `descriptionForeground`               | 2026-12-02 | —   |
-| 0013 | Keep native F6; no extension workaround for the VS Code webview F6 trap | Accepted | Resolves WI4b/G4: the F6 target is VS Code-owned            | 2026-12-02 | —   |
-| 0014 | Playground editor titles use one connection action                     | Accepted | Supersedes only the state-specific title part of 0003       | 2026-12-03 | #1147 |
+| #    | Decision                                                                | Status                    | Changed from the proposal?                                  | Date       | PR    |
+| ---- | ----------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------- | ---------- | ----- |
+| 0001 | Park work items 1 and 2 until the grid update lands on `main`           | Accepted                  | Recorded in the README before this file existed             | 2026-11-27 | —     |
+| 0002 | Playground actions use standard VS Code surfaces, no new keybindings    | Accepted                  | Confirms the 3a recommendation; makes "no keybindings" firm | 2026-11-27 | —     |
+| 0003 | Playground editor-title layout and Connect follow the recommendations   | Partly superseded by 0014 | Accepted as proposed (3b, 3c)                               | 2026-11-27 | —     |
+| 0004 | After a run, focus moves to the result only in screen-reader mode       | Accepted                  | Picks option B for `auto`; rejects C' as the default        | 2026-11-27 | —     |
+| 0005 | A dedicated Accessibility page in the user manual                       | Accepted                  | New; not in the plan                                        | 2026-11-27 | —     |
+| 0006 | Work items 4-6 and #768 proceed as recommended in the plan              | Accepted                  | Accepted as proposed                                        | 2026-11-27 | —     |
+| 0007 | Playground telemetry groups indistinguishable invocation surfaces       | Accepted                  | Amends the plan's five-surface attribution requirement      | 2026-11-27 | —     |
+| 0008 | Declare keyborg directly for the Document focus helper                  | Accepted                  | Rejects relying on the transitive dependency                | 2026-11-27 | —     |
+| 0009 | Preserve undefined metadata for truthful completion summaries           | Accepted                  | Preserve rendered text while retaining the existing flag    | 2026-11-27 | —     |
+| 0010 | Table focus ring uses Fluent's focus color at 2px                       | Accepted                  | Picks the single Fluent color over a two-tone ring          | 2026-12-02 | —     |
+| 0011 | Query Insights info glyph uses `descriptionForeground`                  | Accepted                  | Replaces the faded label color; no opacity                  | 2026-12-02 | —     |
+| 0012 | Table type markers at 80% opacity of the row color                      | Accepted                  | Picked over solid and `descriptionForeground`               | 2026-12-02 | —     |
+| 0013 | Keep native F6; no extension workaround for the VS Code webview F6 trap | Accepted                  | Resolves WI4b/G4: the F6 target is VS Code-owned            | 2026-12-02 | —     |
+| 0014 | Playground editor titles use one connection action                      | Accepted                  | Supersedes only the state-specific title part of 0003       | 2026-12-03 | #1147 |
 
 > Entries below are **semantically** immutable: append new entries rather than
 > rewriting old ones, and record reversals as a new entry plus a status change
