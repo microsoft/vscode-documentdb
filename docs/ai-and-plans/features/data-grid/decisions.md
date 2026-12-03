@@ -20,6 +20,7 @@ implementation remains subject to the planned work items and later gates.
 | 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
 | 0007 | Column-width hold release and width scope         | Accepted | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
 | 0008 | Position-based Tree node keys                     | Accepted | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
+| 0009 | Additive projection header hints                  | Accepted | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -325,3 +326,29 @@ field/path order, preorder, and the array expansion bound remain unchanged.
 
 This approval is recorded as WI-R1/C4 option A in the
 [Copilot PR review triage table](./iterations/08-copilot-pr-review-triage.md#operator-decisions-2026-12-01).
+
+## 0009 - Additive projection header hints
+
+**Status:** Accepted · **Date:** 2026-12-03 · **PR:** #1171
+
+### Decision
+
+Merge header hints from the executed projection with columns discovered from the current page.
+Hints retain selected columns even when every returned document lacks the field or the result
+is empty. They never hide fields returned by the data or manufacture rows, cell values,
+document identities or shared completion-schema knowledge.
+
+Root `_id` remains first when returned or hinted. Other hinted columns follow projection order,
+then additional returned columns follow discovery order. Positive selections and computed
+outputs contribute hints at the active nested path; exclusions do not. Inclusion projections
+retain their implicit root `_id` unless explicitly excluded.
+
+### Rationale and alternatives
+
+The operator approved additive hints because "it's just a hint and fields in data will still
+show up." This replaces the draft's result-only discovery and its no-columns-on-empty-result
+behavior, while retaining real data as the source of cell values.
+
+A dummy document was considered and rejected in favor of explicit column metadata: hints do
+not need synthetic result rows and cannot contaminate row identity, copy addresses or schema
+inference.

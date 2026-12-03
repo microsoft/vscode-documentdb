@@ -781,6 +781,7 @@ export const CollectionView = (): JSX.Element => {
         });
     }
 
+    /** Requests full-value copy only while the addressed table page is still current. */
     async function handleCopyCellValue(address: TableCellAddress): Promise<void> {
         if (
             !isCurrentTablePage(currentContextRef.current) ||

@@ -99,7 +99,7 @@ The project editor controls which fields appear in the results. Use `1` to inclu
 
 > **Note:** You cannot mix inclusion and exclusion in the same projection, except for the `_id` field which can always be explicitly excluded.
 
-In Table View, the columns show the fields actually returned on the current projected page, including fields missing from some rows. If the projection returns no documents, the Table shows no columns. Clear the projection and run the query again to restore normal column discovery.
+In Table View, selected projection fields remain as columns even when no returned document contains them or the query returns no documents. Missing values are shown as unset, not as `null`. Fields actually returned on the current page also appear, including fields missing from some rows. Root `_id` stays first when returned or included by the projection. Exclusion-only projections discover columns from returned documents. Clear the projection and run the query again to restore normal column discovery.
 
 ### Copy a Table cell
 

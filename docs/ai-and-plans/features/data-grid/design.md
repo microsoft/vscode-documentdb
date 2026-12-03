@@ -21,9 +21,17 @@ shapes fetched documents into the grid-neutral types in `src/utils/documentGrid/
 components consume `TablePage` and `TreeNode` data rather than raw database documents.
 
 `TablePage` contains the fields at the active nested path and rows in server order. A projected
-page derives columns from all returned rows and shows the root `_id` only if returned. An
-unprojected page keeps the root `_id` column and its collection-schema headers; projection
-does not clear the shared completion schema. Each cell has separate display text and BSON type
+page merges header hints from the executed projection with columns discovered in all returned
+rows. Root `_id` stays first, followed by hinted columns in projection order and additional
+returned fields in discovery order, deduplicated by column key. Positive selections, computed
+outputs and the implicit `_id` of an inclusion projection supply hints; exclusions do not.
+Dotted and nested selections supply hints at the active path without interpreting expression
+arguments as output paths. Selected headers remain on empty pages, but hints never create rows,
+cell values or document identities. Root and nested `_id` columns retain distinct keys.
+An unprojected page keeps the root `_id` column and its collection-schema headers; projection
+does not clear the shared completion schema, and hints never seed it.
+See [decision 0009](./decisions.md#0009---additive-projection-header-hints).
+Each cell has separate display text and BSON type
 metadata. `toTreeNodes` creates hierarchical nodes from documents; `useTreeRows` sorts siblings by field
 name and exposes only roots and descendants whose ancestors are expanded. Its node keys are
 `JSON.stringify([index, ...segments])`, with a zero-based page index and typed string/number

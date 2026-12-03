@@ -19,6 +19,7 @@ const menuContextSchema = tableCellAddressSchema.extend({
     collectionViewSessionId: z.string(),
 });
 
+/** Copies one cached cell value without refetching; unresolvable addresses leave the clipboard unchanged. */
 export async function copyTableCellValue(sessionId: string, address: TableCellAddress): Promise<void> {
     try {
         const text = ClusterSession._sessions.get(sessionId)?.getTableCellCopyText(address);
@@ -31,6 +32,7 @@ export async function copyTableCellValue(sessionId: string, address: TableCellAd
     }
 }
 
+/** Registers the native cell menu action, validating its webview-supplied address before copying. */
 export function registerTableCellClipboardCommand(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         vscode.commands.registerCommand(

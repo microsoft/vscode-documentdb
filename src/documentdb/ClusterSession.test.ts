@@ -7,7 +7,7 @@ import { BSONRegExp, Long } from 'bson';
 import { type Document } from 'mongodb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
-import { fieldColumnKey, getCell } from '../utils/documentGrid/types';
+import { fieldColumnKey, getCell, ROOT_ID_COLUMN_KEY } from '../utils/documentGrid/types';
 import { registerTableCellClipboardCommand } from '../webviews/documentdb/collectionView/tableCellClipboard';
 import { ClusterSession } from './ClusterSession';
 
@@ -58,10 +58,119 @@ describe('ClusterSession Table pages', () => {
         expect(session.getKnownFields()).toEqual(expect.arrayContaining([expect.objectContaining({ path: 'secret' })]));
 
         await session.runFindQueryWithCache('db', 'projection', { filter: '{ rating: 99 }', project }, 1, 50);
-        expect(headers()).toEqual([]);
+        expect(headers()).toEqual(['title', 'rating']);
 
         await session.runFindQueryWithCache('db', 'projection', { project: '{ }' }, 1, 50);
         expect(headers()).toEqual(expect.arrayContaining(['_id', 'title', 'rating', 'secret']));
+    });
+
+    it.each([
+        {
+            name: 'explicit root ID and missing field',
+            project: '{ _id: 1, address: 1 }',
+            path: [],
+            keys: [ROOT_ID_COLUMN_KEY, fieldColumnKey('address')],
+        },
+        {
+            name: 'implicit root ID',
+            project: '{ address: 1 }',
+            path: [],
+            keys: [ROOT_ID_COLUMN_KEY, fieldColumnKey('address')],
+        },
+        {
+            name: 'boolean inclusion and ID exclusion',
+            project: '{ address: true, _id: false }',
+            path: [],
+            keys: [fieldColumnKey('address')],
+        },
+        {
+            name: 'computed outputs without expression-argument columns',
+            project: '{ alias: "$name", address: { $literal: { city: "Paris" } }, _id: 0 }',
+            path: [],
+            keys: [fieldColumnKey('alias'), fieldColumnKey('address')],
+        },
+        {
+            name: 'root of dotted selections',
+            project: '{ "address.city": 1, "address.zip": 1, _id: 0 }',
+            path: [],
+            keys: [fieldColumnKey('address')],
+        },
+        {
+            name: 'nested dotted selections',
+            project: '{ "address.city": 1, "address.zip": 1, _id: 0 }',
+            path: ['address'],
+            keys: [fieldColumnKey('city'), fieldColumnKey('zip')],
+        },
+        {
+            name: 'nested projection syntax',
+            project: '{ address: { city: 1, zip: true }, _id: 0 }',
+            path: ['address'],
+            keys: [fieldColumnKey('city'), fieldColumnKey('zip')],
+        },
+        {
+            name: 'distinct root and nested ID columns',
+            project: '{ "address._id": 1, "address.city": 1 }',
+            path: ['address'],
+            keys: [ROOT_ID_COLUMN_KEY, fieldColumnKey('_id'), fieldColumnKey('city')],
+        },
+        {
+            name: 'exclusion-only projection',
+            project: '{ secret: 0 }',
+            path: [],
+            keys: [],
+        },
+        {
+            name: 'nested exclusions',
+            project: '{ address: { city: 0 }, _id: 0 }',
+            path: [],
+            keys: [],
+        },
+        {
+            name: 'unknown children of a selected whole object',
+            project: '{ address: 1, _id: 0 }',
+            path: ['address'],
+            keys: [],
+        },
+        {
+            name: 'computed object children are not projection paths',
+            project: '{ address: { $literal: { city: "Paris" } }, _id: 0 }',
+            path: ['address'],
+            keys: [],
+        },
+    ])('retains the correct empty-page hints for $name', async ({ project, path, keys }): Promise<void> => {
+        runFindQuery.mockResolvedValueOnce([]);
+
+        await session.runFindQueryWithCache('db', 'hints', { project }, 1, 50);
+        const page = session.getCurrentPageAsTable(path);
+
+        expect(page.columns.map(({ key }) => key)).toEqual(keys);
+        expect(page.rows).toEqual([]);
+    });
+
+    it('keeps hints out of shared schema and copying while retaining additional returned fields', async (): Promise<void> => {
+        runFindQuery.mockResolvedValueOnce([{ _id: 'root', extra: 'returned' }]);
+        await session.runFindQueryWithCache('db', 'hint-isolation', { project: '{ _id: 1, address: 1 }' }, 1, 50);
+        const page = session.getCurrentPageAsTable([]);
+
+        expect(page.columns.map(({ label }) => label)).toEqual(['_id', 'address', 'extra']);
+        expect(session.getKnownFields().some(({ path }) => path === 'address')).toBe(false);
+        expect(session.getTableCellCopyText({ pageId: page.copyPageId, rowIndex: 0, columnIndex: 1 })).toBeUndefined();
+        expect(session.getTableCellCopyText({ pageId: page.copyPageId, rowIndex: 0, columnIndex: 2 })).toBe('returned');
+    });
+
+    it('updates hints for a page beyond the query limit without querying the database', async (): Promise<void> => {
+        runFindQuery.mockResolvedValueOnce([{ old: 'previous' }]);
+        await session.runFindQueryWithCache('db', 'hint-limit', { project: '{ old: 1, _id: 0 }' }, 1, 1);
+        await session.runFindQueryWithCache(
+            'db',
+            'hint-limit',
+            { project: '{ address: 1, _id: 0 }', limit: 1 },
+            2,
+            1,
+        );
+
+        expect(session.getCurrentPageAsTable([]).columns.map(({ label }) => label)).toEqual(['address']);
+        expect(runFindQuery).toHaveBeenCalledTimes(1);
     });
 
     it('resolves full values from the same projected page, including its nested path', async () => {

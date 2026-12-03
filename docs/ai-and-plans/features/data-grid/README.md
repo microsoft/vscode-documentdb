@@ -41,8 +41,10 @@ released extension version or completion of the remaining handover gates.
   Value/Type cells and leaves do not toggle expansion.
 - After keyboard step-in, focus moves to the same row's first column after the matching Table
   page is applied. Pointer step-in is unchanged.
-- Projected Table pages show only fields returned on the page, including the union across
-  heterogeneous rows. The shared completion schema is not cleared or used as projected headers.
+- Projected Table pages merge executed-projection header hints with the union of fields returned
+  across rows. Selected headers remain even when every row lacks the field or the page is empty;
+  hints never create values or hide returned fields. The shared completion schema is not cleared,
+  seeded by hints or used as projected headers. See [decision 0009](./decisions.md#0009---additive-projection-header-hints).
 - Long Table values ellipsize without hiding the BSON type indicator or adding per-cell Tab stops.
   Defined values expose their full BSON type before the value in the accessible cell name; the
   visual glyph is decorative and there is no BSON type hover tooltip.

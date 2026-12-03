@@ -119,6 +119,39 @@ describe('toTablePage', () => {
         expect(page.rows.every((row) => row.documentId !== undefined)).toBe(true);
     });
 
+    it('merges header hints with returned fields without adding rows, values or identities', (): void => {
+        const page = toTablePage([{ _id: 'root', extra: 0 }, {}], [], undefined, true, [
+            { key: fieldColumnKey('address'), label: 'address' },
+            { key: ROOT_ID_COLUMN_KEY, label: '_id' },
+            { key: fieldColumnKey('address'), label: 'address' },
+        ]);
+
+        expect(page.columns.map(({ key }) => key)).toEqual([
+            ROOT_ID_COLUMN_KEY,
+            fieldColumnKey('address'),
+            fieldColumnKey('extra'),
+        ]);
+        expect(page.rows).toHaveLength(2);
+        expect(page.rows[0].documentId).toBe('"root"');
+        expect(page.rows[1].documentId).toBeUndefined();
+        expect(getCell(page.rows[0], fieldColumnKey('address'))).toBeUndefined();
+        expect(getCell(page.rows[1], ROOT_ID_COLUMN_KEY)).toBeUndefined();
+        expect(getCell(page.rows[0], fieldColumnKey('extra'))?.display).toBe('0');
+    });
+
+    it('keeps root and nested _id hints distinct even when a projected page is empty', (): void => {
+        const headersHint = [
+            { key: ROOT_ID_COLUMN_KEY, label: '_id' },
+            { key: fieldColumnKey('_id'), label: '_id' },
+            { key: fieldColumnKey('city'), label: 'city' },
+        ] as const;
+        const page = toTablePage([], ['address'], undefined, false, headersHint);
+
+        expect(page.columns).toEqual(headersHint);
+        expect(page.rows).toEqual([]);
+        expect(toTablePage([], [], undefined, false).columns).toEqual([]);
+    });
+
     it('previews two own fields with distinct shallow values and placeholders', () => {
         const nested = {
             toJSON: vi.fn(() => {

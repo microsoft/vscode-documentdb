@@ -7,7 +7,14 @@ import { BSONTypes, valueToDisplayString } from '@documentdb-js/schema-analyzer'
 import { type Document } from 'mongodb';
 import { ext } from '../../extensionVariables';
 import { assignRowIdentities } from './documentIdentity';
-import { fieldColumnKey, ROOT_ID_COLUMN_KEY, type ColumnKey, type GridCellValue, type TablePage } from './types';
+import {
+    fieldColumnKey,
+    ROOT_ID_COLUMN_KEY,
+    type ColumnKey,
+    type GridCellValue,
+    type TableColumn,
+    type TablePage,
+} from './types';
 
 const OBJECT_PREVIEW_FIELD_LIMIT = 2;
 const OBJECT_PREVIEW_KEY_LENGTH = 24;
@@ -91,6 +98,7 @@ export function toGridCellValue(value: unknown): GridCellValue {
     }
 }
 
+/** Resolves literal path segments through own properties only, without interpreting dots in field names. */
 export function getOwnValueAtPath(value: unknown, path: readonly string[]): unknown {
     for (const field of path) {
         if (value === null || typeof value !== 'object' || !Object.hasOwn(value, field)) {
@@ -101,11 +109,34 @@ export function getOwnValueAtPath(value: unknown, path: readonly string[]): unkn
     return value;
 }
 
+/**
+ * Shapes real documents into a table, using schema headers or page-local discovery.
+ * Header hints add columns only; they never create rows, cell values or document identities.
+ *
+ * @param documents - The current result page in server order, e.g. `[{ _id: 'p1', address: { city: 'Paris' } }]`.
+ * @param path - The field segments of the table's current level: `[]` for the root or `['address']` for its children.
+ * @param schemaHeaders - Known field names at that level, e.g. `['city', 'zip']` inside `address`.
+ * Pass `undefined` to discover columns from the returned rows instead; `[]` keeps only the root `_id` and any hints.
+ * @param identityTrusted - Whether the query preserves the original root `_id`. Use `false` for a computed
+ * or partial `_id` so the row can still be displayed without allowing document actions.
+ * @param headersHint - Additional columns to display even when absent from every row, e.g.
+ * `[{ key: fieldColumnKey('zip'), label: 'zip' }]`. Defaults to no hints.
+ *
+ * @example
+ * ```ts
+ * // Inside address, discover city from the data and keep the requested zip column unset.
+ * const page = toTablePage([{ _id: 'p1', address: { city: 'Paris' } }], ['address'], undefined, true, [
+ *     { key: fieldColumnKey('zip'), label: 'zip' },
+ * ]);
+ * // Columns: _id, zip, city
+ * ```
+ */
 export function toTablePage(
     documents: readonly Document[],
     path: readonly string[],
     schemaHeaders: readonly string[] | undefined,
     identityTrusted: boolean,
+    headersHint: readonly TableColumn[] = [],
 ): TablePage {
     const identities = assignRowIdentities(documents, identityTrusted);
     // A projected page has no schema headers; discover fields from all returned rows instead.
@@ -136,11 +167,20 @@ export function toTablePage(
         return { ...identities[index], copyRowIndex: index, cells };
     });
     const fields = schemaHeaders?.filter((field) => field !== '_id') ?? [...projectedFields];
+    const columns = new Map<ColumnKey, TableColumn>(headersHint.map((column) => [column.key, column]));
+    if (hasRootId) {
+        columns.set(ROOT_ID_COLUMN_KEY, { key: ROOT_ID_COLUMN_KEY, label: '_id' });
+    }
+    for (const field of fields) {
+        const key = fieldColumnKey(field);
+        columns.set(key, { key, label: field });
+    }
+    const rootIdColumn = columns.get(ROOT_ID_COLUMN_KEY);
     return {
         path: [...path],
         columns: [
-            ...(hasRootId ? [{ key: ROOT_ID_COLUMN_KEY, label: '_id' } as const] : []),
-            ...fields.map((field) => ({ key: fieldColumnKey(field), label: field })),
+            ...(rootIdColumn ? [rootIdColumn] : []),
+            ...[...columns.values()].filter(({ key }) => key !== ROOT_ID_COLUMN_KEY),
         ],
         rows,
     };

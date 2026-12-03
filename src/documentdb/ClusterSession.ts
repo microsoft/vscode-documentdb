@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type FieldEntry } from '@documentdb-js/schema-analyzer';
+import { BSONTypes, type FieldEntry } from '@documentdb-js/schema-analyzer';
 import { ParseMode, parse as parseShellBSON } from '@mongodb-js/shell-bson-parser';
 import * as l10n from '@vscode/l10n';
 import { EJSON, ObjectId } from 'bson';
@@ -14,9 +14,13 @@ import { isIdentityTrustedForProjection } from '../utils/documentGrid/documentId
 import { getOwnValueAtPath, toTablePage } from '../utils/documentGrid/toTablePage';
 import { toTreeNodes } from '../utils/documentGrid/toTreeNodes';
 import {
+    fieldColumnKey,
     fieldFromColumnKey,
     getCell,
+    ROOT_ID_COLUMN_KEY,
+    type ColumnKey,
     type TableCellAddress,
+    type TableColumn,
     type TablePage,
     type TreeNode,
 } from '../utils/documentGrid/types';
@@ -99,7 +103,7 @@ export class ClusterSession {
      */
     private _currentRawDocuments: WithId<Document>[] = [];
     private _currentPageIdentityTrusted = false;
-    private _currentPageProjected = false;
+    private _currentPageProjection: Document | undefined;
     private _queryGeneration = 0;
     private _currentTablePage: { page: TablePage; documents: (Document | undefined)[] } | undefined;
 
@@ -169,6 +173,7 @@ export class ClusterSession {
         this._currentPageSize = null;
         this._currentRawDocuments = [];
         this._currentPageIdentityTrusted = false;
+        this._currentPageProjection = undefined;
         this._lastExecutionTimeMs = undefined;
 
         // Clear query insights caches
@@ -243,14 +248,16 @@ export class ClusterSession {
     ): Promise<number> {
         const generation = ++this._queryGeneration;
         this._currentTablePage = undefined;
-        let projected = false;
+        let projection: Document | undefined;
         let identityTrusted = true;
         if (queryParams.project && queryParams.project.trim() !== '{}') {
             try {
-                const projection: unknown = parseShellBSON(queryParams.project, { mode: ParseMode.Loose });
-                if (projection !== null && typeof projection === 'object' && !Array.isArray(projection)) {
-                    projected = Object.keys(projection).length > 0;
-                    identityTrusted = isIdentityTrustedForProjection(projection as Document);
+                const parsed: unknown = parseShellBSON(queryParams.project, { mode: ParseMode.Loose });
+                if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    if (Object.keys(parsed).length > 0) {
+                        projection = parsed as Document;
+                    }
+                    identityTrusted = isIdentityTrustedForProjection(projection);
                 } else {
                     identityTrusted = false;
                 }
@@ -275,7 +282,7 @@ export class ClusterSession {
             // We're trying to page beyond the query's limit - return empty results
             this._currentRawDocuments = [];
             this._currentPageIdentityTrusted = false;
-            this._currentPageProjected = projected;
+            this._currentPageProjection = projection;
             return 0;
         }
 
@@ -323,7 +330,7 @@ export class ClusterSession {
         this._currentTablePage = undefined;
         this._currentRawDocuments = documents;
         this._currentPageIdentityTrusted = identityTrusted;
-        this._currentPageProjected = projected;
+        this._currentPageProjection = projection;
 
         // Store database/collection context for schema operations
         this._databaseName = databaseName;
@@ -379,9 +386,58 @@ export class ClusterSession {
         return acknowledged;
     }
 
+    /**
+     * Converts positive selections in the executed projection into additive headers at the current path.
+     * Exclusions supply no hints; expression arguments are not treated as selected field paths.
+     */
+    private getTableHeadersHint(path: readonly string[]): TableColumn[] {
+        const projection = this._currentPageProjection;
+        if (!projection) {
+            return [];
+        }
+        const selectedPaths: string[][] = [];
+
+        /** Flattens dotted and nested selections while keeping computed expressions as output leaves. */
+        function collectSelectedPaths(document: Document, prefix: readonly string[]): void {
+            for (const [field, value] of Object.entries(document)) {
+                if (value === 0 || value === false) {
+                    continue;
+                }
+                const segments = [...prefix, ...field.split('.')];
+                if (
+                    BSONTypes.inferType(value) === BSONTypes.Object &&
+                    !Object.keys(value as Document).some((key) => key.startsWith('$'))
+                ) {
+                    collectSelectedPaths(value as Document, segments);
+                } else {
+                    selectedPaths.push(segments);
+                }
+            }
+        }
+
+        collectSelectedPaths(projection, []);
+        const hints = new Map<ColumnKey, TableColumn>();
+        if (selectedPaths.length > 0 && projection._id !== 0 && projection._id !== false) {
+            hints.set(ROOT_ID_COLUMN_KEY, { key: ROOT_ID_COLUMN_KEY, label: '_id' });
+        }
+        for (const segments of selectedPaths) {
+            if (!path.every((segment, index) => segment === segments[index])) {
+                continue;
+            }
+            const field = segments[path.length];
+            if (field === undefined || field === '$') {
+                continue;
+            }
+            const key = path.length === 0 && field === '_id' ? ROOT_ID_COLUMN_KEY : fieldColumnKey(field);
+            hints.set(key, { key, label: field });
+        }
+        return [...hints.values()];
+    }
+
+    /** Shapes the current results with executed-projection hints and replaces the full-value copy handle. */
     public getCurrentPageAsTable(path: string[]): TablePage & { readonly copyPageId: string } {
         let headers: readonly string[] | undefined;
-        if (!this._currentPageProjected) {
+        if (!this._currentPageProjection) {
             headers =
                 this._databaseName && this._collectionName
                     ? SchemaStore.getInstance().getPropertyNamesAtLevel(
@@ -393,13 +449,20 @@ export class ClusterSession {
                     : [];
         }
         const page = {
-            ...toTablePage(this._currentRawDocuments, path, headers, this._currentPageIdentityTrusted),
+            ...toTablePage(
+                this._currentRawDocuments,
+                path,
+                headers,
+                this._currentPageIdentityTrusted,
+                this.getTableHeadersHint(path),
+            ),
             copyPageId: randomUUID(),
         };
         this._currentTablePage = { page, documents: [...this._currentRawDocuments] };
         return page;
     }
 
+    /** Resolves a populated cell's full value from the rendered page; stale or missing cells are not copyable. */
     public getTableCellCopyText({ pageId, rowIndex, columnIndex }: TableCellAddress): string | undefined {
         const table = this._currentTablePage;
         if (!table || table.page.copyPageId !== pageId) {
