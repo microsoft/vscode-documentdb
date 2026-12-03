@@ -33,12 +33,12 @@ watching, whether the operation was a read or a write, and which surface is righ
 The lifecycle uses four typed error families. Preserve their classes and original `cause`; C-2
 types are contracts, not prose to infer from a message:
 
-| Error                                   | Meaning                                                                                                                                                                                                                                |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EntraSignInRequiredError`              | Silent acquisition returned no session or the configured authentication provider changed; `reason` is `noSession` or `providerChanged`.                                                                                                |
-| `EntraIdentityMismatchError`            | Interactive acquisition returned a different Microsoft account from the pinned one.                                                                                                                                                    |
-| `TokenCallbackError`                    | Any other OIDC callback throw for Microsoft Entra ID or managed identity. Its bounded `authMethod` records which one, and `cause` retains the original failure.                                                                        |
-| `ConnectionUnavailableError { reason }` | A bound client cannot be used. The reason is `signInRequired`, `credentialsRejected`, `credentialsMissing`, `credentialsUpdating`, `credentialsChanged`, `identityChanged`, `userDisconnected`, `connectionRemoved`, or `unreachable`. |
+| Error                                   | Meaning                                                                                                                                                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `EntraSignInRequiredError`              | Silent acquisition returned no session or the configured authentication provider changed; `reason` is `noSession` or `providerChanged`.                                                                                                                |
+| `EntraIdentityMismatchError`            | Interactive acquisition returned a different Microsoft account from the pinned one.                                                                                                                                                                    |
+| `TokenCallbackError`                    | Any other OIDC callback throw for Microsoft Entra ID or managed identity. Its bounded `authMethod` records which one, and `cause` retains the original failure.                                                                                        |
+| `ConnectionUnavailableError { reason }` | A bound client cannot be used. The reason is `signInRequired`, `credentialsRejected`, `credentialsMissing`, `credentialsUpdating`, `credentialsChanged`, `identityChanged`, `userDisconnected`, `connectionRemoved`, `unreachable`, or `sessionEnded`. |
 
 Register `EntraSignInRequiredErrorExplainer` with provider id `entraSignInRequired` before the
 general Entra explainer because the first explanation wins. That provider follows cyclic-safe
@@ -48,7 +48,15 @@ private causes and asks the user to sign in with the original account when ident
 
 Do not translate `ConnectionUnavailableError` through an infrastructure provider. The call site
 knows whether the right response is a tree recovery action, a disabled webview dialog, or bounded
-shell or playground output. Preserve the `reason`; webviews map it to **Retry** or **Close view**.
+shell or playground output. Preserve the `reason`. For recoverable operation failures, tell users
+how to address the cause, then let them explicitly rerun the operation; there is no separate
+view-unlock step and failed operations are never replayed automatically. For terminal retired
+views, use
+`isTerminalUnavailable()` from
+[connectionUnavailable.ts](../../../src/webviews/_integration/connectionUnavailable.ts) to
+classify the reason and show a dismissible **Close view** notice. **Close view** closes the tab;
+**X** dismisses the notice so retained content can be selected and copied, but never restores
+database access.
 
 ## Adding a provider
 
