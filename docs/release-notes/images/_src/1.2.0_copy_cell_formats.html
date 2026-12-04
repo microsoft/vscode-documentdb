@@ -4,39 +4,38 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
 <script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
-<!-- Release-notes variant of docs/user-manual/images/_src/copy-cell-formats.html: the Table cell
-     and its three Copy As formats side by side, without arrows or the label-cell strip. -->
+<!-- Release-notes variant of docs/user-manual/images/_src/copy-cell-formats.html: the three
+     Copy As formats side by side, without the Table mock and the label-cell strip. -->
 <style>
-  :root { --head-bg: #f5f7fa; }
-  body.dark { --head-bg: #24304c; }
-  .outputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; align-items: stretch; }
+  .outputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; align-items: stretch; }
   .out { display: flex; flex-direction: column; }
-  .out .card-head { flex-direction: column; align-items: flex-start; gap: 4px; padding: 18px 22px; font-size: 27px; min-height: 114px; justify-content: center; }
-  .out .card-body { flex: 1; padding: 18px 18px 22px; display: flex; }
-  .out .codebox { flex: 1; font-size: 20px; padding: 12px 14px; white-space: normal; line-height: 1.55; }
+  .out .card-head { flex-direction: column; align-items: flex-start; gap: 4px; padding: 18px 26px; font-size: 28px; min-height: 114px; justify-content: center; }
+  .out .card-body { flex: 1; padding: 20px 26px 24px; display: flex; }
+  .out .codebox { flex: 1; font-size: 22px; padding: 14px 18px; white-space: normal; line-height: 1.55; position: relative; }
+  .shortcut {
+    position: absolute; left: 12px; right: 12px; bottom: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 8px 14px; border-radius: 10px;
+    background: var(--tint-bg); border: 2px solid var(--tint-border);
+    font-family: 'Segoe UI', sans-serif; font-size: 21px; color: var(--title); white-space: nowrap;
+  }
+
+  body.dark .shortcut { background: #22375e; }
+  .shortcut .line { display: flex; align-items: center; gap: 10px; }
+  .shortcut .or { color: var(--muted); }
+  .shortcut .item { font-weight: 600; }
   .nw { white-space: pre; display: block; }
-  .ind { padding-left: 1em; }
-  .hnote { font-size: 21px; font-weight: 400; color: var(--muted); }
-  .grid { flex: 1; align-self: flex-start; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 22px; }
-  .grid .th { background: var(--head-bg); color: var(--title); font-weight: 600; padding: 12px 16px; border-bottom: 2px solid var(--line); }
-  .grid .td { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px; outline: 3px solid var(--focus); outline-offset: -3px; color: var(--body); }
-  .grid .val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .grid .t { flex: 0 0 auto; font-size: 18px; color: var(--muted); }
+  .ind { padding-left: 1.2em; }
+  .hnote { font-size: 22px; font-weight: 400; color: var(--muted); }
 </style>
 </head>
 <body>
 <div class="canvas">
   <div class="outputs">
     <div class="card out">
-      <div class="card-head"><span>Cell Value</span><span class="hnote">The stored value, as in JSON View</span></div>
-      <div class="card-body">
-        <div class="codebox"><span class="nw">{</span><span class="nw ind"><span class="k">"city"</span>: <span class="s">"London"</span>,</span><span class="nw ind"><span class="k">"country"</span>: <span class="s">"UK"</span>,</span><span class="nw ind"><span class="k">"regionId"</span>: {</span><span class="nw ind"> <span class="k">"$oid"</span>:</span><span class="nw ind">  <span class="s">"665f1c2ab7e4a90012c3d4e5"</span></span><span class="nw ind">},</span><span class="nw ind"><span class="k">"since"</span>: {</span><span class="nw ind"> <span class="k">"$date"</span>:</span><span class="nw ind">  <span class="s">"2024-06-01T00:00:00Z"</span></span><span class="nw ind">}</span><span class="nw">}</span></div>
-      </div>
-    </div>
-    <div class="card out">
       <div class="card-head"><span class="row gap16">Shell Literal<span class="chip">Default</span></span><span class="hnote">Ready to paste into a filter or shell</span></div>
       <div class="card-body">
-        <div class="codebox"><span class="nw">{</span><span class="nw ind"><span class="k">"city"</span>: <span class="s">"London"</span>,</span><span class="nw ind"><span class="k">"country"</span>: <span class="s">"UK"</span>,</span><span class="nw ind"><span class="k">"regionId"</span>: <span class="f">ObjectId</span>(</span><span class="nw ind"> <span class="s">"665f1c2ab7e4a90012c3d4e5"</span>),</span><span class="nw ind"><span class="k">"since"</span>: <span class="f">new Date</span>(</span><span class="nw ind"> 1717200000000)</span><span class="nw">}</span></div>
+        <div class="codebox has-shortcut"><span class="nw">{</span><span class="nw ind"><span class="k">"city"</span>: <span class="s">"London"</span>,</span><span class="nw ind"><span class="k">"country"</span>: <span class="s">"UK"</span>,</span><span class="nw ind"><span class="k">"regionId"</span>: <span class="f">ObjectId</span>(</span><span class="nw ind">  <span class="s">"665f1c2ab7e4a90012c3d4e5"</span>),</span><span class="nw ind"><span class="k">"since"</span>: <span class="f">new Date</span>(1717200000000)</span><span class="nw">}</span><div class="shortcut"><div class="line"><span>Same as</span><kbd>Ctrl+C</kbd><span class="or">/</span><kbd>Cmd+C</kbd><span class="or">on macOS</span></div><div class="line"><span class="or">or</span><span class="item">Copy Cell Value</span></div></div></div>
       </div>
     </div>
     <div class="card out">
@@ -48,13 +47,17 @@
     <div class="card out">
       <div class="card-head"><span>Extended JSON (Canonical)</span><span class="hnote">With BSON type wrappers</span></div>
       <div class="card-body">
-        <div class="codebox"><span class="nw">{</span><span class="nw ind"><span class="k">"city"</span>:<span class="s">"London"</span>,</span><span class="nw ind"><span class="k">"country"</span>:<span class="s">"UK"</span>,</span><span class="nw ind"><span class="k">"regionId"</span>:{<span class="k">"$oid"</span>:</span><span class="nw ind"> <span class="s">"665f1c2ab7e4a90012c3d4e5"</span>},</span><span class="nw ind"><span class="k">"since"</span>:{<span class="k">"$date"</span>:</span><span class="nw ind"> {<span class="k">"$numberLong"</span>:</span><span class="nw ind">  <span class="s">"1717200000000"</span>}}</span><span class="nw">}</span></div>
+        <div class="codebox"><span class="nw">{</span><span class="nw ind"><span class="k">"city"</span>:<span class="s">"London"</span>,</span><span class="nw ind"><span class="k">"country"</span>:<span class="s">"UK"</span>,</span><span class="nw ind"><span class="k">"regionId"</span>:{<span class="k">"$oid"</span>:</span><span class="nw ind">  <span class="s">"665f1c2ab7e4a90012c3d4e5"</span>},</span><span class="nw ind"><span class="k">"since"</span>:{<span class="k">"$date"</span>:</span><span class="nw ind">  {<span class="k">"$numberLong"</span>:<span class="s">"1717200000000"</span>}}</span><span class="nw">}</span></div>
       </div>
     </div>
   </div>
 </div>
 <script>
-  Kit.draw();
+  Kit.draw(() => {
+    // Keep the last code line clear of the shortcut overlay.
+    const box = document.querySelector('.has-shortcut');
+    box.style.paddingBottom = box.querySelector('.shortcut').offsetHeight + 26 + 'px';
+  });
 </script>
 </body>
 </html>
