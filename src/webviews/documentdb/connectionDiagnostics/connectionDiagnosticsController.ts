@@ -8,6 +8,8 @@ import * as vscode from 'vscode';
 import { type DiagnosticsEntryPoint, type DiagnosticsTarget } from '../../../connectionDiagnostics/types';
 import { API } from '../../../DocumentDBExperiences';
 import { ext } from '../../../extensionVariables';
+import { SettingsService } from '../../../services/SettingsService';
+import { settingsKeys } from '../../../settingsKeys';
 import { isFeedbackPermitted } from '../../../utils/feedbackPermission';
 import { type AppWebviewController, openAppWebview } from '../../_integration/openAppWebview';
 import { type RouterContext } from './connectionDiagnosticsRouter';
@@ -49,6 +51,7 @@ export function openConnectionDiagnostics(options: { target: DiagnosticsTarget; 
             connectionName: target.displayName,
             diagnosticsSessionId: session.diagnosticsSessionId,
             feedbackPermitted: isFeedbackPermitted(),
+            disableHighlightOnHover: SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
         },
         context,
         viewColumn: vscode.ViewColumn.Active,

@@ -12,6 +12,18 @@ import { StatusList, StatusListItem, type StatusListItemDisclosure } from './ind
 beforeAll(installTestEnvironment);
 afterEach(cleanupSurfaces);
 
+const stylesFor = (element: Element): string =>
+    [...document.querySelectorAll('style')]
+        .map((style) =>
+            style.textContent !== null && style.textContent !== ''
+                ? style.textContent
+                : [...(style.sheet?.cssRules ?? [])].map((rule) => rule.cssText).join('\n'),
+        )
+        .join('\n')
+        .split('}')
+        .filter((block) => [...element.classList].some((name) => block.includes(`.${name}`)))
+        .join('}');
+
 describe('StatusList', () => {
     test('voices the status as a word after the label, and gives the row no aria-label', async () => {
         const { root } = await renderSurface(
@@ -41,6 +53,19 @@ describe('StatusList', () => {
         expect(rows[0]?.textContent).toBe('Docker, fehlgeschlagen');
         // Unlisted statuses keep the English default rather than disappearing.
         expect(rows[1]?.textContent).toBe('Abbild, pending');
+    });
+
+    test('forwarded DOM props cannot replace the list or item role', async () => {
+        const forwarded = { role: 'presentation', title: 'Checks' };
+        const { root } = await renderSurface(
+            <StatusList ariaLabel="Connection checks" {...forwarded}>
+                <StatusListItem label="Authentication" status="done" {...forwarded} />
+            </StatusList>,
+        );
+
+        expect(root.getAttribute('role')).toBe('list');
+        expect(root.firstElementChild?.getAttribute('role')).toBe('listitem');
+        expect(root.firstElementChild?.getAttribute('title')).toBe('Checks');
     });
 
     test('detail renders arbitrary content, and interactive content inside it stays reachable', async () => {
@@ -190,19 +215,28 @@ describe('StatusList', () => {
         expect(labelLine?.textContent).toBe('Authentication, warningDetails4.38 s');
     });
 
-    test('highlightRowsOnHover never changes the markup of its rows', async () => {
-        // The shade is CSS on the list (Griffel classes, which this renderer does not emit); the rows'
-        // structure, and so their layout and accessible text, stay the same.
-        const rowsMarkup = async (highlight: boolean): Promise<string | undefined> => {
-            const { root } = await renderSurface(
-                <StatusList ariaLabel="Connection checks" highlightRowsOnHover={highlight}>
-                    <StatusListItem label="Authentication" status="done" />
-                </StatusList>,
-            );
-            return root.querySelector('[role="list"]')?.innerHTML;
-        };
+    test.each([
+        ['none', false, false],
+        ['hover', true, false],
+        ['focus', false, true],
+        ['hover-and-focus', true, true],
+    ] as const)('rowHighlight="%s" preserves rows and enables the requested triggers', async (mode, hover, focus) => {
+        const row = (
+            <StatusListItem label="Authentication" status="done" detail={<button type="button">Details</button>} />
+        );
+        const { root, rerender } = await renderSurface(<StatusList ariaLabel="Connection checks">{row}</StatusList>);
+        const markup = root.innerHTML;
+        expect(stylesFor(root)).not.toMatch(/:hover|:focus-visible/);
 
-        expect(await rowsMarkup(true)).toBe(await rowsMarkup(false));
+        await rerender(
+            <StatusList ariaLabel="Connection checks" rowHighlight={mode}>
+                {row}
+            </StatusList>,
+        );
+        const styles = stylesFor(root);
+        expect(styles.includes(':hover')).toBe(hover);
+        expect(styles.includes(':has(:focus-visible)')).toBe(focus);
+        expect(root.innerHTML).toBe(markup);
     });
 
     describe('disclosure', () => {

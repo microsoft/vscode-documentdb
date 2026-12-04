@@ -168,21 +168,35 @@ the label without making the row taller.
 
 The package formats nothing: units, rounding and locale belong to the consumer, as with `detail`.
 Use squared (`shape="rounded"`) badges, like the rest of the extension's webviews. A value pinned to
-the far end of a wide list is hard to match to its row; turn on `highlightRowsOnHover`.
+the far end of a wide list is hard to match to its row; use `rowHighlight` to help readers follow it.
 
-## `highlightRowsOnHover`
+## `rowHighlight`
 
-Set on `StatusList`. It shades the row under the pointer, and the row whose control has keyboard
-focus, with `colorNeutralBackground2`, which the adaptive theme maps to VS Code's alternating-row
-colour: the subtlest surface that still follows the theme. High contrast, where a shade cannot show,
-gets a `colorTransparentStrokeInteractive` outline instead, as Fluent's subtle controls do.
+Replacing `highlightRowsOnHover` or `disableHighlightOnHover`? See [Migrating to 2.0.0](../../../README.md#migrating-to-200).
+
+Set on `StatusList` to choose when to highlight a whole row. To type the same choice in a wrapper,
+use `import type { StatusListRowHighlight } from '@microsoft/vscode-ext-webview-fluentui/components'`.
+
+| Value               | Pointer over the row | Visible keyboard focus inside the row |
+| ------------------- | -------------------- | ------------------------------------- |
+| `'none'` (default)  | No                   | No                                    |
+| `'hover'`           | Yes                  | No                                    |
+| `'focus'`           | No                   | Yes                                   |
+| `'hover-and-focus'` | Yes                  | Yes                                   |
+
+This affects only the row, not the focus indicator on a button or link inside it. Highlighted rows
+use `colorNeutralBackground2` (VS Code's alternating-row colour) and a `colorTransparentStrokeInteractive`
+outline for high contrast.
 
 - **The layout does not move.** Each row gains padding and an equal negative margin, so the shade has
   room while every row stays where it was.
 - **`:focus-visible`, not `:focus-within`.** A mouse click on a row's control would otherwise leave
   that row shaded while the pointer shades another.
 - **It is not a click target.** The cursor stays the default; only controls inside the row act.
-- Off by default; turn it on when rows carry an `aside`.
+- Pointer-only colours use the `--status-list-row-hover-background` and
+  `--status-list-row-hover-outline` fallbacks, so a webview can set those inherited variables from
+  its live reduced-motion state. The matching `--status-list-row-hover-transition` variable lets
+  that state remove the colour transition immediately as well.
 
 ## Details content
 
@@ -388,7 +402,7 @@ lists and secondary notes), see the DocumentDB extension's Diagnose connection p
 
 ## Accessibility
 
-- The list is `role="list"`, each row `role="listitem"`.
+- The list owns `role="list"` and each row owns `role="listitem"`; neither role can be overridden.
 - **A row carries no `aria-label`.** The status is a visually-hidden word appended to the label
   instead. A row-level label would make anything interactive inside `detail` unreachable, and
   `detail` takes arbitrary content, so that is a guarantee rather than an observation.
