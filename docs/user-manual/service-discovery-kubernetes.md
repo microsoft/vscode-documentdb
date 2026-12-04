@@ -243,6 +243,8 @@ When you **save** a discovered target to the Connections view, the `tlsAllowInva
 | **ClusterIP**           | Starts a local port-forward tunnel to a ready backing pod and connects through `127.0.0.1:<localPort>`.                                                             |
 | **ExternalName**        | Not resolved automatically. Use the external DNS name to connect manually.                                                                                          |
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/kubernetes-endpoint-resolution_dark.png"><img src="images/kubernetes-endpoint-resolution.png" alt="How the extension on your machine reaches each Kubernetes Service type: LoadBalancer uses the first ingress hostname or IP, falling back to NodePort behavior when no ingress exists yet and a NodePort does; NodePort uses a node ExternalIP first, and only an InternalIP may not be reachable from your machine; ClusterIP goes through a local port-forward tunnel at 127.0.0.1:localPort to a ready backing pod, which works only on this machine while the tunnel is active; ExternalName is not resolved automatically, so you connect manually with the external DNS name." width="800" style="max-width:100%;height:auto;"></picture></p>
+
 For ClusterIP targets the extension prompts for a local port when needed. By default, the suggested local port matches the remote service port. Open VS Code Settings and expand **Extensions** > **DocumentDB** > **Connections & Discovery** to change this behavior. You can also search for either setting ID:
 
 - **Local Port Strategy** (`documentDB.serviceDiscovery.kubernetes.portForward.localPortStrategy`):

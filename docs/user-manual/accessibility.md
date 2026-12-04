@@ -28,6 +28,8 @@ gives the BSON type before the value, so you need not distinguish the type icons
 See [Navigating nested results](./collection-view-querying#navigating-nested-results) for focus
 behavior when stepping back or refreshing.
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/collection-view-keyboard-map_dark.png"><img src="images/collection-view-keyboard-map.png" alt="Keyboard map around a nested Table View grid. Escape clears selected Table rows first, then returns to the view picker; Backspace steps out one level; Space toggles the focused row and Shift+Space extends the selection; arrow keys, Tab and Shift+Tab move between cells. On a column header, Ctrl+Left or Right Arrow resizes the column and Shift+F10 opens the header menu with Set Column Width… and Size Column to Fit. On the focused cell, Enter steps into an object, Ctrl+C copies the cell, and Shift+F10 or the Context Menu key opens the cell menu with Copy As. Use Cmd instead of Ctrl on macOS." width="800" style="max-width:100%;height:auto;"></picture></p>
+
 ### Run a Query Playground
 
 The [Query Playground](./query-playground) keeps its CodeLens actions for mouse users and also
@@ -73,6 +75,8 @@ Use `documentDB.playground.afterRun` to choose what happens after a successful P
 | `notify`         | Focus stays in the playground. A notification describes the result count or type (or says there was no return value) and offers **Focus Result**. |
 
 Failed runs show an error instead. Cancelled runs do not show a completion notification.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/playground-result-navigation_dark.png"><img src="images/playground-result-navigation.png" alt="A Query Playground and its read-only result tab, with Focus Result moving focus to the result and Focus Playground moving it back. Below, the documentDB.playground.afterRun values: auto (default), where the default run shortcuts move focus to the result when VS Code screen-reader mode is on and other ways keep focus in the playground; stay, where focus stays in the playground; focusResult, where focus moves to the result however you ran the query; and notify, where focus stays in the playground and a notification offers Focus Result." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 After a Query Insights action such as **Create Index**, its success or failure is announced
 without moving focus off the button. Index-management refreshes and Connection Diagnostics also

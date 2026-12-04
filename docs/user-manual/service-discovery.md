@@ -18,6 +18,8 @@ A **Service Discovery plugin** is designed to understand a specific vendor envir
 - **Discovery:** Identifying available database services or endpoints.
 - **Connection Sharing:** Once discovery is complete, the plugin provides a connection string to the extension. From there, the extension manages the connection and enables you to work with your data.
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/service-discovery-overview_dark.png"><img src="images/service-discovery-overview.png" alt="Three steps. 1: Sign in or add a source: sign in to Azure for Azure Cosmos DB for MongoDB (RU), Azure DocumentDB and Azure VMs (DocumentDB), add a kubeconfig for Kubernetes, or add Atlas credentials for MongoDB Atlas. 2: Browse the providers in the Service Discovery view down to a cluster. 3: Connect: the plugin provides a connection string, and you explore, query, import and export data." width="800" style="max-width:100%;height:auto;"></picture></p>
+
 This approach allows you to connect to a variety of platforms without needing to manually gather connection details. The plugin handles the complexity of each environment, so you can focus on your development tasks.
 
 ## Available Service Discovery Plugins

@@ -45,6 +45,8 @@ The Query Playground uses **fresh context** mode by default: each execution star
 
 You can keep multiple playgrounds and shells open at the same time. How they share worker threads differs between the two surfaces, and that difference is visible when one of them is busy.
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/query-runtime-workers_dark.png"><img src="images/query-runtime-workers.png" alt="Two Interactive Shell terminals on Cluster A each use their own worker, so a slow query in Shell 1 does not block Shell 2, and each keeps its own database and variables. Three Query Playground tabs on Cluster A share one worker: while one runs, a run from another tab is refused, not queued, with the message A playground is already running on this cluster. Wait for it to finish. A playground on Cluster B has its own worker and runs independently." width="800" style="max-width:100%;height:auto;"></picture></p>
+
 **Interactive Shell: one worker per terminal.**
 
 - Each shell terminal gets its own dedicated worker thread. Opening two shells against the same cluster creates two independent workers.

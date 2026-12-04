@@ -81,6 +81,8 @@ The extension normally recovers from an expired Microsoft Entra ID token or an i
 without restarting VS Code. Silent recovery uses the account and tenant that established the
 connection. It does not open a sign-in prompt from a background refresh.
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/connection-outage-vs-disconnect_dark.png"><img src="images/connection-outage-vs-disconnect.png" alt="Two paths from an open Collection View, Document View or Cluster Dashboard tab. A temporary outage, when sign-in expires or the connection drops, is recovered silently with the same account and tenant; if sign-in can't renew, you select Retry sign-in or Sign in again and run the operation again, and the same tab stays live. A deliberate Disconnect asks whether to Close all or Keep open: closed tabs go away, kept tabs become read-only Session ended snapshots, and Reconnect starts a new session in which you open a fresh tab." width="800" style="max-width:100%;height:auto;"></picture></p>
+
 If Microsoft sign-in can no longer be renewed, the tree offers **Retry sign-in**. The Interactive
 Shell and Query Playground can instead offer **Sign in again**. Sign in with the identity originally
 used for that connection. The old view is not moved to a different account. After the repair,
@@ -110,6 +112,8 @@ When open connection views exist and the setting `documentDB.connections.openTab
 This choice applies to Collection View, Document View, and Cluster Dashboard tabs. It does not close
 the Interactive Shell terminal or the Query Playground file; Disconnect stops their database
 workers.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/disconnect-effects_dark.png"><img src="images/disconnect-effects.png" alt="What Disconnect does: open Collection View, Document View and Cluster Dashboard tabs let you choose Close all or Keep open, with unsaved changes asking first; the Interactive Shell worker stops but the terminal and scrollback stay; the Query Playground worker stops, the file text stays and it shows Disconnected; a running copy, import or export blocks Disconnect and keeps running. The saved connection and its credentials are kept." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 The setting can use `closeAll` or `keepOpenDisabled` as a default instead of showing the choice each
 time. It never bypasses the editable-document confirmation. **Disconnect** keeps the saved connection

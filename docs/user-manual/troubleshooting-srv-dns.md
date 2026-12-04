@@ -33,6 +33,8 @@ To see whether a connection was resolved this way, collect a trace (see [Collect
 
 Nothing changes for connections where the built-in lookup works.
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/srv-dns-fallback_dark.png"><img src="images/srv-dns-fallback.png" alt="When VS Code's built-in SRV lookup of a mongodb+srv:// host works, nothing changes; when it fails with EBADRESP, EFORMERR or ECONNREFUSED, the extension asks the DNS servers your system is configured with, in the same order (never public DNS or DNS over HTTPS), applies the driver's SRV rules, keeps the server list in memory for that connection only, and connects to the servers it found. The saved mongodb+srv:// string stays unchanged, and Copy Connection String, Update Connection String… and exports keep it." width="800" style="max-width:100%;height:auto;"></picture></p>
+
 ## How to confirm the problem
 
 Run the SRV lookup with VS Code's own runtime. Replace `<host>` with the host name from your connection string (the part after `@`, without a port).

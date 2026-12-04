@@ -257,6 +257,8 @@ This section is for troubleshooting. You do not need it to configure a connectio
 Cloud inference below is separate from destination trust. The trusted-server check runs before
 token acquisition; a host classified as public, Government, or China is not thereby trusted.
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/sovereign-cloud-selection_dark.png"><img src="images/sovereign-cloud-selection.png" alt="For Microsoft Entra ID sign-in, the extension uses the cloud in microsoft-sovereign-cloud.environment and, before sign-in, stops if a host ending in azure.com, azure.us or azure.cn is in a different cloud (change the setting) or if the hosts belong to more than one cloud (check the connection string); your own DNS names are not checked. For managed identity it uses, in order, documentDB.customEnvironment.ossrdbmsEndpoint if set, the end of the cluster host name, and the Azure VM itself (public cloud only), and otherwise stops with a message naming ossrdbmsEndpoint; a TOKEN_RESOURCE value in a pasted connection string is not used to choose the cloud." width="800" style="max-width:100%;height:auto;"></picture></p>
+
 **Entra ID sign-in** uses the cloud in `microsoft-sovereign-cloud.environment`. Before signing in,
 the extension compares it with the cluster's host names. If a host name ends in `azure.com`,
 `azure.us`, or `azure.cn` and belongs to a different cloud, the extension stops and asks you to
