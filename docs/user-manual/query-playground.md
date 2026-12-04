@@ -104,9 +104,13 @@ Runs reuse the file's selected connection. If silent Microsoft Entra renewal fai
 
 ### Execution Isolation
 
-Each playground file runs in its own isolated worker thread. This means:
+Playground code runs in a worker thread, one per cluster, shared by every playground file
+connected to that cluster. This means:
 
-- A long-running or infinite query in one playground does not freeze VS Code or affect other playgrounds.
+- A long-running or infinite query does not freeze VS Code.
+- Only one run at a time is allowed per cluster. If a playground on the same cluster is already
+  running, the run is refused rather than queued. Playgrounds on different clusters run
+  independently. See [Running Several Sessions at Once](./query-runtime#running-several-sessions-at-once).
 - Queries have no extension-side time limit. Use **Cancel** to stop a running operation. Cancellation terminates the worker, and a fresh one is created for the next run.
 
 ## Results Panel
