@@ -78,7 +78,7 @@ Everything happens in the open on [GitHub](https://github.com/microsoft/vscode-d
 
 # Prerequisites
 
-Version 1.2 requires **VS Code 1.123.0 or later**. No external tools or runtimes are required to connect to an existing database. Setting up DocumentDB Local requires Docker (Docker Engine or Docker Desktop) or Podman, with a CLI available to the VS Code extension host and an engine running Linux containers. See the [setup requirements](https://microsoft.github.io/vscode-documentdb/user-manual/local-quick-start#container-engine-requirement).
+Version 1.2 requires **VS Code 1.125.0 or later**. No external tools or runtimes are required to connect to an existing database. Setting up DocumentDB Local requires Docker (Docker Engine or Docker Desktop) or Podman, with a CLI available to the VS Code extension host and an engine running Linux containers. See the [setup requirements](https://microsoft.github.io/vscode-documentdb/user-manual/local-quick-start#container-engine-requirement).
 
 For keyboard shortcuts, screen-reader feedback and settings that reduce visual distractions, see
 the [Accessibility guide](https://microsoft.github.io/vscode-documentdb/user-manual/accessibility).

@@ -23,12 +23,14 @@
 - **Dashboard Connection Diagnostics**: Adds a Connection Diagnostics action to the Cluster Dashboard toolbar, separate from View Raw Diagnostics. [#1141](https://github.com/microsoft/vscode-documentdb/issues/1141), [#1150](https://github.com/microsoft/vscode-documentdb/pull/1150)
 - **Targeted Feedback Links**: Adds Report a bug and Suggest a feature links to the feedback sidebar without answering or dismissing the survey. [#1019](https://github.com/microsoft/vscode-documentdb/issues/1019), [#1134](https://github.com/microsoft/vscode-documentdb/pull/1134)
 - **Azure Discovery Resilience**: Renews Azure management credentials, and lists the subscriptions it could load with a warning and Show Output when an account or tenant fails. [#1111](https://github.com/microsoft/vscode-documentdb/pull/1111), [#1136](https://github.com/microsoft/vscode-documentdb/pull/1136)
-- **Minimum VS Code Version**: Raises the minimum supported VS Code version to 1.123.0. [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142)
+- **Minimum VS Code Version**: Raises the minimum supported VS Code version to 1.125.0. [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142), [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
+- **Dependency Updates**: Updates dependencies, including VSCE and jsdom, to clear the reported npm audit findings in the extension and its API project, using targeted updates and scoped overrides. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
 
 ### Fixes
 
 - **Explicit Falsy `_id` Values**: Document View saves keep an explicitly supplied `_id` of `0`, `false`, `""`, or `null`; only an absent `_id` generates a new one. [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142)
 - **Background Document Focus**: A Document View that finishes loading in the background no longer takes keyboard focus from another editor or the sidebar. [#770](https://github.com/microsoft/vscode-documentdb/issues/770), [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147)
+- **AI Prompt Underline**: Hides the input underline in the Collection View AI prompt while its progress indicator is active. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
 - **Webview Borders and Backgrounds**: Updates Fluent UI to 9.75 to avoid a provider regression that could make borders and background colors disappear in extension webviews. [#1082](https://github.com/microsoft/vscode-documentdb/pull/1082)
 
 ## 1.1.0
