@@ -33,6 +33,7 @@
     "rimraf": "^6.1.4",
     "typescript": "^5.8.2"
   },
+  "//overrides": "API Extractor pins minimatch 10.2.3, affected by GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. Check `npm view @microsoft/api-extractor@latest dependencies.minimatch` periodically. Once it resolves to an unaffected version (11.0.8+ on 11.x), update API Extractor, remove this override, reinstall, and rerun the API audit, build, and declaration rollup.",
   "overrides": {
     "@microsoft/api-extractor": {
       "minimatch": "11.0.9"
