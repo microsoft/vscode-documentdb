@@ -109,13 +109,23 @@ adds an omission marker without reading its value. Table arrays retain `array[N]
 Native platform Copy targets the focused Table or Tree cell. Column headers (even with no rows),
 Tree Field cells, and Tree Type cells copy their visible labels. Table data and Tree Value cells
 copy the full returned value as a shell literal by default, including collapsed containers and
-the whole returned document at a Tree root. Alt+Shift+C (Option+Shift+C on macOS) is an alias
-for default value copy. Missing and stale values leave the clipboard unchanged.
+the whole returned document at a Tree root. There is no separate full-value keyboard shortcut.
+Missing and stale values leave the clipboard unchanged.
 
-A single native document-level Copy listener covers both grid-origin events and desktop-host
-events targeted at the document body. It resolves the actual focused header or cell and never
-copies from Monaco, JSON View, inputs, or focus outside the grid. It uses model text rather than
+A single document-level Copy listener, registered in the capture phase, decides ownership from
+focus, not from the event target. Chromium dispatches Copy at the element holding the last text
+selection, which can be the body or a query-editor textarea that has since lost focus: grid
+cells are `user-select: none`, so focusing one does not move the document selection. The listener
+resolves the actual focused header or cell, stops propagation so a stale target such as Monaco
+cannot copy its current line, and never copies while Monaco, JSON View, an input, or anything
+outside the grid has focus. It uses model text rather than
 DOM text with decorations. The ARIA index mapping assumes one header row and no summary rows.
+The host includes complete shell literals in the rendered page's populated cell values, using
+the same cached-page resolver and formatter as context-menu Copy. The listener supplies
+`text/plain` synchronously and then cancels native Copy for both labels and values. It never
+races an asynchronous host clipboard write against the native clipboard transaction, and no
+focus-time request is needed. A layout effect installs the listener with the committed page.
+Collection View checks current query, page ID, view and request before exposing cached value text.
 
 The native context menu targets the clicked cell independently of grid focus or row selection.
 Shift+F10 and the Context Menu key use the native menu bridge. For body cells the grid explicitly

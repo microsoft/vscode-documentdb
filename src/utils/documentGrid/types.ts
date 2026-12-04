@@ -4,6 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface GridCellValue {
+    /** Complete host-formatted shell literal, supplied with the rendered page for synchronous native Copy. */
+    readonly copyText?: string;
     /** Formatter output; render as text, not HTML. */
     readonly display: string;
     /** The existing BSONTypes key, not its display name. */

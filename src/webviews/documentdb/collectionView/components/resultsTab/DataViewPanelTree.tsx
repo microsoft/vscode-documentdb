@@ -26,7 +26,7 @@ interface DataViewPanelTreeProps {
     readonly nodes: readonly TreeNode[];
     readonly columnResizeSessionId: string;
     readonly copyPageId?: string;
-    readonly copyValue?: (address: GridCellAddress) => void;
+    readonly getCopyText?: (address: GridCellAddress) => string | undefined;
 }
 
 interface TreeFocusRecord {
@@ -43,7 +43,7 @@ export const DataViewPanelTree = ({
     nodes,
     columnResizeSessionId,
     copyPageId,
-    copyValue,
+    getCopyText,
 }: DataViewPanelTreeProps): React.JSX.Element => {
     const gridRef = React.useRef<DataGridHandle>(null);
     useColumnResizeKeyboardGuard(gridRef);
@@ -149,19 +149,18 @@ export const DataViewPanelTree = ({
                 return undefined;
             }
             if (rowIdx === -1) {
-                return { label: header.label };
+                return header.label;
             }
             const row = rows[rowIdx];
             if (!row) {
                 return undefined;
             }
             if (header.key === 'field' || header.key === 'type') {
-                return { label: header.key === 'field' ? row.field : treeTypeText(row) };
+                return header.key === 'field' ? row.field : treeTypeText(row);
             }
-            const address = copyValue && treeCellAddress(row, header.key);
-            return address && { address };
+            const address = treeCellAddress(row, header.key);
+            return address ? getCopyText?.(address) : undefined;
         },
-        copyValue,
     );
 
     React.useLayoutEffect(() => {
@@ -262,13 +261,12 @@ export const DataViewPanelTree = ({
                 // Name the Field cell from its value, not its nested expander's action label.
                 renderCell: (key, props): React.ReactNode => {
                     const column = headerActions[props.column.idx]?.key;
-                    const address = column && (column !== 'value' || copyValue) && treeCellAddress(props.row, column);
+                    const address = column && (column !== 'value' || getCopyText) && treeCellAddress(props.row, column);
                     return (
                         <Cell
                             key={key}
                             {...props}
                             aria-label={props.column.key === 'field' ? props.row.field : undefined}
-                            aria-keyshortcuts={address?.column === 'value' ? 'Alt+Shift+C' : undefined}
                             data-vscode-context={address && gridCellCopyContext(columnResizeSessionId, address)}
                             onFocusCapture={(event): void => {
                                 props.onFocusCapture?.(event);

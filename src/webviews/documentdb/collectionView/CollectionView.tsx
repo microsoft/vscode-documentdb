@@ -978,7 +978,7 @@ export const CollectionView = (): JSX.Element => {
         }
     }
 
-    async function handleCopyCellValue(address: GridCellAddress): Promise<void> {
+    function getCopyText(address: GridCellAddress): string | undefined {
         const context = currentContextRef.current;
         const results = currentQueryResultsRef.current;
         const isCurrent =
@@ -991,15 +991,13 @@ export const CollectionView = (): JSX.Element => {
         if (!isCurrent) {
             return;
         }
-        try {
-            await trpcClient.mongoClusters.collectionView.copyGridCell.mutate(address);
-        } catch {
-            void trpcClient.common.displayErrorMessage.mutate({
-                message: l10n.t('An unexpected error occurred'),
-                modal: false,
-                cause: '',
-            });
+        if (address.view === 'tree') {
+            return results?.treePage?.nodes[address.nodeIndex]?.value.copyText;
         }
+        const page = results?.tablePage;
+        const row = page?.rows.find((candidate) => candidate.copyRowIndex === address.rowIndex);
+        const column = page?.columns[address.columnIndex];
+        return row && column ? getCell(row, column.key)?.copyText : undefined;
     }
 
     function handleStepInRequest(rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer'): void {
@@ -1419,7 +1417,7 @@ export const CollectionView = (): JSX.Element => {
                                                     columnWidthCache={columnWidthCacheRef.current}
                                                     widthScope={currentQueryResults?.tableWidthScope}
                                                     focusRequest={tableFocusRequest}
-                                                    copyValue={
+                                                    getCopyText={
                                                         !currentContext.isLoading &&
                                                         currentQueryResults?.tablePageQuery ===
                                                             currentContext.activeQuery &&
@@ -1427,7 +1425,7 @@ export const CollectionView = (): JSX.Element => {
                                                             JSON.stringify(
                                                                 currentContext.currentViewState?.currentPath ?? [],
                                                             )
-                                                            ? (address): void => void handleCopyCellValue(address)
+                                                            ? getCopyText
                                                             : undefined
                                                     }
                                                 />
@@ -1437,10 +1435,10 @@ export const CollectionView = (): JSX.Element => {
                                                     nodes={currentQueryResults?.treePage?.nodes ?? []}
                                                     columnResizeSessionId={configuration.sessionId}
                                                     copyPageId={currentQueryResults?.treePage?.copyPageId}
-                                                    copyValue={
+                                                    getCopyText={
                                                         currentContext.isLoading
                                                             ? undefined
-                                                            : (address): void => void handleCopyCellValue(address)
+                                                            : getCopyText
                                                     }
                                                 />
                                             ),

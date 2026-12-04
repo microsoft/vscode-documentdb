@@ -7,8 +7,6 @@ import * as React from 'react';
 import { type DataGridHandle } from 'react-data-grid';
 import { type GridCellAddress } from '../../../../../utils/documentGrid/types';
 
-type CopyTarget = { readonly label: string } | { readonly address: GridCellAddress };
-
 interface FocusedPosition {
     readonly rowIdx: number;
     readonly columnIdx: number;
@@ -25,26 +23,22 @@ export function gridCellCopyContext(sessionId: string, address: GridCellAddress)
 
 export function useFocusedCellCopy(
     gridRef: React.RefObject<DataGridHandle | null>,
-    copyTarget: (rowIdx: number, columnIdx: number) => CopyTarget | undefined,
-    copyValue?: (address: GridCellAddress) => void,
+    copyText: (rowIdx: number, columnIdx: number) => string | undefined,
 ): void {
-    React.useEffect(() => {
-        function focusedPosition(target: EventTarget | null): FocusedPosition | undefined {
+    React.useLayoutEffect(() => {
+        function focusedPosition(): FocusedPosition | undefined {
             const grid = gridRef.current?.element;
             if (!grid) {
                 return undefined;
             }
-            const doc = grid.ownerDocument;
-            const activeElement = doc.activeElement;
+            // Ownership follows focus, not the event target: Chromium dispatches Copy at the element
+            // holding the last text selection, such as the query editor's textarea after it lost focus,
+            // because focusing a `user-select: none` cell does not move the selection.
+            const activeElement = grid.ownerDocument.activeElement;
             if (
                 !(activeElement instanceof HTMLElement) ||
                 !grid.contains(activeElement) ||
-                (target !== doc.body &&
-                    target !== doc.documentElement &&
-                    target !== doc &&
-                    (!(target instanceof Element) ||
-                        !grid.contains(target) ||
-                        target.closest('input, textarea, [contenteditable], [role="textbox"]')))
+                activeElement.closest('input, textarea, [contenteditable], [role="textbox"], .monaco-editor')
             ) {
                 return undefined;
             }
@@ -67,56 +61,26 @@ export function useFocusedCellCopy(
         }
 
         function handleCopy(event: ClipboardEvent): void {
-            const position = !event.defaultPrevented && focusedPosition(event.target);
+            const position = !event.defaultPrevented && focusedPosition();
             if (!position) {
                 return;
             }
-            const target = copyTarget(position.rowIdx, position.columnIdx);
-            if (target && 'label' in target) {
-                if (event.clipboardData) {
-                    event.clipboardData.setData('text/plain', target.label);
-                    event.preventDefault();
-                }
-            } else {
-                // Chromium commits an empty clipboard if Copy is cancelled without supplying data.
-                // With no selection, its default is a no-op while the host resolves the address.
-                const selection = document.getSelection();
-                if (selection && !selection.isCollapsed) {
-                    selection.removeAllRanges();
-                }
-                if (target) {
-                    copyValue?.(target.address);
-                }
-            }
-        }
-
-        function handleValueShortcut(event: KeyboardEvent): void {
-            if (
-                event.defaultPrevented ||
-                !event.altKey ||
-                !event.shiftKey ||
-                event.ctrlKey ||
-                event.metaKey ||
-                (event.code !== 'KeyC' && event.key.toLowerCase() !== 'c')
-            ) {
-                return;
-            }
-            const position = focusedPosition(event.target);
-            const target = position && copyTarget(position.rowIdx, position.columnIdx);
-            if (target && 'address' in target && copyValue) {
+            // Keep a stale-selection target (e.g. Monaco, which copies its current line) from handling it.
+            event.stopPropagation();
+            const text = copyText(position.rowIdx, position.columnIdx);
+            if (text !== undefined && event.clipboardData) {
+                event.clipboardData.setData('text/plain', text);
                 event.preventDefault();
-                if (!event.repeat) {
-                    copyValue(target.address);
-                }
+            } else if (text === undefined) {
+                // Leave native Copy a no-op, not an empty or unrelated selection write.
+                gridRef.current?.element?.ownerDocument.getSelection()?.removeAllRanges();
             }
         }
 
-        // VS Code can dispatch Copy at body instead of the grid. A single native listener handles both.
-        document.addEventListener('copy', handleCopy);
-        document.addEventListener('keydown', handleValueShortcut);
+        // Capture at the document so the grid owns Copy before any listener on the dispatch target runs.
+        document.addEventListener('copy', handleCopy, true);
         return (): void => {
-            document.removeEventListener('copy', handleCopy);
-            document.removeEventListener('keydown', handleValueShortcut);
+            document.removeEventListener('copy', handleCopy, true);
         };
-    }, [gridRef, copyTarget, copyValue]);
+    }, [gridRef, copyText]);
 }
