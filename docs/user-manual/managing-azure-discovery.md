@@ -12,7 +12,8 @@ When using Azure-based service discovery providers in the DocumentDB extension f
 - [Azure DocumentDB](./service-discovery-azure-cosmosdb-for-mongodb-vcore)
 - [Azure VMs (DocumentDB)](./service-discovery-azure-vms)
 
-For a general overview of service discovery, see the [Service Discovery](./service-discovery) documentation.
+These controls are in the **DocumentDB** sidebar. If you are starting in the **Azure** sidebar
+instead, see [Browse databases in the Azure Resources view](./azure-resources).
 
 ---
 
@@ -20,8 +21,13 @@ For a general overview of service discovery, see the [Service Discovery](./servi
 
 The **Manage Credentials** feature allows you to view your Azure accounts, sign in to specific tenants, and add new accounts for service discovery.
 
-If Azure cannot list some accounts or tenants, Discovery still shows the subscriptions it
-could list. Select **Show Output** in the warning to see which listing step was skipped.
+If an expected subscription is missing, choose **Refresh** to request a fresh listing. Azure
+Discovery renews its management credentials and may ask you to sign in or complete additional
+authentication for Azure. This is separate from [database sign-in](./connecting-to-databases#keep-connections-usable).
+If Azure cannot list one account or tenant, the other subscriptions remain visible. Choose
+**Show Output** in the warning to see which listing step was skipped.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/azure-discovery-partial-results_dark.png"><img src="images/azure-discovery-partial-results.png" alt="Diagram of Azure Service Discovery in the DocumentDB extension for Visual Studio Code when one tenant cannot be listed. Subscriptions from the tenant that loaded still appear under Azure DocumentDB, a warning says some subscriptions may be missing, and Show Output opens the DocumentDB output with the skipped tenant." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 ### How to Access
 
@@ -43,37 +49,13 @@ You can:
 - Select an existing account to manage its tenants.
 - Choose `Sign in with a different account…` to add a new Azure account.
 
-```
-┌───────────────────────────────────────────────────────────┐
-│ Azure accounts used for service discovery                 │
-├───────────────────────────────────────────────────────────┤
-│ 👤 user@contoso.com                                       │
-│    2 tenants available (1 signed in)                      │
-│ 👤 user@fabrikam.com                                      │
-│    1 tenant available (1 signed in)                       │
-├───────────────────────────────────────────────────────────┤
-│ 🔐 Sign in with a different account…                      │
-│ ✖️ Exit                                                   │
-└───────────────────────────────────────────────────────────┘
-```
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/azure-discovery-select-account_dark.png"><img src="images/azure-discovery-select-account.png" alt="Quick pick in the DocumentDB extension for Visual Studio Code titled Azure accounts used for service discovery, listing user@contoso.com (2 tenants available, 1 signed in) and user@fabrikam.com (1 tenant available, 1 signed in), then Sign in with a different account… and Exit." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 #### Step 2: Manage Tenants for the Selected Account
 
 After selecting an account, you will see a list of all tenants associated with that account, along with their sign-in status.
 
-```
-┌───────────────────────────────────────────────────────────┐
-│ Tenants for "user@contoso.com"                            │
-├───────────────────────────────────────────────────────────┤
-│ Experiments                                               │
-│ ✅ Signed in                                              │
-│ Production                                                │
-│ 🔐 Select to sign in                                      │
-├───────────────────────────────────────────────────────────┤
-│ ⬅️ Back to account selection                              │
-│ ✖️ Exit                                                   │
-└───────────────────────────────────────────────────────────┘
-```
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/azure-discovery-account-tenants_dark.png"><img src="images/azure-discovery-account-tenants.png" alt="Quick pick in the DocumentDB extension for Visual Studio Code titled Tenants for user@contoso.com, listing Experiments (signed in) and Production (select to sign in), then Back to account selection and Exit." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 - **Sign in to a tenant**: Select any tenant marked with `$(sign-in) Select to sign in`. The extension will authenticate you for that specific tenant, making its subscriptions available for discovery.
 - **Already signed-in tenants**: Selecting a tenant that is already signed in will simply confirm your status and allow you to return to the list.
@@ -106,16 +88,7 @@ The filtering wizard guides you through selecting which Azure resources to displ
 
 If you have access to only one Azure tenant (or are only signed in to one), the wizard will skip tenant selection and proceed directly to subscription filtering:
 
-```
-┌───────────────────────────────────────────────────────────┐
-│ Select subscriptions to include in service discovery      │
-├───────────────────────────────────────────────────────────┤
-│ ☑️ Demos (Experiments)                                    │
-│   (sub-id-123)                                            │
-│ ☑️ TestRuns (Experiments)                                 │
-│   (sub-id-456)                                            │
-└───────────────────────────────────────────────────────────┘
-```
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/azure-discovery-subscriptions-single-tenant_dark.png"><img src="images/azure-discovery-subscriptions-single-tenant.png" alt="Multi-select quick pick in the DocumentDB extension for Visual Studio Code titled Select subscriptions to include in service discovery, with Demos and TestRuns from the Experiments tenant checked." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 #### Multi-Tenant Scenario
 
@@ -125,31 +98,13 @@ If you have access to multiple Azure tenants, the wizard will first ask you to s
 
 The wizard first asks you to select from the tenants you are currently signed in to. Only tenants authenticated via the "Manage Credentials" flow will appear here.
 
-```
-┌───────────────────────────────────────────────────────────┐
-│ Select tenants (manage accounts to see more)              │
-├───────────────────────────────────────────────────────────┤
-│ ☑️ Experiments                                            │
-│   (tenant-id-123)                                         │
-│ ☑️ Production                                             │
-│   (tenant-id-456)                                         │
-└───────────────────────────────────────────────────────────┘
-```
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/azure-discovery-filter-tenants_dark.png"><img src="images/azure-discovery-filter-tenants.png" alt="Multi-select quick pick in the DocumentDB extension for Visual Studio Code titled Select tenants (manage accounts to see more), with the Experiments and Production tenants of user@contoso.com checked." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 **Step 2: Select Subscriptions**
 
 Next, you'll see a list of subscriptions belonging to the tenants you selected in the previous step.
 
-```
-┌───────────────────────────────────────────────────────────┐
-│ Select subscriptions to include in service discovery      │
-├───────────────────────────────────────────────────────────┤
-│ ☑️ Demos (Experiments)                                    │
-│   (sub-id-123)                                            │
-│ ☑️ Portal (Production)                                    │
-│   (sub-id-789)                                            │
-└───────────────────────────────────────────────────────────┘
-```
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/azure-discovery-subscriptions-multi-tenant_dark.png"><img src="images/azure-discovery-subscriptions-multi-tenant.png" alt="Multi-select quick pick in the DocumentDB extension for Visual Studio Code titled Select subscriptions to include in service discovery, with Demos from the Experiments tenant and Portal from the Production tenant checked." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 ### Filter Persistence
 

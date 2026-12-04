@@ -1,0 +1,133 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .layout { display: grid; grid-template-columns: 470px 1fr 800px; align-items: stretch; }
+  #machine { grid-column: 1; }
+  #machine .top { position: absolute; left: 28px; right: 28px; display: flex; gap: 20px; align-items: center; }
+  .float { position: absolute; left: 0; top: 0; }
+  #tunnel {
+    position: absolute; left: 24px; right: 24px;
+    background: var(--tint-bg); border: 2px solid var(--tint-border); border-radius: 18px;
+    padding: 20px 22px;
+  }
+  #tunnel .head { display: flex; align-items: center; gap: 12px; color: var(--tint-text); font-weight: 600; font-size: 24px; }
+  #tunnel .head svg { width: 30px; height: 30px; }
+  #tunnel .addr { font-size: 28px; margin-top: 10px; color: var(--title); font-weight: 600; }
+  #tunnel .note { font-size: 21px; color: var(--muted); margin-top: 10px; }
+  #cluster {
+    grid-column: 3; border: 3px dashed var(--tint-border); border-radius: 28px; padding: 22px 28px 28px;
+    display: flex; flex-direction: column; gap: 24px;
+  }
+  .clhead { display: flex; align-items: center; gap: 12px; }
+  .clhead svg { width: 30px; height: 30px; color: var(--tint-text); }
+  .svc { padding: 22px 26px; display: flex; gap: 22px; align-items: flex-start; }
+  .svc .tile { width: 56px; height: 56px; border-radius: 12px; }
+  .svc .tile svg { width: 30px; height: 30px; }
+  .svc .sub { margin-top: 4px; }
+  .note { display: flex; gap: 10px; align-items: flex-start; font-size: 22px; color: var(--muted); margin-top: 12px; }
+  .note svg { width: 24px; height: 24px; flex: 0 0 auto; margin-top: 3px; }
+  .note.warn svg { color: var(--warn); }
+  .note.info svg { color: var(--tint-text); }
+  .stop-tile { background: var(--off); }
+  .xmark { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 2px solid var(--card-border); color: var(--stop); box-shadow: var(--shadow); }
+  .xmark svg { width: 24px; height: 24px; }
+  .pill { font-size: 22px; padding: 8px 18px; }
+  .pill code { font-size: 21px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="layout">
+    <div class="card" id="machine">
+      <div class="top">
+        <div class="tile"><i data-icon="laptop"></i></div>
+        <div>
+          <div class="title">Your machine</div>
+          <div class="sub muted">DocumentDB extension</div>
+        </div>
+      </div>
+      <div id="tunnel">
+        <div class="head"><i data-icon="tunnel"></i>Local port-forward tunnel</div>
+        <div class="addr"><code>127.0.0.1:&lt;localPort&gt;</code></div>
+        <div class="note">Works only on this machine while the tunnel is active</div>
+      </div>
+    </div>
+
+    <div id="cluster">
+      <div class="clhead"><i data-icon="cube"></i><span class="eyebrow">Kubernetes cluster</span></div>
+
+      <div class="card svc" id="lb">
+        <div class="tile"><i data-icon="globe"></i></div>
+        <div>
+          <div class="h2">LoadBalancer</div>
+          <div class="sub">First ingress hostname or IP</div>
+          <div class="note info"><i data-icon="refresh"></i><span>No ingress yet: NodePort behavior, if a NodePort exists</span></div>
+        </div>
+      </div>
+
+      <div class="card svc" id="np">
+        <div class="tile teal"><i data-icon="server"></i></div>
+        <div>
+          <div class="h2">NodePort</div>
+          <div class="sub">Node <code>ExternalIP</code> first</div>
+          <div class="note warn"><i data-icon="warn"></i><span>Only <code>InternalIP</code>: may not be reachable from your machine</span></div>
+        </div>
+      </div>
+
+      <div class="card svc" id="cip">
+        <div class="tile purple"><i data-icon="cube"></i></div>
+        <div>
+          <div class="h2">ClusterIP</div>
+          <div class="sub">Tunnel to a ready backing pod</div>
+        </div>
+      </div>
+
+      <div class="card svc" id="ext">
+        <div class="tile grey"><i data-icon="link"></i></div>
+        <div>
+          <div class="row gap16"><span class="h2">ExternalName</span><span class="chip off">Not resolved automatically</span></div>
+          <div class="sub">Connect manually with the external DNS name</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="pill float" id="p-lb">Ingress address</div>
+<div class="pill float" id="p-np">Node address + NodePort</div>
+<div class="pill float" id="p-cip">Port-forward</div>
+<div class="xmark float" id="p-ext"><i data-icon="x"></i></div>
+<script>
+  Kit.draw(() => {
+    const cy = Kit.anchor('#cip', 'center')[1];
+    const m = document.querySelector('#machine').getBoundingClientRect();
+    const t = document.querySelector('#tunnel');
+    t.style.top = cy - (m.top + window.scrollY) - t.offsetHeight / 2 + 'px';
+    const top = document.querySelector('#machine .top');
+    const hy = (Kit.anchor('#lb', 'center')[1] + Kit.anchor('#np', 'center')[1]) / 2;
+    top.style.top = hy - (m.top + window.scrollY) - top.offsetHeight / 2 + 'px';
+
+    const mx = Kit.anchor('#machine', 'right', 16, 0)[0];
+    const lines = [['#lb', '#p-lb'], ['#np', '#p-np']];
+    for (const [card, pill] of lines) {
+      const to = Kit.anchor(card, 'left', -16, 0);
+      const from = [mx, to[1]];
+      Kit.arrow(from, to);
+      Kit.place(pill, Kit.mid(from, to));
+    }
+    const tf = Kit.anchor('#tunnel', 'right', 14, 0);
+    const tt = Kit.anchor('#cip', 'left', -16, 0);
+    Kit.arrow(tf, tt, { style: 'brand' });
+    Kit.place('#p-cip', [(mx + tt[0]) / 2, tt[1]]);
+
+    const et = Kit.anchor('#ext', 'left', -16, 0);
+    const ef = [mx, et[1]];
+    Kit.arrow(ef, et, { style: 'muted', dashed: true, noHead: true, width: 6 });
+    Kit.place('#p-ext', Kit.mid(ef, et));
+  });
+</script>
+</body>
+</html>

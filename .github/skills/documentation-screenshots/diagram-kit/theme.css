@@ -1,0 +1,199 @@
+/* Shared style kit for generated documentation diagrams.
+   Light tokens by default; the renderer adds class "dark" to <body> for the dark variant.
+   Tokens follow .github/skills/documentation-screenshots/SKILL.md (Generated graphics). */
+
+:root {
+    --bg-a: #eef5fd;
+    --bg-b: #ebf3fc;
+    --bg-c: #e9f8fe;
+    --dot: rgba(0, 112, 224, 0.1);
+    --card: #ffffff;
+    --card-alt: #f6f8fb;
+    --card-border: rgba(0, 0, 0, 0.08);
+    --shadow: 0 0 4px rgba(0, 0, 0, 0.12), 0 16px 32px rgba(0, 0, 0, 0.14);
+    --title: #252f3e;
+    --body: #424242;
+    --muted: #6b7280;
+    --line: #e6e9ee;
+    --brand: #0070e0;
+    --mid: #2892df;
+    --cyan: #3ccbf4;
+    --tint-bg: #ebf3fc;
+    --tint-text: #0070e0;
+    --tint-border: rgba(0, 112, 224, 0.25);
+    --key-bg: #f3f6fa;
+    --key-border: #c9d3e0;
+    --key-text: #252f3e;
+    --code-bg: #f6f8fb;
+    --code-text: #252f3e;
+    --code-key: #0451a5;
+    --code-str: #a31515;
+    --code-fn: #795e26;
+    --ok: #107c10;
+    --ok-bg: #e9f5e9;
+    --warn: #8a5300;
+    --warn-bg: #fff4ce;
+    --stop: #c50f1f;
+    --stop-bg: #fde7e9;
+    --off: #6b7280;
+    --off-bg: #eef0f3;
+    --teal: #0f9d8a;
+    --purple: #7c3aed;
+    --focus: #0070e0;
+}
+
+body.dark {
+    --bg-a: #273452;
+    --bg-b: #212d48;
+    --bg-c: #1f314f;
+    --dot: rgba(0, 112, 224, 0.24);
+    --card: #2b3857;
+    --card-alt: #253150;
+    --card-border: rgba(255, 255, 255, 0.12);
+    --shadow: 0 0 4px rgba(0, 0, 0, 0.25), 0 16px 32px rgba(0, 0, 0, 0.3);
+    --title: #f5f7fb;
+    --body: #c3cbd9;
+    --muted: #98a3b8;
+    --line: rgba(255, 255, 255, 0.1);
+    --brand: #2e8bff;
+    --mid: #3aa8f5;
+    --tint-bg: rgba(0, 112, 224, 0.18);
+    --tint-text: #8cc8ff;
+    --tint-border: rgba(140, 200, 255, 0.35);
+    --key-bg: rgba(255, 255, 255, 0.08);
+    --key-border: rgba(255, 255, 255, 0.28);
+    --key-text: #f5f7fb;
+    --code-bg: #222c46;
+    --code-text: #e6eaf2;
+    --code-key: #9cdcfe;
+    --code-str: #ce9178;
+    --code-fn: #dcdcaa;
+    --ok: #6ccb5f;
+    --ok-bg: rgba(108, 203, 95, 0.14);
+    --warn: #fce100;
+    --warn-bg: rgba(252, 225, 0, 0.12);
+    --stop: #ff99a4;
+    --stop-bg: rgba(255, 153, 164, 0.14);
+    --off: #98a3b8;
+    --off-bg: rgba(255, 255, 255, 0.06);
+    --teal: #3ccbb4;
+    --purple: #b794f6;
+    --focus: #3aa8f5;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+    width: 1920px;
+    position: relative;
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 26px;
+    line-height: 1.35;
+    color: var(--body);
+    background:
+        radial-gradient(circle, var(--dot) 2px, transparent 2.5px) 0 0 / 32px 32px,
+        linear-gradient(112deg, var(--bg-a) 0%, var(--bg-b) 45%, var(--bg-c) 100%);
+}
+/* Diagram canvas: 64 px outer margin, like framed screenshots. */
+.canvas { position: relative; padding: 64px; }
+
+/* Cards */
+.card {
+    background: var(--card);
+    border: 2px solid var(--card-border);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+}
+.card-head {
+    display: flex; align-items: center; gap: 14px;
+    padding: 18px 28px;
+    background: var(--card-alt);
+    border-bottom: 2px solid var(--line);
+    color: var(--title); font-weight: 600; font-size: 26px;
+}
+.card-body { padding: 24px 28px; }
+.muted-card { background: var(--card-alt); }
+.dashed { border-style: dashed; box-shadow: none; }
+
+/* Text */
+.eyebrow { font-size: 20px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tint-text); }
+.title { font-size: 34px; font-weight: 600; color: var(--title); line-height: 1.2; }
+.h2 { font-size: 28px; font-weight: 600; color: var(--title); }
+.sub { font-size: 24px; color: var(--body); }
+.small { font-size: 22px; }
+.muted { color: var(--muted); }
+.caption { font-size: 26px; color: var(--muted); text-align: center; }
+.strong { font-weight: 600; color: var(--title); }
+code, .code { font-family: 'Cascadia Mono', 'Cascadia Code', Consolas, monospace; font-size: 0.88em; color: var(--code-text); }
+.codebox {
+    font-family: 'Cascadia Mono', 'Cascadia Code', Consolas, monospace;
+    font-size: 22px; line-height: 1.45; color: var(--code-text);
+    background: var(--code-bg); border: 2px solid var(--line); border-radius: 14px;
+    padding: 16px 20px; white-space: pre;
+}
+.k { color: var(--code-key); }
+.s { color: var(--code-str); }
+.f { color: var(--code-fn); }
+
+/* Numbered badge: rounded square, brand blue, white border. */
+.badge {
+    flex: 0 0 auto; width: 52px; height: 52px; border-radius: 12px;
+    background: var(--brand); color: #fff; display: inline-grid; place-items: center;
+    font-weight: 600; font-size: 28px; border: 3px solid #fff;
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 4px 8px rgba(0, 0, 0, 0.14);
+}
+body.dark .badge { border-color: rgba(255, 255, 255, 0.85); }
+
+/* Floating label pill */
+.pill {
+    display: inline-flex; align-items: center; gap: 14px;
+    background: var(--card); border: 2px solid var(--card-border); border-radius: 16px;
+    box-shadow: var(--shadow); padding: 10px 20px; white-space: nowrap;
+    color: var(--title); font-weight: 600; font-size: 26px;
+}
+.pill .or { font-weight: 400; color: var(--muted); font-size: 22px; }
+
+/* Status chip */
+.chip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; border-radius: 999px;
+    font-size: 21px; font-weight: 600; white-space: nowrap;
+    background: var(--tint-bg); color: var(--tint-text); border: 2px solid var(--tint-border);
+}
+.chip.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.chip.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.chip.stop { background: var(--stop-bg); color: var(--stop); border-color: transparent; }
+.chip.off { background: var(--off-bg); color: var(--off); border-color: transparent; }
+
+/* Keycap */
+kbd {
+    font-family: 'Segoe UI', sans-serif; font-size: 22px; font-weight: 600; color: var(--key-text);
+    background: var(--key-bg); border: 2px solid var(--key-border); border-bottom-width: 4px;
+    border-radius: 10px; padding: 2px 12px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+
+/* Icon tile (64 px) */
+.tile {
+    flex: 0 0 auto; width: 64px; height: 64px; border-radius: 14px;
+    display: grid; place-items: center; color: #fff; background: var(--brand);
+}
+.tile.teal { background: var(--teal); }
+.tile.purple { background: var(--purple); }
+.tile.grey { background: var(--off); }
+.tile svg { width: 34px; height: 34px; }
+
+/* Layout helpers */
+.row { display: flex; align-items: center; }
+.col { display: flex; flex-direction: column; }
+.gap8 { gap: 8px; } .gap12 { gap: 12px; } .gap16 { gap: 16px; } .gap24 { gap: 24px; }
+.gap32 { gap: 32px; } .gap48 { gap: 48px; } .gap64 { gap: 64px; }
+.center { justify-content: center; }
+.between { justify-content: space-between; }
+.start { align-items: flex-start; }
+.stretch { align-items: stretch; }
+.grow { flex: 1 1 0; min-width: 0; }
+
+/* Arrow overlay drawn by kit.js */
+svg.kit-arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }

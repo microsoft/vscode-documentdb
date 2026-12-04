@@ -1,14 +1,41 @@
 # Change Log
 
-## 1.2.0 (Unreleased)
+## 1.2.0
 
-> Draft entries for an unpublished release. They may change before the release is finalized.
+### New Features
 
-### New Features & Improvements
+- **Connection Recovery**: Renews Microsoft Entra ID sign-in silently for the same account and tenant, including in Shell and Playground, and keeps open views usable after idle drops. Offers Retry sign-in or Sign in again when repair is needed; failed writes, commands, and scripts are never replayed. [#990](https://github.com/microsoft/vscode-documentdb/issues/990), [#1102](https://github.com/microsoft/vscode-documentdb/issues/1102), [#1136](https://github.com/microsoft/vscode-documentdb/pull/1136)
+- **Disconnect and Reconnect**: Adds Disconnect with a Close all or Keep open choice; kept tabs become read-only snapshots that Reconnect does not revive. Delete Connection and credential or connection-string edits use the same flow, and active copy, import, or export blocks it. [#1059](https://github.com/microsoft/vscode-documentdb/issues/1059), [#1136](https://github.com/microsoft/vscode-documentdb/pull/1136)
+- **Table and Tree Refresh**: Rebuilds Collection View's Table and Tree on React Data Grid, with nested-object step-in, breadcrumbs, Tree child counts, and keyboard column resizing. View, Edit, and Delete are withheld when a row's `_id` cannot safely identify the document. [#1101](https://github.com/microsoft/vscode-documentdb/issues/1101), [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142)
+- **Full-Value Cell Copy**: Copies the focused Table or Tree value in full as a Shell Literal, with Copy As Display Text or Extended JSON (Canonical). Headers, field names, and type names copy as labels; copy targets one cell. [#1103](https://github.com/microsoft/vscode-documentdb/issues/1103), [#1160](https://github.com/microsoft/vscode-documentdb/issues/1160), [#1171](https://github.com/microsoft/vscode-documentdb/pull/1171)
+- **Keyboard Playground Actions**: Adds Playground connect, run, and open-block actions to the Command Palette and editor menus, plus Focus Result, Focus Playground, and the `documentDB.playground.afterRun` setting. [#773](https://github.com/microsoft/vscode-documentdb/issues/773), [#774](https://github.com/microsoft/vscode-documentdb/issues/774), [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147)
 
-- **Resilient Connections**: Renews Microsoft Entra ID tokens silently, refreshes Azure discovery credentials, and replaces closed or transient failed clients with the same binding on a later foreground operation. [#990](https://github.com/microsoft/vscode-documentdb/issues/990), [#1102](https://github.com/microsoft/vscode-documentdb/issues/1102)
-- **Explicit Connection Teardown**: Adds Disconnect and Reconnect, a shared disconnect and deletion flow, a Close all or Keep open choice, and protection for active copy, export, or import work. [#566](https://github.com/microsoft/vscode-documentdb/issues/566), [#1059](https://github.com/microsoft/vscode-documentdb/issues/1059)
-- **Identity-Bound Open Views**: Keeps open views and editor state tied to the connection that created them. Expired sign-in or unavailable connections receive bounded recovery, while changed saved settings require a new view instead of changing identity behind it. [#1102](https://github.com/microsoft/vscode-documentdb/issues/1102)
+### Improvements
+
+- **Projected Table Columns**: Keeps explicitly projected fields as Table headers even when every row lacks them or the page is empty, and honors `_id: 0`. [#1103](https://github.com/microsoft/vscode-documentdb/issues/1103), [#1171](https://github.com/microsoft/vscode-documentdb/pull/1171)
+- **Remembered Document View**: Opens new Collection View tabs in the last selected Table, Tree, or JSON layout, across VS Code restarts. Already open tabs keep their layout. [#1099](https://github.com/microsoft/vscode-documentdb/issues/1099), [#1104](https://github.com/microsoft/vscode-documentdb/pull/1104)
+- **Nested Table Step-Out**: Adds Backspace and mouse Back to return one level in a nested Table, restoring focus to the originating object cell when possible. [#383](https://github.com/microsoft/vscode-documentdb/issues/383), [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147), [#1166](https://github.com/microsoft/vscode-documentdb/pull/1166)
+- **Column Width Commands**: Adds Set Column Width… and Size Column to Fit to Table and Tree header context menus, reachable with Shift+F10 or the Context Menu key. [#776](https://github.com/microsoft/vscode-documentdb/issues/776), [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147)
+- **Focus, Contrast, and Announcements**: Adds a Table focus ring, higher-contrast type markers and Query Insights icons, visible initial Document View focus, a Create Index result announcement, and a Documents tree accessible name. [#382](https://github.com/microsoft/vscode-documentdb/issues/382), [#768](https://github.com/microsoft/vscode-documentdb/issues/768), [#770](https://github.com/microsoft/vscode-documentdb/issues/770), [#771](https://github.com/microsoft/vscode-documentdb/issues/771), [#772](https://github.com/microsoft/vscode-documentdb/issues/772), [#775](https://github.com/microsoft/vscode-documentdb/issues/775), [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147)
+- **Hover Highlight Opt-Out**: Extends `documentDB.accessibility.disableHighlightOnHover` to Indexes, Cluster Dashboard, Connection Diagnostics, and Local Quick Start rows. Setting changes apply on panel reopen; reduced motion applies immediately. [#1157](https://github.com/microsoft/vscode-documentdb/issues/1157), [#1167](https://github.com/microsoft/vscode-documentdb/pull/1167)
+- **Accessibility Guide**: Adds a user manual page covering keyboard shortcuts for Collection View and Query Playground, screen-reader options, contrast and motion settings, and known limitations with workarounds. [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147)
+- **Clearer Recovery Actions**: Distinguishes expired sign-in, rejected credentials, and retryable failures in the tree, and adds Open shell without authentication, which does not reuse the saved login. [#1136](https://github.com/microsoft/vscode-documentdb/pull/1136)
+- **Dashboard Connection Diagnostics**: Adds a Connection Diagnostics action to the Cluster Dashboard toolbar, separate from View Raw Diagnostics. [#1141](https://github.com/microsoft/vscode-documentdb/issues/1141), [#1150](https://github.com/microsoft/vscode-documentdb/pull/1150)
+- **Targeted Feedback Links**: Adds Report a bug and Suggest a feature links to the feedback sidebar without answering or dismissing the survey. [#1019](https://github.com/microsoft/vscode-documentdb/issues/1019), [#1134](https://github.com/microsoft/vscode-documentdb/pull/1134)
+- **Azure Discovery Resilience**: Renews Azure management credentials, and lists the subscriptions it could load with a warning and Show Output when an account or tenant fails. [#1111](https://github.com/microsoft/vscode-documentdb/pull/1111), [#1136](https://github.com/microsoft/vscode-documentdb/pull/1136)
+- **Minimum VS Code Version**: Raises the minimum supported VS Code version to 1.125.0. [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142), [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
+- **Bundled Runtime Dependencies**: Updates the Babel packages used by the Interactive Shell and Query Playground code rewriter (`@babel/core` 7.29.13, `@babel/parser` 7.29.15), `ws` to 8.23.0 for the Kubernetes client, and `lru-cache` to 11.5.3 for shell connection proxy support. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
+
+### Fixes
+
+- **Explicit Falsy `_id` Values**: Document View saves keep an explicitly supplied `_id` of `0`, `false`, `""`, or `null`; only an absent `_id` generates a new one. [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142)
+- **Background Document Focus**: A Document View that finishes loading in the background no longer takes keyboard focus from another editor or the sidebar. [#770](https://github.com/microsoft/vscode-documentdb/issues/770), [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147)
+- **AI Prompt Underline**: Hides the input underline in the Collection View AI prompt while its progress indicator is active. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
+- **Webview Borders and Backgrounds**: Updates Fluent UI to 9.75 to avoid a provider regression that could make borders and background colors disappear in extension webviews. [#1082](https://github.com/microsoft/vscode-documentdb/pull/1082)
+
+### Security
+
+- **Build and Packaging Dependencies**: Updates VSCE to 4.1.1, jsdom to 30.1.3, glob to 14.0.6, and typescript-eslint to 8.74.0. Pins `minimatch` 11.0.9 for VSCE and API Extractor (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) and `cross-spawn` 7.1.2. These are build-time tools and are not shipped in the extension. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
 
 ## 1.1.0
 

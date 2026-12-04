@@ -1,0 +1,121 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .layout { display: grid; grid-template-columns: 560px 1fr 420px; column-gap: 110px; align-items: center; }
+  .stack { display: flex; flex-direction: column; gap: 64px; }
+  .box { padding: 22px 26px; display: flex; gap: 20px; align-items: center; }
+  .box .tile { width: 56px; height: 56px; border-radius: 12px; }
+  .box .tile svg { width: 30px; height: 30px; }
+  .url { font-size: 24px; margin-top: 6px; color: var(--muted); }
+  .head2 { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 16px 26px; }
+  .head2 code { font-size: 28px; font-weight: 600; color: var(--title); }
+  .item { display: flex; gap: 14px; align-items: flex-start; font-size: 23px; color: var(--body); }
+  .item + .item { margin-top: 14px; }
+  .item .badge { width: 40px; height: 40px; font-size: 21px; border-width: 2px; border-radius: 10px; }
+  .item .dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; background: var(--brand); margin-top: 12px; margin-left: 14px; margin-right: 14px; }
+  .item .muted { font-size: 21px; }
+  .card-body.tight { padding: 20px 26px 22px; }
+  .foot { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 2px solid var(--line); font-size: 22px; }
+  .views { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+  .view { display: flex; align-items: center; gap: 12px; font-size: 24px; color: var(--title); }
+  .view svg { width: 28px; height: 28px; color: var(--brand); }
+  .stopnote { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; font-size: 22px; color: var(--stop); }
+  .stopnote svg { width: 24px; height: 24px; flex: 0 0 auto; margin-top: 3px; }
+  #branches { display: flex; flex-direction: column; gap: 48px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="layout">
+    <div class="stack">
+      <div class="card" id="link" style="padding:22px 26px">
+        <div class="row gap16"><div class="tile" style="width:56px;height:56px;border-radius:12px"><i data-icon="link"></i></div><div class="h2">You click a link</div></div>
+        <div class="url" style="margin-top:14px;white-space:nowrap"><code>vscode://ms-azuretools.vscode-documentdb/&hellip;</code></div>
+      </div>
+      <div class="card box" id="activate">
+        <div class="tile"><i data-icon="laptop"></i></div>
+        <div>
+          <div class="h2">VS Code activates</div>
+          <div class="sub muted">the DocumentDB extension</div>
+        </div>
+      </div>
+      <div class="card box" id="route">
+        <div class="tile"><i data-icon="filter"></i></div>
+        <div>
+          <div class="h2">Action routing</div>
+          <div style="margin-top:8px"><span class="chip stop">Unknown actions are refused</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="branches">
+      <div class="card" id="connect">
+        <div class="card-head head2"><code>/connect</code></div>
+        <div class="card-body tight">
+          <div class="item"><span class="dot"></span><span>The confirmation shows the target and what will open</span></div>
+          <div class="item"><span class="dot"></span><span><span class="strong">New connection:</span> always confirmed, even when confirmations are disabled</span></div>
+          <div class="item"><span class="dot"></span><span><span class="strong">Saved connection:</span> reused, not duplicated; its confirmation can be turned off</span></div>
+        </div>
+      </div>
+      <div class="card" id="azure">
+        <div class="card-head head2"><code>/connect/azure</code></div>
+        <div class="card-body tight">
+          <div class="item"><span class="badge">1</span><span>Confirmation <span class="muted">(when confirmations are enabled)</span></span></div>
+          <div class="item"><span class="badge">2</span><span>Azure sign-in, if needed</span></div>
+          <div class="item"><span class="badge">3</span><span>Find the subscription, read the resource</span></div>
+          <div class="item"><span class="badge">4</span><span>Hidden resource only: change discovery filters <span class="muted">(separate confirmation when enabled)</span></span></div>
+          <div class="item"><span class="badge">5</span><span>Reveal in the <span class="strong">Discovery</span> view</span></div>
+          <div class="foot"><span class="chip off">Nothing saved to Connections</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card box" id="conn" style="align-items:flex-start">
+        <div class="tile teal"><i data-icon="plug"></i></div>
+        <div>
+          <div class="h2">Connect</div>
+          <div class="stopnote"><i data-icon="x"></i><span>Failure or cancel: stops before anything opens</span></div>
+        </div>
+      </div>
+      <div class="card" id="open">
+        <div class="card-body">
+          <div class="row gap16"><div class="tile ok-tile" style="width:56px;height:56px;border-radius:12px;background:var(--ok)"><i data-icon="check"></i></div><div class="h2">Open the destination</div></div>
+          <div class="views">
+            <div class="view"><i data-icon="table"></i>Collection View</div>
+            <div class="view"><i data-icon="dashboard"></i>Cluster Dashboard</div>
+            <div class="view"><i data-icon="shell"></i>Interactive Shell</div>
+          </div>
+          <div class="sub muted" style="margin-top:14px;font-size:22px">Collection View needs a database and collection; the dashboard and shell can be scoped to a database</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  Kit.draw(() => {
+    const down = (a, b) => Kit.arrow(Kit.anchor(a, 'bottom', 0, 14), Kit.anchor(b, 'top', 0, -14), { width: 8, head: 26 });
+    down('#link', '#activate');
+    down('#activate', '#route');
+    down('#conn', '#open');
+
+    const r = Kit.anchor('#route', 'right', 16, 0);
+    const c = Kit.anchor('#connect', 'left', -16, 0);
+    const a = Kit.anchor('#azure', 'left', -16, 0);
+    Kit.arrow(r, c, { via: [r[0] + 40, c[1]] });
+    Kit.arrow(r, [a[0], r[1]]);
+
+    const k = Kit.anchor('#conn', 'left', -16, 0);
+    const cx = Kit.anchor('#connect', 'right', 16, 0)[0];
+    const ar = Kit.anchor('#azure', 'right', 16, 0);
+    const k1 = [k[0], k[1] - 36], k2 = [k[0], k[1] + 36];
+    Kit.arrow([cx, k1[1]], k1);
+    Kit.arrow(ar, k2, { via: [ar[0] + 40, k2[1]] });
+  });
+</script>
+</body>
+</html>
