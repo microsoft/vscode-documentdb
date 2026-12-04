@@ -4,117 +4,41 @@
 <meta charset="utf-8">
 <link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
 <script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<!-- Release-notes variant of docs/user-manual/images/_src/copy-cell-formats.html: the three
+     Copy As formats only, without the Table mock and the label-cell strip. -->
 <style>
-  :root { --head-bg: #f5f7fa; }
-  body.dark { --head-bg: #24304c; }
-  .top { display: grid; grid-template-columns: 720px 1fr; column-gap: 130px; align-items: center; }
   .outputs { display: flex; flex-direction: column; gap: 28px; }
-  table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 22px; }
-  th {
-    text-align: left; font-weight: 600; color: var(--title); background: var(--head-bg);
-    height: 58px; padding: 0 16px; border-bottom: 2px solid var(--line);
-  }
-  th + th, td + td { border-left: 2px solid var(--line); }
-  td { height: 62px; padding: 0 16px; color: var(--body); border-bottom: 2px solid var(--line); }
-  tr:last-child td { border-bottom: none; }
-  .cell { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .val { overflow: hidden; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
-  .t { flex: 0 0 auto; font-size: 18px; color: var(--muted); }
-  td.focus { outline: 3px solid var(--focus); outline-offset: -3px; }
-  .card-head svg { width: 30px; height: 30px; color: var(--brand); }
-  .copykeys { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 20px 24px; border-top: 2px solid var(--line); font-size: 22px; }
-  .copykeys .or { color: var(--muted); }
-  .menuitem {
-    font-size: 22px; font-weight: 600; color: var(--title); padding: 2px 14px; border-radius: 8px;
-    background: var(--off-bg); border: 2px solid var(--line);
-  }
-  .out .card-head { justify-content: space-between; padding: 14px 24px; }
-  .out .card-body { padding: 18px 24px 20px; }
-  .out .codebox { white-space: normal; padding: 12px 18px; }
-  .nw { white-space: pre; }
-  .hnote { font-size: 22px; font-weight: 400; color: var(--muted); }
-  .strip { margin-top: 56px; }
-  .labels { display: grid; grid-template-columns: repeat(3, 1fr); }
-  .labels > div { padding: 22px 28px 26px; }
-  .labels > div + div { border-left: 2px solid var(--line); }
-  .src { font-size: 22px; color: var(--muted); }
-  .flow { display: flex; align-items: center; gap: 18px; margin: 14px 0 14px; }
-  .mock {
-    display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 18px;
-    font-size: 22px; color: var(--title); border: 2px solid var(--line); border-radius: 8px; background: var(--card);
-  }
-  .mock.header { background: var(--head-bg); font-weight: 600; }
-  .mock .chev { color: var(--muted); font-size: 20px; }
-  .flow > svg { width: 34px; height: 34px; color: var(--brand); flex: 0 0 auto; }
-  .clip { font-size: 22px; }
-  .clip code { font-size: 22px; background: var(--code-bg); border: 2px solid var(--line); border-radius: 8px; padding: 6px 14px; }
+  .out .card-head { justify-content: space-between; padding: 16px 28px; font-size: 28px; }
+  .out .card-body { padding: 20px 28px 24px; }
+  .out .codebox { font-size: 22px; padding: 14px 20px; overflow: hidden; white-space: pre; }
+  .hnote { font-size: 23px; font-weight: 400; color: var(--muted); }
 </style>
 </head>
 <body>
 <div class="canvas">
-  <div class="top">
-    <div class="card" id="table">
-      <div class="card-head"><i data-icon="table"></i>Table</div>
-      <table>
-        <colgroup><col style="width:150px"><col style="width:170px"><col></colgroup>
-        <tr><th>_id</th><th>name</th><th>address</th></tr>
-        <tr><td><div class="cell"><span class="val">u-1001</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">Ada</span><span class="t">Ab</span></div></td><td class="focus" id="focus"><div class="cell"><span class="val">{ city: "London", country: "UK", ... }</span><span class="t">{ }</span></div></td></tr>
-        <tr><td><div class="cell"><span class="val">u-1002</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">Grace</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">{ city: "Paris", country: "FR", ... }</span><span class="t">{ }</span></div></td></tr>
-      </table>
-      <div class="copykeys"><kbd>Ctrl+C</kbd><span class="or">or</span><span class="menuitem">Copy Cell Value</span><span>copies the</span><span class="strong">Shell Literal</span></div>
-    </div>
-
-    <div class="outputs">
-      <div class="card out" id="o-shell">
-        <div class="card-head"><span class="row gap16">Shell Literal<span class="chip">Default</span></span><span class="hnote">Ready to paste into a filter or shell</span></div>
-        <div class="card-body">
-          <div class="codebox"><span class="nw">{<span class="k">"city"</span>: <span class="s">"London"</span>, <span class="k">"country"</span>: <span class="s">"UK"</span>,</span> <span class="nw"><span class="k">"regionId"</span>: <span class="f">ObjectId</span>(<span class="s">"665f1c2ab7e4a90012c3d4e5"</span>),</span> <span class="nw"><span class="k">"since"</span>: <span class="f">new Date</span>(1717200000000)}</span></div>
-        </div>
-      </div>
-      <div class="card out" id="o-display">
-        <div class="card-head"><span>Display Text</span><span class="hnote">The grid's text, without icons</span></div>
-        <div class="card-body">
-          <div class="codebox">{ city: "London", country: "UK", ... }</div>
-        </div>
-      </div>
-      <div class="card out" id="o-ejson">
-        <div class="card-head"><span>Extended JSON (Canonical)</span><span class="hnote">With BSON type wrappers</span></div>
-        <div class="card-body">
-          <div class="codebox"><span class="nw">{<span class="k">"city"</span>:<span class="s">"London"</span>,<span class="k">"country"</span>:<span class="s">"UK"</span>,</span><wbr><span class="nw"><span class="k">"regionId"</span>:{<span class="k">"$oid"</span>:<span class="s">"665f1c2ab7e4a90012c3d4e5"</span>},</span><wbr><span class="nw"><span class="k">"since"</span>:{<span class="k">"$date"</span>:{<span class="k">"$numberLong"</span>:<span class="s">"1717200000000"</span>}}}</span></div>
-        </div>
+  <div class="outputs">
+    <div class="card out">
+      <div class="card-head"><span class="row gap16">Shell Literal<span class="chip">Default</span></span><span class="hnote">Ready to paste into a filter or shell</span></div>
+      <div class="card-body">
+        <div class="codebox">{<span class="k">"city"</span>: <span class="s">"London"</span>, <span class="k">"country"</span>: <span class="s">"UK"</span>, <span class="k">"regionId"</span>: <span class="f">ObjectId</span>(<span class="s">"665f1c2ab7e4a90012c3d4e5"</span>), <span class="k">"since"</span>: <span class="f">new Date</span>(1717200000000)}</div>
       </div>
     </div>
-  </div>
-
-  <div class="card strip">
-    <div class="card-head"><i data-icon="copy"></i>Label cells copy their names</div>
-    <div class="labels">
-      <div>
-        <div class="src">Table column header</div>
-        <div class="flow"><span class="mock header">address</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg><span class="clip"><code>address</code></span></div>
-        <span class="menuitem">Copy Column Name</span>
+    <div class="card out">
+      <div class="card-head"><span>Display Text</span><span class="hnote">The grid's text, without icons</span></div>
+      <div class="card-body">
+        <div class="codebox">{ city: "London", country: "UK", ... }</div>
       </div>
-      <div>
-        <div class="src">Tree <b>Field</b> cell</div>
-        <div class="flow"><span class="mock"><span class="chev">›</span>address</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg><span class="clip"><code>address</code></span></div>
-        <span class="menuitem">Copy Field Name</span>
-      </div>
-      <div>
-        <div class="src">Tree <b>Type</b> cell</div>
-        <div class="flow"><span class="mock">Object</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg><span class="clip"><code>Object</code></span></div>
-        <span class="menuitem">Copy Type Name</span>
+    </div>
+    <div class="card out">
+      <div class="card-head"><span>Extended JSON (Canonical)</span><span class="hnote">With BSON type wrappers</span></div>
+      <div class="card-body">
+        <div class="codebox">{<span class="k">"city"</span>:<span class="s">"London"</span>,<span class="k">"country"</span>:<span class="s">"UK"</span>,<span class="k">"regionId"</span>:{<span class="k">"$oid"</span>:<span class="s">"665f1c2ab7e4a90012c3d4e5"</span>},<span class="k">"since"</span>:{<span class="k">"$date"</span>:{<span class="k">"$numberLong"</span>:<span class="s">"1717200000000"</span>}}}</div>
       </div>
     </div>
   </div>
 </div>
 <script>
-  Kit.draw(() => {
-    const f = Kit.anchor('#focus', 'right', 18, 0);
-    for (const id of ['#o-shell', '#o-display', '#o-ejson']) {
-      const t = Kit.anchor(id, 'left', -18, 0);
-      Kit.arrow(f, t, { via: [f[0] + 70, f[1]], via2: [t[0] - 70, t[1]] });
-    }
-  });
+  Kit.draw();
 </script>
 </body>
 </html>
