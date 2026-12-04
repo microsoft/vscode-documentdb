@@ -567,7 +567,7 @@ export const QueryEditor = ({ onExecuteRequest }: QueryEditorProps): JSX.Element
         <div className="queryEditor" ref={editorContainerRef}>
             {/* Optional AI prompt row */}
             <Collapse visible={configuration.enableAIQueryGeneration && currentContext.isAiRowVisible} unmountOnExit>
-                <div className={`aiRow${isAiActive ? ' ai-active' : ''}`}>
+                <div className="aiRow">
                     <InputWithProgress
                         ref={aiInputRef}
                         value={aiPromptValue}

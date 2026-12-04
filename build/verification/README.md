@@ -8,6 +8,9 @@ All harness files and bundle reports are excluded from the VSIX.
 
 `npm run package` and `npm run package-prerelease` use `build-prod`: Vite for the extension host
 (`vite.config.ext.mjs`, ES modules plus the CommonJS TS server plugin) and for the webviews.
+The [packaging runner](../package-extension.mjs) runs npm and the local VSCE through Node on all
+platforms. It removes `vscode:prepublish` only from `dist/package.json`, then packages `dist`
+without dependencies as `<name>-<version>.vsix` or `<name>-<version>-pre-release.vsix`.
 `npm run build-dev` builds the same combination unminified with source maps, and `npm run watch:ext`
 rebuilds the host on change. Vite is the only bundler for both targets; the `bson` identity
 probes below also reuse the shipped Vite host environment.
