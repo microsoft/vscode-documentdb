@@ -138,6 +138,10 @@ export class PortForwardTunnelManager implements vscode.Disposable {
         return PortForwardTunnelManager._instance;
     }
 
+    static disposeInstance(): void {
+        PortForwardTunnelManager._instance?.dispose();
+    }
+
     /**
      * Returns true if a tunnel already exists for the given parameters.
      */
@@ -276,18 +280,7 @@ export class PortForwardTunnelManager implements vscode.Disposable {
      * Stops all active tunnels (e.g., when credentials are reconfigured).
      */
     stopAll(): void {
-        this._stopAllGeneration++;
-        this._pendingStarts.clear();
-        this._pendingStartParams.clear();
-
-        const keys = [...this._activeTunnels.keys()];
-        for (const key of keys) {
-            const tunnel = this._activeTunnels.get(key);
-            if (tunnel) {
-                this._closeTunnel(key, tunnel);
-            }
-        }
-
+        this._stopAllTunnels();
         ext.outputChannel.appendLine(vscode.l10n.t('All port-forward tunnels stopped.'));
     }
 
@@ -337,8 +330,19 @@ export class PortForwardTunnelManager implements vscode.Disposable {
     }
 
     dispose(): void {
-        this.stopAll();
+        // VS Code can close the output channel before this cleanup runs.
+        this._stopAllTunnels();
         PortForwardTunnelManager._instance = undefined;
+    }
+
+    private _stopAllTunnels(): void {
+        this._stopAllGeneration++;
+        this._pendingStarts.clear();
+        this._pendingStartParams.clear();
+
+        for (const [key, tunnel] of this._activeTunnels) {
+            this._closeTunnel(key, tunnel);
+        }
     }
 
     private async _doStartTunnel(

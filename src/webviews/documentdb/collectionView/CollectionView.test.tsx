@@ -128,15 +128,17 @@ const client = vi.hoisted(() => {
                     getFieldCompletionData: { query: vi.fn(async (): Promise<[]> => []) },
                     queryInsights: {
                         getQueryInsightsStage1: {
-                            query: vi.fn(async (): Promise<QueryInsightsStage1Response> => ({
-                                executionTime: 1,
-                                stages: [{ stage: 'COLLSCAN', name: 'COLLSCAN', nReturned: 0 }],
-                                efficiencyAnalysis: {
-                                    executionStrategy: 'Collection Scan',
-                                    indexUsed: null,
-                                    hasInMemorySort: false,
-                                },
-                            })),
+                            query: vi.fn(
+                                async (): Promise<QueryInsightsStage1Response> => ({
+                                    executionTime: 1,
+                                    stages: [{ stage: 'COLLSCAN', name: 'COLLSCAN', nReturned: 0 }],
+                                    efficiencyAnalysis: {
+                                        executionStrategy: 'Collection Scan',
+                                        indexUsed: null,
+                                        hasInMemorySort: false,
+                                    },
+                                }),
+                            ),
                         },
                     },
                     runFindQuery: {
