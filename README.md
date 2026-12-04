@@ -38,7 +38,7 @@ Connect to your databases, explore your data, run and tune queries, and move col
 
 ## See What You Have
 
-The first question on any cluster is "what's in here?" The **Cluster Dashboard** answers it on one page: whether you're connected, the round-trip time, and an inventory of every database and collection with its storage size, index size and document count. Sort and filter the list, drill into a database, or create and delete databases and collections right there.
+The first question on any cluster is "what's in here?" The [**Cluster Dashboard**](https://microsoft.github.io/vscode-documentdb/user-manual/cluster-dashboard) answers it on one page: whether you're connected, the round-trip time, and an inventory of databases and collections with their storage sizes, index sizes and document counts. Sort and filter the list, drill into a database, or create and delete databases and collections right there.
 
 <p align="center"><img src="resources/readme/cluster-dashboard.png" alt="Cluster Dashboard with connection status, storage and document metrics, and a filterable database inventory" width="800" style="max-width:100%;height:auto;"></p>
 
@@ -78,7 +78,10 @@ Everything happens in the open on [GitHub](https://github.com/microsoft/vscode-d
 
 # Prerequisites
 
-No external tools or runtimes are required to connect to an existing database. Setting up DocumentDB Local requires Docker (Docker Engine or Docker Desktop) or Podman, with a CLI available to the VS Code extension host and an engine running Linux containers. See the [setup requirements](https://microsoft.github.io/vscode-documentdb/user-manual/local-quick-start#container-engine-requirement).
+Version 1.2 requires **VS Code 1.123.0 or later**. No external tools or runtimes are required to connect to an existing database. Setting up DocumentDB Local requires Docker (Docker Engine or Docker Desktop) or Podman, with a CLI available to the VS Code extension host and an engine running Linux containers. See the [setup requirements](https://microsoft.github.io/vscode-documentdb/user-manual/local-quick-start#container-engine-requirement).
+
+For keyboard shortcuts, screen-reader feedback and settings that reduce visual distractions, see
+the [Accessibility guide](https://microsoft.github.io/vscode-documentdb/user-manual/accessibility).
 
 <!-- region exclude-from-marketplace -->
 
@@ -116,6 +119,8 @@ VS Code collects usage data and sends it to Microsoft to help improve our produc
 # Feedback Collection
 
 The extension proactively asks for user feedback and provides feedback entry points in the UI. Feedback collection follows VS Code's `telemetry.feedback.enabled` setting, which organizations can also enforce through the `EnableFeedback` policy.
+
+Choose **Report a bug** or **Suggest a feature** in the feedback sidebar to draft a GitHub issue with the appropriate label. These links are available whether you open **DocumentDB: Give Feedback** yourself or receive an invitation. Using them does not answer, dismiss, or opt you out of the survey.
 
 To disable feedback, set `telemetry.feedback.enabled` to `false`. This hides the survey invitation, the in-product feedback buttons, and the **DocumentDB: Give Feedback** command. Telemetry about the survey is additionally subject to `telemetry.telemetryLevel`.
 

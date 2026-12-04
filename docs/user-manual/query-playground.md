@@ -99,7 +99,8 @@ be convertible to the Collection View.
 When a block action has no arguments, it uses the block at the cursor. If the cursor is on a blank
 line, it falls back to the nearest preceding block.
 
-Each execution reuses the connection you established when you connected to the cluster. There is no need to authenticate again or provide credentials separately.
+Runs reuse the file's selected connection. If silent Microsoft Entra renewal fails, choose
+**Sign in again** with the same account, then rerun the block yourself. The playground does not replay it.
 
 ### Execution Isolation
 

@@ -8,7 +8,10 @@ nav_order: 1
 
 The **Collection View** is the visual query interface for DocumentDB and MongoDB API databases. It provides three query editors (filter, project, sort) that let you build `find` queries with context-aware autocompletion, hover documentation, and real-time validation.
 
-This page focuses on how to write queries in the Collection View and how the autocompletion works. For general information about browsing and managing documents, see the Collection View overview in the extension.
+Use **Table** to compare fields across documents, **Tree** to expand one document in place, or
+**JSON** to read the result as text. New collection tabs use the last layout you chose, even
+after restarting VS Code. The first tab defaults to Table if you haven't chosen a layout yet.
+Changing the layout does not switch other open tabs and does not require a setting.
 
 ## Opening the Collection View
 
@@ -17,7 +20,7 @@ There are several ways to open a collection in the Collection View:
 1. **Double-click** the **Documents** node under a collection in the tree view.
 2. **Click the inline button**: Each collection node in the tree view has an inline action button (the leftmost icon) that opens the Collection View directly.
 3. **From the Interactive Shell**: Click the `↗ Collection View` link that appears after query results.
-4. **From the Query Playground**: Use the CodeLens link to open the referenced collection.
+4. **From the Query Playground**: Use the CodeLens link or **Query Playground: Open Block in Collection View** from the Command Palette on a compatible query block in a connected playground.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/inline-action-buttons_dark.png"><img src="images/inline-action-buttons.png" alt="Inline action buttons on a collection node: Open Collection View, New Query Playground, Open Interactive Shell" width="800" style="max-width:100%;height:auto;"></picture></p>
 
@@ -38,6 +41,9 @@ The three inline icons next to each collection node are (from left to right): **
 - [Real-Time Validation](#real-time-validation)
 - [Relaxed Query Syntax](#relaxed-query-syntax)
 - [Navigating Nested Results](#navigating-nested-results)
+- [Selecting Documents for View, Edit, or Delete](#selecting-documents-for-view-edit-or-delete)
+- [Copy a Table or Tree cell](#copy-a-table-or-tree-cell)
+- [Results Column Widths](#results-column-widths)
 - [Navigating to Other Features](#navigating-to-other-features)
 
 ## The Three Query Editors
@@ -100,22 +106,6 @@ The project editor controls which fields appear in the results. Use `1` to inclu
 > **Note:** You cannot mix inclusion and exclusion in the same projection, except for the `_id` field which can always be explicitly excluded.
 
 In Table View, selected projection fields remain as columns even when no returned document contains them or the query returns no documents. Missing values are shown as unset, not as `null`. Fields actually returned on the current page also appear, including fields missing from some rows. Root `_id` stays first when returned or included by the projection. Exclusion-only projections discover columns from returned documents. Clear the projection and run the query again to restore normal column discovery.
-
-### Copy a Table or Tree cell
-
-Press **Ctrl+C** (**Cmd+C** on macOS) to copy the focused cell. To open its menu, press **Shift+F10** or the **Context Menu** key. Right-clicking instead opens the menu for the clicked cell, regardless of focus or row selection.
-
-- A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
-- Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.
-- Table cells and Tree **Value** cells copy the full returned value by default. Choose **Copy Cell Value**, or press **Alt+Shift+C** (**Option+Shift+C** on macOS) on the focused value. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` is required.
-
-Value cells also offer **Copy As**:
-
-- **Shell Literal**: The default, ready to paste into a filter or shell expression. A string is quoted and escaped; an ObjectId is copied as `ObjectId("...")`.
-- **Display Text**: The text shown in the grid, including a preview or count when applicable, without icons or accessibility labels.
-- **Extended JSON (Canonical)**: The full value with the BSON type information available from the driver. It cannot recover numeric subtypes the driver already converted.
-
-A missing field or stale result leaves the clipboard unchanged. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
 
 ## Writing Sort Expressions
 
@@ -260,27 +250,23 @@ This is a significant improvement over earlier versions of the extension, which 
 ## Navigating Nested Results
 
 In **Table View**, focus an object cell and press **Enter**, or double-click the cell, to step into
-that field. After **Enter**, focus moves to the same document row's `_id` cell, so you can continue
+that field. After **Enter**, focus moves to the first column of the same document row, so you can continue
 with the arrow keys or press **Space** to select that row. To return one level, press
 **Backspace** on a cell or column header in a nested table, or use **Level Up**. After
 **Backspace** from a cell, focus returns to the object cell in the same document if available,
 or to another cell in the grid. From a column header, focus stays in the header row. Activate an
 ancestor breadcrumb to jump back to it, or choose **Root Level** to return to the document root.
-The help beside the navigation controls describes the breadcrumb and Level Up actions.
+If your mouse has a **Back** button, press it inside the nested Table results to go up one level.
+It does not change result pages or navigate back through VS Code.
 
 In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
-The chevron button beside the field also toggles expansion. New results start collapsed. If a
+Clicking anywhere in that **Field** cell, including the chevron, also toggles it. New results start collapsed. If a
 refresh removes the nested cell you were on, focus returns to the same column of its root row,
 or the first row if the root is no longer present. Focus on another control stays there.
 
 Table object cells preview their first two fields, with placeholders for nested objects and
 arrays. Tree containers show their direct field or element count; arrays with more than ten
 elements show the count without expanding.
-
-To copy a value, focus its cell and use **Ctrl+C** (**Cmd+C** on macOS) or the platform's
-Copy command. This copies the display text, including an object preview, without the type
-indicator. A missing field copies empty text. Cells do not support selecting a substring;
-display-text copy is not a typed BSON or EJSON export.
 
 In either grid, use the arrow keys to move through visible cells and **Tab** or **Shift+Tab** to
 move forward or backward through the grid. In Table View, if rows are selected, press plain
@@ -293,11 +279,44 @@ view picker immediately; in Tree View it exits immediately as well. A popup that
 A brief polite Escape hint is announced once on entry to Table or Tree, not on each cell move.
 Switching windows alone does not repeat the hint.
 
-To suppress row hover highlights in Table and Tree, enable
-`documentDB.accessibility.disableHighlightOnHover` and reopen Collection View. Reduced motion
-also suppresses these highlights, even when the setting is off. Focus and selection remain visible.
+See [Focus, contrast and motion](./accessibility#focus-contrast-and-motion) to turn off row hover
+highlights without hiding keyboard focus or selection.
 
-### Results Column Widths
+## Selecting Documents for View, Edit, or Delete
+
+In Table, click to select one row, **Ctrl+click** (**Cmd+click** on macOS) to toggle a row, or
+**Shift+click** to extend the selection. With a data cell focused, **Space** toggles that row and
+**Shift+Space** extends the selection. Tree lets you explore fields but does not select rows.
+
+You can browse a row and copy its values even when document actions are unavailable. To view,
+edit or delete the stored document, the extension needs its original `_id`, unique on the current
+page and safe to send back unchanged. For example, `{ name: 1, _id: 0 }` is useful for browsing,
+but cannot identify a document to edit. Remove the `_id` exclusion and rerun the query. A computed
+or partial `_id`, a duplicate on the page, or an object-valued `_id` whose field order cannot be preserved
+also prevents these actions.
+
+When saving in Document View, an explicit `_id` of `0`, `false`, `""` or `null` is kept as
+supplied. Leave `_id` out when creating a document if you want an ID generated for you.
+
+## Copy a Table or Tree cell
+
+Press **Ctrl+C** (**Cmd+C** on macOS) to copy the focused cell, not a row or a range. To open its
+menu, press **Shift+F10** or the **Context Menu** key. Right-clicking instead targets the clicked
+cell, regardless of focus or row selection.
+
+- A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
+- Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.
+- Table cells and Tree **Value** cells copy the full returned value by default. Choose **Copy Cell Value**, or press **Alt+Shift+C** (**Option+Shift+C** on macOS) on the focused value. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` or new query is required.
+
+Value cells also offer **Copy As**:
+
+- **Shell Literal**: The default, ready to paste into a filter or shell expression. A string is quoted and escaped; an ObjectId is copied as `ObjectId("...")`.
+- **Display Text**: The text shown in the grid, including a preview or count when applicable, without icons or accessibility labels.
+- **Extended JSON (Canonical)**: The full value with the BSON type information available from the driver. It cannot recover numeric subtypes the driver already converted.
+
+A missing field or stale result leaves the clipboard unchanged. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
+
+## Results Column Widths
 
 In Table and Tree, drag a column header edge to choose its width. With a header focused, you can
 also use **Ctrl+Arrow Left** or **Ctrl+Arrow Right** (**Cmd+Arrow** on macOS), or double-click the

@@ -20,8 +20,11 @@ For a general overview of service discovery, see the [Service Discovery](./servi
 
 The **Manage Credentials** feature allows you to view your Azure accounts, sign in to specific tenants, and add new accounts for service discovery.
 
-If Azure cannot list some accounts or tenants, Discovery still shows the subscriptions it
-could list. Select **Show Output** in the warning to see which listing step was skipped.
+If an expected subscription is missing, choose **Refresh** to request a fresh listing. Azure
+Discovery renews its management credentials and may ask you to sign in or complete additional
+authentication for Azure. This is separate from [database sign-in](./connecting-to-databases#keep-connections-usable).
+If Azure cannot list one account or tenant, the other subscriptions remain visible. Choose
+**Show Output** in the warning to see which listing step was skipped.
 
 ### How to Access
 

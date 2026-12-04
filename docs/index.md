@@ -40,12 +40,17 @@ The extension focuses on providing developer productivity features with minimal 
 We believe in building in the open. All development, roadmap planning, and feature discussions happen publicly on GitHub.
 Your feedback, contributions, and ideas shape the future of the extension.
 
+To report a specific problem or request an improvement, run **DocumentDB: Give Feedback** in
+the Command Palette and choose **Report a bug** or **Suggest a feature**. Each opens a new GitHub
+issue with the appropriate label preselected, without answering or dismissing the survey.
+
 ## User Manual
 
 The User Manual provides guidance on using the extension. It contains detailed documentation for specific features and concepts. These documents provide additional context and examples for features you encounter while using the extension:
 
 ### Connecting to Databases
 
+- [Recover a connection, disconnect, or reopen a session](./user-manual/connecting-to-databases#keep-connections-usable)
 - [Connecting with a URL](./user-manual/how-to-construct-url)
 - [Connect with a Managed Identity](./user-manual/connect-with-managed-identity)
 - [Troubleshoot SRV DNS Lookups (`querySrv EBADRESP`)](./user-manual/troubleshooting-srv-dns)
@@ -65,6 +70,7 @@ The User Manual provides guidance on using the extension. It contains detailed d
 
 ### Data Management
 
+- [Browse databases and diagnose a connection in Cluster Dashboard](./user-manual/cluster-dashboard)
 - [Manage Indexes in Collection View](./user-manual/collection-view-index-management)
 - [Data Migrations (Experimental)](./user-manual/data-migrations)
 - [Copy and Paste Collections](./user-manual/copy-and-paste.md)
@@ -83,7 +89,7 @@ The User Manual provides guidance on using the extension. It contains detailed d
 
 ### Accessibility
 
-- [Accessibility](./user-manual/accessibility)
+- [Keyboard navigation, screen-reader feedback, contrast and motion settings](./user-manual/accessibility)
 
 ## Release Notes
 

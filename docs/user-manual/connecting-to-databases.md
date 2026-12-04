@@ -24,8 +24,9 @@ The actions available depend on the connection and the failure:
 4. **Open shell without authentication** opens a diagnostic Interactive Shell without using the
    failed saved login. The server can still reject database commands that require authentication.
 5. **Retry** tries the connection again after you have corrected or investigated the problem.
+   If Microsoft Entra sign-in is required, **Retry sign-in** replaces **Retry**.
 
-Retry is always last. These shorter labels apply to the recovery rows under a failed cluster;
+These shorter labels apply to the recovery rows under a failed cluster;
 context-menu and Command Palette titles can differ.
 
 If a recovery action can no longer act on the original connection, refresh the tree and choose
@@ -49,6 +50,10 @@ used for that connection. The old view is not moved to a different account. Afte
 run the operation again in the same view when recovery was for the unchanged connection; failed
 commands are not replayed automatically.
 
+For example, if the connection drops during a document save, keep the draft open. After recovery,
+check whether the change reached the server before saving again. There is no separate step to
+unlock the tab.
+
 ## Disconnect and reconnect
 
 Right-click a connected cluster and select **Disconnect** to end its live connections. If a copy,
@@ -70,8 +75,10 @@ the Interactive Shell terminal or the Query Playground file; Disconnect stops th
 workers.
 
 The setting can use `closeAll` or `keepOpenDisabled` as a default instead of showing the choice each
-time. It never bypasses the editable-document confirmation. **Delete Connection…** uses the same
-choice and confirmation, but also removes the saved connection and its cached credentials.
+time. It never bypasses the editable-document confirmation. **Disconnect** keeps the saved connection
+and credentials. **Delete Connection…** uses the same task checks, tab choice and confirmation, but
+also removes the saved connection and cached credentials. If deletion fails and the connection is
+still listed, use **Reconnect** from the tree.
 
 A retained Collection View, Document View, or Cluster Dashboard shows **Session ended**. Copy what
 you need and open a new tab to resume database work:
@@ -85,10 +92,10 @@ Neither Reconnect nor same-account sign-in revives a retained view after an expl
 removal. This is different from an ordinary token, authentication or network recovery: those do not
 turn a live view into a read-only snapshot.
 
-Disconnect stops the connection's Shell and Playground workers, but their terminal scrollback or
-file text remains. If you delete a saved connection, affected Playground files keep their text but
-lose the selection. Use **Connect** in the Playground to select another database. Interrupted
-commands and evaluations are not replayed.
+Disconnect stops the connection's Shell and Playground workers, but keeps terminal scrollback and
+Playground file text. The Playground shows **Disconnected** and remembers its selected connection.
+Deleting that connection clears the selection instead; use **Connect** in the Playground to select
+another database. Neither action reruns interrupted commands or scripts.
 
 ## After changing connection details
 
@@ -103,3 +110,16 @@ after a later reconnect with the same account. Loaded contents remain available 
 can still edit local query text in Collection View after dismissing the notice. Open fresh views
 from the tree to use the updated settings. A cancelled edit leaves the connection disconnected
 but does not partially save settings.
+
+## Inspect local sessions
+
+To see what the extension is holding open, use the Command Palette:
+
+- **DocumentDB Developer: Show Connection Client Sessions** opens a snapshot in the **DocumentDB**
+  output channel. It includes client state, pending connections and the last Entra token's declared
+  expiry when available. It is not a count of network sockets.
+- **DocumentDB Developer: Show Shell and Playground Sessions** reports those sessions separately,
+  including whether their workers are running. Review identifying details before sharing output.
+
+These commands report local state; they do not reconnect or test the server. To find out where
+a connection fails, use [Diagnose a Connection](./diagnose-connection) instead.

@@ -40,7 +40,8 @@ button opens the shared survey sidebar rather than collecting thumbs and reasons
 
 ## User docs
 
-None yet. A user-manual page is due before this ships.
+The [Cluster Dashboard user guide](../../../user-manual/cluster-dashboard.md) covers the inventory,
+connection checks, raw server diagnostics and what remains available after Disconnect.
 
 ## Discussion proposals
 
