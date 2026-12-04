@@ -44,6 +44,8 @@ const KNOWN_GLOBALS = new Set([
     'Date',
     'ISODate',
     'RegExp',
+    'BSONRegExp',
+    'BSONSymbol',
     'Infinity',
     'NaN',
     'undefined',

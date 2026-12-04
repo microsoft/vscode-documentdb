@@ -5,8 +5,11 @@
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { type IActionContext, registerCommand } from '@microsoft/vscode-azext-utils';
 import * as vscode from 'vscode';
 import * as packageJson from '../../package.json';
+import { clearSchemaCache } from '../commands/schemaStore/clearSchemaCache';
+import { showSchemaStoreStats } from '../commands/schemaStore/showSchemaStoreStats';
 import {
     getSurveyService,
     recordSurveyActivityWithInvitation,
@@ -14,9 +17,11 @@ import {
 } from '../services/survey/SurveyService';
 import { DEBUG_SURVEY_ALWAYS_INVITE_ENV, readDebugOverrides } from './debugOverrides';
 import {
+    CLEAR_SCHEMA_CACHE_COMMAND,
     DEVELOPMENT_MODE_CONTEXT,
     registerDebugCommands,
     RESET_SURVEY_STATE_COMMAND,
+    SHOW_SCHEMA_STORE_STATS_COMMAND,
     SHOW_SURVEY_INVITATION_COMMAND,
     SIMULATE_SURVEY_MILESTONE_COMMAND,
 } from './registerDebugCommands';
@@ -29,6 +34,9 @@ vi.mock('vscode', (): object => ({
     },
     window: { showInformationMessage: vi.fn(), showWarningMessage: vi.fn() },
 }));
+vi.mock('@microsoft/vscode-azext-utils', (): object => ({ registerCommand: vi.fn() }));
+vi.mock('../commands/schemaStore/clearSchemaCache', (): object => ({ clearSchemaCache: vi.fn() }));
+vi.mock('../commands/schemaStore/showSchemaStoreStats', (): object => ({ showSchemaStoreStats: vi.fn() }));
 vi.mock('../services/survey/SurveyService', (): object => ({
     getSurveyService: vi.fn(),
     recordSurveyActivityWithInvitation: vi.fn(),
@@ -52,6 +60,7 @@ it.each([vscode.ExtensionMode.Production, vscode.ExtensionMode.Test])(
         await registerDebugCommands(context);
         expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
         expect(vscode.commands.registerCommand).not.toHaveBeenCalled();
+        expect(registerCommand).not.toHaveBeenCalled();
         expect(context.subscriptions).toHaveLength(0);
     },
 );
@@ -113,14 +122,33 @@ it('registers development commands that use the real milestone entry point and s
     expect(resetState).toHaveBeenCalledTimes(1);
 });
 
-it('contributes uncategorized underscore titles and development-only palette entries', (): void => {
+it('registers the schema commands with their existing handlers in development mode', async (): Promise<void> => {
+    const context = {
+        extensionMode: vscode.ExtensionMode.Development,
+        subscriptions: [],
+    } as unknown as vscode.ExtensionContext;
+    await registerDebugCommands(context);
+
+    const registrations = new Map(
+        vi.mocked(registerCommand).mock.calls.map(([command, handler]) => [command, handler]),
+    );
+    const actionContext = {} as IActionContext;
+    await registrations.get(CLEAR_SCHEMA_CACHE_COMMAND)?.(actionContext);
+    await registrations.get(SHOW_SCHEMA_STORE_STATS_COMMAND)?.(actionContext);
+    expect(clearSchemaCache).toHaveBeenCalledWith(actionContext);
+    expect(showSchemaStoreStats).toHaveBeenCalledWith(actionContext);
+});
+
+it('labels development-only palette entries as Developer commands', (): void => {
     for (const command of [
         SHOW_SURVEY_INVITATION_COMMAND,
         SIMULATE_SURVEY_MILESTONE_COMMAND,
         RESET_SURVEY_STATE_COMMAND,
+        CLEAR_SCHEMA_CACHE_COMMAND,
+        SHOW_SCHEMA_STORE_STATS_COMMAND,
     ]) {
         const contribution = packageJson.contributes.commands.find((entry): boolean => entry.command === command);
-        expect(contribution?.title).toMatch(/^_DocumentDB: Survey: /);
+        expect(contribution?.title).toMatch(/^_DocumentDB: Developer: /);
         expect(contribution).not.toHaveProperty('category');
         expect(packageJson.contributes.menus.commandPalette).toContainEqual({
             command,
@@ -128,3 +156,14 @@ it('contributes uncategorized underscore titles and development-only palette ent
         });
     }
 });
+
+it.each(['showConnectionStats', 'showWorkerStats'])(
+    'keeps %s discoverable as a Developer command outside development mode',
+    (commandName): void => {
+        const command = `vscode-documentdb.command.${commandName}`;
+        const contribution = packageJson.contributes.commands.find((entry): boolean => entry.command === command);
+        expect(contribution).toMatchObject({ category: 'DocumentDB Developer' });
+        expect(contribution).not.toHaveProperty('enablement');
+        expect(packageJson.contributes.menus.commandPalette).not.toContainEqual(expect.objectContaining({ command }));
+    },
+);

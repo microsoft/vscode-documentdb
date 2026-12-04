@@ -33,17 +33,46 @@ export interface TableRow {
     readonly rowKey: string;
     /** Canonical EJSON of the root _id. Absent means browsable but not actionable. */
     readonly documentId?: string;
+    /** Original result index, unchanged if another row is deleted locally. */
+    readonly copyRowIndex?: number;
     /** Missing key means missing field. BSON null is { display: 'null', type: 'null' }. */
     readonly cells: Readonly<Partial<Record<ColumnKey, GridCellValue>>>;
 }
 
 export interface TablePage {
     readonly path: readonly string[];
-    /** Root ID column first, then field columns at path. */
+    /** Root ID column first when shown, then field columns at path. */
     readonly columns: readonly TableColumn[];
     /** Server order. */
     readonly rows: readonly TableRow[];
+    /** Opaque handle for resolving a cell against this rendered page on the host. */
+    readonly copyPageId?: string;
 }
+
+export interface TableCellAddress {
+    readonly view: 'table';
+    readonly pageId: string;
+    readonly rowIndex: number;
+    readonly columnIndex: number;
+}
+
+export interface TreePage {
+    readonly nodes: readonly TreeNode[];
+    readonly copyPageId: string;
+}
+
+export type TreeColumnKey = 'field' | 'value' | 'type';
+
+export interface TreeCellAddress {
+    readonly view: 'tree';
+    readonly pageId: string;
+    /** Index in the complete page, not the flattened list of visible nodes. */
+    readonly nodeIndex: number;
+    readonly column: TreeColumnKey;
+}
+
+export type GridCellAddress = TableCellAddress | TreeCellAddress;
+export type GridValueCopyFormat = 'shell' | 'display' | 'canonical';
 
 export interface TreeNode {
     /** JSON.stringify([index, ...segments]); index is zero-based page position; segments retain string/number types. */

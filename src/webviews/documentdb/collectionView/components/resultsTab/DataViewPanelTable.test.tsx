@@ -5,12 +5,7 @@
 
 // @vitest-environment jsdom
 
-import {
-    act,
-    type ClipboardEvent as ReactClipboardEvent,
-    type KeyboardEvent as ReactKeyboardEvent,
-    type ReactNode,
-} from 'react';
+import { act, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import {
     type Column,
     type ColumnWidth,
@@ -34,6 +29,7 @@ import {
     type CollectionViewContextType,
 } from '../../collectionViewContext';
 import { DataViewPanelTable, type DataViewPanelTableFocusRequest } from './DataViewPanelTable';
+import { MAX_COLUMN_WIDTH } from './collectionViewColumnContextMenu';
 import {
     columnWidthQueryKey,
     columnWidthScope,
@@ -47,7 +43,7 @@ import {
 
 const rdg = vi.hoisted(() => ({
     setActivePosition: vi.fn(),
-    onCellCopy: undefined as DataGridProps<TableRow>['onCellCopy'],
+    onColumnWidthsChange: undefined as DataGridProps<TableRow>['onColumnWidthsChange'],
     columnWidths: undefined as DataGridProps<TableRow>['columnWidths'],
 }));
 
@@ -71,7 +67,7 @@ vi.mock('react-data-grid', async () => {
 
     const DataGrid = React.forwardRef<DataGridHandle, DataGridProps<TableRow>>(function MockDataGrid(props, ref) {
         React.useLayoutEffect(() => {
-            rdg.onCellCopy = props.onCellCopy;
+            rdg.onColumnWidthsChange = props.onColumnWidthsChange;
             rdg.columnWidths = props.columnWidths;
         });
         const elementRef = React.useRef<HTMLDivElement>(null);
@@ -92,7 +88,23 @@ vi.mock('react-data-grid', async () => {
 
         return (
             <div ref={elementRef} role="grid">
-                {props.rows.map((row, rowIdx) => {
+                <div role="row">
+                    {leafColumns.map((column, columnIdx) => (
+                        <button
+                            key={String(column.key)}
+                            type="button"
+                            role="columnheader"
+                            aria-colindex={columnIdx + 1}
+                        >
+                            <span>{String(column.name)}</span>
+                            <div className="rdg-resize-handle" />
+                        </button>
+                    ))}
+                </div>
+                {leafColumns.map((column) => (
+                    <div key={`measure-${column.key}`} data-measuring-cell-key={column.key} />
+                ))}
+                {props.rows.slice(0, 20).map((row, rowIdx) => {
                     const children = leafColumns.map((column, columnIdx) => (
                         <button
                             key={String(column.key)}
@@ -158,6 +170,12 @@ const positionalRow: TableRow = {
 let host: HTMLDivElement;
 let root: Root;
 let columnWidthCache: ColumnWidthCache;
+const copyValue = vi.fn();
+let resizeObservers: Array<{
+    readonly callback: ResizeObserverCallback;
+    readonly targets: Set<Element>;
+}>;
+const outsideElements: HTMLElement[] = [];
 
 async function render(
     currentPage: TablePage,
@@ -181,9 +199,11 @@ async function render(
                     selectedRowKeys={[]}
                     onSelectedRowKeysChange={onSelectedRowKeysChange}
                     onStepIn={onStepIn}
+                    columnResizeSessionId="session-table"
                     columnWidthCache={columnWidthCache}
                     widthScope={widthScope}
                     focusRequest={focusRequest}
+                    copyValue={copyValue}
                 />
             </CollectionViewContext.Provider>,
         );
@@ -200,28 +220,82 @@ function gridCell(name: string): HTMLElement {
     return cell;
 }
 
-function copyCell(
-    row: TableRow,
-    columnIdx: number,
-): { readonly preventDefault: ReturnType<typeof vi.fn>; readonly setData: ReturnType<typeof vi.fn> } {
-    const handler = rdg.onCellCopy;
-    if (!handler) {
-        throw new Error('Missing onCellCopy handler');
-    }
-    const preventDefault = vi.fn();
-    const setData = vi.fn();
-    const event = {
-        preventDefault,
-        clipboardData: { setData },
-    } as unknown as ReactClipboardEvent<HTMLDivElement>;
-    handler(
-        {
-            row,
-            column: { idx: columnIdx } as Parameters<typeof handler>[0]['column'],
-        },
-        event,
+function rect(width: number): DOMRect {
+    return {
+        bottom: 20,
+        height: 20,
+        left: 0,
+        right: width,
+        top: 0,
+        width,
+        x: 0,
+        y: 0,
+        toJSON: (): object => ({}),
+    };
+}
+
+function header(label: string): HTMLElement {
+    const result = [...host.querySelectorAll<HTMLElement>('[role="columnheader"]')].find(
+        (candidate) => candidate.textContent === label,
     );
-    return { preventDefault, setData };
+    if (!result) {
+        throw new Error(`Missing column header: ${label}`);
+    }
+    return result;
+}
+
+async function sendResizeMessage(data: object): Promise<void> {
+    await act(async () => {
+        window.dispatchEvent(new MessageEvent('message', { data }));
+        await Promise.resolve();
+    });
+}
+
+function focusElsewhere(): HTMLButtonElement {
+    const outside = document.createElement('button');
+    outside.textContent = 'outside';
+    document.body.appendChild(outside);
+    outsideElements.push(outside);
+    outside.focus();
+    expect(document.activeElement).toBe(outside);
+    return outside;
+}
+
+function openContextMenu(target: Element): MouseEvent {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+}
+
+function stampedContext(element: HTMLElement): Record<string, unknown> {
+    const raw = element.dataset.vscodeContext;
+    if (raw === undefined) {
+        throw new Error('Missing data-vscode-context');
+    }
+    return JSON.parse(raw) as Record<string, unknown>;
+}
+
+function notifyPaneResize(inlineSize: number): void {
+    const grid = host.querySelector<HTMLElement>('[role="grid"]');
+    if (!grid) {
+        throw new Error('Missing grid');
+    }
+    act(() => {
+        for (const observer of resizeObservers.filter((candidate) => candidate.targets.has(grid))) {
+            observer.callback(
+                [
+                    {
+                        borderBoxSize: [{ inlineSize, blockSize: 100 }],
+                        contentBoxSize: [{ inlineSize, blockSize: 100 }],
+                        contentRect: rect(inlineSize),
+                        devicePixelContentBoxSize: [{ inlineSize, blockSize: 100 }],
+                        target: grid,
+                    },
+                ],
+                observer as unknown as ResizeObserver,
+            );
+        }
+    });
 }
 
 function copyFrom(target: Node): {
@@ -240,15 +314,34 @@ beforeEach(() => {
     document.body.appendChild(host);
     root = createRoot(host);
     rdg.setActivePosition.mockReset();
-    rdg.onCellCopy = undefined;
+    copyValue.mockClear();
+    rdg.onColumnWidthsChange = undefined;
     rdg.columnWidths = undefined;
     columnWidthCache = createColumnWidthCache();
     resetColumnWidthCache(columnWidthCache, columnWidthQueryKey(DefaultCollectionViewContext.activeQuery));
+    resizeObservers = [];
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            public readonly targets = new Set<Element>();
+            public readonly observe = vi.fn((target: Element): void => {
+                this.targets.add(target);
+            });
+            public readonly disconnect = vi.fn();
+            public constructor(public readonly callback: ResizeObserverCallback) {
+                resizeObservers.push(this);
+            }
+        },
+    );
 });
 
 afterEach(async () => {
     await act(async () => root.unmount());
     host.remove();
+    for (const element of outsideElements.splice(0)) {
+        element.remove();
+    }
+    vi.unstubAllGlobals();
 });
 
 describe('TDD: DataViewPanelTable keyboard step-in focus', (): void => {
@@ -309,28 +402,56 @@ describe('TDD: DataViewPanelTable keyboard step-in focus', (): void => {
 });
 
 describe('DataViewPanelTable copy', (): void => {
-    it('copies the focused display cell when the host retargets Copy to the body', async (): Promise<void> => {
-        await render(page([firstRow]));
-        gridCell('{...}').focus();
+    it.each([
+        { rows: [], name: 'empty' },
+        { rows: [firstRow], name: 'populated' },
+    ])('copies the exact header label on a $name page', async ({ rows }): Promise<void> => {
+        await render(page(rows));
+        const column = header('details');
+        column.focus();
 
-        const { event, setData } = copyFrom(document.body);
-
-        expect(event.defaultPrevented).toBe(true);
-        expect(setData).toHaveBeenCalledWith('text/plain', '{...}');
+        for (const target of [document.body, column]) {
+            const { event, setData } = copyFrom(target);
+            expect(event.defaultPrevented).toBe(true);
+            expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', 'details');
+        }
     });
 
-    it('copies empty text for a missing focused field', async (): Promise<void> => {
-        await render(page([positionalRow]));
+    it('routes native Copy and the value shortcut to the same focused address, once per event', async (): Promise<void> => {
+        const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+        await render({ ...page([{ ...firstRow, copyRowIndex: 5 }]), copyPageId });
+        const focused = gridCell('{...}');
+        focused.focus();
+
+        for (const target of [document.body, gridCell('first')]) {
+            const { event, setData } = copyFrom(target);
+            expect(event.defaultPrevented).toBe(false);
+            expect(setData).not.toHaveBeenCalled();
+        }
+        focused.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: 'C',
+                code: 'KeyC',
+                shiftKey: true,
+                altKey: true,
+                bubbles: true,
+                cancelable: true,
+            }),
+        );
+        const expected = { view: 'table', pageId: copyPageId, rowIndex: 5, columnIndex: 1 };
+        expect(copyValue.mock.calls).toEqual([[expected], [expected], [expected]]);
+    });
+
+    it('leaves the clipboard alone for missing fields, prevented events, and editors or focus outside the grid', async (): Promise<void> => {
+        await render({
+            ...page([{ ...positionalRow, copyRowIndex: 0 }]),
+            copyPageId: 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a',
+        });
         gridCell('').focus();
+        const missing = copyFrom(document.body);
+        expect(missing.event.defaultPrevented).toBe(false);
+        expect(missing.setData).not.toHaveBeenCalled();
 
-        const { event, setData } = copyFrom(document.body);
-
-        expect(event.defaultPrevented).toBe(true);
-        expect(setData).toHaveBeenCalledWith('text/plain', '');
-    });
-
-    it('ignores prevented, grid-origin, header, editor and outside Copy targets', async (): Promise<void> => {
-        await render(page([firstRow]));
         const cell = gridCell('{...}');
         cell.focus();
 
@@ -342,91 +463,15 @@ describe('DataViewPanelTable copy', (): void => {
         expect(prevented.defaultPrevented).toBe(true);
         expect(preventedSetData).not.toHaveBeenCalled();
 
-        const gridOrigin = copyFrom(cell);
-        expect(gridOrigin.event.defaultPrevented).toBe(false);
-        expect(gridOrigin.setData).not.toHaveBeenCalled();
-
-        const grid = host.querySelector<HTMLElement>('[role="grid"]');
-        if (!grid) {
-            throw new Error('Missing grid');
-        }
-        const header = document.createElement('div');
-        header.setAttribute('role', 'columnheader');
-        header.tabIndex = -1;
-        grid.append(header);
-        header.focus();
-        expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
-
         const editor = document.createElement('input');
         cell.append(editor);
+        expect(copyFrom(editor).setData).not.toHaveBeenCalled();
         editor.focus();
         expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
 
-        const outside = document.createElement('button');
-        document.body.append(outside);
-        outside.focus();
+        focusElsewhere();
         expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
-    });
-
-    it('uses the latest rendered page for body-targeted Copy', async (): Promise<void> => {
-        await render(page([firstRow]));
-        const replacement: TableRow = {
-            rowKey: 'id:"second"',
-            cells: {
-                [ROOT_ID_COLUMN_KEY]: { display: 'second', type: 'string' },
-                [detailsColumn.key]: { display: '{ fresh: true }', type: 'object' },
-            },
-        };
-        await render(page([replacement]));
-        gridCell('{ fresh: true }').focus();
-
-        const { setData } = copyFrom(document.body);
-
-        expect(setData).toHaveBeenCalledWith('text/plain', '{ fresh: true }');
-    });
-
-    it('copies the display string for a populated cell', async (): Promise<void> => {
-        await render(page([firstRow]));
-
-        const event = copyCell(firstRow, 0);
-
-        expect(event.preventDefault).toHaveBeenCalledTimes(1);
-        expect(event.setData).toHaveBeenCalledWith('text/plain', firstRow.cells[ROOT_ID_COLUMN_KEY]?.display);
-    });
-
-    it('copies an object preview as stored without truncating the display string', async (): Promise<void> => {
-        const preview = '{ name: "Ada", profile: {...}, totals: [ 3 elements ] }';
-        const row: TableRow = {
-            ...firstRow,
-            cells: {
-                ...firstRow.cells,
-                [detailsColumn.key]: { display: preview, type: 'object' },
-            },
-        };
-        await render(page([row]));
-
-        const event = copyCell(row, 1);
-
-        expect(event.preventDefault).toHaveBeenCalledTimes(1);
-        expect(event.setData).toHaveBeenCalledWith('text/plain', preview);
-    });
-
-    it('copies empty text for a missing cell', async (): Promise<void> => {
-        await render(page([positionalRow]));
-
-        const event = copyCell(positionalRow, 0);
-
-        expect(event.preventDefault).toHaveBeenCalledTimes(1);
-        expect(event.setData).toHaveBeenCalledWith('text/plain', '');
-    });
-
-    it('leaves the default copy untouched when the column key cannot be resolved', async (): Promise<void> => {
-        await render(page([firstRow]));
-
-        const event = copyCell(firstRow, 2);
-
-        expect(event.preventDefault).not.toHaveBeenCalled();
-        expect(event.setData).not.toHaveBeenCalled();
+        expect(copyValue).not.toHaveBeenCalled();
     });
 });
 
@@ -452,5 +497,296 @@ describe('DataViewPanelTable column widths', (): void => {
             columnWidthScope(changedQuery, currentPage.path),
         );
         expect(rdg.columnWidths?.size).toBe(0);
+    });
+
+    it('applies an exact width only to the invoking Table column and returns focus; cancel is unchanged', async (): Promise<void> => {
+        const currentPage = page([firstRow]);
+        const original = new Map<string, ColumnWidth>([
+            [ROOT_ID_COLUMN_KEY, { type: 'resized', width: 90 }],
+            [detailsColumn.key, { type: 'resized', width: 180 }],
+        ]);
+        columnWidthCache.byPath.set(JSON.stringify(currentPage.path), original);
+        await render(currentPage);
+        const invokingHeader = header('details');
+        focusElsewhere();
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resize',
+            view: 'table',
+            columnKey: detailsColumn.key,
+            width: 275,
+        });
+
+        expect(rdg.columnWidths?.get(ROOT_ID_COLUMN_KEY)).toEqual({ type: 'resized', width: 90 });
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 275 });
+        expect(document.activeElement).toBe(invokingHeader);
+
+        focusElsewhere();
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resize',
+            view: 'table',
+            columnKey: detailsColumn.key,
+        });
+
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 275 });
+        expect(document.activeElement).toBe(invokingHeader);
+    });
+
+    it('ignores an exact width above the maximum but still returns focus', async (): Promise<void> => {
+        const currentPage = page([firstRow]);
+        columnWidthCache.byPath.set(
+            JSON.stringify(currentPage.path),
+            new Map<string, ColumnWidth>([[detailsColumn.key, { type: 'resized', width: 180 }]]),
+        );
+        await render(currentPage);
+        focusElsewhere();
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resize',
+            view: 'table',
+            columnKey: detailsColumn.key,
+            width: MAX_COLUMN_WIDTH + 1,
+        });
+
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 180 });
+        expect(document.activeElement).toBe(header('details'));
+    });
+
+    it('fits by content with one RDG resize-handle double-click on the invoking header and keeps the result after pane resize', async (): Promise<void> => {
+        await render(page([firstRow]));
+        act(() => {
+            rdg.onColumnWidthsChange?.(
+                new Map([
+                    [ROOT_ID_COLUMN_KEY, { type: 'measured', width: 110 }],
+                    [detailsColumn.key, { type: 'measured', width: 150 }],
+                ]),
+            );
+        });
+        const detailsHeader = header('details');
+        vi.spyOn(detailsHeader, 'getBoundingClientRect').mockReturnValue(rect(150.5));
+        const handleOf = (target: HTMLElement): HTMLElement => {
+            const handle = target.querySelector<HTMLElement>('.rdg-resize-handle');
+            if (!handle) {
+                throw new Error('Missing resize handle');
+            }
+            return handle;
+        };
+        const detailsDoubleClicks: MouseEvent[] = [];
+        const idDoubleClick = vi.fn();
+        handleOf(detailsHeader).addEventListener('dblclick', (event) => {
+            detailsDoubleClicks.push(event);
+            // RDG's delegated onDoubleClick reports the max-content fit as an explicit width.
+            rdg.onColumnWidthsChange?.(
+                new Map([
+                    [ROOT_ID_COLUMN_KEY, { type: 'measured', width: 110 }],
+                    [detailsColumn.key, { type: 'resized', width: 420 }],
+                ]),
+            );
+        });
+        handleOf(header('_id')).addEventListener('dblclick', idDoubleClick);
+        focusElsewhere();
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'table',
+            columnKey: detailsColumn.key,
+        });
+
+        expect(detailsDoubleClicks).toHaveLength(1);
+        expect(detailsDoubleClicks[0]).toMatchObject({ bubbles: true, cancelable: true, button: 0 });
+        expect(idDoubleClick).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(detailsHeader);
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 420 });
+        expect(rdg.columnWidths?.get(ROOT_ID_COLUMN_KEY)).toEqual({ type: 'measured', width: 110 });
+
+        notifyPaneResize(700);
+        notifyPaneResize(900);
+
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 420 });
+    });
+
+    it('pins an unchanged fit at its rendered fractional width across pane resize and path changes until the query changes', async (): Promise<void> => {
+        const currentPage = page([firstRow]);
+        await render(currentPage);
+        act(() => {
+            rdg.onColumnWidthsChange?.(
+                new Map([
+                    [ROOT_ID_COLUMN_KEY, { type: 'measured', width: 110 }],
+                    [detailsColumn.key, { type: 'measured', width: 150 }],
+                ]),
+            );
+        });
+        vi.spyOn(header('details'), 'getBoundingClientRect').mockReturnValue(rect(184.5));
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'table',
+            columnKey: detailsColumn.key,
+        });
+
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 184.5 });
+        expect(rdg.columnWidths?.get(ROOT_ID_COLUMN_KEY)).toEqual({ type: 'measured', width: 110 });
+        notifyPaneResize(700);
+        notifyPaneResize(900);
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 184.5 });
+        expect(rdg.columnWidths?.has(ROOT_ID_COLUMN_KEY)).toBe(false);
+        expect(columnWidthCache.byPath.get(JSON.stringify(currentPage.path))?.get(detailsColumn.key)).toEqual({
+            type: 'resized',
+            width: 184.5,
+        });
+
+        await render(page(currentPage.rows, ['other']));
+        expect(rdg.columnWidths?.size).toBe(0);
+        await render(currentPage);
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 184.5 });
+
+        const changedQuery = { ...DefaultCollectionViewContext.activeQuery, filter: '{ "status": "active" }' };
+        resetColumnWidthCache(columnWidthCache, columnWidthQueryKey(changedQuery));
+        await render(
+            currentPage,
+            undefined,
+            vi.fn(),
+            vi.fn(),
+            { activeQuery: changedQuery },
+            columnWidthScope(changedQuery, currentPage.path),
+        );
+        expect(rdg.columnWidths?.size).toBe(0);
+    });
+
+    it('does not replace a previously explicit Table width with the rendered fallback', async (): Promise<void> => {
+        const currentPage = page([firstRow]);
+        columnWidthCache.byPath.set(
+            JSON.stringify(currentPage.path),
+            new Map<string, ColumnWidth>([[detailsColumn.key, { type: 'resized', width: 275 }]]),
+        );
+        await render(currentPage);
+        vi.spyOn(header('details'), 'getBoundingClientRect').mockReturnValue(rect(184.5));
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'table',
+            columnKey: detailsColumn.key,
+        });
+
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'resized', width: 275 });
+    });
+
+    it('does not pin a width when the invoking header has no resize handle but still returns focus', async (): Promise<void> => {
+        await render(page([firstRow]));
+        act(() => {
+            rdg.onColumnWidthsChange?.(new Map([[detailsColumn.key, { type: 'measured', width: 150 }]]));
+        });
+        const detailsHeader = header('details');
+        vi.spyOn(detailsHeader, 'getBoundingClientRect').mockReturnValue(rect(184.5));
+        detailsHeader.querySelector('.rdg-resize-handle')?.remove();
+        focusElsewhere();
+
+        await sendResizeMessage({
+            type: 'collectionView.columnResize',
+            action: 'resizeByContent',
+            view: 'table',
+            columnKey: detailsColumn.key,
+        });
+
+        expect(rdg.columnWidths?.get(detailsColumn.key)).toEqual({ type: 'measured', width: 150 });
+        expect(document.activeElement).toBe(detailsHeader);
+    });
+
+    it('stamps scoped native menu context on the header only when its context menu opens', async (): Promise<void> => {
+        await render(page([firstRow]));
+        const detailsHeader = header('details');
+        vi.spyOn(detailsHeader, 'getBoundingClientRect').mockReturnValue(rect(184.5));
+        expect(detailsHeader.dataset.vscodeContext).toBeUndefined();
+
+        const label = detailsHeader.querySelector('span');
+        if (!label) {
+            throw new Error('Missing header label');
+        }
+        const event = openContextMenu(label);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(detailsHeader.dataset.collectionViewColumnKey).toBe(detailsColumn.key);
+        expect(stampedContext(detailsHeader)).toEqual({
+            preventDefaultContextMenuItems: true,
+            collectionViewColumnHeader: true,
+            collectionViewSessionId: 'session-table',
+            collectionViewColumnView: 'table',
+            collectionViewColumnKey: detailsColumn.key,
+            collectionViewColumnLabel: 'details',
+            collectionViewColumnWidth: 184.5,
+        });
+        expect(header('_id').dataset.vscodeContext).toBeUndefined();
+
+        vi.spyOn(detailsHeader, 'getBoundingClientRect').mockReturnValue(rect(260));
+        expect(openContextMenu(detailsHeader).defaultPrevented).toBe(false);
+        expect(stampedContext(detailsHeader)).toMatchObject({ collectionViewColumnWidth: 260 });
+    });
+
+    it('restores the invoking header when the native menu closes with body focused, without stealing other focus', async (): Promise<void> => {
+        vi.useFakeTimers();
+        try {
+            await render(page([firstRow]));
+            const detailsHeader = header('details');
+            detailsHeader.tabIndex = -1;
+            detailsHeader.focus();
+            openContextMenu(detailsHeader);
+            detailsHeader.blur();
+            expect(document.activeElement).toBe(document.body);
+
+            act(() => {
+                window.dispatchEvent(new FocusEvent('focus'));
+                vi.runAllTimers();
+            });
+            expect(document.activeElement).toBe(detailsHeader);
+
+            openContextMenu(detailsHeader);
+            const outside = focusElsewhere();
+            act(() => {
+                window.dispatchEvent(new FocusEvent('focus'));
+                vi.runAllTimers();
+            });
+            expect(document.activeElement).toBe(outside);
+
+            detailsHeader.blur();
+            outside.blur();
+            act(() => {
+                window.dispatchEvent(new FocusEvent('focus'));
+                vi.runAllTimers();
+            });
+            expect(document.activeElement).toBe(document.body);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('stamps context on a header that is rendered after mount, as RDG does when scrolling columns into view', async (): Promise<void> => {
+        await render(page([firstRow]));
+        const headerRow = header('details').parentElement;
+        if (!headerRow) {
+            throw new Error('Missing header row');
+        }
+        const virtualizedHeader = document.createElement('div');
+        virtualizedHeader.setAttribute('role', 'columnheader');
+        virtualizedHeader.setAttribute('aria-colindex', '2');
+        virtualizedHeader.textContent = 'details';
+        headerRow.appendChild(virtualizedHeader);
+
+        const event = openContextMenu(virtualizedHeader);
+
+        expect(event.defaultPrevented).toBe(false);
+        const context = stampedContext(virtualizedHeader);
+        expect(context).toMatchObject({
+            collectionViewSessionId: 'session-table',
+            collectionViewColumnView: 'table',
+            collectionViewColumnKey: detailsColumn.key,
+            collectionViewColumnLabel: 'details',
+        });
+        expect(typeof context.collectionViewColumnWidth).toBe('number');
     });
 });

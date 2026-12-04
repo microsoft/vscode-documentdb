@@ -532,7 +532,6 @@ src/services/taskService/
 │       ├── RetryOrchestrator.ts        # Retry logic
 │       └── WriteStats.ts               # Statistics aggregation
 └── tasks/
-    ├── DemoTask.ts                     # Simple example task
     └── copy-and-paste/
         ├── CopyPasteCollectionTask.ts  # Main copy-paste task
         └── copyPasteConfig.ts          # Configuration types

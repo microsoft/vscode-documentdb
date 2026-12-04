@@ -55,6 +55,14 @@ function gridCell(rowIndex: number, columnIndex: number): HTMLElement {
     return cell;
 }
 
+function copyFrom(target: HTMLElement): ReturnType<typeof vi.fn> {
+    const setData = vi.fn();
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { setData } });
+    target.dispatchEvent(event);
+    return setData;
+}
+
 beforeEach((): void => {
     vi.stubGlobal('CSS', { escape: (value: string): string => value });
     const querySelector = Element.prototype.querySelector;
@@ -85,7 +93,7 @@ afterEach(async (): Promise<void> => {
 
 describe('DataViewPanelTree disclosure', (): void => {
     it('toggles from the full Field cell or its text but not from a leaf or another column', async (): Promise<void> => {
-        await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));
+        await act(async () => root.render(<DataViewPanelTree nodes={nodes} columnResizeSessionId="session-tree" />));
         const fieldCell = gridCell(3, 1);
         const expander = fieldCell.querySelector('button');
         const label = fieldCell.querySelector<HTMLElement>('.treeFieldText');
@@ -114,8 +122,125 @@ describe('DataViewPanelTree disclosure', (): void => {
         expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
     });
 
+    describe('DataViewPanelTree native Copy', (): void => {
+        it.each([
+            { rows: [], name: 'empty' },
+            { rows: nodes, name: 'populated' },
+        ])('copies exact header labels on a $name page', async ({ rows }): Promise<void> => {
+            await act(async () => root.render(<DataViewPanelTree nodes={rows} columnResizeSessionId="session-tree" />));
+            for (const [index, label] of ['Field', 'Value', 'Type'].entries()) {
+                const header = host.querySelector<HTMLElement>(`[role="columnheader"][aria-colindex="${index + 1}"]`);
+                if (!header) {
+                    throw new Error(`Missing header ${label}`);
+                }
+                await act(async () => header.focus());
+                expect(copyFrom(document.body)).toHaveBeenCalledExactlyOnceWith('text/plain', label);
+            }
+        });
+
+        it('copies focused Field and Type labels, but addresses Value copy and right clicks by node, not visible row', async (): Promise<void> => {
+            const pageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+            const copyValue = vi.fn();
+            await act(async () =>
+                root.render(
+                    <DataViewPanelTree
+                        nodes={nodes}
+                        columnResizeSessionId="session-tree"
+                        copyPageId={pageId}
+                        copyValue={copyValue}
+                    />,
+                ),
+            );
+            const rootField = gridCell(3, 1);
+            const focused = gridCell(3, 2);
+            await act(async () => rootField.focus());
+            expect(copyFrom(document.body)).toHaveBeenCalledExactlyOnceWith('text/plain', '"zulu"');
+            await act(async () => focused.focus());
+            expect(copyFrom(document.body)).not.toHaveBeenCalled();
+            expect(copyValue).toHaveBeenCalledExactlyOnceWith({ view: 'tree', pageId, nodeIndex: 0, column: 'value' });
+
+            await act(async () => rootField.click());
+            const type = gridCell(4, 3);
+            await act(async () => type.focus());
+            expect(copyFrom(type)).toHaveBeenCalledExactlyOnceWith('text/plain', 'Int32');
+
+            await act(async () => focused.focus());
+            const clicked = gridCell(4, 2);
+            clicked.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 }));
+            expect(document.activeElement).toBe(focused);
+            expect(JSON.parse(clicked.dataset.vscodeContext ?? '{}')).toEqual({
+                view: 'tree',
+                pageId,
+                nodeIndex: 1,
+                column: 'value',
+                preventDefaultContextMenuItems: true,
+                collectionViewCopyKind: 'value',
+                collectionViewSessionId: 'session-tree',
+            });
+            vi.useFakeTimers();
+            try {
+                act(() => {
+                    focused.blur();
+                    window.dispatchEvent(new FocusEvent('focus'));
+                    vi.advanceTimersByTime(0);
+                });
+                expect(document.activeElement).toBe(focused);
+            } finally {
+                vi.useRealTimers();
+            }
+            await act(async () => rootField.click());
+            expect(clicked.isConnected).toBe(false);
+        });
+
+        it('restores the keyboard menu cell only if the workbench leaves focus on the body', async (): Promise<void> => {
+            await act(async () =>
+                root.render(
+                    <DataViewPanelTree
+                        nodes={nodes}
+                        columnResizeSessionId="session-tree"
+                        copyPageId="c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a"
+                        copyValue={vi.fn()}
+                    />,
+                ),
+            );
+            const cell = gridCell(3, 2);
+            const openKeyboardMenu = (): void => {
+                cell.focus();
+                cell.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }),
+                );
+                cell.blur();
+            };
+            const returnFromMenu = (): void => {
+                window.dispatchEvent(new FocusEvent('focus'));
+                vi.advanceTimersByTime(0);
+            };
+
+            vi.useFakeTimers();
+            try {
+                act(() => {
+                    openKeyboardMenu();
+                    expect(document.activeElement).toBe(document.body);
+                    returnFromMenu();
+                });
+                expect(document.activeElement).toBe(cell);
+
+                const outside = document.createElement('button');
+                host.appendChild(outside);
+                act(() => {
+                    openKeyboardMenu();
+                    outside.focus();
+                    returnFromMenu();
+                });
+                expect(document.activeElement).toBe(outside);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
+
     it('uses the shared button without adding a Tab stop and keeps Enter expansion on the Field cell', async (): Promise<void> => {
-        await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));
+        await act(async () => root.render(<DataViewPanelTree nodes={nodes} columnResizeSessionId="session-tree" />));
         const fieldCell = gridCell(3, 1);
         const expander = fieldCell.querySelector('button');
         if (!expander) {
@@ -148,7 +273,7 @@ describe('DataViewPanelTree disclosure', (): void => {
 
 describe('DataViewPanelTree replacement focus', (): void => {
     it('restores a removed descendant to its sorted root Value cell after a delayed refresh without stealing outside focus', async (): Promise<void> => {
-        await act(async () => root.render(<DataViewPanelTree nodes={nodes} />));
+        await act(async () => root.render(<DataViewPanelTree nodes={nodes} columnResizeSessionId="session-tree" />));
         const expander = gridCell(3, 1).querySelector('button');
         if (!expander) {
             throw new Error('Missing Tree root expander');
@@ -167,7 +292,7 @@ describe('DataViewPanelTree replacement focus', (): void => {
         await act(async () => {
             resolveRefresh([...nodes]);
             const replacement = await refresh;
-            root.render(<DataViewPanelTree nodes={replacement} />);
+            root.render(<DataViewPanelTree nodes={replacement} columnResizeSessionId="session-tree" />);
         });
 
         expect(descendant.isConnected).toBe(false);
@@ -181,7 +306,9 @@ describe('DataViewPanelTree replacement focus', (): void => {
         const outside = document.createElement('button');
         host.appendChild(outside);
         outside.focus();
-        await act(async () => root.render(<DataViewPanelTree nodes={[...nodes]} />));
+        await act(async () =>
+            root.render(<DataViewPanelTree nodes={[...nodes]} columnResizeSessionId="session-tree" />),
+        );
 
         expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(6);
         expect(document.activeElement).toBe(outside);
@@ -199,7 +326,9 @@ describe('DataViewPanelTree replacement focus', (): void => {
             value: { display: '{}', type: 'object' },
             expandable: false,
         };
-        await act(async () => root.render(<DataViewPanelTree nodes={[...nodes, extraRoot]} />));
+        await act(async () =>
+            root.render(<DataViewPanelTree nodes={[...nodes, extraRoot]} columnResizeSessionId="session-tree" />),
+        );
 
         expect(samePositionDescendant.isConnected).toBe(false);
         expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);

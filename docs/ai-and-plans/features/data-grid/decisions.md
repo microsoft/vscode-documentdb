@@ -20,6 +20,8 @@ implementation remains subject to the planned work items and later gates.
 | 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
 | 0007 | Column-width hold release and width scope         | Accepted | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
 | 0008 | Position-based Tree node keys                     | Accepted | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
+| 0009 | Header-menu column sizing without dragging        | Accepted | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
+| 0010 | Additive projection header hints                  | Accepted | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -273,6 +275,9 @@ and platform copy shortcuts such as Ctrl+Insert, rather than restricting the
 implementation to a remembered Ctrl/Cmd+C keydown. This clarifies O3's input
 route; typed copy and range selection remain out of scope.
 
+The display-only restriction was superseded on the unified Table/Tree Copy branch. See
+[the current design](./design.md) for native label and value Copy. Range selection remains out of scope.
+
 ## 0007 - Column-width hold release and width scope
 
 **Status:** Accepted · **Date:** 2026-12-01
@@ -327,3 +332,79 @@ field/path order, preorder, and the array expansion bound remain unchanged.
 
 This approval is recorded as WI-R1/C4 option A in the
 [Copilot PR review triage table](./iterations/08-copilot-pr-review-triage.md#operator-decisions-2026-12-01).
+
+## 0009 - Header-menu column sizing without dragging
+
+**Status:** Accepted · **Date:** 2026-12-02
+
+### Question
+
+[#776](https://github.com/microsoft/vscode-documentdb/issues/776) needs column resizing in
+Table and Tree with a single pointer, without dragging or a physical keyboard. How should
+**Size Column to Fit** measure the content, and how much of Table's width policy should Tree
+share?
+
+### Decision
+
+- **Native header menu.** **Set Column Width…** and **Size Column to Fit** are host commands
+  under `webview/context`. Each header gets its scoped `data-vscode-context` in a capture-phase
+  `contextmenu` listener, because RDG virtualizes headers. Collection View's context-menu
+  suppression exempts stamped headers, since VS Code ignores a prevented `contextmenu` event.
+- **Set Column Width…** uses a VS Code input box prefilled with the rendered width. It accepts
+  the column minimum up to 2000 px and stores `{ type: 'resized', width }` for that column only.
+- **Size Column to Fit uses RDG's own fit.** It sends a synthetic `dblclick` to the header's
+  `.rdg-resize-handle`, so RDG fits the column to `max-content` and reports a `resized` width.
+  It fits **rendered rows only**. The operator chose this for minimal code and accepted the
+  dependence on scroll position.
+- **Tree keeps RDG's automatic sizing.** Tree has three columns and holds only explicit
+  overrides in a plain `columnWidths` map. It does not use Table's 320 px cap, fill or holds.
+- **Focus.** After a command, and when the webview regains focus after the menu closed with
+  `body` active, focus returns to the invoking header. A later click on a data cell may need
+  a second click; the operator accepted this.
+
+Rejected alternatives:
+
+- **Measuring every loaded row ourselves** with canvas text metrics. It included offscreen
+  rows, but added measurement code that had to mirror cell fonts, padding and type glyphs.
+- **Deleting the width override to refit,** as Cosmos DB's Query Editor does. That is reset to
+  automatic, which belongs to [#1161](https://github.com/microsoft/vscode-documentdb/issues/1161),
+  and the result is not fixed when the pane resizes.
+- **A Fluent menu and dialog in the webview.** Decision 0002 requires native menus.
+- **Sharing `useStableColumnWidths` with Tree.** It imposed Table's automatic-width policy.
+
+Recheck the synthetic double-click and the header DOM on any RDG upgrade; see
+[#1151](https://github.com/microsoft/vscode-documentdb/issues/1151#issuecomment-7349846705).
+
+### Evidence
+
+- `DataViewPanelTable.test.tsx` and `DataViewPanelTree.test.tsx` cover exact width, Cancel,
+  one handle `dblclick` per fit, stable neighbors, pane-resize stability, menu context on a
+  header rendered after mount, and focus return after focus moved elsewhere.
+- An operator F5 pass on 2026-12-02 confirmed both commands, pointer and keyboard menus,
+  scrolled-in headers, Tree sizing and focus after Escape.
+
+## 0010 - Additive projection header hints
+
+**Status:** Accepted · **Date:** 2026-12-03 · **PR:** #1171
+
+### Decision
+
+Merge header hints from the executed projection with columns discovered from the current page.
+Hints retain selected columns even when every returned document lacks the field or the result
+is empty. They never hide fields returned by the data or manufacture rows, cell values,
+document identities or shared completion-schema knowledge.
+
+Root `_id` remains first when returned or hinted. Other hinted columns follow projection order,
+then additional returned columns follow discovery order. Positive selections and computed
+outputs contribute hints at the active nested path; exclusions do not. Inclusion projections
+retain their implicit root `_id` unless explicitly excluded.
+
+### Rationale and alternatives
+
+The operator approved additive hints because "it's just a hint and fields in data will still
+show up." This replaces the draft's result-only discovery and its no-columns-on-empty-result
+behavior, while retaining real data as the source of cell values.
+
+A dummy document was considered and rejected in favor of explicit column metadata: hints do
+not need synthetic result rows and cannot contaminate row identity, copy addresses or schema
+inference.

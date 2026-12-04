@@ -46,12 +46,14 @@ treat `status: historical` or `status: superseded` as current.
 | [build-and-test-stack](./features/build-and-test-stack/README.md)         | Vite host and webview builds, Vitest, packaged checks, CI tiers, and modernization history               | active                                         |
 | [e2e-testing](./features/e2e-testing/README.md)                           | The planned installed-workbench and webview end-to-end test iteration                                    | planned                                        |
 | [data-grid](./features/data-grid/README.md)                               | Collection View Table and Tree results, with nested-data navigation and grid-neutral shaping             | implemented on feature branch, not yet shipped |
+| [accessibility](./features/accessibility/README.md)                       | Keyboard workflows, non-drag column resizing, contrast evidence and remaining workbench verification     | triaged; tester verification pending           |
 | [survey](./features/survey/README.md)                                     | Survey refresh: simpler eligibility, broader activity coverage, cohort telemetry, and invitation surface | draft #992; enabled                            |
 | [docs-site](./features/docs-site/README.md)                               | The GitHub Pages documentation site: Just the Docs theme, OS dark mode, local preview                    | draft #420                                     |
 | [pre-release-polish](./features/pre-release-polish/README.md)             | Cross-feature visual and documentation refinements prepared for the 1.0 release                          | active                                         |
 | [sovereign-clouds](./features/sovereign-clouds/README.md)                 | Entra sign-in in Azure Government and China: per-cloud token audience, Entra error classifier            | implemented; sovereign checks pending          |
 | [Diagnose connection](./features/connectivity-troubleshooter/README.md)   | Read-only connection diagnosis, a server summary and readable Markdown diagnostics (#100)                | implemented; handover blocked on operator      |
 | [deep-links](./features/deep-links/README.md)                             | `vscode://` links: action routing, `/connect`, `/local`, `/connect/azure` for Azure portal links         | active; iteration 3 implemented                |
+| [connection-lifecycle](./features/connection-lifecycle/README.md)         | Renewal, disconnect and identity-bound tabs, including permanently read-only retained views              | feature branch; integration/live gates pending |
 
 Everything else is a single file at this root, such as:
 

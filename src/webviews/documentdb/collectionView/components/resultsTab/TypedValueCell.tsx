@@ -7,7 +7,7 @@ import { makeStyles, Tooltip } from '@fluentui/react-components';
 import * as l10n from '@vscode/l10n';
 import { type JSX } from 'react';
 import { type GridCellValue } from '../../../../../utils/documentGrid/types';
-import { bsonStringToDisplayString } from '../../../../utils/documentGrid/typeToDisplayString';
+import { bsonStringToDisplayString } from '../../../../../utils/documentGrid/typeToDisplayString';
 
 const typeGlyphs: Readonly<Record<string, string>> = {
     string: 'Ab',
@@ -59,7 +59,9 @@ const useStyles = makeStyles({
         marginInlineStart: 'auto',
         paddingInlineStart: '3px',
         fontSize: 'smaller',
-        opacity: 0.4,
+        // Inherits the row color, so it follows selection and theme overrides. Below about 0.67
+        // the marker drops under 4.5:1 on hovered and selected rows in Dark 2026 (#382, #771).
+        opacity: 0.8,
     },
     srOnly: {
         position: 'absolute',

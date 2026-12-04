@@ -5,19 +5,28 @@
 
 import * as l10n from '@vscode/l10n';
 import * as React from 'react';
-import { Cell, DataGrid, Row, type Column, type DataGridHandle } from 'react-data-grid';
+import { Cell, DataGrid, Row, type Column, type ColumnWidths, type DataGridHandle } from 'react-data-grid';
 // eslint-disable-next-line import/no-internal-modules -- beta.64 explicitly exports this public stylesheet subpath.
 import 'react-data-grid/lib/styles.css';
-import { type TreeNode } from '../../../../../utils/documentGrid/types';
+import { treeTypeText } from '../../../../../utils/documentGrid/typeToDisplayString';
+import {
+    type GridCellAddress,
+    type TreeCellAddress,
+    type TreeColumnKey,
+    type TreeNode,
+} from '../../../../../utils/documentGrid/types';
 import { ExpandCollapseButton } from '../../../../components/ExpandCollapseButton';
-import { bsonStringToDisplayString } from '../../../../utils/documentGrid/typeToDisplayString';
 import './dataGridTheme.scss';
+import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
 import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
-import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
+import { gridCellCopyContext, useFocusedCellCopy } from './useFocusedCellCopyFallback';
 import { useTreeRows } from './useTreeRows';
 
 interface DataViewPanelTreeProps {
     readonly nodes: readonly TreeNode[];
+    readonly columnResizeSessionId: string;
+    readonly copyPageId?: string;
+    readonly copyValue?: (address: GridCellAddress) => void;
 }
 
 interface TreeFocusRecord {
@@ -26,30 +35,52 @@ interface TreeFocusRecord {
     readonly rowIdx: number;
 }
 
-function treeCellText(row: TreeNode, key: Column<TreeNode>['key']): string {
-    switch (key) {
-        case 'field':
-            return row.field;
-        case 'value':
-            return row.value.display;
-        case 'type':
-            return row.depth === 0 ? l10n.t('Document') : bsonStringToDisplayString(row.value.type);
-        default:
-            return '';
-    }
-}
+const TREE_COLUMN_MIN_WIDTH = 100;
 
-export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.Element => {
+const TREE_COLUMN_KEYS: ReadonlySet<string> = new Set(['field', 'value', 'type']);
+
+export const DataViewPanelTree = ({
+    nodes,
+    columnResizeSessionId,
+    copyPageId,
+    copyValue,
+}: DataViewPanelTreeProps): React.JSX.Element => {
     const gridRef = React.useRef<DataGridHandle>(null);
     useColumnResizeKeyboardGuard(gridRef);
     const focusedCellRef = React.useRef<TreeFocusRecord | undefined>(undefined);
     const previousNodesRef = React.useRef(nodes);
     const { rows, expandedKeys, setExpanded } = useTreeRows(nodes);
+    const [columnWidths, setColumnWidths] = React.useState<ColumnWidths>(() => new Map());
+    const resizeColumn = React.useCallback((columnKey: string, width: number): void => {
+        if (!TREE_COLUMN_KEYS.has(columnKey) || !Number.isSafeInteger(width) || width <= 0) {
+            return;
+        }
+        setColumnWidths((previous) => new Map(previous).set(columnKey, { type: 'resized', width }));
+    }, []);
+    const commitFittedWidth = React.useCallback((columnKey: string, width: number): void => {
+        if (!TREE_COLUMN_KEYS.has(columnKey) || !Number.isFinite(width) || width <= 0) {
+            return;
+        }
+        setColumnWidths((previous) =>
+            previous.get(columnKey)?.type === 'resized'
+                ? previous
+                : new Map(previous).set(columnKey, { type: 'resized', width }),
+        );
+    }, []);
+    const headerActions = React.useMemo(
+        () =>
+            [
+                { key: 'field', label: l10n.t('Field'), minWidth: TREE_COLUMN_MIN_WIDTH },
+                { key: 'value', label: l10n.t('Value'), minWidth: TREE_COLUMN_MIN_WIDTH },
+                { key: 'type', label: l10n.t('Type'), minWidth: TREE_COLUMN_MIN_WIDTH },
+            ] as const,
+        [],
+    );
     const columns = React.useMemo<readonly Column<TreeNode>[]>(
-        (): readonly Column<TreeNode>[] => [
+        () => [
             {
-                key: 'field',
-                name: l10n.t('Field'),
+                key: headerActions[0].key,
+                name: headerActions[0].label,
                 cellClass: (row): string => (row.expandable ? 'treeFieldCell treeExpandableCell' : 'treeFieldCell'),
                 renderCell: ({ row }): React.ReactNode => (
                     <>
@@ -78,32 +109,60 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                         ) : (
                             <span className="treeExpanderSlot" aria-hidden="true" />
                         )}
-                        <span className="treeFieldText">{treeCellText(row, 'field')}</span>
+                        <span className="treeFieldText">{row.field}</span>
                     </>
                 ),
             },
             {
-                key: 'value',
-                name: l10n.t('Value'),
-                renderCell: ({ row }): string => treeCellText(row, 'value'),
+                key: headerActions[1].key,
+                name: headerActions[1].label,
+                renderCell: ({ row }): string => row.value.display,
             },
             {
-                key: 'type',
-                name: l10n.t('Type'),
-                renderCell: ({ row }): string => treeCellText(row, 'type'),
+                key: headerActions[2].key,
+                name: headerActions[2].label,
+                renderCell: ({ row }): string => treeTypeText(row),
             },
         ],
-        [expandedKeys],
+        [expandedKeys, headerActions],
     );
-    const focusedCellText = React.useCallback(
-        (rowIdx: number, columnIdx: number): string | undefined => {
+    useCollectionViewColumnHeaderActions({
+        gridRef,
+        sessionId: columnResizeSessionId,
+        view: 'tree',
+        columns: headerActions,
+        resizeColumn,
+        commitFittedWidth,
+    });
+    const nodeIndexes = React.useMemo(() => new Map(nodes.map((node, index) => [node.key, index])), [nodes]);
+    function treeCellAddress(row: TreeNode, column: TreeColumnKey): TreeCellAddress | undefined {
+        const nodeIndex = nodeIndexes.get(row.key);
+        return copyPageId !== undefined && nodeIndex !== undefined
+            ? { view: 'tree', pageId: copyPageId, nodeIndex, column }
+            : undefined;
+    }
+    useFocusedCellCopy(
+        gridRef,
+        (rowIdx, columnIdx) => {
+            const header = headerActions[columnIdx];
+            if (!header) {
+                return undefined;
+            }
+            if (rowIdx === -1) {
+                return { label: header.label };
+            }
             const row = rows[rowIdx];
-            const column = columns[columnIdx];
-            return row === undefined || column === undefined ? undefined : treeCellText(row, column.key);
+            if (!row) {
+                return undefined;
+            }
+            if (header.key === 'field' || header.key === 'type') {
+                return { label: header.key === 'field' ? row.field : treeTypeText(row) };
+            }
+            const address = copyValue && treeCellAddress(row, header.key);
+            return address && { address };
         },
-        [columns, rows],
+        copyValue,
     );
-    useFocusedCellCopyFallback(gridRef, focusedCellText);
 
     React.useLayoutEffect(() => {
         if (previousNodesRef.current === nodes) {
@@ -185,6 +244,8 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
             aria-label={l10n.t('Tree View')}
             className="documentDataGrid"
             columns={columns}
+            columnWidths={columnWidths}
+            onColumnWidthsChange={setColumnWidths}
             rows={rows}
             getRowKey={(row): string => row.key}
             defaultColumnOptions={{ minWidth: 100, resizable: true }}
@@ -197,37 +258,39 @@ export const DataViewPanelTree = ({ nodes }: DataViewPanelTreeProps): React.JSX.
                 setActivePosition({ shouldFocus: true });
                 setExpanded(row, !expandedKeys.has(row.key));
             }}
-            onCellCopy={({ column, row }, event): void => {
-                event.preventDefault();
-                event.clipboardData.setData('text/plain', treeCellText(row, column.key));
-            }}
             renderers={{
                 // Name the Field cell from its value, not its nested expander's action label.
-                renderCell: (key, props): React.ReactNode => (
-                    <Cell
-                        key={key}
-                        {...props}
-                        aria-label={props.column.key === 'field' ? props.row.field : undefined}
-                        onFocusCapture={(event): void => {
-                            props.onFocusCapture?.(event);
-                            if (!event.defaultPrevented && event.target === event.currentTarget) {
-                                focusedCellRef.current = {
-                                    key: props.row.key,
-                                    idx: props.column.idx,
-                                    rowIdx: props.rowIdx,
-                                };
-                                // Native Tab exit uses the remembered position, not the focused DOM cell.
-                                props.setActivePosition({ rowIdx: props.rowIdx, idx: props.column.idx });
-                            }
-                        }}
-                        onKeyDown={(event): void => {
-                            props.onKeyDown?.(event);
-                            if (!event.defaultPrevented && props.column.key === 'field') {
-                                onTreeKeyDown(props.row, props.rowIdx, props.setActivePosition, event);
-                            }
-                        }}
-                    />
-                ),
+                renderCell: (key, props): React.ReactNode => {
+                    const column = headerActions[props.column.idx]?.key;
+                    const address = column && (column !== 'value' || copyValue) && treeCellAddress(props.row, column);
+                    return (
+                        <Cell
+                            key={key}
+                            {...props}
+                            aria-label={props.column.key === 'field' ? props.row.field : undefined}
+                            aria-keyshortcuts={address?.column === 'value' ? 'Alt+Shift+C' : undefined}
+                            data-vscode-context={address && gridCellCopyContext(columnResizeSessionId, address)}
+                            onFocusCapture={(event): void => {
+                                props.onFocusCapture?.(event);
+                                if (!event.defaultPrevented && event.target === event.currentTarget) {
+                                    focusedCellRef.current = {
+                                        key: props.row.key,
+                                        idx: props.column.idx,
+                                        rowIdx: props.rowIdx,
+                                    };
+                                    // Native Tab exit uses the remembered position, not the focused DOM cell.
+                                    props.setActivePosition({ rowIdx: props.rowIdx, idx: props.column.idx });
+                                }
+                            }}
+                            onKeyDown={(event): void => {
+                                props.onKeyDown?.(event);
+                                if (!event.defaultPrevented && props.column.key === 'field') {
+                                    onTreeKeyDown(props.row, props.rowIdx, props.setActivePosition, event);
+                                }
+                            }}
+                        />
+                    );
+                },
                 renderRow: (key, props): React.ReactNode => (
                     <Row
                         key={key}

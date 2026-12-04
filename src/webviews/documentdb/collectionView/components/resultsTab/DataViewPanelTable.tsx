@@ -8,14 +8,22 @@ import * as React from 'react';
 import { Cell, DataGrid, Row, type Column, type DataGridHandle, type DefaultColumnOptions } from 'react-data-grid';
 // eslint-disable-next-line import/no-internal-modules -- beta.64 explicitly exports this public stylesheet subpath.
 import 'react-data-grid/lib/styles.css';
-import { getCell, type ColumnKey, type TablePage, type TableRow } from '../../../../../utils/documentGrid/types';
+import {
+    getCell,
+    type ColumnKey,
+    type GridCellAddress,
+    type TableCellAddress,
+    type TablePage,
+    type TableRow,
+} from '../../../../../utils/documentGrid/types';
 import { CollectionViewContext } from '../../collectionViewContext';
 import './dataGridTheme.scss';
 import './dataViewPanelTable.scss';
 import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
+import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
 import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
-import { useFocusedCellCopyFallback } from './useFocusedCellCopyFallback';
+import { gridCellCopyContext, useFocusedCellCopy } from './useFocusedCellCopyFallback';
 import { useStableColumnWidths, type ColumnWidthCache, type ColumnWidthScope } from './useStableColumnWidths';
 
 interface DataViewPanelTableProps {
@@ -23,23 +31,33 @@ interface DataViewPanelTableProps {
     readonly selectedRowKeys: readonly string[];
     readonly onSelectedRowKeysChange: (rowKeys: readonly string[]) => void;
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
+    readonly columnResizeSessionId: string;
     readonly columnWidthCache: ColumnWidthCache;
     /** Decided when the page was accepted; without it, widths are neither restored nor remembered. */
     readonly widthScope?: ColumnWidthScope;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
+    readonly copyValue?: (address: GridCellAddress) => void;
 }
 
 export interface DataViewPanelTableFocusRequest {
     readonly page: TablePage;
-    readonly rowKey: string;
+    readonly rowKey?: string;
+    readonly stepOut?: { readonly origin: HTMLElement; readonly columnKey: ColumnKey };
 }
 
 const defaultColumnOptions: DefaultColumnOptions<TableRow, unknown> = {
     resizable: true,
 };
 
-function tableCellText(row: TableRow, key: ColumnKey): string {
-    return getCell(row, key)?.display ?? '';
+function tableCellAddress(
+    page: TablePage | undefined,
+    row: TableRow,
+    columnIndex: number,
+): TableCellAddress | undefined {
+    const column = page?.columns[columnIndex];
+    return page?.copyPageId && row.copyRowIndex !== undefined && column && getCell(row, column.key)
+        ? { view: 'table', pageId: page.copyPageId, rowIndex: row.copyRowIndex, columnIndex }
+        : undefined;
 }
 
 export function DataViewPanelTable({
@@ -47,9 +65,11 @@ export function DataViewPanelTable({
     selectedRowKeys,
     onSelectedRowKeysChange,
     onStepIn,
+    columnResizeSessionId,
     columnWidthCache,
     widthScope,
     focusRequest,
+    copyValue,
 }: DataViewPanelTableProps): React.JSX.Element {
     const [currentContext] = React.useContext(CollectionViewContext);
     const gridRef = React.useRef<DataGridHandle>(null);
@@ -72,23 +92,68 @@ export function DataViewPanelTable({
     );
     const { overrideFor } = stableColumnWidths;
     const selectedRows = React.useMemo(() => new Set(selectedRowKeys), [selectedRowKeys]);
+    const headerActions = React.useMemo(
+        () =>
+            (page?.columns ?? []).map((column) => ({
+                key: column.key,
+                label: column.label,
+                minWidth: 50,
+            })),
+        [page?.columns],
+    );
+    useCollectionViewColumnHeaderActions({
+        gridRef,
+        sessionId: columnResizeSessionId,
+        view: 'table',
+        columns: headerActions,
+        resizeColumn: stableColumnWidths.resizeColumn,
+        commitFittedWidth: stableColumnWidths.commitFittedWidth,
+    });
     React.useEffect(() => (): void => onSelectedRowKeysChange([]), [onSelectedRowKeysChange]);
     React.useLayoutEffect(() => {
         if (
             focusRequest === undefined ||
             handledFocusRequestRef.current === focusRequest ||
-            focusRequest.page !== page
+            focusRequest.page !== page ||
+            page.columns.length === 0
         ) {
             return;
         }
         handledFocusRequestRef.current = focusRequest;
-        const rowIdx = focusRequest.page.rows.findIndex((row) => row.rowKey === focusRequest.rowKey);
-        const grid = gridRef.current?.element;
+        const { rows, columns } = focusRequest.page;
+        const rowIdx = rows.findIndex((row) => row.rowKey === focusRequest.rowKey);
+        const gridHandle = gridRef.current;
+        const grid = gridHandle?.element;
         const activeElement = document.activeElement;
-        if (rowIdx === -1 || !grid || (activeElement !== document.body && !grid.contains(activeElement))) {
+        if (!grid || (activeElement !== document.body && !grid.contains(activeElement))) {
             return;
         }
-        gridRef.current?.setActivePosition({ idx: 0, rowIdx }, { shouldFocus: true });
+
+        const { stepOut } = focusRequest;
+        if (!stepOut) {
+            if (rowIdx !== -1) {
+                gridHandle.setActivePosition({ idx: 0, rowIdx }, { shouldFocus: true });
+            }
+            return;
+        }
+
+        if (activeElement !== stepOut.origin && (activeElement !== document.body || stepOut.origin.isConnected)) {
+            return;
+        }
+        const fromHeader = stepOut.origin.matches('[role="columnheader"]');
+        const row = rows[rowIdx];
+        const objectColumn = columns.findIndex((column) => column.key === stepOut.columnKey);
+        const idx =
+            fromHeader || (row && getCell(row, stepOut.columnKey)?.type === 'object') ? Math.max(0, objectColumn) : 0;
+        const targetRow = fromHeader || rows.length === 0 ? -1 : Math.max(0, rowIdx);
+        gridHandle.setActivePosition({ idx, rowIdx: targetRow }, { shouldFocus: true });
+
+        // RDG does not refocus when the coordinates are unchanged but the old cell was replaced.
+        const selector =
+            targetRow === -1
+                ? `[role="columnheader"][aria-colindex="${idx + 1}"]`
+                : `[role="row"][aria-rowindex="${targetRow + 2}"] [role="gridcell"][aria-colindex="${idx + 1}"]`;
+        grid.querySelector<HTMLElement>(selector)?.focus();
     }, [focusRequest, page]);
 
     function selectRow(row: TableRow, gesture: 'replace' | 'toggle' | 'extend'): void {
@@ -176,15 +241,19 @@ export function DataViewPanelTable({
             ),
         [page?.columns, overrideFor],
     );
-    const focusedCellText = React.useCallback(
-        (rowIdx: number, columnIdx: number): string | undefined => {
+    useFocusedCellCopy(
+        gridRef,
+        (rowIdx, columnIdx) => {
+            if (rowIdx === -1) {
+                const column = page?.columns[columnIdx];
+                return column && { label: column.label };
+            }
             const row = page?.rows[rowIdx];
-            const key = page?.columns[columnIdx]?.key;
-            return row === undefined || key === undefined ? undefined : tableCellText(row, key);
+            const address = copyValue && row && tableCellAddress(page, row, columnIdx);
+            return address && { address };
         },
-        [page],
+        copyValue,
     );
-    useFocusedCellCopyFallback(gridRef, focusedCellText);
 
     if (currentContext.isFirstTimeLoad) {
         return <LoadingAnimationTable />;
@@ -222,28 +291,25 @@ export function DataViewPanelTable({
                     onStepIn(row.rowKey, columnKey, 'pointer');
                 }
             }}
-            onCellCopy={({ column, row }, event): void => {
-                const columnKey = page?.columns[column.idx]?.key;
-                if (columnKey === undefined) {
-                    return;
-                }
-                event.preventDefault();
-                event.clipboardData.setData('text/plain', tableCellText(row, columnKey));
-            }}
             renderers={{
-                renderCell: (key, props): React.JSX.Element => (
-                    <Cell
-                        key={key}
-                        {...props}
-                        onFocusCapture={(event): void => {
-                            props.onFocusCapture?.(event);
-                            if (!event.defaultPrevented && event.target === event.currentTarget) {
-                                // Native Tab exit uses the remembered position, not the focused DOM cell.
-                                props.setActivePosition({ rowIdx: props.rowIdx, idx: props.column.idx });
-                            }
-                        }}
-                    />
-                ),
+                renderCell: (key, props): React.JSX.Element => {
+                    const address = copyValue && tableCellAddress(page, props.row, props.column.idx);
+                    return (
+                        <Cell
+                            key={key}
+                            {...props}
+                            data-vscode-context={address && gridCellCopyContext(columnResizeSessionId, address)}
+                            aria-keyshortcuts={address ? 'Alt+Shift+C' : undefined}
+                            onFocusCapture={(event): void => {
+                                props.onFocusCapture?.(event);
+                                if (!event.defaultPrevented && event.target === event.currentTarget) {
+                                    // Native Tab exit uses the remembered position, not the focused DOM cell.
+                                    props.setActivePosition({ rowIdx: props.rowIdx, idx: props.column.idx });
+                                }
+                            }}
+                        />
+                    );
+                },
                 renderRow: (key, props): React.JSX.Element => (
                     <Row key={key} {...props} onKeyDown={(event): void => handleRowKeyDown(props.row, event)} />
                 ),

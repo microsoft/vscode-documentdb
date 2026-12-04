@@ -11,11 +11,18 @@ import {
     type TableRow,
     type TreeNode,
 } from '../../../src/utils/documentGrid/types';
+import { type ConnectionUnavailableResponse } from '../../../src/webviews/_integration/connectionUnavailable';
 import { type CollectionViewWebviewConfigurationType } from '../../../src/webviews/documentdb/collectionView/collectionViewController';
 import { type FixtureOutputs, type TypedRpcFixtures } from './core/fixtures';
 
 type CollectionOutputs = FixtureOutputs['mongoClusters']['collectionView'];
-type TablePageOutput = CollectionOutputs['getCurrentPageAsTable'];
+type TablePageOutput = Exclude<CollectionOutputs['getCurrentPageAsTable'], ConnectionUnavailableResponse>;
+type TreePageOutput = Exclude<CollectionOutputs['getCurrentPageAsTree'], ConnectionUnavailableResponse>;
+type TreeNodesOutput = TreePageOutput['nodes'];
+
+function treePage(nodes: TreeNodesOutput): TreePageOutput {
+    return { nodes, copyPageId: '51e26865-14ba-42ba-bedd-521816106bb5' };
+}
 type CollectionViewFixture = {
     readonly config?: Partial<CollectionViewWebviewConfigurationType>;
     readonly rpc: TypedRpcFixtures;
@@ -181,7 +188,7 @@ const deepRootKey = JSON.stringify([0]);
 const deepProfileKey = JSON.stringify([0, 'profile']);
 const deepAddressKey = JSON.stringify([0, 'profile', 'address']);
 const deepLocationKey = JSON.stringify([0, 'profile', 'address', 'location']);
-const deepNestingNodes: CollectionOutputs['getCurrentPageAsTree'] = [
+const deepNestingNodes: TreeNodesOutput = [
     {
         key: deepRootKey,
         parentKey: null,
@@ -269,7 +276,7 @@ const arraysRootKey = JSON.stringify([0]);
 const emptyArrayKey = JSON.stringify([0, 'empty']);
 const tenArrayKey = JSON.stringify([0, 'ten']);
 const elevenArrayKey = JSON.stringify([0, 'eleven']);
-const arrayNodes: CollectionOutputs['getCurrentPageAsTree'] = [
+const arrayNodes: TreeNodesOutput = [
     {
         key: arraysRootKey,
         parentKey: null,
@@ -371,6 +378,7 @@ const emptyPage: TablePageOutput = {
 };
 
 const noIdPage: TablePageOutput = {
+    copyPageId: '4bf66698-74a7-4547-ad4c-607bc11a0f73',
     path: [],
     columns: [
         { key: ROOT_ID_COLUMN_KEY, label: '_id' },
@@ -380,6 +388,7 @@ const noIdPage: TablePageOutput = {
     rows: [
         {
             rowKey: 'pos:0',
+            copyRowIndex: 0,
             cells: {
                 [fieldColumnKey('name')]: { display: 'Browse only', type: 'string' },
                 [fieldColumnKey('details')]: { display: '{...}', type: 'object' },
@@ -387,6 +396,7 @@ const noIdPage: TablePageOutput = {
         },
         {
             rowKey: 'id:"ordinary-target"',
+            copyRowIndex: 1,
             documentId: '"ordinary-target"',
             cells: {
                 [ROOT_ID_COLUMN_KEY]: { display: 'ordinary-target', type: 'string' },
@@ -527,8 +537,8 @@ const arrayJsonDocuments: CollectionOutputs['getCurrentPageAsJson'] = [
         eleven: Array.from({ length: 11 }, (_, index): number => index),
     }),
 ];
-const heterogeneousTreeNodes: CollectionOutputs['getCurrentPageAsTree'] = heterogeneousPage.rows.flatMap(
-    (row): CollectionOutputs['getCurrentPageAsTree'] => [
+const heterogeneousTreeNodes: TreeNodesOutput = heterogeneousPage.rows.flatMap(
+    (row): TreeNodesOutput => [
         {
             key: JSON.stringify([row.rowKey]),
             parentKey: null,
@@ -598,7 +608,7 @@ export const collectionViewFixtures = {
             'mongoClusters.collectionView.runFindQuery': { type: 'query', results: [{ documentCount: 2 }] },
             'mongoClusters.collectionView.getCurrentPageAsTree': {
                 type: 'query',
-                results: [deepNestingNodes],
+                results: [treePage(deepNestingNodes)],
             },
         },
     },
@@ -609,7 +619,7 @@ export const collectionViewFixtures = {
             'mongoClusters.collectionView.runFindQuery': { type: 'query', results: [{ documentCount: 1 }] },
             'mongoClusters.collectionView.getCurrentPageAsTree': {
                 type: 'query',
-                results: [arrayNodes],
+                results: [treePage(arrayNodes)],
             },
             'mongoClusters.collectionView.getCurrentPageAsTable': { type: 'query', results: [arrayTablePage] },
             'mongoClusters.collectionView.getCurrentPageAsJson': {
@@ -667,6 +677,7 @@ export const collectionViewFixtures = {
                 results: [noIdPage],
                 cases: [{ input: ['details'], results: [noIdNestedPage] }],
             },
+            'mongoClusters.collectionView.copyGridCell': { type: 'mutation', results: [null] },
         },
     },
     'first-load': {
@@ -693,7 +704,10 @@ export const collectionViewFixtures = {
         rpc: {
             'mongoClusters.collectionView.runFindQuery': { type: 'query', results: [{ documentCount: 3 }] },
             'mongoClusters.collectionView.getCurrentPageAsTable': { type: 'query', results: [heterogeneousPage] },
-            'mongoClusters.collectionView.getCurrentPageAsTree': { type: 'query', results: [heterogeneousTreeNodes] },
+            'mongoClusters.collectionView.getCurrentPageAsTree': {
+                type: 'query',
+                results: [treePage(heterogeneousTreeNodes)],
+            },
         },
     },
     identity: {
@@ -743,7 +757,10 @@ export const collectionViewFixtures = {
         rpc: {
             'mongoClusters.collectionView.runFindQuery': { type: 'query', results: [{ documentCount: 3 }] },
             'mongoClusters.collectionView.getCurrentPageAsTable': { type: 'query', results: [heterogeneousPage] },
-            'mongoClusters.collectionView.getCurrentPageAsTree': { type: 'query', results: [heterogeneousTreeNodes] },
+            'mongoClusters.collectionView.getCurrentPageAsTree': {
+                type: 'query',
+                results: [treePage(heterogeneousTreeNodes)],
+            },
         },
     },
 } as const satisfies Readonly<

@@ -6,6 +6,7 @@
 - Pointer colours and transition read `--status-list-row-hover-background`, `--status-list-row-hover-outline`, and `--status-list-row-hover-transition`, allowing consumers to apply a live reduced-motion state.
 - **Breaking:** `StatusList` and `StatusListItem` no longer accept a `role` prop. Remove overrides; their roles are always `list` and `listitem`.
 - Exported the `StatusListRowHighlight` type from `@microsoft/vscode-ext-webview-fluentui/components` for consumers that expose the same highlight modes.
+- `MetricCard`'s info glyph is now solid `descriptionForeground` instead of the label color at 60% opacity, which fell under the 3:1 non-text contrast minimum in light themes ([#771](https://github.com/microsoft/vscode-documentdb/issues/771)). Outside VS Code it falls back to `colorNeutralForeground4`.
 
 ## 1.3.0
 

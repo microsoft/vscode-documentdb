@@ -196,6 +196,7 @@ describe('TDD: Collection View grid contracts', (): void => {
         const identity: readonly ScenarioAssertion[] = collectionViewContracts.identity;
         const targets = identity.flatMap((assertion): string[] => {
             if (assertion.kind !== 'calls') return [];
+            if (!('input' in assertion)) throw new Error('Identity fixture calls must check their input');
             if (assertion.path === 'mongoClusters.collectionView.deleteDocumentsById') return assertion.input;
             if (
                 assertion.path === 'mongoClusters.collectionView.viewDocumentById' ||
@@ -578,8 +579,8 @@ describe('L2-dev manifest and routes', (): void => {
 
     it('round-trips every scenario and theme, without duplicate routes', (): void => {
         const routes = scenarioRoutes();
-        expect(routes).toHaveLength(222);
-        expect(new Set(routes.map((route): string => route.path)).size).toBe(222);
+        expect(routes).toHaveLength(246);
+        expect(new Set(routes.map((route): string => route.path)).size).toBe(246);
         for (const route of routes) expect(parseScenarioRoute(route.path)).toEqual(route);
     });
 
@@ -678,13 +679,28 @@ describe('L2-dev manifest and routes', (): void => {
         expect(notFound).toContain('high-contrast');
     });
 
+    it.each(['add', 'view'] as const)('covers Document %s initial focus in every theme', (mode): void => {
+        const routes = scenarioRoutes().filter(
+            (route): boolean => route.view === 'documentView' && route.scenario === mode,
+        );
+        expect(routes.map((route) => route.theme)).toEqual(['dark', 'light', 'high-contrast']);
+        expect(scenarios.documentView[mode].config.mode).toBe(mode);
+        expect(scenarios.documentView[mode].assertions).toContainEqual(
+            expect.objectContaining({
+                kind: 'attribute',
+                attribute: 'data-fui-focus-visible',
+                expected: '',
+            }),
+        );
+    });
+
     it('escapes diagnostic HTML and lists all routes', (): void => {
         expect(scenarioIndex('<script>alert(1)</script>')).not.toContain('<script>alert');
         for (const route of scenarioRoutes()) expect(scenarioIndex()).toContain(`href="${route.path}"`);
     });
 
     it('provides path-only all/view/theme helpers and rejects unknown subsets', (): void => {
-        expect(runnerRoutes('/scenarios/run-all.js')).toHaveLength(222);
+        expect(runnerRoutes('/scenarios/run-all.js')).toHaveLength(246);
         expect(runnerRoutes('/scenarios/run-all/connectionDiagnostics.js')).toHaveLength(84);
         expect(runnerRoutes('/scenarios/run-all/localQuickStart.js')).toHaveLength(75);
         expect(runnerRoutes('/scenarios/run-all/localQuickStart/dark.js')).toHaveLength(25);

@@ -99,6 +99,24 @@ The project editor controls which fields appear in the results. Use `1` to inclu
 
 > **Note:** You cannot mix inclusion and exclusion in the same projection, except for the `_id` field which can always be explicitly excluded.
 
+In Table View, selected projection fields remain as columns even when no returned document contains them or the query returns no documents. Missing values are shown as unset, not as `null`. Fields actually returned on the current page also appear, including fields missing from some rows. Root `_id` stays first when returned or included by the projection. Exclusion-only projections discover columns from returned documents. Clear the projection and run the query again to restore normal column discovery.
+
+### Copy a Table or Tree cell
+
+Press **Ctrl+C** (**Cmd+C** on macOS) to copy the focused cell. To open its menu, press **Shift+F10** or the **Context Menu** key. Right-clicking instead opens the menu for the clicked cell, regardless of focus or row selection.
+
+- A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
+- Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.
+- Table cells and Tree **Value** cells copy the full returned value by default. Choose **Copy Cell Value**, or press **Alt+Shift+C** (**Option+Shift+C** on macOS) on the focused value. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` is required.
+
+Value cells also offer **Copy As**:
+
+- **Shell Literal**: The default, ready to paste into a filter or shell expression. A string is quoted and escaped; an ObjectId is copied as `ObjectId("...")`.
+- **Display Text**: The text shown in the grid, including a preview or count when applicable, without icons or accessibility labels.
+- **Extended JSON (Canonical)**: The full value with the BSON type information available from the driver. It cannot recover numeric subtypes the driver already converted.
+
+A missing field or stale result leaves the clipboard unchanged. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
+
 ## Writing Sort Expressions
 
 The sort editor controls the order of returned documents. Use `1` for ascending and `-1` for descending:
@@ -243,10 +261,12 @@ This is a significant improvement over earlier versions of the extension, which 
 
 In **Table View**, focus an object cell and press **Enter**, or double-click the cell, to step into
 that field. After **Enter**, focus moves to the same document row's `_id` cell, so you can continue
-with the arrow keys or press **Space** to select that row. Mouse step-in is unchanged. Use
-**Level Up** to return one level, activate an ancestor breadcrumb to jump back to it, or choose
-**Root Level** to return to the document root. The help beside the navigation controls describes
-these actions.
+with the arrow keys or press **Space** to select that row. To return one level, press
+**Backspace** on a cell or column header in a nested table, or use **Level Up**. After
+**Backspace** from a cell, focus returns to the object cell in the same document if available,
+or to another cell in the grid. From a column header, focus stays in the header row. Activate an
+ancestor breadcrumb to jump back to it, or choose **Root Level** to return to the document root.
+The help beside the navigation controls describes the breadcrumb and Level Up actions.
 
 In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
 The chevron button beside the field also toggles expansion. New results start collapsed. If a
@@ -280,17 +300,31 @@ Local Quick Start status and setup-setting rows. Reduced motion suppresses these
 immediately, even when the setting is off. Focus, selection, actionable controls and keyboard
 feedback remain visible.
 
-### Table Column Widths
+### Results Column Widths
 
-Drag a column header edge to choose its width. Neighboring columns stay still during the drag;
-automatic columns can reflow when the pane changes width, while manually resized columns stay
-fixed. Spare space is shared among automatic columns when they fit. An all-manual layout may
-leave unused space.
+In Table and Tree, drag a column header edge to choose its width. With a header focused, you can
+also use **Ctrl+Arrow Left** or **Ctrl+Arrow Right** (**Cmd+Arrow** on macOS), or double-click the
+resize handle to fit the visible content.
 
-Manual widths are remembered for each inspected Table path while Collection View stays open,
-including across pages and Tree/JSON view switches. Returning to a path restores its manual
-widths. Running a different query or closing the panel clears them; automatic widths are
-measured again for the available pane.
+For a single-pointer or keyboard-only alternative, open the focused column header's context menu
+with a pointer, the **Context Menu** key, or **Shift+F10**, then choose:
+
+- **Set Column Width…** to enter an exact width in pixels: 50–2000 in Table, 100–2000 in Tree.
+  The prompt starts with the column's current rendered width. Cancel leaves the layout unchanged.
+- **Size Column to Fit** to fit the header and the values currently rendered in that column, like
+  double-clicking the column edge. This uses no new database query and is not limited to Table's
+  320 px automatic width.
+
+Both menu actions apply only to the selected column and store an explicit width. Automatic columns
+can reflow when the pane changes width, while explicitly resized or content-fitted columns stay
+fixed. In Table, neighboring columns stay still during pointer resizing, spare space is shared
+among automatic columns when they fit, and an all-manual layout may leave unused space. Tree
+automatic columns keep normal automatic sizing.
+
+Table manual widths are remembered for each inspected Table path while Collection View stays open,
+including across pages and Table/Tree/JSON view switches. Running a different query or closing the
+panel clears them; automatic widths are measured again for the available pane. Tree manual widths
+last while the Tree view stays open and are not remembered across view switches.
 
 ## Navigating to Other Features
 
