@@ -10,7 +10,7 @@ code:
 
 # `@microsoft/vscode-ext-webview-fluentui`
 
-**Status:** 1.3.0 prepared; 1.2.0 is the latest published version; increments 1-6 implemented and accepted · **Created:** 2026-08-18
+**Status:** 2.0.0 prepared; 1.2.0 is the latest published version; increments 1-6 implemented and accepted · **Created:** 2026-08-18
 
 > The React theming layer and a small set of components, extracted so other VS Code extensions can
 > make Fluent UI look correct inside a webview without rebuilding it.
@@ -152,12 +152,17 @@ increment 4 work log; no screen-reader transcript or exact operator test matrix 
 On 2026-11-24 the operator confirmed a successful extension debug review with Fluent components
 9.75.2 and icons 2.0.345.
 
-The package manifest is now `1.3.0`; the latest published version is `1.2.0`.
+The package manifest is now `2.0.0`; the latest published version is `1.2.0`.
 The prepared `1.3.0` adds the `StatusList` skipped state, expandable disclosures with motion,
 details-content components, an aside slot and optional row highlighting. It also adds
 `@fluentui/react-motion-components-preview` (`^0.15.6`) as a peer and widens the
 `@fluentui/react-components` peer to `~9.74 || ~9.75.1`. See the
 [package changelog](../../../../packages/vscode-ext-webview-fluentui/CHANGELOG.md#130).
+The prepared `2.0.0` replaces the row-highlight booleans with `StatusList.rowHighlight`: hover and
+visible keyboard focus can each be enabled without the other. The mode type is exported as
+`StatusListRowHighlight`, and the list and its items own their ARIA roles. It also adds neutral custom properties
+for pointer-only row hover colors and transition. See the
+[package changelog](../../../../packages/vscode-ext-webview-fluentui/CHANGELOG.md#200).
 
 The earlier `1.1.0` changes include:
 
@@ -168,7 +173,7 @@ The earlier `1.1.0` changes include:
   changes.
 
 Preview versions were already being published; the absence of `private: true` remains intentional
-(0027). The prepared `1.3.0` has not been published to the registry.
+(0027). The changes prepared since `1.2.0` have not been published to the registry.
 
 During extraction, the operator confirmed there were no external package consumers. Breaking API
 changes were permitted before the `1.0.0` release-version bump (0029); that permission does not

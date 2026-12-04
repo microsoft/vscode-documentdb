@@ -71,8 +71,10 @@ released extension version or completion of the remaining handover gates.
 - Native platform Copy copies the focused header, Tree Field, or Tree Type label, or a full Table
   or Tree value as a shell literal. The native context menu targets the clicked cell and offers
   **Copy As** on values. Value copy resolves the rendered page's cache without an ID or refetch.
-- The hover opt-out setting or effective reduced motion suppresses Table/Tree hover highlights,
-  retaining focus and selection. A polite Escape hint is frozen once per confirmed grid entry.
+- The hover opt-out setting or effective reduced motion suppresses hover-only row/item feedback
+  in the owned grid, Indexes, dashboard, status-list and Local Quick Start setup-table surfaces,
+  retaining keyboard feedback and Results selection. A polite Escape hint is frozen once per
+  confirmed grid entry.
 
 The exact VS Code support declaration is `^1.123.0` in the root `package.json` (minimum
 `1.123.0`). A9's isolated VSIX install and activation on VS Code 1.123.0 passed, but did not
