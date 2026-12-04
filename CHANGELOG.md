@@ -24,7 +24,7 @@
 - **Targeted Feedback Links**: Adds Report a bug and Suggest a feature links to the feedback sidebar without answering or dismissing the survey. [#1019](https://github.com/microsoft/vscode-documentdb/issues/1019), [#1134](https://github.com/microsoft/vscode-documentdb/pull/1134)
 - **Azure Discovery Resilience**: Renews Azure management credentials, and lists the subscriptions it could load with a warning and Show Output when an account or tenant fails. [#1111](https://github.com/microsoft/vscode-documentdb/pull/1111), [#1136](https://github.com/microsoft/vscode-documentdb/pull/1136)
 - **Minimum VS Code Version**: Raises the minimum supported VS Code version to 1.125.0. [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142), [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
-- **Dependency Updates**: Updates dependencies, including VSCE and jsdom, to clear the reported npm audit findings in the extension and its API project, using targeted updates and scoped overrides. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
+- **Bundled Runtime Dependencies**: Updates the Babel packages used by the Interactive Shell and Query Playground code rewriter (`@babel/core` 7.29.13, `@babel/parser` 7.29.15), `ws` to 8.23.0 for the Kubernetes client, and `lru-cache` to 11.5.3 for shell connection proxy support. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
 
 ### Fixes
 
@@ -32,6 +32,10 @@
 - **Background Document Focus**: A Document View that finishes loading in the background no longer takes keyboard focus from another editor or the sidebar. [#770](https://github.com/microsoft/vscode-documentdb/issues/770), [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147)
 - **AI Prompt Underline**: Hides the input underline in the Collection View AI prompt while its progress indicator is active. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
 - **Webview Borders and Backgrounds**: Updates Fluent UI to 9.75 to avoid a provider regression that could make borders and background colors disappear in extension webviews. [#1082](https://github.com/microsoft/vscode-documentdb/pull/1082)
+
+### Security
+
+- **Build and Packaging Dependencies**: Updates VSCE to 4.1.1, jsdom to 30.1.3, glob to 14.0.6, and typescript-eslint to 8.74.0. Pins `minimatch` 11.0.9 for VSCE and API Extractor (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) and `cross-spawn` 7.1.2. These are build-time tools and are not shipped in the extension. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
 
 ## 1.1.0
 
