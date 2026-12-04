@@ -1,0 +1,37 @@
+/* VS Code-style quick pick panel for the azure-discovery-* diagrams. Uses theme.css tokens. */
+:root { --qp-input-bg: #ffffff; --qp-input-border: #0070e0; --qp-sep: #e6e9ee; --qp-icon: #424242; }
+body.dark { --qp-input-bg: #222c46; --qp-input-border: #3aa8f5; --qp-sep: rgba(255, 255, 255, 0.12); --qp-icon: #c3cbd9; }
+
+.qp-stage { display: flex; justify-content: center; }
+.qp { width: 1440px; border-radius: 18px; }
+.qp-top { display: flex; align-items: center; gap: 18px; padding: 22px 24px 18px; }
+.qp-input {
+    flex: 1 1 auto; min-width: 0; height: 72px; display: flex; align-items: center; padding: 0 22px;
+    background: var(--qp-input-bg); border: 2px solid var(--qp-input-border); border-radius: 8px;
+    color: var(--muted); font-size: 30px; white-space: nowrap;
+}
+.qp-count {
+    flex: 0 0 auto; font-size: 24px; font-weight: 600; padding: 4px 16px; border-radius: 999px;
+    background: var(--off-bg); color: var(--title);
+}
+.qp-ok {
+    flex: 0 0 auto; height: 60px; padding: 0 32px; display: inline-flex; align-items: center;
+    background: var(--brand); color: #fff; font-weight: 600; font-size: 26px; border-radius: 8px;
+}
+.qp-list { padding: 4px 0 16px; }
+.qp-row { display: flex; align-items: flex-start; gap: 18px; padding: 12px 32px; }
+.qp-row .ico { flex: 0 0 auto; width: 36px; height: 36px; margin-top: 5px; color: var(--qp-icon); }
+.qp-row .ico svg { width: 36px; height: 36px; display: block; }
+.qp-row .txt { flex: 1 1 auto; min-width: 0; }
+.qp-label { font-size: 32px; color: var(--title); }
+.qp-desc { font-size: 26px; color: var(--muted); margin-left: 12px; }
+.qp-detail { font-size: 26px; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.qp-detail svg { width: 28px; height: 28px; flex: 0 0 auto; }
+.qp-group { margin-left: auto; font-size: 24px; color: var(--muted); padding-left: 24px; white-space: nowrap; }
+.qp-sep { height: 2px; background: var(--qp-sep); margin: 10px 32px; }
+.qp-check {
+    flex: 0 0 auto; width: 36px; height: 36px; border-radius: 7px; margin-top: 5px;
+    background: var(--brand); color: #fff; display: grid; place-items: center;
+}
+.qp-check svg { width: 28px; height: 28px; }
+.qp-top .qp-check { margin-top: 0; }

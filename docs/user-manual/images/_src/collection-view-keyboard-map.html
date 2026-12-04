@@ -1,0 +1,125 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  :root { --head-bg: #f5f7fa; --sel-bg: #ebf3fc; --crumb-link: #0070e0; }
+  body.dark { --head-bg: #24304c; --sel-bg: rgba(46, 139, 255, 0.2); --crumb-link: #8cc8ff; }
+  .layout {
+    display: grid; grid-template-columns: 460px 1fr 460px; column-gap: 124px; align-items: center;
+  }
+  .side { display: flex; flex-direction: column; gap: 32px; }
+  .call { padding: 20px 26px; }
+  .call .eyebrow { margin-bottom: 12px; }
+  .line { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .line + .line { margin-top: 14px; }
+  .line .txt { font-size: 24px; color: var(--title); }
+  .keys { display: inline-flex; gap: 5px; } .keys kbd { padding: 2px 9px; }
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+
+  /* Mock Collection View */
+  #cv { width: 100%; }
+  .toolbar { display: flex; align-items: center; padding: 18px 24px; border-bottom: 2px solid var(--line); }
+  .picker {
+    display: inline-flex; align-items: center; gap: 12px; padding: 8px 18px; border-radius: 10px;
+    border: 2px solid var(--key-border); color: var(--title); font-size: 24px; font-weight: 600;
+  }
+  .picker svg { width: 22px; height: 22px; }
+  .crumbbar { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 2px solid var(--line); font-size: 24px; }
+  .crumbbar .up { color: var(--title); font-size: 26px; }
+  .crumbbar .div { width: 2px; height: 30px; background: var(--line); }
+  .crumbbar .link { color: var(--crumb-link); }
+  .crumbbar .sep { color: var(--muted); }
+  .crumbbar .cur { color: var(--title); font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 22px; }
+  th { text-align: left; font-weight: 600; color: var(--title); background: var(--head-bg); height: 58px; padding: 0 16px; border-bottom: 2px solid var(--line); }
+  th + th, td + td { border-left: 2px solid var(--line); }
+  td { height: 62px; padding: 0 16px; color: var(--body); border-bottom: 2px solid var(--line); }
+  tr:last-child td { border-bottom: none; }
+  tr.sel td { background: var(--sel-bg); }
+  td.focus { outline: 4px solid var(--focus); outline-offset: -4px; }
+  .cell { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .val { overflow: hidden; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
+  .t { flex: 0 0 auto; font-size: 20px; color: var(--muted); }
+  .note { text-align: center; font-size: 22px; color: var(--muted); margin-top: 22px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="layout">
+    <div class="side">
+      <div class="card call" id="c-esc">
+        <div class="line"><kbd>Escape</kbd><span class="txt">Leave the grid</span></div>
+        <div class="sub muted" style="margin-top:10px">Clears selected Table rows first, then returns to the view picker</div>
+      </div>
+      <div class="card call" id="c-back">
+        <div class="line"><kbd>Backspace</kbd><span class="txt">Step out one level</span></div>
+      </div>
+      <div class="card call" id="c-sel">
+        <div class="line"><kbd>Space</kbd><span class="txt">Toggle the focused row</span></div>
+        <div class="line"><kbd>Shift+Space</kbd><span class="txt">Extend the selection</span></div>
+      </div>
+      <div class="card call" id="c-move">
+        <div class="line"><span class="keys"><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd></span><span class="txt">Move between cells</span></div>
+        <div class="line"><kbd>Tab</kbd><kbd>Shift+Tab</kbd><span class="txt">Forward or back</span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" id="cv">
+        <div class="toolbar"><span class="picker" id="picker">Table View <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></div>
+        <div class="crumbbar" id="crumb"><span class="up">&uarr;</span><span class="div"></span><span class="link">Root Level</span><span class="sep">&rsaquo;</span><span class="cur">address</span></div>
+        <table>
+          <colgroup><col style="width:28%"><col style="width:26%"><col style="width:46%"></colgroup>
+          <tr id="hrow"><th>_id</th><th>city</th><th id="h-geo">geo</th></tr>
+          <tr class="sel" id="r1"><td><div class="cell"><span class="val">665f1c2e…</span><span class="t">ID</span></div></td><td><div class="cell"><span class="val">London</span><span class="t">Ab</span></div></td><td class="focus" id="focus"><div class="cell"><span class="val">{ lat: 51.5, lng: -0.1 }</span><span class="t">{ }</span></div></td></tr>
+          <tr id="r2"><td><div class="cell"><span class="val">665f1c2f…</span><span class="t">ID</span></div></td><td><div class="cell"><span class="val">New York</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">{ lat: 40.7, lng: -74 }</span><span class="t">{ }</span></div></td></tr>
+          <tr id="r3"><td><div class="cell"><span class="val">665f1c30…</span><span class="t">ID</span></div></td><td><div class="cell"><span class="val">Wilmslow</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">{ lat: 53.3, lng: -2.2 }</span><span class="t">{ }</span></div></td></tr>
+        </table>
+      </div>
+      <div class="note">Use Cmd instead of Ctrl on macOS</div>
+    </div>
+
+    <div class="side">
+      <div class="card call" id="c-head">
+        <div class="eyebrow">On a column header</div>
+        <div class="line"><kbd>Ctrl+&larr;/&rarr;</kbd><span class="txt">Resize the column</span></div>
+        <div class="line"><kbd>Shift+F10</kbd><span class="txt">Open the header menu</span></div>
+        <div class="chips"><span class="chip">Set Column Width…</span><span class="chip">Size Column to Fit</span></div>
+      </div>
+      <div class="card call" id="c-cell">
+        <div class="eyebrow">On the focused cell</div>
+        <div class="line"><kbd>Enter</kbd><span class="txt">Step into an object</span></div>
+        <div class="line"><kbd>Ctrl+C</kbd><span class="txt">Copy the cell</span></div>
+        <div class="line"><kbd>Shift+F10</kbd><span class="muted small">or</span><kbd>Context Menu</kbd></div>
+        <div class="line"><span class="txt">Open the cell menu</span><span class="chip">Copy As</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  Kit.draw(() => {
+    const cvL = Kit.anchor('#cv', 'left')[0] - 18;
+    const cvR = Kit.anchor('#cv', 'right')[0] + 18;
+    const left = (from, targetSel) => {
+      const f = Kit.anchor(from, 'right', 16, 0);
+      const t = [cvL, Kit.anchor(targetSel, 'center')[1]];
+      Kit.arrow(f, t, { via: [f[0] + 48, f[1]], via2: [t[0] - 48, t[1]], width: 8, head: 28 });
+    };
+    const right = (from, targetSel) => {
+      const f = Kit.anchor(from, 'left', -16, 0);
+      const t = [cvR, Kit.anchor(targetSel, 'center')[1]];
+      Kit.arrow(f, t, { via: [f[0] - 48, f[1]], via2: [t[0] + 48, t[1]], width: 8, head: 28 });
+    };
+    left('#c-esc', '#picker');
+    left('#c-back', '#crumb');
+    left('#c-sel', '#r1');
+    left('#c-move', '#r3');
+    right('#c-head', '#hrow');
+    right('#c-cell', '#r1');
+  });
+</script>
+</body>
+</html>

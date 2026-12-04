@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .grid { display: grid; grid-template-columns: 560px 1fr 600px 1fr 400px; align-items: center; }
+  .stephead { display: flex; align-items: center; gap: 18px; }
+  .stephead .badge { width: 48px; height: 48px; font-size: 26px; border-width: 2px; }
+  .grp + .grp { margin-top: 20px; padding-top: 20px; border-top: 2px solid var(--line); }
+  .grp .how { font-size: 22px; font-weight: 600; color: var(--tint-text); margin-bottom: 8px; }
+  .prov { display: flex; align-items: center; gap: 14px; font-size: 26px; color: var(--title); padding: 4px 0; }
+  .ico { width: 32px; height: 32px; flex: 0 0 auto; color: var(--body); display: inline-grid; place-items: center; }
+  .ico svg { width: 32px; height: 32px; display: block; }
+  .node { display: flex; align-items: center; gap: 12px; font-size: 25px; color: var(--title); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+  .node.l1 { margin-left: 38px; }
+  .node.l2 { margin-left: 76px; }
+  .node.sel { background: var(--tint-bg); outline: 2px solid var(--tint-border); }
+  .tw { width: 26px; height: 26px; color: var(--muted); flex: 0 0 auto; }
+  .tw svg { width: 26px; height: 26px; display: block; }
+  .line { display: flex; gap: 16px; align-items: flex-start; font-size: 25px; color: var(--title); }
+  .line + .line { margin-top: 22px; }
+  .line .tile { width: 52px; height: 52px; border-radius: 12px; }
+  .line .tile svg { width: 30px; height: 30px; }
+  .tile.ok { background: var(--ok); }
+  body.dark .tile.ok { background: #2f8f2a; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="grid">
+    <div class="card" id="c1">
+      <div class="card-head stephead"><span class="badge">1</span><span>Sign in or add a source</span></div>
+      <div class="card-body">
+        <div class="grp">
+          <div class="how">Sign in to Azure</div>
+          <div class="prov"><span class="ico az"></span>Azure Cosmos DB for MongoDB (RU)</div>
+          <div class="prov"><span class="ico az"></span>Azure DocumentDB</div>
+          <div class="prov"><span class="ico az"></span>Azure VMs (DocumentDB)</div>
+        </div>
+        <div class="grp">
+          <div class="how">Add kubeconfig…</div>
+          <div class="prov"><span class="ico layers"></span>Kubernetes</div>
+        </div>
+        <div class="grp">
+          <div class="how">Add Atlas credentials…</div>
+          <div class="prov"><span class="ico"><i data-icon="cloud"></i></span>MongoDB Atlas</div>
+        </div>
+      </div>
+    </div>
+
+    <div></div>
+
+    <div class="card" id="c2">
+      <div class="card-head stephead"><span class="badge">2</span><span>Browse in Service Discovery</span></div>
+      <div class="card-body">
+        <div class="node"><span class="tw right"></span><span class="ico az"></span>Azure Cosmos DB for MongoDB (RU)</div>
+        <div class="node"><span class="tw down"></span><span class="ico az"></span>Azure DocumentDB</div>
+        <div class="node l1"><span class="tw down"></span><span class="ico sub"></span>Demos</div>
+        <div class="node l2 sel" id="cluster"><span class="ico" style="color:var(--brand)"><i data-icon="db"></i></span>users-cluster</div>
+        <div class="node"><span class="tw right"></span><span class="ico vm"></span>Azure VMs (DocumentDB)</div>
+        <div class="node"><span class="tw right"></span><span class="ico layers"></span>Kubernetes Clusters</div>
+        <div class="node"><span class="tw right"></span><span class="ico"><i data-icon="cloud"></i></span>MongoDB Atlas</div>
+      </div>
+    </div>
+
+    <div></div>
+
+    <div class="card" id="c3">
+      <div class="card-head stephead"><span class="badge">3</span><span>Connect</span></div>
+      <div class="card-body">
+        <div class="line"><span class="tile"><i data-icon="link"></i></span><span>The plugin provides a connection string</span></div>
+        <div class="line"><span class="tile ok"><i data-icon="table"></i></span><span>You explore, query, import and export data</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const ICONS = {
+    az: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.6 3.5h4.2L7.6 20.5H2.8z"/><path d="M14.6 6.6l6.6 13.9H8.9l4.1-1.2-2.1-3.1z"/></svg>',
+    layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5M3 16l9 4.5 9-4.5"/></svg>',
+    vm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12.5" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/></svg>',
+    sub: '<svg viewBox="0 0 18 18"><path d="M13.56,7.19a2.07,2.07,0,0,0,0-2.93L10,.69a2.06,2.06,0,0,0-2.92,0L3.52,4.26a2.09,2.09,0,0,0,0,2.93l3,3a.61.61,0,0,1,.17.41v5.52a.7.7,0,0,0,.2.5l1.35,1.35a.45.45,0,0,0,.66,0l1.31-1.31.77-.77a.26.26,0,0,0,0-.38l-.55-.56a.29.29,0,0,1,0-.42l.55-.56a.26.26,0,0,0,0-.38L10.4,13a.28.28,0,0,1,0-.41L11,12a.26.26,0,0,0,0-.38l-.77-.78v-.28Zm-5-5.64A1.18,1.18,0,1,1,7.37,2.73,1.17,1.17,0,0,1,8.54,1.55Z" fill="#ffc412"/><rect x="5.69" y="5.45" width="5.86" height="0.69" rx="0.32" fill="#ff9300" opacity="0.75"/><rect x="5.69" y="6.57" width="5.86" height="0.69" rx="0.32" fill="#ff9300" opacity="0.75"/></svg>',
+    right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  };
+  for (const [cls, svg] of Object.entries(ICONS)) document.querySelectorAll('.' + cls).forEach((e) => (e.innerHTML = svg));
+  Kit.draw(() => {
+    Kit.arrow(Kit.anchor('#c1', 'right', 16, 0), Kit.anchor('#c2', 'left', -16, 0));
+    const s = Kit.anchor('#c2', 'right', 16, 0), e = Kit.anchor('#c3', 'left', -16, 0);
+    const sy = Kit.anchor('#cluster', 'center')[1];
+    Kit.arrow([s[0], sy], e, { via: [s[0] + 50, sy], via2: [e[0] - 50, e[1]] });
+  });
+</script>
+</body>
+</html>
