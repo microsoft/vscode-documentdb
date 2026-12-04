@@ -182,6 +182,12 @@ To show that one choice leads to the next screen:
 - Stroke 6 px in brand blue `#0070E0` with a round start cap, a 22 px filled arrowhead at a 28° half-angle, and a thin white halo so it reads over both UI and background.
 - Start just right of the chosen item, end just above the next panel. For the landing point, choose `end_x` in the **right third** of the next panel, over empty header space (away from its title text), so the curve is wide and reads as "continue here". For two-step flows, combine badges and an arrow (as in `1.0.0_authentication_methods.png`).
 
+### Highlight outlines
+
+To point at a group of menu items or controls without numbering them, add `"boxes": [[x0, y0, x1, y1]]` (source pixels) to the job. Each box is drawn as a 4 px brand-blue rounded outline with a thin white halo, grown 6 px outward so it sits in the gap around the items. Take the box from the menu's own separators or panel edges, so the outline frames the group rather than cutting through text (as in `1.2.0_playground_keyboard.png` and `1.2.0_copy_as.png`). Light and dark captures are separate screenshots, so measure the box in each and use one jobs file per theme.
+
+To drop empty space from a capture, add `"crop": [x0, y0, x1, y1]` (source pixels, end exclusive). Badge, arrow and box coordinates stay in uncropped source pixels. Cropping does not change the text-size rule: a cropped full-width capture still uses the full-capture scale.
+
 ## Colors
 
 | Role                                  | Value                           |
