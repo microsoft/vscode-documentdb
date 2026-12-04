@@ -30,13 +30,12 @@ import { getTypeSuggestionDefs } from '../typeSuggestionData';
 // ---------- Sort Prefix Tests ----------
 
 describe('TDD: getOperatorSortPrefix — type-aware operator sorting', () => {
-    const makeEntry = (meta: string, applicableBsonTypes?: string[]): OperatorEntry =>
-        ({
-            value: '$test',
-            description: 'test',
-            meta,
-            applicableBsonTypes,
-        }) as OperatorEntry;
+    const makeEntry = (meta: string, applicableBsonTypes?: string[]): OperatorEntry => ({
+        value: '$test',
+        description: 'test',
+        meta,
+        applicableBsonTypes,
+    });
 
     it('returns undefined when no field type info is available', () => {
         const entry = makeEntry('query:comparison', ['int32']);

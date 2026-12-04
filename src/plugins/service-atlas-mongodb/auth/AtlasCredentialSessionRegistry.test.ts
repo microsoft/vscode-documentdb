@@ -293,7 +293,7 @@ describe('AtlasCredentialSessionRegistry', () => {
         mockFetchToken.mockImplementationOnce(
             () =>
                 new Promise((resolve) => {
-                    resolveToken = resolve as typeof resolveToken;
+                    resolveToken = resolve;
                 }),
         );
 

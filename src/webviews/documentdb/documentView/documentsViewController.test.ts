@@ -82,7 +82,7 @@ beforeEach((): void => {
             isDisposed: false,
             onDisposed: (listener: () => void) => {
                 disposeListeners.add(listener);
-                return { dispose: () => disposeListeners.delete(listener) } as vscode.Disposable;
+                return { dispose: () => disposeListeners.delete(listener) };
             },
             dispose,
         } as unknown as AppWebviewController<T>;

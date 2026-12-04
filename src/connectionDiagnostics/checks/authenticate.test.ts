@@ -44,6 +44,7 @@ import { getTokenResourceForCloud } from '../../documentdb/auth/entraScopes';
 import { NativeAuthHandler } from '../../documentdb/auth/NativeAuthHandler';
 import { CredentialCache, type CachedClusterCredentials } from '../../documentdb/CredentialCache';
 import { ext } from '../../extensionVariables';
+import { nonNullValue } from '../../utils/nonNull';
 import { createRunOwnedClient, type RunOwnedClient } from '../auth/runOwnedClient';
 import { type DiagnosticsSetup } from '../input';
 import { DiagnosticsOutputTrace } from '../outputTrace';
@@ -51,7 +52,7 @@ import { type DiagnosticsTarget, type FindingCode } from '../types';
 import { createAuthenticateCheck, type AuthenticateCheckDeps } from './authenticate';
 
 const mocks = vi.hoisted(() => ({
-    resolverDeps: undefined as unknown,
+    resolverDeps: undefined as TokenResourceResolverDeps | undefined,
     getSessionFromVSCode: vi.fn(),
     getManagedIdentityAccessToken: vi.fn(),
     getClient: vi.fn(),
@@ -73,13 +74,10 @@ vi.mock('../../documentdb/auth/documentdbTokenResource', async (importOriginal) 
     return {
         ...actual,
         resolveInteractiveTokenResource: vi.fn((connectionString: string) =>
-            actual.resolveInteractiveTokenResource(connectionString, mocks.resolverDeps as TokenResourceResolverDeps),
+            actual.resolveInteractiveTokenResource(connectionString, mocks.resolverDeps),
         ),
         resolveManagedIdentityTokenResource: vi.fn((connectionString: string) =>
-            actual.resolveManagedIdentityTokenResource(
-                connectionString,
-                mocks.resolverDeps as TokenResourceResolverDeps,
-            ),
+            actual.resolveManagedIdentityTokenResource(connectionString, mocks.resolverDeps),
         ),
     };
 });
@@ -151,7 +149,7 @@ function createResolverDeps(): TokenResourceResolverDeps {
 }
 
 function resolverDeps(): TokenResourceResolverDeps {
-    return mocks.resolverDeps as TokenResourceResolverDeps;
+    return nonNullValue(mocks.resolverDeps, 'mocks.resolverDeps', 'authenticate.test.ts');
 }
 
 function setupFor(

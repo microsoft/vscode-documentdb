@@ -96,7 +96,7 @@ describe('openLocalQuickStart', () => {
         vi.spyOn(QuickStartService, 'getStatus').mockReturnValue({ state: InstanceState.NotInstalled });
         vi.spyOn(QuickStartService, 'getWizardStatus').mockResolvedValue({
             state: InstanceState.CredentialsMissing,
-        } as QuickStartStatus);
+        });
         vi.mocked(openLocalQuickStartWebview).mockReturnValue({
             panel: { viewColumn: undefined },
             revealToForeground: vi.fn(),

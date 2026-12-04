@@ -79,7 +79,7 @@ function createMockFolder(overrides: { id: string; name: string; parentId?: stri
         secrets: {
             connectionString: FOLDER_PLACEHOLDER_CONNECTION_STRING,
         },
-    } as ConnectionItem;
+    };
 }
 
 // Helper to create a mock connection item
@@ -97,7 +97,7 @@ function createMockConnection(overrides: { id: string; name: string; parentId?: 
         secrets: {
             connectionString: 'mongodb://localhost:27017',
         },
-    } as ConnectionItem;
+    };
 }
 
 // Helper to create a mock wizard context
@@ -122,7 +122,7 @@ function createMockContext(overrides: Partial<MoveItemsWizardContext> = {}): Mov
         cachedFolderList: overrides.cachedFolderList ?? [],
         conflictingTasks: overrides.conflictingTasks ?? [],
         conflictingNames: overrides.conflictingNames ?? [],
-    } as MoveItemsWizardContext;
+    };
 }
 
 describe('PromptTargetFolderStep', () => {

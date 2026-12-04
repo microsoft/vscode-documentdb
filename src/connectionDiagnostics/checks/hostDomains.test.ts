@@ -265,11 +265,7 @@ describe('withMixedHostDomainsWarning', (): void => {
                 input: { connectionString: 'mongodb+srv://cluster.mongocluster.cosmos.azure.us/' },
                 checks: [
                     resolvedTargets,
-                    withMixedHostDomainsWarning(
-                        createDnsCheck() as Check<RunContext, FindingCode>,
-                        setup(AuthMethodId.ManagedIdentity),
-                        () => undefined,
-                    ),
+                    withMixedHostDomainsWarning(createDnsCheck(), setup(AuthMethodId.ManagedIdentity), () => undefined),
                 ],
                 io: fixture.io,
                 timeoutProfile: 'default',

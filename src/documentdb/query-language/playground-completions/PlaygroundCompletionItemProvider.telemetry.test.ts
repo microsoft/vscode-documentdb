@@ -13,7 +13,7 @@ vi.mock('../../../utils/accumulatingTelemetry', () => ({ accumulateTelemetry: vi
 
 import type * as vscode from 'vscode';
 import { COMPLETION_OFFERED_EVENT } from '../../../telemetry/completionCategories';
-import { accumulateTelemetry } from '../../../utils/accumulatingTelemetry';
+import { accumulateTelemetry, type TelemetrySample } from '../../../utils/accumulatingTelemetry';
 import { PlaygroundCompletionItemProvider } from './PlaygroundCompletionItemProvider';
 
 type Compute = (...args: unknown[]) => vscode.CompletionItem[] | undefined;
@@ -42,8 +42,8 @@ describe('PlaygroundCompletionItemProvider offered telemetry', () => {
         expect(provide(items)).toBe(items);
 
         expect(accumulateTelemetry).toHaveBeenCalledWith(COMPLETION_OFFERED_EVENT, expect.any(Function));
-        const sample = { measurements: {} as Record<string, number> };
-        (vi.mocked(accumulateTelemetry).mock.calls[0][1] as (s: typeof sample) => void)(sample);
+        const sample: TelemetrySample = { measurements: {}, properties: {}, distributions: {} };
+        vi.mocked(accumulateTelemetry).mock.calls[0][1](sample);
         expect(sample.measurements).toEqual({ src_playground: 1 });
     });
 

@@ -115,7 +115,7 @@ function fakeMemento(): vscode.Memento {
             }
             return Promise.resolve();
         },
-    } as unknown as vscode.Memento;
+    };
 }
 
 function fakeSecretStorage(seed: Record<string, string> = {}): vscode.SecretStorage & {
@@ -188,7 +188,7 @@ function runtimeFor(options: RuntimeOptions = {}): IContainerRuntime {
         followLogs: vi.fn().mockResolvedValue(undefined),
         readRecentLogs: vi.fn().mockResolvedValue(''),
         ...options.overrides,
-    } as unknown as IContainerRuntime;
+    };
     return runtime;
 }
 

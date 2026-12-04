@@ -28,7 +28,7 @@ import { openConnectionDiagnostics } from '../../webviews/documentdb/connectionD
 import { diagnoseConnection } from './diagnoseConnection';
 
 const mockPickerContext = vi.hoisted(() => ({
-    telemetry: { properties: {} as Record<string, string>, measurements: {} as Record<string, number> },
+    telemetry: { properties: {}, measurements: {} },
     errorHandling: {},
     ui: { showQuickPick: vi.fn() },
 }));
