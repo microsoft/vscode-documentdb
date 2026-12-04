@@ -1,6 +1,6 @@
 ---
 name: documentation-screenshots
-description: Frames and annotates screenshots of the DocumentDB extension for Visual Studio Code for release notes, documentation and blog posts, so every image shares one visual style (brand background, Fluent 2 shadow, rounded corners, consistent text size), in a light theme for this repo or a dark theme for dark sites such as documentdb.io. Use when adding or replacing screenshots in docs/release-notes, docs/user-manual or docs/blog-posts, when preparing images for the documentdb.io blog, when the operator provides raw captures, or when asked to frame, beautify, annotate (numbered steps, arrows) or unify images.
+description: Frames and annotates screenshots of the DocumentDB extension for Visual Studio Code for release notes, documentation and blog posts, so every image shares one visual style (brand background, Fluent 2 shadow, rounded corners, consistent text size), in a light theme for this repo or a dark theme for dark sites such as documentdb.io. Use when adding or replacing screenshots in docs/release-notes, docs/user-manual or docs/blog-posts, when preparing images for the documentdb.io blog, when the operator provides raw captures, or when asked to frame, beautify, annotate (numbered steps, arrows) or unify images. Also use when creating or updating a generated diagram (HTML source in an images/_src folder, rendered with diagram-kit).
 ---
 
 # Documentation and Release Notes Screenshots
@@ -9,6 +9,7 @@ Turns raw VS Code captures of the extension into framed images with one shared l
 
 - Tool: [scripts/frame.py](./scripts/frame.py) (Python 3, `pip install pillow numpy`, Segoe UI fonts)
 - Example jobs file: [references/example-jobs.json](./references/example-jobs.json) (the complete 1.0 set)
+- Diagrams rendered from HTML (with committed sources): see [Diagrams](#diagrams) and [diagram-kit/](./diagram-kit/)
 
 ## When to Use
 
@@ -202,6 +203,59 @@ Hero images, diagrams and other rendered graphics are not framed. After renderin
 - Round the outer corners: `python frame.py --round graphic.png`. The radius scales with the image width. Skip images that already have their own shape, such as the install button.
 - For the dark theme, re-render with the dark tokens (see [Generated graphics (hero images)](#generated-graphics-hero-images)).
 
+## Diagrams
+
+Concept diagrams (flows, before/after comparisons, keyboard maps, mock panels) are HTML pages
+rendered to PNG with the shared kit in [diagram-kit/](./diagram-kit/). They are not screenshots
+and are not framed; the renderer adds the background, both themes and the rounded corners.
+
+**Always commit the source.** Each diagram has one HTML source next to its PNGs, in an `_src`
+folder inside the same `images/` folder, named after the PNG. This applies wherever the diagram
+is used: the user manual, release notes, blog posts and parked images. For example:
+
+- `docs/user-manual/images/_src/copy-cell-formats.html` renders
+  `docs/user-manual/images/copy-cell-formats.png` and `copy-cell-formats_dark.png`.
+- `docs/release-notes/images/_src/1.2.0_nested_table.html` renders
+  `docs/release-notes/images/1.2.0_nested_table.png` and `1.2.0_nested_table_dark.png`.
+
+When the same diagram appears in two places, copy the PNGs and the source together. Jekyll does
+not publish `_`-prefixed folders, so sources stay off the docs site. To change a diagram, edit its
+source and re-render; never edit the PNG. Before release, check that every generated PNG has a
+matching source. Older generated graphics made before this rule (the 1.0 hero, query cycle and
+copy-and-paste diagrams) have no source; when one of them changes, rebuild it as a source first.
+
+- **Kit:** [theme.css](./diagram-kit/theme.css) (light and dark tokens, cards, badges, pills,
+  chips, keycaps, icon tiles), [kit.js](./diagram-kit/kit.js) (`Kit.draw`, `Kit.anchor`,
+  `Kit.arrow`, `Kit.place`, icons via `<i data-icon="name">`) and
+  [render.py](./diagram-kit/render.py). Link the kit from a source with the relative path
+  `../../../../.github/skills/documentation-screenshots/diagram-kit/` (from
+  `docs/<area>/images/_src/`; add one more `../` from `docs/blog-posts/<post>/images/_src/`).
+- **Start** from an existing source with a similar layout, for example
+  `docs/user-manual/images/_src/connection-outage-vs-disconnect.html`. Use the theme variables
+  (`var(--title)`, `var(--brand)`, ...) so the dark render works, and keep everything inside the
+  `.canvas` wrapper (64 px margin, 1920 px wide).
+- **Render** both themes (needs `pip install playwright pillow numpy`):
+
+  ```bash
+  python .github/skills/documentation-screenshots/diagram-kit/render.py docs/user-manual/images/_src/<name>.html
+  ```
+
+  For previews, add `--out <scratch folder> --suffix _preview_a`. View the light **and** dark
+  PNG before finishing; fix clipped text, overlaps and arrows that cross text.
+
+- **Arrows** use right angles with rounded corners, never free curves. `Kit.arrow(from, to)`
+  routes automatically; `via` hints where the bend goes and `route` gives explicit corner
+  points. The kit keeps a straight run before every arrowhead and after every start, and snaps
+  near-level dog-legs to a straight line. Arrows are drawn under cards; start and end them about
+  16 px outside a card edge. When several arrows share a trunk (fan-out or fan-in), give them one
+  solid style (`style: 'brand'`) so the shared segment doesn't change color.
+- **Content:** every label, button name and behavior must match the page text and the
+  source code (`l10n.t()` strings); leave out what you can't verify. Body text at least 22 px
+  (images display at 800 px). Short headings and labels only, no caption sentences: the
+  Markdown carries the explanation, and the page text stays complete without the image.
+- **Embed** with the `<picture>` markup used for screenshots (light `src`, dark `srcset`,
+  `width="800"`). Alt text conveys the same information as the diagram.
+
 ## Validation Checklist
 
 - [ ] Theme agreed with the operator (light, dark or both)
@@ -214,3 +268,4 @@ Hero images, diagrams and other rendered graphics are not framed. After renderin
 - [ ] All images referenced with `width="800"` and descriptive alt text (plain Markdown images on documentdb.io)
 - [ ] Every image reference resolves; preview files deleted
 - [ ] Ready images with no current destination are parked and listed in `docs/parked-images/README.md`
+- [ ] Every diagram (user manual, release notes, blog posts, parked images) has its HTML source committed in the `_src/` folder of the same `images/` folder, and the PNGs were rendered from that source
