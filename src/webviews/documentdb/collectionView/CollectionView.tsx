@@ -1226,7 +1226,11 @@ export const CollectionView = (): JSX.Element => {
                     setCurrentContext,
                 ]}
             >
-                <div className="collectionView">
+                <div
+                    className={`collectionView${
+                        configuration.disableHighlightOnHover === true ? ' disableHighlightOnHover' : ''
+                    }`}
+                >
                     {currentContext.isLoading && (
                         <ProgressBar thickness="large" shape="square" className="progressBar" aria-hidden={true} />
                     )}

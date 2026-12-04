@@ -13,6 +13,31 @@ style the production collection, document, and query views that people use every
 Its sibling, [`@microsoft/vscode-ext-webview`](https://github.com/microsoft/vscode-documentdb/blob/main/packages/vscode-ext-webview/README.md), carries the
 transport (tRPC over `postMessage`). Neither package in this pairing depends on the other.
 
+## Migrating to 2.0.0
+
+On `StatusList`, replace `highlightRowsOnHover` and `disableHighlightOnHover` with `rowHighlight`.
+If you never passed either prop, no change to row highlighting is needed.
+
+| Old `highlightRowsOnHover` | Old `disableHighlightOnHover` | New `rowHighlight`   |
+| -------------------------- | ----------------------------- | -------------------- |
+| Omitted or `false`         | Any value                     | Omit it, or `"none"` |
+| `true`                     | Omitted or `false`            | `"hover-and-focus"`  |
+| `true`                     | `true`                        | `"focus"`            |
+
+If a preference controls hover, keep the preference and change only how you pass it to the list:
+
+```diff
+-<StatusList ariaLabel="Checks" highlightRowsOnHover disableHighlightOnHover={disableHover}>
++<StatusList ariaLabel="Checks" rowHighlight={disableHover ? 'focus' : 'hover-and-focus'}>
+```
+
+Use `rowHighlight="hover"` if you want pointer-only row shading. It has no equivalent in the old
+API. In every mode, buttons and links inside the row keep their own focus indicators.
+
+Remove any `role` prop from `StatusList` or `StatusListItem`. They always render `role="list"`
+and `role="listitem"`, respectively. If another role belongs to the surrounding UI, put it on
+a separate element instead of replacing the list semantics.
+
 ## Theming
 
 Two theming layers derive from the same live VS Code theme: **Fluent theming**, for every Fluent UI
@@ -171,7 +196,8 @@ content, over a footer pinned to the bottom. `StepList` is a step indicator that
 overflow menu and never hides the current step. `StatusList` is a bordered list of stages, each
 with a status glyph and a line of evidence, an optional short value (such as a duration) at the end
 of its label line, and optional expandable details whose content follows a
-documented type scale. `Wizard` is all three of those assembled into a
+documented type scale. Its [`rowHighlight`](./src/components/StatusList/README.md#rowhighlight)
+prop selects pointer hover, visible keyboard focus, both, or neither. `Wizard` is all three of those assembled into a
 complete wizard surface, for the common case where you do not want to wire them yourself.
 `MetricGrid` and `MetricCard` are a dashboard strip: one measurement per card, told apart from
 "loading" and "unavailable" without the layout moving, in a grid that goes from one column to four.

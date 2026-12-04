@@ -224,8 +224,10 @@ not the earlier migration gates.
 - **Item 6 — either preference suppresses hover.** Disable pointer tracking in Table and Tree
   when the extension opt-out is true **or** reduced motion is enabled. Preserve keyboard focus
   and selection feedback. The setting is `documentDB.accessibility.disableHighlightOnHover`, default
-  `false`; the setting description must say reduced motion overrides it. Reuse this rule in
-  the later rollout to other surfaces.
+  `false`; the setting description must say reduced motion overrides it. The follow-up rollout
+  reuses this rule for Collection View Indexes, Cluster Dashboard namespace rows, Connection
+  Diagnostics check rows and Local Quick Start status and setup-setting rows. Workbench-rendered
+  surfaces and control/link/tool-tip hover states stay outside its scope.
 - **Item 7 — keep the Escape hint on entry.** Announce it once per entry to Table or Tree,
   not on each cell move. With Table rows selected, Escape clears selection before a second
   press exits. NVDA/Narrator checks verify delivery; they do not reopen the feature decision.

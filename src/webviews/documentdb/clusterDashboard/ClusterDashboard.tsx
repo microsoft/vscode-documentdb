@@ -765,7 +765,11 @@ export const ClusterDashboard = (): JSX.Element => {
             onClose={() => void closeView()}
             recovering={recovering}
         >
-            <div className="clusterDashboard">
+            <div
+                className={`clusterDashboard${
+                    configuration.disableHighlightOnHover === true ? ' disableHighlightOnHover' : ''
+                }`}
+            >
                 {isBusy && <ProgressBar thickness="large" shape="square" className="progressBar" aria-hidden={true} />}
 
                 {/*
