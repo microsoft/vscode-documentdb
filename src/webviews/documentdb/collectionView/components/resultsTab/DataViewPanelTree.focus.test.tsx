@@ -138,16 +138,16 @@ describe('DataViewPanelTree disclosure', (): void => {
             }
         });
 
-        it('copies focused Field and Type labels, but addresses Value copy and right clicks by node, not visible row', async (): Promise<void> => {
+        it('copies focused labels and complete collapsed values synchronously, addressing nodes rather than visible rows', async (): Promise<void> => {
             const pageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
-            const copyValue = vi.fn();
+            const getCopyText = vi.fn().mockReturnValue('{"answer": 42}');
             await act(async () =>
                 root.render(
                     <DataViewPanelTree
                         nodes={nodes}
                         columnResizeSessionId="session-tree"
                         copyPageId={pageId}
-                        copyValue={copyValue}
+                        getCopyText={getCopyText}
                     />,
                 ),
             );
@@ -156,8 +156,8 @@ describe('DataViewPanelTree disclosure', (): void => {
             await act(async () => rootField.focus());
             expect(copyFrom(document.body)).toHaveBeenCalledExactlyOnceWith('text/plain', '"zulu"');
             await act(async () => focused.focus());
-            expect(copyFrom(document.body)).not.toHaveBeenCalled();
-            expect(copyValue).toHaveBeenCalledExactlyOnceWith({ view: 'tree', pageId, nodeIndex: 0, column: 'value' });
+            expect(copyFrom(document.body)).toHaveBeenCalledExactlyOnceWith('text/plain', '{"answer": 42}');
+            expect(getCopyText).toHaveBeenCalledExactlyOnceWith({ view: 'tree', pageId, nodeIndex: 0, column: 'value' });
 
             await act(async () => rootField.click());
             const type = gridCell(4, 3);
@@ -199,7 +199,7 @@ describe('DataViewPanelTree disclosure', (): void => {
                         nodes={nodes}
                         columnResizeSessionId="session-tree"
                         copyPageId="c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a"
-                        copyValue={vi.fn()}
+                        getCopyText={vi.fn()}
                     />,
                 ),
             );

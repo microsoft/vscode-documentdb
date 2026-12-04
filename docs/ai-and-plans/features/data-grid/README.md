@@ -71,6 +71,11 @@ released extension version or completion of the remaining handover gates.
 - Native platform Copy copies the focused header, Tree Field, or Tree Type label, or a full Table
   or Tree value as a shell literal. The native context menu targets the clicked cell and offers
   **Copy As** on values. Value copy resolves the rendered page's cache without an ID or refetch.
+  Complete host-formatted shell literals travel with the page so the shared native Copy listener
+  supplies clipboard data synchronously. It decides ownership from focus, so Copy events targeted
+  at the body or at a previously focused query editor still copy the focused cell, as does
+  immediate focus-then-copy. There is no separate full-value shortcut; see
+  [decision 0011](./decisions.md#0011---synchronous-native-value-copy).
 - The hover opt-out setting or effective reduced motion suppresses hover-only row/item feedback
   in the owned grid, Indexes, dashboard, status-list and Local Quick Start setup-table surfaces,
   retaining keyboard feedback and Results selection. A polite Escape hint is frozen once per
@@ -150,6 +155,12 @@ clipboard contents because body-targeted Copy events bypassed RDG's grid-root ha
 The focused-cell document fallback in `e62dfff69` resolved this: the operator passed
 all listed Table/Tree Copy, then-current header-exclusion and JSON Copy checks. The correction's
 Case 1 build and 51 focused tests passed; temporary tracing was removed before commit.
+
+The 2026-12-04 full-value correction supplies host-formatted shell literals synchronously to
+native Copy rather than starting an asynchronous host clipboard write. Case 1 build and 114
+affected source tests passed, as did 82 browser-scenario contract tests (not browser journeys).
+Actual desktop clipboard verification remains blocked: development-host automation attempts
+lost focus or reported input interruptions, so they establish no clipboard-content result.
 
 R3's packaged checks are now earned from
 `vscode-documentdb-1.1.1-alpha.0.vsix` at `3429b30f` (SHA-256

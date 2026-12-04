@@ -22,6 +22,7 @@ implementation remains subject to the planned work items and later gates.
 | 0008 | Position-based Tree node keys                     | Accepted | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
 | 0009 | Header-menu column sizing without dragging        | Accepted | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
 | 0010 | Additive projection header hints                  | Accepted | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
+| 0011 | Synchronous native value Copy                     | Accepted | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -408,3 +409,30 @@ behavior, while retaining real data as the source of cell values.
 A dummy document was considered and rejected in favor of explicit column metadata: hints do
 not need synthetic result rows and cannot contaminate row identity, copy addresses or schema
 inference.
+
+## 0011 - Synchronous native value Copy
+
+**Status:** Accepted · **Date:** 2026-12-04
+
+### Decision and rationale
+
+The operator requires native platform Copy to copy complete shell literals from focused Table
+data and Tree Value cells, including collapsed containers and a complete returned Tree root.
+Headers and Tree Field/Type cells copy exact visible labels. Remove the custom full-value
+shortcut: it no longer distinguishes a different action.
+
+The host includes complete shell literals alongside populated rendered-page values. The shared
+document-level native Copy listener supplies `text/plain` synchronously before cancelling the
+event. This also handles desktop body-targeted Copy and immediate focus-then-copy without a
+focus-time request. Ownership follows focus rather than the event target, because Chromium
+targets the element holding the last text selection. Grid cells are `user-select: none`, so
+after the query editor had focus, Copy on a focused cell targets Monaco's textarea, and Monaco
+would copy its current line. Context-menu addresses, host clipboard writes and Copy As formats remain
+unchanged. Current-page guards reject stale value text.
+
+The operator approved recording the payload trade-off: full literals increase rendered-page
+size, especially for Tree ancestors, but allow native Copy to own one synchronous clipboard
+transaction. The former asynchronous host write left the native clipboard transaction active;
+it did not supply the value to that transaction. A keydown-only route would miss native Copy
+and platform alternatives; cancelling without supplying data can clear the clipboard. Neither
+is an acceptable substitute.

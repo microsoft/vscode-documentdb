@@ -103,11 +103,11 @@ In Table View, selected projection fields remain as columns even when no returne
 
 ### Copy a Table or Tree cell
 
-Press **Ctrl+C** (**Cmd+C** on macOS) to copy the focused cell. To open its menu, press **Shift+F10** or the **Context Menu** key. Right-clicking instead opens the menu for the clicked cell, regardless of focus or row selection.
+Use native **Copy**, **Ctrl+C** (**Cmd+C** on macOS), or a platform alternative such as **Ctrl+Insert** to copy the focused cell. To open its menu, press **Shift+F10** or the **Context Menu** key. Right-clicking instead opens the menu for the clicked cell, regardless of focus or row selection.
 
 - A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
 - Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.
-- Table cells and Tree **Value** cells copy the full returned value by default. Choose **Copy Cell Value**, or press **Alt+Shift+C** (**Option+Shift+C** on macOS) on the focused value. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` is required.
+- Table cells and Tree **Value** cells copy the full returned value by default. The cell menu's **Copy Cell Value** does the same. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` is required.
 
 Value cells also offer **Copy As**:
 

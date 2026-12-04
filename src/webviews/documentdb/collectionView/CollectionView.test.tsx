@@ -39,7 +39,7 @@ interface TableHostProps {
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
     readonly columnWidthCache: ColumnWidthCache;
     readonly widthScope?: ColumnWidthScope;
-    readonly copyValue?: (address: GridCellAddress) => void;
+    readonly getCopyText?: (address: GridCellAddress) => string | undefined;
 }
 
 const rootPage: TablePage = {
@@ -871,21 +871,33 @@ describe('CollectionView mouse Back step-up', (): void => {
 
 it('wires full-value copy to the displayed Table and rejects its address after navigation', async (): Promise<void> => {
     const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
-    await render({ ...rootPage, copyPageId });
-    const copyValue = boundaries.latestTableProps?.copyValue;
-    if (!copyValue) {
+    await render({
+        ...rootPage,
+        copyPageId,
+        rows: [
+            {
+                ...rootPage.rows[0],
+                copyRowIndex: 0,
+                cells: {
+                    [fieldColumnKey('details')]: { display: '{...}', type: 'object', copyText: '{"full": [1, 2]}' },
+                },
+            },
+        ],
+    });
+    const getCopyText = boundaries.latestTableProps?.getCopyText;
+    if (!getCopyText) {
         throw new Error('Missing Table cell copy handler');
     }
     const address = { view: 'table', pageId: copyPageId, rowIndex: 0, columnIndex: 1 } as const;
-    await act(async () => copyValue(address));
-    await flush();
-    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledExactlyOnceWith(address);
+    expect(getCopyText(address)).toBe('{"full": [1, 2]}');
+    expect(getCopyText({ ...address, pageId: 'stale' })).toBeUndefined();
+    expect(getCopyText({ ...address, columnIndex: 0 })).toBeUndefined();
+    expect(getCopyText({ ...address, rowIndex: 1 })).toBeUndefined();
 
     await keyboardStepIn();
-    expect(boundaries.latestTableProps?.copyValue).toBeUndefined();
-    await act(async () => copyValue(address));
-    await flush();
-    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledOnce();
+    expect(boundaries.latestTableProps?.getCopyText).toBeUndefined();
+    expect(getCopyText(address)).toBeUndefined();
+    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).not.toHaveBeenCalled();
 });
 
 describe('CollectionView column width cache', (): void => {

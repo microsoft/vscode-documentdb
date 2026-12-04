@@ -36,7 +36,7 @@ interface DataViewPanelTableProps {
     /** Decided when the page was accepted; without it, widths are neither restored nor remembered. */
     readonly widthScope?: ColumnWidthScope;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
-    readonly copyValue?: (address: GridCellAddress) => void;
+    readonly getCopyText?: (address: GridCellAddress) => string | undefined;
 }
 
 export interface DataViewPanelTableFocusRequest {
@@ -69,7 +69,7 @@ export function DataViewPanelTable({
     columnWidthCache,
     widthScope,
     focusRequest,
-    copyValue,
+    getCopyText,
 }: DataViewPanelTableProps): React.JSX.Element {
     const [currentContext] = React.useContext(CollectionViewContext);
     const gridRef = React.useRef<DataGridHandle>(null);
@@ -246,13 +246,12 @@ export function DataViewPanelTable({
         (rowIdx, columnIdx) => {
             if (rowIdx === -1) {
                 const column = page?.columns[columnIdx];
-                return column && { label: column.label };
+                return column?.label;
             }
             const row = page?.rows[rowIdx];
-            const address = copyValue && row && tableCellAddress(page, row, columnIdx);
-            return address && { address };
+            const address = row && tableCellAddress(page, row, columnIdx);
+            return address ? getCopyText?.(address) : undefined;
         },
-        copyValue,
     );
 
     if (currentContext.isFirstTimeLoad) {
@@ -293,13 +292,12 @@ export function DataViewPanelTable({
             }}
             renderers={{
                 renderCell: (key, props): React.JSX.Element => {
-                    const address = copyValue && tableCellAddress(page, props.row, props.column.idx);
+                    const address = getCopyText && tableCellAddress(page, props.row, props.column.idx);
                     return (
                         <Cell
                             key={key}
                             {...props}
                             data-vscode-context={address && gridCellCopyContext(columnResizeSessionId, address)}
-                            aria-keyshortcuts={address ? 'Alt+Shift+C' : undefined}
                             onFocusCapture={(event): void => {
                                 props.onFocusCapture?.(event);
                                 if (!event.defaultPrevented && event.target === event.currentTarget) {

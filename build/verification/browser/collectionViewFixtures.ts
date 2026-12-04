@@ -677,7 +677,6 @@ export const collectionViewFixtures = {
                 results: [noIdPage],
                 cases: [{ input: ['details'], results: [noIdNestedPage] }],
             },
-            'mongoClusters.collectionView.copyGridCell': { type: 'mutation', results: [null] },
         },
     },
     'first-load': {

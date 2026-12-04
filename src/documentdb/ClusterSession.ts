@@ -448,7 +448,21 @@ export class ClusterSession {
         const documents = this._currentRawDocuments;
         const page = { nodes: toTreeNodes(documents), copyPageId: randomUUID() };
         this._currentGridPage = { view: 'tree', page, documents };
-        return page;
+        return {
+            ...page,
+            nodes: page.nodes.map((node, nodeIndex) => ({
+                ...node,
+                value: {
+                    ...node.value,
+                    copyText: this.getGridCellCopyText({
+                        view: 'tree',
+                        pageId: page.copyPageId,
+                        nodeIndex,
+                        column: 'value',
+                    }),
+                },
+            })),
+        };
     }
 
     public async deleteDocuments(
@@ -564,7 +578,27 @@ export class ClusterSession {
             copyPageId: randomUUID(),
         };
         this._currentGridPage = { view: 'table', page, documents: [...this._currentRawDocuments] };
-        return page;
+        return {
+            ...page,
+            rows: page.rows.map((row, rowIndex) => {
+                const cells = { ...row.cells };
+                for (const [columnIndex, column] of page.columns.entries()) {
+                    const cell = getCell(row, column.key);
+                    if (cell) {
+                        cells[column.key] = {
+                            ...cell,
+                            copyText: this.getGridCellCopyText({
+                                view: 'table',
+                                pageId: page.copyPageId,
+                                rowIndex,
+                                columnIndex,
+                            }),
+                        };
+                    }
+                }
+                return { ...row, cells };
+            }),
+        };
     }
 
     public getGridCellCopyText(address: GridCellAddress, format: GridValueCopyFormat = 'shell'): string | undefined {
