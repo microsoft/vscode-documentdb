@@ -20,7 +20,7 @@ import {
     parsePodmanMachineList,
     type ContainerEngineInput,
 } from './dockerReadinessClassification';
-import { type DockerEndpointProbe, type DockerHostEnvironment, type DockerProbeEvidence } from './quickStartTypes';
+import { type DockerEndpointProbe, type DockerProbeEvidence } from './quickStartTypes';
 
 describe('Podman machine facts', () => {
     it('parses the strict public JSON fields without altering the machine name', () => {
@@ -639,7 +639,7 @@ describe('classifyDockerProvider', () => {
         expect(
             classifyDockerProvider({
                 ...evidence,
-                environment: evidence.environment as DockerHostEnvironment,
+                environment: evidence.environment,
             }),
         ).toEqual(expected);
     });

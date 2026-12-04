@@ -111,7 +111,7 @@ function createWizardContext(): NewConnectionWizardContext {
         valuesToMask: [],
         parentId: '',
         properties: {},
-    } as unknown as NewConnectionWizardContext;
+    };
 }
 
 const testSource: KubeconfigSourceRecord = {

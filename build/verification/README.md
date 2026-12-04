@@ -8,6 +8,9 @@ All harness files and bundle reports are excluded from the VSIX.
 
 `npm run package` and `npm run package-prerelease` use `build-prod`: Vite for the extension host
 (`vite.config.ext.mjs`, ES modules plus the CommonJS TS server plugin) and for the webviews.
+The [packaging runner](../package-extension.mjs) runs npm and the local VSCE through Node on all
+platforms. It removes `vscode:prepublish` only from `dist/package.json`, then packages `dist`
+without dependencies as `<name>-<version>.vsix` or `<name>-<version>-pre-release.vsix`.
 `npm run build-dev` builds the same combination unminified with source maps, and `npm run watch:ext`
 rebuilds the host on change. Vite is the only bundler for both targets; the `bson` identity
 probes below also reuse the shipped Vite host environment.
@@ -538,7 +541,7 @@ Where it runs:
 
 ```bash
 npm run probe:host-unbundled                 # builds the package first; needs a display (xvfb-run in CI)
-npm run probe:host-unbundled -- --no-build --keep --vscode 1.123.0
+npm run probe:host-unbundled -- --no-build --keep --vscode 1.125.0
 ```
 
 The Node probes above fake `vscode`, so they cannot show whether VS Code resolves the static
@@ -561,8 +564,8 @@ workbench. Expected and enforced:
 | `control`          | `commonjs-import` with `/host` importing `vscode-does-not-exist` | fail at load for that specifier |
 
 On VS Code 1.109.0 and 1.115.0 (Linux), `require()` deadlocked because the asynchronous `vscode`
-loader hook needed the main thread blocked by `require(esm)`. On the current 1.123.0 baseline,
-`require()` passes on Linux and Windows, so the probe now requires success for all four loading
+loader hook needed the main thread blocked by `require(esm)`. `require()` first passed in these
+probes on 1.123.0 (Linux and Windows), so the probe requires success for all four loading
 variants. A timeout still fails and reports the last trace and VS Code's unresponsive status;
 the missing-module control must still fail at load for the injected specifier. This change does
 not establish the first VS Code version that supports synchronous loading; `await import()` remains

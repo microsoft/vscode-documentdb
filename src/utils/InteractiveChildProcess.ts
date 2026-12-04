@@ -7,7 +7,6 @@ import { parseError } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
 import * as cp from 'child_process';
 import * as os from 'os';
-import { isNumber } from 'util';
 import * as vscode from 'vscode';
 import { improveError } from './improveError';
 
@@ -100,7 +99,7 @@ export class InteractiveChildProcess {
         });
 
         this._childProc.on('close', (code: number | null) => {
-            if (isNumber(code) && code !== 0) {
+            if (code !== null && code !== 0) {
                 this.setError(`The process exited with code ${code}.`);
             } else if (!this._isKilling) {
                 this.setError(`The process exited prematurely.`);

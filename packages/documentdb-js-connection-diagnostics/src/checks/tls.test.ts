@@ -382,8 +382,8 @@ describe('verification-first TLS probe', (): void => {
             cipher: 'aes-256-cbc',
             passphrase,
         });
-        let received!: (subject: string | undefined) => void;
-        const peer = new Promise<string | undefined>((resolve): void => {
+        let received!: (certificate: tls.PeerCertificate) => void;
+        const peer = new Promise<tls.PeerCertificate>((resolve): void => {
             received = resolve;
         });
         const { server, port } = await tlsServer(trusted, {
@@ -393,7 +393,7 @@ describe('verification-first TLS probe', (): void => {
             maxVersion: 'TLSv1.2',
         });
         server.on('secureConnection', (socket): void => {
-            received(socket.getPeerCertificate().subject.CN);
+            received(socket.getPeerCertificate());
         });
         const readFile = vi.fn(async (path: string): Promise<Uint8Array> => {
             if (path === 'ca.pem') {
@@ -413,7 +413,7 @@ describe('verification-first TLS probe', (): void => {
             readFile,
         });
         expect(result).toMatchObject({ status: 'pass', facts: { clientCertificateConfigured: true } });
-        expect(await peer).toBe('test-client');
+        expect((await peer).subject.CN).toBe('test-client');
         expect(readFile).toHaveBeenCalledWith('client.pem');
         const json = JSON.stringify(result);
         expect(json).not.toContain(passphrase);

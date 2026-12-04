@@ -207,9 +207,31 @@ scrolling, not selection or expansion.
 Per [decision 0006](./decisions.md#0006---ux-review-sizing-gate-previews-copy-and-hover),
 either `documentDB.accessibility.disableHighlightOnHover` (default `false`) or effective
 reduced motion suppresses hover-only row backgrounds and selected-row hover foregrounds.
-Focus and selection remain visible. The extension setting applies when Collection View
-reopens; VS Code's `body.vscode-reduce-motion` class takes effect live. Other surfaces
-are outside this rollout.
+Focus and selection remain visible. The extension setting applies when an affected webview
+reopens; VS Code's `body.vscode-reduce-motion` class takes effect live.
+
+### Extension-owned hover inventory
+
+Pointer presence itself comes from the browser's `:hover` or RDG's row rendering. No view
+tracks the mouse in React state. The owning extension component controls the visual feedback,
+so every surface below applies the same condition: hover is shown only when the setting is
+off and VS Code has not added `body.vscode-reduce-motion`.
+
+| Surface                                                             | Owning component / pointer tracking                                                                  | Off + normal                                   | On + normal                                                               | Off + reduced                                            | On + reduced                                             |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
+| Results Table and Tree                                              | RDG renders rows; `dataGridTheme.scss` owns background and selected-foreground variables             | Hover background and selected hover foreground | Base background; selected foreground remains the inactive selection color | Same as setting on                                       | Same as setting on                                       |
+| Collection View Indexes rows                                        | Fluent `TableRow` in `IndexTable`; `indexesTab.scss` owns the row-cell `:hover`                      | Hover background                               | Alternating base background                                               | Alternating base background                              | Alternating base background                              |
+| Cluster Dashboard namespace rows                                    | Fluent `TableRow` in `NamespaceTable`; `clusterDashboard.scss` owns the row `:hover`                 | Hover background                               | Base background                                                           | Base background                                          | Base background                                          |
+| Connection Diagnostics check rows and Local Quick Start status rows | Package `StatusList`; Griffel owns the `listitem` `:hover`; each consumer supplies the setting state | Hover background                               | No pointer background; keyboard-focus background remains                  | No pointer background; keyboard-focus background remains | No pointer background; keyboard-focus background remains |
+| Local Quick Start setup-setting and editor rows                     | Fluent `TableRow`; `localQuickStart.scss` owns the suppression of Fluent's row `:hover`              | Hover background and foreground                | Base background and foreground                                            | Base background and foreground                           | Base background and foreground                           |
+
+The last two StatusList consumers do not have row selection. Index and namespace rows have
+action controls, whose own hover, pressed and focus states are intentionally unchanged.
+Links, tooltips, form controls, Fluent buttons/cards/menus/options, expanders and Monaco
+widgets are not row/item tracking and are excluded. Dashboard row actions intentionally retain
+their own hover and focus feedback. Native VS Code context menus, workbench-owned tree views,
+quick picks, notifications and menus are also excluded because the extension does not own
+their rendering.
 
 Table and Tree mount a polite Escape hint once per confirmed grid entry. Its message is
 chosen from the entry view/selection and stays frozen during cell moves or selection changes,

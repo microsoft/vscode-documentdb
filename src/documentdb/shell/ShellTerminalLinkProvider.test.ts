@@ -63,7 +63,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: { name: 'bash' } as unknown as vscode.Terminal,
                 line: `${ACTION_LINE_PREFIX}[mydb.users]`,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toEqual([]);
@@ -75,7 +75,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: '  "name": "Alice"',
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toEqual([]);
@@ -88,7 +88,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -107,7 +107,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -126,7 +126,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -144,7 +144,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -163,7 +163,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -182,7 +182,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -203,7 +203,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -222,7 +222,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: '[mydb.users]', // Missing � prefix
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toEqual([]);
@@ -270,7 +270,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -293,7 +293,7 @@ describe('ShellTerminalLinkProvider', () => {
                 const context = {
                     terminal: mockTerminal,
                     line: `  ${SETTINGS_ACTION_PREFIX}[${marker}] Toggle this setting`,
-                } as vscode.TerminalLinkContext;
+                };
                 expect(provider.provideTerminalLinks(context)).toEqual([
                     expect.objectContaining({ linkType: 'settings', settingsQuery }),
                 ]);
@@ -330,7 +330,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: `  ${SETTINGS_ACTION_PREFIX}[unknownSetting] Unknown setting`,
-            } as vscode.TerminalLinkContext;
+            };
 
             expect(provider.provideTerminalLinks(context)).toEqual([]);
         });
@@ -342,7 +342,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -359,7 +359,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -375,7 +375,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: { name: 'bash' } as unknown as vscode.Terminal,
                 line: `${SETTINGS_ACTION_PREFIX}[documentDB.connectionTimeout]`,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toEqual([]);
@@ -391,7 +391,7 @@ describe('ShellTerminalLinkProvider', () => {
                 settingsQuery: '@ext:ms-azuretools.vscode-documentdb documentDB.shell',
             };
 
-            provider.handleTerminalLink(link as Parameters<typeof provider.handleTerminalLink>[0]);
+            provider.handleTerminalLink(link);
 
             return new Promise<void>((resolve) => {
                 setTimeout(() => {
@@ -414,7 +414,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(1);
@@ -433,7 +433,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(2);
@@ -459,7 +459,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toHaveLength(2);
@@ -587,7 +587,7 @@ describe('ShellTerminalLinkProvider', () => {
                 const [link] = provider.provideTerminalLinks({
                     terminal: mockTerminal,
                     line: `${PLAYGROUND_ACTION_PREFIX}[mydb.users]`,
-                } as vscode.TerminalLinkContext);
+                });
                 expect(getOrigin).not.toHaveBeenCalled();
                 provider.handleTerminalLink(link);
                 expect(getOrigin).toHaveBeenCalledOnce();
@@ -619,7 +619,7 @@ describe('ShellTerminalLinkProvider', () => {
             const [link] = provider.provideTerminalLinks({
                 terminal: mockTerminal,
                 line: `${PLAYGROUND_ACTION_PREFIX}[mydb.users]`,
-            } as vscode.TerminalLinkContext);
+            });
             ended = true;
             provider.handleTerminalLink(link);
             await vi.waitFor(() => expect(vscode.window.showTextDocument).toHaveBeenCalledOnce());
@@ -651,7 +651,7 @@ describe('ShellTerminalLinkProvider', () => {
             const [link] = provider.provideTerminalLinks({
                 terminal: mockTerminal,
                 line: `${PLAYGROUND_ACTION_PREFIX}[mydb.users]`,
-            } as vscode.TerminalLinkContext);
+            });
             provider.handleTerminalLink(link);
             await vi.waitFor(() => expect(vscode.window.showTextDocument).toHaveBeenCalledOnce());
             ClustersClient.invalidate('shell-cluster');
@@ -679,7 +679,7 @@ describe('ShellTerminalLinkProvider', () => {
             const context = {
                 terminal: mockTerminal,
                 line: actionLine,
-            } as vscode.TerminalLinkContext;
+            };
 
             const links = provider.provideTerminalLinks(context);
             expect(links).toEqual([]);

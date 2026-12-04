@@ -9,3 +9,15 @@
 body {
     padding: 0;
 }
+
+body.vscode-reduce-motion {
+    --status-list-row-hover-background: transparent;
+    --status-list-row-hover-outline: transparent;
+    --status-list-row-hover-transition: 0.01ms;
+}
+
+.setupSettingsTable.disableHighlightOnHover > tbody > tr:hover:not(:active),
+body.vscode-reduce-motion .setupSettingsTable > tbody > tr:hover:not(:active) {
+    background-color: transparent;
+    color: var(--colorNeutralForeground1);
+}

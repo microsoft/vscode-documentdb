@@ -22,10 +22,13 @@ vi.mock('../../../extensionVariables', () => ({
     ext: { outputChannel: mockOutputChannel },
 }));
 
-const telemetryContext = vi.hoisted(() => ({
-    errorHandling: { suppressDisplay: false, suppressReportIssue: false },
-    telemetry: { properties: {} as Record<string, string> },
-}));
+const telemetryContext = vi.hoisted(() => {
+    const properties: Record<string, string> = {};
+    return {
+        errorHandling: { suppressDisplay: false, suppressReportIssue: false },
+        telemetry: { properties },
+    };
+});
 
 vi.mock('@microsoft/vscode-azext-utils', () => ({
     callWithTelemetryAndErrorHandling: vi.fn(

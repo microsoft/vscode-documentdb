@@ -369,12 +369,12 @@ describe('PortForwardTunnelManager', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        PortForwardTunnelManager.getInstance().dispose();
+        PortForwardTunnelManager.disposeInstance();
         manager = PortForwardTunnelManager.getInstance();
     });
 
     afterEach(() => {
-        manager.dispose();
+        PortForwardTunnelManager.disposeInstance();
     });
 
     function createMockParams(overrides?: {
@@ -637,6 +637,26 @@ describe('PortForwardTunnelManager', () => {
         expect(hasTunnel({ serviceName: 'svc-b' })).toBe(false);
     });
 
+    it('can dispose an idle manager after the output channel closes without recreating it', () => {
+        const appendLine = vi.mocked(ext.outputChannel.appendLine);
+        const getInstance = vi.spyOn(PortForwardTunnelManager, 'getInstance');
+        try {
+            appendLine.withImplementation(
+                () => {
+                    throw new Error('Channel has been closed');
+                },
+                () => {
+                    PortForwardTunnelManager.disposeInstance();
+                    PortForwardTunnelManager.disposeInstance();
+                },
+            );
+            expect(appendLine).not.toHaveBeenCalled();
+            expect(getInstance).not.toHaveBeenCalled();
+        } finally {
+            getInstance.mockRestore();
+        }
+    });
+
     it('stopTunnelsForSource closes only tunnels opened against the matching sourceId', async () => {
         mockPortForward.mockResolvedValue({ on: vi.fn(), close: vi.fn() });
         await manager.startTunnel(createMockParams({ sourceId: 'src-keep', serviceName: 'svc-keep' }));
@@ -671,15 +691,18 @@ describe('PortForwardTunnelManager', () => {
         expect(hasTunnel({ sourceId: 'src-a', serviceName: 'svc-a' })).toBe(true);
     });
 
-    it('should cancel a pending start when stopAll is called before listen completes', async () => {
-        mockPortForward.mockResolvedValue({ on: vi.fn(), close: vi.fn() });
-        const start = manager.startTunnel(createMockParams());
+    it.each(['stopAll', 'dispose'] as const)(
+        'should cancel a pending start when %s is called before listen completes',
+        async (stop) => {
+            mockPortForward.mockResolvedValue({ on: vi.fn(), close: vi.fn() });
+            const start = manager.startTunnel(createMockParams());
 
-        manager.stopAll();
+            manager[stop]();
 
-        await expect(start).rejects.toThrow(/cancelled/);
-        expect(hasTunnel()).toBe(false);
-    });
+            await expect(start).rejects.toThrow(/cancelled/);
+            expect(hasTunnel()).toBe(false);
+        },
+    );
 
     it('should cancel a pending start when stopTunnel is called for that key', async () => {
         mockPortForward.mockResolvedValue({ on: vi.fn(), close: vi.fn() });
@@ -692,13 +715,9 @@ describe('PortForwardTunnelManager', () => {
         expect(hasTunnel({ serviceName: 'pending-svc' })).toBe(false);
     });
 
-    it('should log when tunnels are stopped', async () => {
-        mockPortForward.mockResolvedValue({ on: vi.fn(), close: vi.fn() });
-        await manager.startTunnel(createMockParams());
+    it('should log once when explicitly stopping all tunnels, even if none are active', () => {
         manager.stopAll();
-        expect(ext.outputChannel.appendLine).toHaveBeenCalledWith(
-            expect.stringContaining('All port-forward tunnels stopped'),
-        );
+        expect(ext.outputChannel.appendLine).toHaveBeenCalledExactlyOnceWith('All port-forward tunnels stopped.');
     });
 
     // --- Port conflicts ---
@@ -1091,7 +1110,7 @@ describe('PortForwardTunnelManager', () => {
         client.destroy();
     });
 
-    it('should close active sockets and webSockets when stopAll is called', async () => {
+    it('should close active sockets and WebSockets during disposal without using the output channel', async () => {
         const wsClose = vi.fn();
         mockPortForward.mockResolvedValue({ on: vi.fn(), close: wsClose });
 
@@ -1112,10 +1131,18 @@ describe('PortForwardTunnelManager', () => {
         });
 
         await new Promise((resolve) => setTimeout(resolve, 100));
-        manager.stopAll();
+        const appendLine = vi.mocked(ext.outputChannel.appendLine);
+        appendLine.mockClear();
+        appendLine.withImplementation(
+            () => {
+                throw new Error('Channel has been closed');
+            },
+            () => PortForwardTunnelManager.disposeInstance(),
+        );
         await closed;
 
         expect(wsClose).toHaveBeenCalled();
+        expect(appendLine).not.toHaveBeenCalled();
     });
 
     it('should destroy no-webSocket error stream when the TCP socket closes', async () => {

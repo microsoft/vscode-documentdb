@@ -57,7 +57,7 @@ function makeContext(): IActionContext {
         errorHandling: { issueProperties: {} },
         ui: {} as never,
         valuesToMask: [],
-    } as unknown as IActionContext;
+    };
 }
 
 function makeNode(overrides: Record<string, unknown> = {}): {
@@ -68,7 +68,7 @@ function makeNode(overrides: Record<string, unknown> = {}): {
         id: 'discoveryView/kubernetes-discovery/source-1',
         source: { id: 'source-1', label: 'my-config', kind: 'file' },
         ...overrides,
-    } as never;
+    };
 }
 
 describe('reloadKubeconfigSource', () => {

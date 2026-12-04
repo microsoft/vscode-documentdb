@@ -300,7 +300,13 @@ A brief polite Escape hint is announced once on entry to Table or Tree, not on e
 Switching windows alone does not repeat the hint.
 
 See [Focus, contrast and motion](./accessibility#focus-contrast-and-motion) to turn off row hover
-highlights without hiding keyboard focus or selection.
+highlights without hiding keyboard focus or selection. To suppress hover-only row or item highlights
+in Collection View, enable
+`documentDB.accessibility.disableHighlightOnHover` and close and reopen the affected view. The preference
+also applies to Indexes, Cluster Dashboard namespace rows, Connection Diagnostics check rows and
+Local Quick Start status and setup-setting rows. Reduced motion suppresses these highlights
+immediately, even when the setting is off. Focus, selection, actionable controls and keyboard
+feedback remain visible.
 
 ## Selecting Documents for View, Edit, or Delete
 

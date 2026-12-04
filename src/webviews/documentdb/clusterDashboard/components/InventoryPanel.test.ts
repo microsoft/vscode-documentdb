@@ -12,6 +12,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { getDatabaseCollections, type ClusterStorageStats } from '../../../../documentdb/utils/getClusterHealth';
+import { type ClusterDashboardWebviewConfigurationType } from '../clusterDashboardController';
 import {
     createInventoryViewState,
     handleMouseBackNavigation,
@@ -33,6 +34,10 @@ vi.mock('@vscode/l10n', () => ({
         }
         return args.reduce<string>((result, value, index) => result.replace(`{${index}}`, String(value)), message);
     },
+}));
+
+vi.mock('@microsoft/vscode-ext-webview/react', () => ({
+    useConfiguration: (): Pick<ClusterDashboardWebviewConfigurationType, 'clusterId'> => ({ clusterId: 'cluster-id' }),
 }));
 
 vi.mock('../../collectionView/queryInsightsTab/components/metricsRow', () => ({

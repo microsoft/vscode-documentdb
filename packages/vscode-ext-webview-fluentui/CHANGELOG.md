@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
 
+- **Breaking:** `StatusList` replaces `highlightRowsOnHover` and `disableHighlightOnHover` with [`rowHighlight`](./src/components/StatusList/README.md#rowhighlight). Migrate `highlightRowsOnHover` to `rowHighlight="hover-and-focus"`, or to `"focus"` if both booleans were true. If highlighting was off, omit the prop (the default is `"none"`). Use `"hover"` for pointer-only row highlighting; controls keep their own focus indicators in every mode.
+- Pointer colours and transition read `--status-list-row-hover-background`, `--status-list-row-hover-outline`, and `--status-list-row-hover-transition`, allowing consumers to apply a live reduced-motion state.
+- **Breaking:** `StatusList` and `StatusListItem` no longer accept a `role` prop. Remove overrides; their roles are always `list` and `listitem`.
+- Exported the `StatusListRowHighlight` type from `@microsoft/vscode-ext-webview-fluentui/components` for consumers that expose the same highlight modes.
 - `MetricCard`'s info glyph is now solid `descriptionForeground` instead of the label color at 60% opacity, which fell under the 3:1 non-text contrast minimum in light themes ([#771](https://github.com/microsoft/vscode-documentdb/issues/771)). Outside VS Code it falls back to `colorNeutralForeground4`.
 
 ## 1.3.0
@@ -15,7 +19,6 @@
 - The disclosure region sets its content's base type (`fontSizeBase200`, `lineHeightBase200`, `colorNeutralForeground1`), renders `code` as `fontFamilyMonospace` without the chip VS Code's webview default stylesheet gives it, and adds `spacingVerticalXXS` above and below the content inside the left rule. Plain content renders at base200; pass `<Text size={300}>` for larger text, though the README advises against it.
 - Added an optional `aside` to `StatusListItem`: a short value, such as a duration `Badge`, at the end of the label line. It keeps its line while the label wraps, and its box is the label line's height, so a small badge does not make the row taller. The package formats nothing.
 - Added `highlightRowsOnHover` to `StatusList`: it shades the row under the pointer, and the row whose control has keyboard focus (`:focus-visible`), with the subtle `colorNeutralBackground2`, and outlines it with `colorTransparentStrokeInteractive` for high contrast. Padding with an equal negative margin keeps the layout unchanged. Off by default.
-
 ## 1.2.0
 
 - Added `contentMaxWidth` to `ContainerBody` and `Wizard`, accepting CSS maximum-width values or pixel numbers. Omit the prop or use `"none"` for no width cap.

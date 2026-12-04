@@ -8,7 +8,7 @@
     width: 100%;
 
     &.progress-active {
-        :global(.fui-Input) {
+        .fui-Input {
             position: relative;
             border-bottom-color: transparent !important;
             border-color: transparent !important;

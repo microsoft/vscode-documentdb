@@ -60,7 +60,7 @@ function makeContext(): IActionContext {
         valuesToMask: [],
         ui: {} as IActionContext['ui'],
         errorHandling: { issueProperties: {} },
-    } as IActionContext;
+    };
 }
 
 function makeNode(overrides: Partial<MockNode> = {}): MockNode {

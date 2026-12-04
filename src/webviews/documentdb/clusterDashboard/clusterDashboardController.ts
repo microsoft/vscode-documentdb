@@ -24,6 +24,8 @@ import {
 } from '../../../documentdb/ConnectionUnavailableError';
 import { API } from '../../../DocumentDBExperiences';
 import { ext } from '../../../extensionVariables';
+import { SettingsService } from '../../../services/SettingsService';
+import { settingsKeys } from '../../../settingsKeys';
 import { type ConnectionUnavailableMessage } from '../../_integration/connectionUnavailable';
 import { describeUnavailableConnection } from '../../_integration/describeUnavailableConnection';
 import { openAppWebview, type AppWebviewController } from '../../_integration/openAppWebview';
@@ -90,6 +92,8 @@ export type ClusterDashboardWebviewConfigurationType = {
     /** Polling cadence of the live health tiles, in milliseconds. */
     refreshIntervalMs: number;
     feedbackPermitted?: boolean;
+    /** Applied only when the panel opens, like other webview configuration settings. */
+    disableHighlightOnHover?: boolean;
     /** Azure resource facts, when the cluster came from an Azure-backed tree node. */
     azure?: ClusterDashboardAzureInfo;
     /** Database selected from the tree when opening the dashboard, if any. */
@@ -414,7 +418,11 @@ export function openClusterDashboardWebview(
     // Assigned here rather than by the caller so a reveal of an existing panel cannot mint a
     // second id for the same session.
     const dashboardSessionId = randomUUID();
-    initialData = { ...initialData, dashboardSessionId };
+    initialData = {
+        ...initialData,
+        dashboardSessionId,
+        disableHighlightOnHover: SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
+    };
 
     // Declared before `trpcContext` because that context closes over it, and assigned after,
     // because `openAppWebview` needs the context. `const` is not available for that ordering.

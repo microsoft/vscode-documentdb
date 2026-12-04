@@ -354,8 +354,6 @@ export const CollectionView = (): JSX.Element => {
 
         // Only reset on actual query changes, not pagination
         if (intent === 'initial' || intent === 'refresh') {
-            console.trace('[CollectionView] Query changed (intent: {0}), resetting Query Insights', intent);
-
             setCurrentContext((prev) => ({
                 ...prev,
                 queryInsights: DefaultCollectionViewContext.queryInsights,
@@ -429,7 +427,6 @@ export const CollectionView = (): JSX.Element => {
                         queryInsights: stage1Succeeded(prev.queryInsights, stage1Data),
                     };
                 });
-                console.debug('Stage 1 data prefetched:', stage1Data);
             })
             .catch((error) => {
                 if (!isOperationCurrent(lifecycleRevision)) {
@@ -1229,7 +1226,11 @@ export const CollectionView = (): JSX.Element => {
                     setCurrentContext,
                 ]}
             >
-                <div className="collectionView">
+                <div
+                    className={`collectionView${
+                        configuration.disableHighlightOnHover === true ? ' disableHighlightOnHover' : ''
+                    }`}
+                >
                     {currentContext.isLoading && (
                         <ProgressBar thickness="large" shape="square" className="progressBar" aria-hidden={true} />
                     )}

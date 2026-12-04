@@ -15,8 +15,7 @@ import { DocumentDBConnectionString } from '../../../../documentdb/utils/Documen
 import { Views } from '../../../../documentdb/Views';
 import { type AuthenticateWizardContext } from '../../../../documentdb/wizards/authenticate/AuthenticateWizardContext';
 import { DocumentDBExperience } from '../../../../DocumentDBExperiences';
-import { type TreeCluster } from '../../../../tree/models/BaseClusterModel';
-import { AzureVMResourceItem, type VirtualMachineModel } from './AzureVMResourceItem';
+import { AzureVMResourceItem } from './AzureVMResourceItem';
 
 const prompts = vi.hoisted(() => ({
     port: vi.fn(),
@@ -97,7 +96,7 @@ function item(connectionString: string = 'mongodb://vm.example:27017/'): TestAzu
         azureResourceId: '/subscriptions/sub/vm',
         connectionString,
         fqdn: 'vm.example',
-    } as TreeCluster<VirtualMachineModel>);
+    });
 }
 
 describe('Azure VM attempted unauthenticated endpoint', (): void => {
