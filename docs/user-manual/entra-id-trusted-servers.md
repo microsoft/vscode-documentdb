@@ -54,7 +54,7 @@ Expiry, network access, and applicable access policies still limit its use. A su
 sign-in, or a valid certificate for an unrelated Azure server, does not establish that the server
 should receive your token.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/entra-token-destination_dark.png"><img src="images/entra-token-destination.png" alt="A Microsoft Entra ID token's audience is the shared Azure OSS RDBMS resource, so every host must match a recognized Azure DocumentDB service name under mongocluster.cosmos.azure.com, .us or .cn, or an explicitly trusted machine-scoped suffix; a name ending in azure.com, azure.us or azure.cn alone is not enough. A recognized host receives the token, while an untrusted host does not, because a server receiving it could reuse it against Azure DocumentDB, Azure Database for PostgreSQL or Azure Database for MySQL where the identity has database roles, within the limits of expiry, network access and access policies." width="800" style="max-width:100%;height:auto;"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/entra-token-destination_dark.png"><img src="images/entra-token-destination.png" alt="Diagram of where the DocumentDB extension for Visual Studio Code sends Microsoft Entra ID tokens. Every host must match a recognized Azure DocumentDB service name under mongocluster.cosmos.azure.com, .us or .cn, or an explicitly trusted suffix. An untrusted host does not receive the token, because the token&#x27;s shared Azure OSS RDBMS audience could let a server reuse it against Azure DocumentDB, PostgreSQL or MySQL." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 ## Check the connection first
 

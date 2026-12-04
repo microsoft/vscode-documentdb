@@ -315,7 +315,7 @@ but cannot identify a document to edit. Remove the `_id` exclusion and rerun the
 or partial `_id`, a duplicate on the page, or an object-valued `_id` whose field order cannot be preserved
 also prevents these actions.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/document-actions-availability_dark.png"><img src="images/document-actions-availability.png" alt="Four example result rows. All of them can be browsed and copied. View, Edit and Delete are available for a row with its stored _id, and unavailable for a row from the projection { name: 1, _id: 0 } because it has no _id, for a row whose _id is duplicated on the same page, and for a row with a computed or partial _id such as the result of projecting _id.region." width="800" style="max-width:100%;height:auto;"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/document-actions-availability_dark.png"><img src="images/document-actions-availability.png" alt="Diagram of when View, Edit and Delete are available for a result row in the DocumentDB extension for Visual Studio Code. Every row can be browsed and copied, but document actions need a stored _id that is unique on the page: they are unavailable after projecting _id: 0, for a duplicated _id, and for a computed or partial _id." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 When saving in Document View, an explicit `_id` of `0`, `false`, `""` or `null` is kept as
 supplied. Leave `_id` out when creating a document if you want an ID generated for you.
@@ -336,7 +336,7 @@ Value cells also offer **Copy As**:
 - **Display Text**: The text shown in the grid, including a preview or count when applicable, without icons or accessibility labels.
 - **Extended JSON (Canonical)**: The full value with the BSON type information available from the driver. It cannot recover numeric subtypes the driver already converted.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/copy-cell-formats_dark.png"><img src="images/copy-cell-formats.png" alt="A collapsed address cell in Table shows { city: &quot;London&quot;, country: &quot;UK&quot;, ... }. Ctrl+C or Copy Cell Value copies the default Shell Literal, the full value on one line with ObjectId(&quot;...&quot;) and new Date(...). Display Text copies the two-field preview exactly as shown. Extended JSON (Canonical) copies the full value with $oid and $date wrappers. A column header, a Tree Field cell and a Tree Type cell copy their names through Copy Column Name, Copy Field Name and Copy Type Name." width="800" style="max-width:100%;height:auto;"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/copy-cell-formats_dark.png"><img src="images/copy-cell-formats.png" alt="Diagram of the three copy formats for a Table View cell in the DocumentDB extension for Visual Studio Code. An address object cell copies as a Shell Literal by default (with ObjectId and new Date), as Display Text (the two-field preview shown in the grid), or as Extended JSON (Canonical) with $oid and $date wrappers. Column headers and Tree Field and Type cells copy their names instead." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 A missing field or stale result leaves the clipboard unchanged. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
 
@@ -361,7 +361,7 @@ fixed. In Table, neighboring columns stay still during pointer resizing, spare s
 among automatic columns when they fit, and an all-manual layout may leave unused space. Tree
 automatic columns keep normal automatic sizing.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/column-widths-auto-manual_dark.png"><img src="images/column-widths-auto-manual.png" alt="The same Table in a wide pane and a narrower pane. The automatic _id, name and notes columns share the spare space in the wide pane and shrink in the narrower one, where notes stops at its 320 px automatic fit. The manually sized address column keeps the same width in both panes." width="800" style="max-width:100%;height:auto;"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/column-widths-auto-manual_dark.png"><img src="images/column-widths-auto-manual.png" alt="Diagram of Table View column widths in the DocumentDB extension for Visual Studio Code at a wide and a narrower pane size. Automatic columns share the spare space and shrink with the pane, capped at a 320 px automatic fit, while a manually sized column keeps its width." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 Table manual widths are remembered for each inspected Table path while Collection View stays open,
 including across pages and Table/Tree/JSON view switches. Running a different query or closing the
