@@ -21,6 +21,7 @@ import { CollectionView } from './CollectionView';
 import { Views } from './collectionViewContext';
 import type * as DataViewPanelTableModule from './components/resultsTab/DataViewPanelTable';
 import { type ColumnWidthCache, type ColumnWidthScope } from './components/resultsTab/useStableColumnWidths';
+import { type QueryInsightsStage1Response } from './types/queryInsights';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -128,8 +129,15 @@ const client = vi.hoisted(() => {
                     queryInsights: {
                         getQueryInsightsStage1: {
                             query: vi.fn(
-                                async (): Promise<never> =>
-                                    Promise.reject(new Error('Query Insights is not used in this test')),
+                                async (): Promise<QueryInsightsStage1Response> => ({
+                                    executionTime: 1,
+                                    stages: [{ stage: 'COLLSCAN', name: 'COLLSCAN', nReturned: 0 }],
+                                    efficiencyAnalysis: {
+                                        executionStrategy: 'Collection Scan',
+                                        indexUsed: null,
+                                        hasInMemorySort: false,
+                                    },
+                                }),
                             ),
                         },
                     },

@@ -137,7 +137,7 @@ function createMockConnection(overrides: { id: string; name: string; parentId?: 
         secrets: {
             connectionString: 'mongodb://localhost:27017',
         },
-    } as ConnectionItem;
+    };
 }
 
 // Helper to create a mock folder (storage item)
@@ -154,7 +154,7 @@ function createMockFolder(overrides: { id: string; name: string; parentId?: stri
         secrets: {
             connectionString: '',
         },
-    } as ConnectionItem;
+    };
 }
 
 // Create mock wizard context
@@ -187,7 +187,7 @@ function createMockContext(
         confirmed: true,
         deletedFolders: 0,
         deletedConnections: 0,
-    } as unknown as DeleteFolderWizardContext;
+    };
 }
 
 // Map to track connections within folders for mockEnumerateConnectionsInFolder
@@ -394,7 +394,7 @@ describe('deleteFolder', () => {
                 context.ui = {
                     ...context.ui,
                     showQuickPick: mockShowQuickPick,
-                } as unknown as typeof context.ui;
+                };
 
                 // The step should throw UserCancelledError when conflicts are found
                 await expect(verifyStep.prompt(context)).rejects.toThrow(UserCancelledError);
@@ -422,7 +422,7 @@ describe('deleteFolder', () => {
                 context.ui = {
                     ...context.ui,
                     showQuickPick: mockShowQuickPick,
-                } as unknown as typeof context.ui;
+                };
 
                 // Should complete without error when no conflicts
                 await verifyStep.prompt(context);
@@ -464,7 +464,7 @@ describe('deleteFolder', () => {
                 context.ui = {
                     ...context.ui,
                     showQuickPick: mockShowQuickPick,
-                } as unknown as typeof context.ui;
+                };
 
                 await expect(verifyStep.prompt(context)).rejects.toThrow(UserCancelledError);
 

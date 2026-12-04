@@ -67,7 +67,7 @@ beforeEach(() => {
     fetchMock.mockReset();
     (ext.outputChannel.warn as Mock).mockClear();
     (ext.outputChannel.trace as Mock).mockClear();
-    global.fetch = fetchMock as unknown as typeof fetch;
+    global.fetch = fetchMock;
 });
 
 describe('AtlasApiClient error reporting', () => {
@@ -125,7 +125,7 @@ describe('AtlasApiClient error reporting', () => {
             headers: { get: (): string | null => null },
             json: () => Promise.reject(new Error('not json')),
             text: () => Promise.resolve('<html>Bad Gateway</html>'),
-        } as unknown as Response);
+        });
 
         await expect(new AtlasApiClient(session).listProjects()).rejects.toBeInstanceOf(AtlasApiError);
 

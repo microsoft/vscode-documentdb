@@ -74,7 +74,7 @@ describe('CollectionItem', () => {
     const collectionInfo = { name: 'coll1', type: 'collection' };
 
     it('does not attach a command to the collection node (expand-only)', () => {
-        const item = new CollectionItem(cluster as never, databaseInfo as never, collectionInfo as never);
+        const item = new CollectionItem(cluster as never, databaseInfo, collectionInfo);
         const treeItem = item.getTreeItem();
 
         expect(treeItem.collapsibleState).toBe(1);
@@ -82,7 +82,7 @@ describe('CollectionItem', () => {
     });
 
     it('keeps Documents and Indexes child nodes available', async () => {
-        const item = new CollectionItem(cluster as never, databaseInfo as never, collectionInfo as never);
+        const item = new CollectionItem(cluster as never, databaseInfo, collectionInfo);
 
         const children = await item.getChildren();
 
@@ -96,7 +96,7 @@ describe('CollectionItem', () => {
         vi.mocked(ClustersClient.getClient)
             .mockClear()
             .mockResolvedValueOnce({ estimateDocumentCount } as unknown as ClustersClient);
-        const item = new CollectionItem(cluster as never, databaseInfo as never, collectionInfo as never);
+        const item = new CollectionItem(cluster as never, databaseInfo, collectionInfo);
 
         item.loadDocumentCount();
 
@@ -111,14 +111,10 @@ describe('CollectionItem', () => {
     });
 
     it('keeps shard key fields with backticks inside their code span', () => {
-        const item = new CollectionItem(
-            cluster as never,
-            databaseInfo as never,
-            {
-                ...collectionInfo,
-                shardKey: { 'tick`[x](https://example.invalid)': 'hashed', userId: 1 },
-            } as never,
-        );
+        const item = new CollectionItem(cluster as never, databaseInfo, {
+            ...collectionInfo,
+            shardKey: { 'tick`[x](https://example.invalid)': 'hashed', userId: 1 },
+        });
         const tooltip = (item.getTreeItem().tooltip as { toString(): string }).toString();
 
         expect(tooltip).toContain('``tick`[x](https://example.invalid): "hashed"``, `userId: 1`');

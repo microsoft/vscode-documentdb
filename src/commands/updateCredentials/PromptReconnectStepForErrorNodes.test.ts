@@ -40,7 +40,7 @@ function createMockContext(
         isErrorState: true,
         reconnectAfterError: false,
         ...overrides,
-    } as UpdateCredentialsWizardContext;
+    };
 }
 
 describe('PromptReconnectStepForErrorNodes', () => {

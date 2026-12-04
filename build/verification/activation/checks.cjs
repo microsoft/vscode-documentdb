@@ -168,7 +168,7 @@ function recognizeLogs(logs, installedPath) {
             const owned =
                 output ||
                 normalized.includes(TARGET_ID) ||
-                normalized.includes('vscode-documentdb') ||
+                /\bvscode-documentdb\.(?:command|debug)\./.test(normalized) ||
                 normalized.includes(installedPath.replaceAll('\\', '/').toLowerCase());
             const finding = { file: log.file, ...entry };
             (owned ? report.errors : report.unrelatedHostErrors).push(finding);

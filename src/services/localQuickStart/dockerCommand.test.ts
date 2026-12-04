@@ -201,7 +201,7 @@ describe('killProcessTree', () => {
         const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
         const spawnProcess = vi.fn();
         try {
-            killProcessTree({ pid: 4321 }, 'SIGTERM', 'linux', spawnProcess as unknown as typeof spawn);
+            killProcessTree({ pid: 4321 }, 'SIGTERM', 'linux', spawnProcess);
 
             expect(kill).toHaveBeenCalledWith(-4321, 'SIGTERM');
             expect(spawnProcess).not.toHaveBeenCalled();

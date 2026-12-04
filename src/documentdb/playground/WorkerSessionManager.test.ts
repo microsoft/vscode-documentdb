@@ -227,7 +227,7 @@ describe('WorkerSessionManager', () => {
                     type: 'init',
                     requestId: '',
                     connectionString: 'mongodb://cluster-1:27017',
-                    clientOptions: {} as never,
+                    clientOptions: {},
                     databaseName: 'testdb',
                     authMechanism: 'NativeAuth',
                 },
@@ -397,7 +397,7 @@ describe('WorkerSessionManager', () => {
             const policy = posted.oidcDestinationPolicy!;
             expect(policy.originalConnectionString).toBe('mongodb+srv://original.database.example.com/');
             const revoked = new Int32Array(policy.revoked);
-            const notify = (): void => changed({ affectsConfiguration: () => true } as vscode.ConfigurationChangeEvent);
+            const notify = (): void => changed({ affectsConfiguration: () => true });
             const worker = workerMock();
             worker.postMessage.mockClear();
             suffix = ' DATABASE.EXAMPLE.COM ';
@@ -519,7 +519,7 @@ describe('WorkerSessionManager', () => {
                 connectionString: 'mongodb+srv://original.database.example.com/',
             });
             suffix = undefined;
-            changed({ affectsConfiguration: () => true } as vscode.ConfigurationChangeEvent);
+            changed({ affectsConfiguration: () => true });
             pending.resolve({
                 connectionString: 'mongodb://resolved.database.example.com/',
                 options: {},
@@ -2066,7 +2066,7 @@ describe('WorkerSessionManager', () => {
                 type: 'init',
                 requestId: '',
                 connectionString: `mongodb://${clusterId}:27017`,
-                clientOptions: {} as never,
+                clientOptions: {},
                 databaseName: 'testdb',
                 authMechanism: 'NativeAuth',
             };
@@ -2178,7 +2178,7 @@ describe('WorkerSessionManager', () => {
                 type: 'init',
                 requestId: '',
                 connectionString: `mongodb://${clusterId}:27017`,
-                clientOptions: {} as never,
+                clientOptions: {},
                 databaseName: 'testdb',
                 authMechanism: 'NativeAuth',
             };

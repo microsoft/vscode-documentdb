@@ -86,11 +86,14 @@ describe('buildOidcClientConfiguration', () => {
         'mongodb://127.0.0.1/',
     ])('rejects before constructing client options or invoking the token callback: %s', (uri) => {
         const callback = vi.fn(oidcCallback);
-        const baseOptions = new Proxy({} as MongoClientOptions, {
-            ownKeys: (): never => {
-                throw new Error('Options must not be accessed before destination validation');
+        const baseOptions = new Proxy(
+            {},
+            {
+                ownKeys: (): never => {
+                    throw new Error('Options must not be accessed before destination validation');
+                },
             },
-        });
+        );
         expect(() =>
             buildOidcClientConfiguration({
                 connectionString: uri,

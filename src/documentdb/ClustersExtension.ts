@@ -169,7 +169,7 @@ export class ClustersExtension implements vscode.Disposable {
     async dispose(): Promise<void> {
         // Clean up any active port-forward tunnels
         const { PortForwardTunnelManager } = await import('../plugins/service-kubernetes/portForwardTunnel');
-        PortForwardTunnelManager.getInstance().dispose();
+        PortForwardTunnelManager.disposeInstance();
     }
 
     registerDiscoveryServices(_activateContext: IActionContext) {

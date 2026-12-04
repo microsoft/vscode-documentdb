@@ -132,7 +132,7 @@ export function registerCollectionViewColumnContextMenuCommands(context: vscode.
                             title: l10n.t('Set Column Width'),
                             prompt: l10n.t('Enter a width in pixels for {0}.', menuContext.collectionViewColumnLabel),
                             value: String(initialWidth),
-                            validateInput: (input): string | undefined =>
+                            validateInput: (input: string): string | undefined =>
                                 validateCollectionViewColumnWidth(input, minimum),
                         });
                         if (controller.isDisposed) {

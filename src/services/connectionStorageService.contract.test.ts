@@ -73,7 +73,7 @@ class MockStorage implements Storage {
             throw new Error(`An item with id "${item.id}" already exists for workspace "${workspace}".`);
         }
 
-        workspaceItems.set(item.id, item as StorageItem);
+        workspaceItems.set(item.id, item);
     }
 
     async delete(workspace: string, itemId: string): Promise<void> {
@@ -115,7 +115,7 @@ const telemetryContextMock = {
 vi.mock('@microsoft/vscode-azext-utils', () => ({
     callWithTelemetryAndErrorHandling: vi.fn(
         async (_eventName: string, callback: (context: IActionContext) => Promise<unknown>) => {
-            await callback(telemetryContextMock as unknown as IActionContext);
+            await callback(telemetryContextMock);
             return undefined;
         },
     ),

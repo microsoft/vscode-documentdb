@@ -14,7 +14,7 @@ const TLS_REJECTION = new Error(
 
 function mockConnectionString(connectionString: string | undefined): void {
     vi.spyOn(CredentialCache, 'getCredentials').mockReturnValue(
-        connectionString ? ({ clusterId: 'c1', connectionString } as never) : undefined,
+        connectionString ? { clusterId: 'c1', connectionString } : undefined,
     );
 }
 

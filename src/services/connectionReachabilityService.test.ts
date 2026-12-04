@@ -19,7 +19,7 @@ function makeProvider(
     return {
         id,
         appliesTo,
-        ensureReachable: ensure as unknown as ConnectionReachabilityProvider['ensureReachable'],
+        ensureReachable: ensure,
     };
 }
 

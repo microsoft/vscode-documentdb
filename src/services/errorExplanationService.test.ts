@@ -13,7 +13,7 @@ import {
 } from './errorExplanationService';
 
 const telemetryContext = vi.hoisted(() => ({
-    telemetry: { properties: {} as Record<string, string> },
+    telemetry: { properties: {} },
 }));
 
 vi.mock('@microsoft/vscode-azext-utils', () => ({

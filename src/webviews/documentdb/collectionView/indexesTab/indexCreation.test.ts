@@ -198,7 +198,7 @@ describe('vector index creation', () => {
             ...hnswInput,
             dimensions: 3072,
             compression: { kind: 'half' },
-        } as CreateIndexInput);
+        });
         expect(spec.cosmosSearchOptions).toMatchObject({ compression: 'half' });
     });
 
@@ -210,7 +210,7 @@ describe('vector index creation', () => {
     });
 
     it('includes an explicit name in the shell command', () => {
-        const command = buildCreateIndexShellCommand('products', { ...hnswInput, name: 'my_vec' } as CreateIndexInput);
+        const command = buildCreateIndexShellCommand('products', { ...hnswInput, name: 'my_vec' });
         expect(command).toContain('"name":"my_vec"');
         expect(command).toContain('"cosmosSearchOptions"');
     });

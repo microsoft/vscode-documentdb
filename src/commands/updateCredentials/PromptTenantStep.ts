@@ -141,7 +141,7 @@ export class PromptTenantStep extends AzureWizardPromptStep<UpdateCredentialsWiz
             const customTenantId = await context.ui.showInputBox({
                 prompt: l10n.t('Enter the tenant ID (GUID)'),
                 placeHolder: l10n.t('e.g., 12345678-1234-1234-1234-123456789012 or 12345678123412341234123456789012'),
-                validateInput: (input) => this.validateTenantId(input),
+                validateInput: (input: string) => this.validateTenantId(input),
             });
 
             // Normalize tenant ID - add dashes if missing

@@ -63,7 +63,7 @@ function makeChangeEvent(languageId: string, text: string): vscode.TextDocumentC
                 }))(),
                 rangeOffset: 0,
                 rangeLength: 0,
-            } as unknown as vscode.TextDocumentContentChangeEvent,
+            },
         ],
         reason: undefined,
     };
@@ -131,7 +131,7 @@ describe('PlaygroundSnippetSessionManager', () => {
     it('should NOT execute leaveSnippet when active editor is a different document', () => {
         const event = makeChangeEvent(PLAYGROUND_LANGUAGE_ID, ',');
         // Simulate a different document being focused
-        mockActiveTextEditor.document = { languageId: PLAYGROUND_LANGUAGE_ID } as vscode.TextDocument;
+        mockActiveTextEditor.document = { languageId: PLAYGROUND_LANGUAGE_ID };
         onDidChangeTextDocumentCallback!(event);
         expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
     });
