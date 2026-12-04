@@ -123,10 +123,10 @@ The sort editor controls the order of returned documents. Use `1` for ascending 
 
 ## Skip, Limit, and Page Size
 
-Use **Skip** and **Limit** to choose *which* matches belong to the result. Use **page size** in
+Use **Skip** and **Limit** to choose _which_ matches belong to the result. Use **page size** in
 the results toolbar to choose how many of those matches to display at once.
 
-- **Skip** leaves out the first *N* matches in the query's sort order. `0` starts with the first match.
+- **Skip** leaves out the first _N_ matches in the query's sort order. `0` starts with the first match.
 - **Limit** caps the total number of matches after Skip, across all pages. `0` means no query limit.
 - **Page size** changes the number shown per page, not the query limit. Use the first, previous,
   and next page buttons to navigate. Changing page size returns you to page 1.

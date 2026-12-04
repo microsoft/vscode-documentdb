@@ -37,12 +37,12 @@ Look at **Scope** above the cards. **All databases** covers user databases visib
 connection, excluding `admin`, `local` and `config`. Open a database and the cards describe
 that database instead. Filtering rows by name does not change the cards' scope.
 
-| Card | How to read it |
-| --- | --- |
-| **Storage Used** | The reported size on disk. The **2.18 TB** in the example is storage used, not provisioned disk capacity or space remaining. |
-| **Documents** | An approximate count from server metadata. **3.4B** means about 3.4 billion documents; the dashboard does not count them one by one. |
+| Card                        | How to read it                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Storage Used**            | The reported size on disk. The **2.18 TB** in the example is storage used, not provisioned disk capacity or space remaining.                |
+| **Documents**               | An approximate count from server metadata. **3.4B** means about 3.4 billion documents; the dashboard does not count them one by one.        |
 | **Databases / Collections** | **5 / 47** means five user databases containing 47 collections between them. Inside one database, the card shows only its collection count. |
-| **Indexes / Size** | **124 / 275 GB** means 124 indexes occupying 275 GB in total. It measures their footprint, not how often they're used. |
+| **Indexes / Size**          | **124 / 275 GB** means 124 indexes occupying 275 GB in total. It measures their footprint, not how often they're used.                      |
 
 ## Find the collection behind a large number
 
@@ -51,7 +51,7 @@ that database instead. Filtering rows by name does not change the cards' scope.
    logical size of the documents, which can differ from their size on disk.
 2. Select the `telemetry` row or its **Show collections** button. Sort by **Index size** to find
    the collection with the largest index footprint. The bars compare rows within each column:
-   a full bar means *largest visible row*, not *disk full*. Use **Filter collections…** to
+   a full bar means _largest visible row_, not _disk full_. Use **Filter collections…** to
    narrow the list by name.
 3. Select a collection to [browse its documents](./collection-view-querying), or choose
    [**Manage Indexes**](./collection-view-index-management) from its row menu to inspect individual
@@ -67,7 +67,7 @@ its own.
 
 The dashboard inspects up to 20 user databases and up to 100 collections in the database you open.
 It tells you when entries are omitted or statistics could not be read. In that case, don't treat
-the reported sums as complete totals: **≥** on **Storage Used** means *at least this much*.
+the reported sums as complete totals: **≥** on **Storage Used** means _at least this much_.
 If the list itself couldn't be read, use **Retry** rather than assuming the database is empty.
 
 ## Work from the dashboard

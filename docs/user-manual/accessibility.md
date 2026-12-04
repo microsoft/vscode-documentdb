@@ -14,14 +14,14 @@ VS Code configuration.
 
 ### Browse collection results
 
-| What you want to do | Keys in Collection View |
-| --- | --- |
-| Move between cells | Use the arrow keys. Use **Tab** or **Shift+Tab** to move forward or backward. |
-| Inspect nested data | In Table, **Enter** on an object steps in; **Backspace** steps out one level. In Tree, **Enter** on an expandable **Field** cell expands or collapses it in place. |
-| Select Table rows | **Space** toggles the focused row; **Shift+Space** extends the selection. Simply moving focus does not select a row. |
-| Copy one cell | **Ctrl+C** (**Cmd+C** on macOS) copies the focused label or full value. **Shift+F10** or the **Context Menu** key opens its menu, including **Copy As** for values. |
-| Resize without dragging | On a header, use **Ctrl+Left/Right Arrow** (**Cmd** on macOS), or open its context menu and choose **Set Column Width…** or **Size Column to Fit**. |
-| Leave the grid | **Escape** returns to the view picker. If Table rows are selected, the first press clears selection without moving focus; press again to leave. An open popup handles Escape first. |
+| What you want to do     | Keys in Collection View                                                                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Move between cells      | Use the arrow keys. Use **Tab** or **Shift+Tab** to move forward or backward.                                                                                                       |
+| Inspect nested data     | In Table, **Enter** on an object steps in; **Backspace** steps out one level. In Tree, **Enter** on an expandable **Field** cell expands or collapses it in place.                  |
+| Select Table rows       | **Space** toggles the focused row; **Shift+Space** extends the selection. Simply moving focus does not select a row.                                                                |
+| Copy one cell           | **Ctrl+C** (**Cmd+C** on macOS) copies the focused label or full value. **Shift+F10** or the **Context Menu** key opens its menu, including **Copy As** for values.                 |
+| Resize without dragging | On a header, use **Ctrl+Left/Right Arrow** (**Cmd** on macOS), or open its context menu and choose **Set Column Width…** or **Size Column to Fit**.                                 |
+| Leave the grid          | **Escape** returns to the view picker. If Table rows are selected, the first press clears selection without moving focus; press again to leave. An open popup handles Escape first. |
 
 On entry, a screen-reader hint explains how to leave the grid. In Table, a cell's accessible name
 gives the BSON type before the value, so you need not distinguish the type icons by sight.
@@ -67,12 +67,12 @@ but is not relinked. An ordinary save keeps the existing result association.
 
 Use `documentDB.playground.afterRun` to choose what happens after a successful Playground run:
 
-| Value            | What happens after the run |
-| ---------------- | -------------------------- |
+| Value            | What happens after the run                                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `auto` (default) | The default run shortcuts move focus to the result when VS Code screen-reader mode is on. Other ways of running a query, including the Command Palette, keep focus in the playground. |
-| `stay`           | Focus stays in the playground, including in screen-reader mode. |
-| `focusResult`    | Focus moves to the result, regardless of how you ran the query. |
-| `notify`         | Focus stays in the playground. A notification describes the result count or type (or says there was no return value) and offers **Focus Result**. |
+| `stay`           | Focus stays in the playground, including in screen-reader mode.                                                                                                                       |
+| `focusResult`    | Focus moves to the result, regardless of how you ran the query.                                                                                                                       |
+| `notify`         | Focus stays in the playground. A notification describes the result count or type (or says there was no return value) and offers **Focus Result**.                                     |
 
 Failed runs show an error instead. Cancelled runs do not show a completion notification.
 
@@ -123,12 +123,12 @@ Shell terminal accessibility pass is still tracked by
 
 Open VS Code Settings and search for the setting ID.
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `documentDB.accessibility.disableHighlightOnHover` | `false` | Suppresses row hover highlights in the panels listed above. Reopen the panel after changing it. |
-| `documentDB.accessibility.hideCountPrefix` | `false` | Removes the two-dot separator before database, collection, index, and Kubernetes namespace counts. The counts remain visible. |
-| `documentDB.playground.afterRun` | `auto` | Chooses where focus goes or whether to notify you after a successful Playground run. |
-| `documentDB.shell.display.colorSupport` | `true` | Set to `false` for plain Interactive Shell output without ANSI colors. |
+| Setting                                            | Default | Effect                                                                                                                        |
+| -------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `documentDB.accessibility.disableHighlightOnHover` | `false` | Suppresses row hover highlights in the panels listed above. Reopen the panel after changing it.                               |
+| `documentDB.accessibility.hideCountPrefix`         | `false` | Removes the two-dot separator before database, collection, index, and Kubernetes namespace counts. The counts remain visible. |
+| `documentDB.playground.afterRun`                   | `auto`  | Chooses where focus goes or whether to notify you after a successful Playground run.                                          |
+| `documentDB.shell.display.colorSupport`            | `true`  | Set to `false` for plain Interactive Shell output without ANSI colors.                                                        |
 
 ## Known limitations and reporting
 
