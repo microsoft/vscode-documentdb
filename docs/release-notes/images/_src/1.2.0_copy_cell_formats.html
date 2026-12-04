@@ -5,13 +5,16 @@
 <link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
 <script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
 <!-- Release-notes variant of docs/user-manual/images/_src/copy-cell-formats.html: the three
-     Copy As formats only, without the Table mock and the label-cell strip. -->
+     Copy As formats side by side, without the Table mock and the label-cell strip. -->
 <style>
-  .outputs { display: flex; flex-direction: column; gap: 28px; }
-  .out .card-head { justify-content: space-between; padding: 16px 28px; font-size: 28px; }
-  .out .card-body { padding: 20px 28px 24px; }
-  .out .codebox { font-size: 22px; padding: 14px 20px; overflow: hidden; white-space: pre; }
-  .hnote { font-size: 23px; font-weight: 400; color: var(--muted); }
+  .outputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; align-items: stretch; }
+  .out { display: flex; flex-direction: column; }
+  .out .card-head { flex-direction: column; align-items: flex-start; gap: 4px; padding: 18px 26px; font-size: 28px; min-height: 114px; justify-content: center; }
+  .out .card-body { flex: 1; padding: 20px 26px 24px; display: flex; }
+  .out .codebox { flex: 1; font-size: 22px; padding: 14px 18px; white-space: normal; line-height: 1.55; }
+  .nw { white-space: pre; display: block; }
+  .ind { padding-left: 1.2em; }
+  .hnote { font-size: 22px; font-weight: 400; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -20,19 +23,19 @@
     <div class="card out">
       <div class="card-head"><span class="row gap16">Shell Literal<span class="chip">Default</span></span><span class="hnote">Ready to paste into a filter or shell</span></div>
       <div class="card-body">
-        <div class="codebox">{<span class="k">"city"</span>: <span class="s">"London"</span>, <span class="k">"country"</span>: <span class="s">"UK"</span>, <span class="k">"regionId"</span>: <span class="f">ObjectId</span>(<span class="s">"665f1c2ab7e4a90012c3d4e5"</span>), <span class="k">"since"</span>: <span class="f">new Date</span>(1717200000000)}</div>
+        <div class="codebox"><span class="nw">{</span><span class="nw ind"><span class="k">"city"</span>: <span class="s">"London"</span>,</span><span class="nw ind"><span class="k">"country"</span>: <span class="s">"UK"</span>,</span><span class="nw ind"><span class="k">"regionId"</span>: <span class="f">ObjectId</span>(</span><span class="nw ind">  <span class="s">"665f1c2ab7e4a90012c3d4e5"</span>),</span><span class="nw ind"><span class="k">"since"</span>: <span class="f">new Date</span>(1717200000000)</span><span class="nw">}</span></div>
       </div>
     </div>
     <div class="card out">
       <div class="card-head"><span>Display Text</span><span class="hnote">The grid's text, without icons</span></div>
       <div class="card-body">
-        <div class="codebox">{ city: "London", country: "UK", ... }</div>
+        <div class="codebox"><span class="nw">{ city: "London",</span><span class="nw">  country: "UK", ... }</span></div>
       </div>
     </div>
     <div class="card out">
       <div class="card-head"><span>Extended JSON (Canonical)</span><span class="hnote">With BSON type wrappers</span></div>
       <div class="card-body">
-        <div class="codebox">{<span class="k">"city"</span>:<span class="s">"London"</span>,<span class="k">"country"</span>:<span class="s">"UK"</span>,<span class="k">"regionId"</span>:{<span class="k">"$oid"</span>:<span class="s">"665f1c2ab7e4a90012c3d4e5"</span>},<span class="k">"since"</span>:{<span class="k">"$date"</span>:{<span class="k">"$numberLong"</span>:<span class="s">"1717200000000"</span>}}}</div>
+        <div class="codebox"><span class="nw">{</span><span class="nw ind"><span class="k">"city"</span>:<span class="s">"London"</span>,</span><span class="nw ind"><span class="k">"country"</span>:<span class="s">"UK"</span>,</span><span class="nw ind"><span class="k">"regionId"</span>:{<span class="k">"$oid"</span>:</span><span class="nw ind">  <span class="s">"665f1c2ab7e4a90012c3d4e5"</span>},</span><span class="nw ind"><span class="k">"since"</span>:{<span class="k">"$date"</span>:</span><span class="nw ind">  {<span class="k">"$numberLong"</span>:<span class="s">"1717200000000"</span>}}</span><span class="nw">}</span></div>
       </div>
     </div>
   </div>
