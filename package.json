@@ -8,8 +8,8 @@
   "description": "DocumentDB GUI and MongoDB GUI for Azure DocumentDB, DocumentDB and MongoDB (including Atlas): connect, query and manage your data, in the cloud or locally.",
   "enableMongoClusters": true,
   "engines": {
-    "vscode": "^1.123.0",
-    "node": ">=22.18.0",
+    "vscode": "^1.125.0",
+    "node": ">=24.15.0",
     "npm": ">=10.0.0"
   },
   "packageManager": "npm@10.8.2",
@@ -116,18 +116,18 @@
   "devDependencies": {
     "@eslint/js": "~9.39.1",
     "@types/documentdb": "~1.10.13",
-    "@types/node": "~22.18.13",
+    "@types/node": "~24.13.6",
     "@types/react": "~19.2.14",
     "@types/react-dom": "~19.2.3",
     "@types/semver": "~7.7.1",
     "@types/uuid": "~10.0.0",
-    "@types/vscode": "~1.109.0",
+    "@types/vscode": "~1.125.0",
     "@types/vscode-webview": "~1.57.5",
     "@types/ws": "8.18.1",
     "@vitejs/plugin-react": "~6.1.1",
     "@vscode/l10n-dev": "~0.0.35",
     "@vscode/test-electron": "~2.5.2",
-    "@vscode/vsce": "~3.7.1",
+    "@vscode/vsce": "~4.1.1",
     "antlr4ts-cli": "^0.5.0-alpha.4",
     "cross-env": "~10.1.0",
     "eslint": "~9.39.1",
@@ -136,20 +136,20 @@
     "eslint-plugin-license-header": "~0.9.0",
     "eslint-plugin-react": "~7.37.5",
     "eslint-plugin-react-hooks": "~7.0.1",
-    "glob": "~12.0.0",
+    "glob": "~14.0.6",
     "globals": "~17.3.0",
     "jest-mock-vscode": "~4.12.0",
-    "jsdom": "~26.1.0",
+    "jsdom": "~30.1.3",
     "prettier": "~3.8.1",
     "prettier-plugin-organize-imports": "~4.3.0",
     "react": "~19.2.4",
     "react-dom": "~19.2.4",
-    "rimraf": "~6.1.3",
+    "rimraf": "~6.1.4",
     "run-script-os": "~1.1.6",
     "sass": "~1.98.0",
     "tsx": "~4.23.15",
     "typescript": "~6.0.3",
-    "typescript-eslint": "~8.58.2",
+    "typescript-eslint": "~8.74.0",
     "vite": "8.1.6",
     "vitest": "~4.1.12"
   },
@@ -209,9 +209,13 @@
     "vscode-uri": "~3.1.0",
     "zod": "~4.6.7"
   },
-  "//overrides": "Pin transitive dependencies: glob 12.0.x for latest; aged Rolldown and wasm-util versions. vite follows the exact direct pin because npm 10.9.3 crashes (\"Cannot read properties of null (reading 'edgesOut')\") when it resolves vitest's vite peer chain from scratch without it (re-checked in Modernization Stage 6).",
+  "//overrides": "Use the same patched glob throughout the tree. VSCE still requests minimatch 10; use patched 11 until VSCE updates its range. Pin cross-spawn to the verified Windows security fix. Vite follows the exact direct pin because npm 10.9.3 crashes (\"Cannot read properties of null (reading 'edgesOut')\") when it resolves Vitest's Vite peer chain from scratch without it (re-checked in Modernization Stage 6).",
   "overrides": {
-    "glob": "~12.0.0",
+    "glob": "$glob",
+    "@vscode/vsce": {
+      "minimatch": "11.0.9"
+    },
+    "cross-spawn": "7.1.2",
     "vite": {
       ".": "$vite",
       "rolldown": "1.1.5"

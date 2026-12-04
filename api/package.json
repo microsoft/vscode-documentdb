@@ -30,7 +30,12 @@
     "@microsoft/vscode-azext-utils": "~4.1.0",
     "@types/node": "^18.0.0",
     "@types/vscode": "^1.90.0",
-    "rimraf": "^6.0.1",
+    "rimraf": "^6.1.4",
     "typescript": "^5.8.2"
+  },
+  "overrides": {
+    "@microsoft/api-extractor": {
+      "minimatch": "11.0.9"
+    }
   }
 }
