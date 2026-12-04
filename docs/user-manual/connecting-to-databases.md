@@ -6,12 +6,49 @@ nav_order: 1
 
 # Connecting to Databases
 
-Connect to DocumentDB and MongoDB databases: with a URL or connection string, through service discovery in Azure, Kubernetes and MongoDB Atlas, or to a database running on your machine.
+Use **Connections** in the DocumentDB sidebar to keep a named list of databases you work with.
+If you don't have a connection string, you can [browse Azure Resources](./azure-resources),
+find a cluster through [Service Discovery](./service-discovery), or
+[start DocumentDB locally](./local-quick-start).
 
-For Azure US Government, Azure China, or a custom cloud, see [Sovereign Clouds](./sovereign-clouds).
+## Save a connection
 
-For Microsoft Entra ID account sign-in or managed identity, see [Trusted
-Servers](./entra-id-trusted-servers) before trusting a custom service suffix.
+1. In **Connections**, choose **New Connection…**, then **Connection String**. To save it inside
+   an existing folder, right-click that folder and choose **New Connection…** instead.
+2. Paste the database connection string (starting with `mongodb://` or `mongodb+srv://`).
+   This is the address from your database provider, not a [link that opens VS Code](./how-to-construct-url).
+3. If prompted, choose how to authenticate. Use **Username and Password** for a database user,
+   **Microsoft Entra ID** for a supported Azure connection, or **No Authentication** for a server
+   configured to allow it. The wizard can infer some choices from the connection string.
+4. Expand the saved connection to browse its databases. Its initial name comes from the hosts;
+   use **Rename Connection…** to give it a recognizable name. If the same hosts and sign-in
+   details are already saved, the extension selects that entry instead of making a duplicate.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/authentication-methods_dark.png"><img src="images/authentication-methods.png" alt="Authentication picker with Microsoft Entra ID selected, followed by the choice to sign in with an account or a managed identity" width="800" style="max-width:100%;height:auto;"></picture></p>
+
+With **Microsoft Entra ID**, use **Sign in with my account** for your own Azure identity. If
+VS Code runs on an Azure VM, see [Connect with a Managed Identity](./connect-with-managed-identity)
+to use the VM's identity instead. For Azure US Government, China, or a custom cloud, see
+[Sovereign Clouds](./sovereign-clouds). Check [Trusted Servers](./entra-id-trusted-servers)
+before trusting a custom service suffix.
+
+## Organize saved connections in folders
+
+For example, keep a production connection separate from your test clusters by choosing
+**New Folder…** in the **Connections** toolbar and naming it `Production`. Right-click a folder
+and choose **New Folder…** again to create a subfolder.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/connection-folders_dark.png"><img src="images/connection-folders.png" alt="The Demo Data folder's context menu showing New Folder, Rename Folder, Move to Folder and Delete Folder, with Production as a separate folder" width="800" style="max-width:100%;height:auto;"></picture></p>
+
+- **Move:** Select one or more saved connections or folders, right-click the selection, and choose
+  **Move to Folder…**. Pick a destination (or `/` for the top level) and confirm **Move**. This
+  reorganizes the saved entries, not the databases. Local and regular connections stay in their
+  respective areas; a folder cannot be moved into itself or one of its subfolders.
+- **Rename:** Choose **Rename Folder…** or **Rename Connection…** from the item's menu. If a
+  name conflicts at the destination, use another name or choose another folder.
+- **Delete:** **Delete Folder…** also removes the saved connections and subfolders inside it.
+  Move entries you want to keep before deleting the folder. This removes them from the extension;
+  it does not delete the databases on the server.
 
 ## Recover from a failed connection
 

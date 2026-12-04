@@ -12,7 +12,8 @@ When using Azure-based service discovery providers in the DocumentDB extension f
 - [Azure DocumentDB](./service-discovery-azure-cosmosdb-for-mongodb-vcore)
 - [Azure VMs (DocumentDB)](./service-discovery-azure-vms)
 
-For a general overview of service discovery, see the [Service Discovery](./service-discovery) documentation.
+These controls are in the **DocumentDB** sidebar. If you are starting in the **Azure** sidebar
+instead, see [Browse databases in the Azure Resources view](./azure-resources).
 
 ---
 

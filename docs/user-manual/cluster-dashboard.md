@@ -10,7 +10,7 @@ Use the **Cluster Dashboard** to answer questions like “Which database uses th
 and “Which collections account for its index size?” Start with the cluster totals, compare the
 databases underneath, then open a collection to inspect its documents or indexes.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="../release-notes/images/0.11.0_cluster_dashboard_dark.png"><img src="../release-notes/images/0.11.0_cluster_dashboard.png" alt="Contoso Production dashboard showing 2.18 TB of storage across five databases. The telemetry row has the largest size on disk and index size." width="800" style="max-width:100%;height:auto;"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/cluster-dashboard_dark.png"><img src="images/cluster-dashboard.png" alt="Contoso Production dashboard showing 2.18 TB of storage across five databases. The telemetry row has the largest size on disk and index size." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 ## Open the dashboard
 

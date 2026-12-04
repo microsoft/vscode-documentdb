@@ -50,6 +50,8 @@ The User Manual provides guidance on using the extension. It contains detailed d
 
 ### Connecting to Databases
 
+- [Save a connection and organize it in folders](./user-manual/connecting-to-databases#save-a-connection)
+- [Browse databases in the Azure Resources view](./user-manual/azure-resources)
 - [Recover a connection, disconnect, or reopen a session](./user-manual/connecting-to-databases#keep-connections-usable)
 - [Connecting with a URL](./user-manual/how-to-construct-url)
 - [Connect with a Managed Identity](./user-manual/connect-with-managed-identity)

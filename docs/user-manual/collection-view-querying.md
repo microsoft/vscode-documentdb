@@ -32,6 +32,7 @@ The three inline icons next to each collection node are (from left to right): **
 - [Writing Filter Queries](#writing-filter-queries)
 - [Writing Projections](#writing-projections)
 - [Writing Sort Expressions](#writing-sort-expressions)
+- [Skip, Limit, and Page Size](#skip-limit-and-page-size)
 - [Autocompletion](#autocompletion)
   - [Field Name Suggestions](#field-name-suggestions)
   - [Field Types and Type-Aware Suggestions](#field-types-and-type-aware-suggestions)
@@ -48,7 +49,8 @@ The three inline icons next to each collection node are (from left to right): **
 
 ## The Three Query Editors
 
-The Collection View has three input editors that correspond to the three parameters of the DocumentDB API `find()` command:
+Start with **Filter**. Select **Enhanced Query Configuration** (the gear beside the filter) to
+show **Project**, **Sort**, **Skip**, and **Limit**. Use these three editors for query expressions:
 
 | Editor      | Purpose                                   | Example                                  |
 | ----------- | ----------------------------------------- | ---------------------------------------- |
@@ -118,6 +120,24 @@ The sort editor controls the order of returned documents. Use `1` for ascending 
 // Sort by multiple fields
 { status: 1, createdAt: -1 }
 ```
+
+## Skip, Limit, and Page Size
+
+Use **Skip** and **Limit** to choose *which* matches belong to the result. Use **page size** in
+the results toolbar to choose how many of those matches to display at once.
+
+- **Skip** leaves out the first *N* matches in the query's sort order. `0` starts with the first match.
+- **Limit** caps the total number of matches after Skip, across all pages. `0` means no query limit.
+- **Page size** changes the number shown per page, not the query limit. Use the first, previous,
+  and next page buttons to navigate. Changing page size returns you to page 1.
+
+For example, to inspect the 21st through 45th matches, set **Sort** to `{ _id: 1 }`, **Skip**
+to `20`, and **Limit** to `25`, then choose **Find Query**. With page size `10` and at least 45
+matches, the three pages contain 10, 10, and 5 documents. To browse past the 45th match, raise
+or clear **Limit** and run the query again. Use a unique sort key such as `_id` to break ties
+when the order matters.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/query-skip-limit_dark.png"><img src="images/query-skip-limit.png" alt="Expanded query controls showing Project, Sort, Skip and Limit above the results; the separate page size selector reads 50 beside Page 1" width="800" style="max-width:100%;height:auto;"></picture></p>
 
 ## Autocompletion
 
