@@ -4081,6 +4081,47 @@ const documentViewScenarios = {
             },
         ],
     },
+    'structural-folding': {
+        ...documentViewBase,
+        readiness: documentEditReadiness,
+        rpc: {
+            ...documentViewBase.rpc,
+            'mongoClusters.documentView.getDocumentById': {
+                type: 'query',
+                results: ['{\n"nested": {\n"value": "fold-by-structure"\n}\n}'],
+            },
+        },
+        assertions: [
+            {
+                kind: 'text',
+                name: 'the editing view folds the nested object even without indentation',
+                selector: '.monaco-editor .view-lines',
+                includes: ['"nested"'],
+                excludes: ['fold-by-structure'],
+                waitForText: true,
+                steps: [
+                    {
+                        action: 'waitFor',
+                        name: 'root and nested gutter arrows',
+                        selector: '.monaco-editor .margin-view-overlays > :nth-child(2) .codicon-folding-expanded',
+                    },
+                    { action: 'focus', role: 'textbox', name: documentEditorName },
+                    { action: 'press', key: 'Control+Home' },
+                    { action: 'press', key: 'ArrowDown' },
+                    { action: 'press', key: 'Control+Shift+[' },
+                ],
+            },
+            {
+                kind: 'text',
+                name: 'unfolding reveals the original nested value',
+                selector: '.monaco-editor .view-lines',
+                includes: ['"nested"', 'fold-by-structure'],
+                excludes: [],
+                waitForText: true,
+                steps: [{ action: 'press', key: 'Control+Shift+]' }],
+            },
+        ],
+    },
     'disconnected-dirty': {
         ...documentViewBase,
         readiness: documentEditReadiness,

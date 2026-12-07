@@ -33,6 +33,7 @@ const monacoOptions = {
     scrollBeyondLastLine: false,
     // Bypass the JSON worker: a failed startup can leave Monaco's folding request pending.
     // This relies on ClusterSession.getCurrentPageAsJson emitting each document with consistent indentation.
+    // Unlike structural folding, this is only reliable when we control the formatting.
     foldingStrategy: 'indentation',
     showFoldingControls: 'always',
     guides: {

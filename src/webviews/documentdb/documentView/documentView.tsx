@@ -22,6 +22,7 @@ import { MonacoEditor } from '../../components/MonacoEditor';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
 import { explainRecoveryFailure, useBoundViewRecovery } from '../useBoundViewRecovery';
 import { ToolbarDocuments } from './components/toolbarDocuments';
+import { registerDocumentJsonFolding } from './documentJsonFolding';
 import { type DocumentsViewWebviewConfigurationType } from './documentsViewController';
 import './documentView.scss';
 
@@ -40,12 +41,14 @@ const monacoOptions = {
         enabled: true,
     },
     scrollBeyondLastLine: false,
+    showFoldingControls: 'always',
+    guides: { bracketPairs: 'active' },
 
     readOnly: false,
     automaticLayout: false,
     // Accessibility: aria-label for screen readers
     ariaLabel: l10n.t('Document Editor: Edit the document in JSON format'),
-};
+} satisfies monacoEditor.editor.IStandaloneEditorConstructionOptions;
 
 function createObjectId(): string {
     const bytes = crypto.getRandomValues(new Uint8Array(12));
@@ -79,6 +82,7 @@ export const DocumentView = (): JSX.Element => {
     const initialFocusAppliedRef = useRef(false);
 
     const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
+    const foldingRegistrationRef = useRef<monacoEditor.IDisposable | null>(null);
     // Monaco can mount after the initial document fetch resolves (e.g. fast local emulator
     // responses beat Monaco's async module load), so we stash the value here and flush it
     // in handleMonacoEditorMount instead of silently dropping it.
@@ -261,6 +265,8 @@ export const DocumentView = (): JSX.Element => {
             if (editorRef.current) {
                 editorRef.current.dispose();
             }
+            foldingRegistrationRef.current?.dispose();
+            foldingRegistrationRef.current = null;
             window.removeEventListener('resize', debouncedResizeHandler);
         };
     }, []);
@@ -482,6 +488,10 @@ export const DocumentView = (): JSX.Element => {
                             readOnly: configuration.mode === 'view' || unavailableRef.current !== undefined,
                         }}
                         value={editorContent}
+                        beforeMount={(monaco) => {
+                            foldingRegistrationRef.current?.dispose();
+                            foldingRegistrationRef.current = registerDocumentJsonFolding(monaco);
+                        }}
                         onMount={handleMonacoEditorMount}
                         onEscapeEditor={handleEscapeEditor}
                         onChange={() => {
