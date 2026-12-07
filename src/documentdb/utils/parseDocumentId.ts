@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as l10n from '@vscode/l10n';
-import { EJSON } from 'bson';
+import { Double, EJSON } from 'bson';
 import { ext } from '../../extensionVariables';
 
 /**
@@ -14,6 +14,36 @@ import { ext } from '../../extensionVariables';
  * avoid dumping large payloads.
  */
 const MAX_LOGGED_ID_LENGTH = 256;
+
+export function stringifyDocumentId(id: unknown): string {
+    function preserveUnsafeIntegers(value: unknown): unknown {
+        if (typeof value === 'number' && Number.isInteger(value) && Math.abs(value) > 2 ** 53) {
+            // Long promotion includes ±2^53; only larger whole-number magnitudes identify a Double.
+            return new Double(value);
+        }
+        if (Array.isArray(value)) {
+            return value.map(preserveUnsafeIntegers);
+        }
+        if (value !== null && typeof value === 'object') {
+            const prototype: unknown = Object.getPrototypeOf(value);
+            if (prototype === Object.prototype || prototype === null) {
+                const result: Record<string, unknown> = {};
+                for (const [key, child] of Object.entries(value)) {
+                    Object.defineProperty(result, key, {
+                        value: preserveUnsafeIntegers(child),
+                        enumerable: true,
+                        writable: true,
+                        configurable: true,
+                    });
+                }
+                return result;
+            }
+        }
+        return value;
+    }
+
+    return EJSON.stringify(preserveUnsafeIntegers(id), { relaxed: false });
+}
 
 /**
  * Convert a stringified document `_id` into the exact BSON value the driver understands.

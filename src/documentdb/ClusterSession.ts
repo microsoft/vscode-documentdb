@@ -37,7 +37,7 @@ import { ConnectionUnavailableError } from './ConnectionUnavailableError';
 import { runWithClient } from './runWithClient';
 import { SchemaStore } from './SchemaStore';
 import { fixupDocumentDbExplain } from './utils/fixupDocumentDbExplain';
-import { parseDocumentId } from './utils/parseDocumentId';
+import { parseDocumentId, stringifyDocumentId } from './utils/parseDocumentId';
 import { toFilterQueryObj } from './utils/toFilterQuery';
 
 /**
@@ -469,7 +469,7 @@ export class ClusterSession {
                 const deleted = documentIds.some((id) => {
                     const parsedId = parseDocumentId(id);
 
-                    const docIdStr = EJSON.stringify(doc._id, { relaxed: false }, 0);
+                    const docIdStr = stringifyDocumentId(doc._id);
                     const parsedIdStr = EJSON.stringify(parsedId as Document, { relaxed: false }, 0);
 
                     return docIdStr === parsedIdStr;

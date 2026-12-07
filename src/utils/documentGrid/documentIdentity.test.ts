@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { EJSON, UUID } from 'bson';
+import { BSON, EJSON, UUID } from 'bson';
 import { BSONRegExp, DBRef, Decimal128, Double, Int32, Long, ObjectId, type Document } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { parseDocumentId } from '../../documentdb/utils/parseDocumentId';
@@ -43,6 +43,59 @@ describe('documentIdentity', () => {
             expect(toDocumentId({ _id: id })).toBe(canonical);
             expect(EJSON.stringify(parseDocumentId(canonical), { relaxed: false })).toBe(canonical);
         }
+    });
+
+    it('preserves the stored bytes of a promoted unsafe-integer Double ID', () => {
+        const storedId = new Double(1000000000000000128);
+        const storedBytes = BSON.serialize({ _id: storedId });
+        const promotedDocument = BSON.deserialize(storedBytes);
+        expect(typeof promotedDocument._id).toBe('number');
+
+        const canonical = '{"$numberDouble":"1000000000000000128.0"}';
+        expect(toDocumentId(promotedDocument)).toBe(canonical);
+        const parsedId = parseDocumentId(canonical);
+        expect(parsedId).toBeInstanceOf(Double);
+        expect(parsedId).toEqual(storedId);
+        expect(BSON.serialize({ _id: parsedId })).toEqual(storedBytes);
+    });
+
+    it.each(['9007199254740992', '-9007199254740992'])(
+        'preserves a promoted Long ID at the inclusive boundary %s',
+        (value) => {
+            const storedId = Long.fromString(value);
+            const storedBytes = BSON.serialize({ _id: storedId });
+            const promotedDocument = BSON.deserialize(storedBytes);
+            expect(typeof promotedDocument._id).toBe('number');
+            expect(promotedDocument._id).toBe(Number(value));
+
+            const canonical = `{"$numberLong":"${value}"}`;
+            expect(toDocumentId(promotedDocument)).toBe(canonical);
+            const parsedId = parseDocumentId(canonical);
+            expect(parsedId).toBeInstanceOf(Long);
+            expect(parsedId).toEqual(storedId);
+            expect(BSON.serialize({ _id: parsedId })).toEqual(storedBytes);
+        },
+    );
+
+    it('preserves promoted unsafe-integer Doubles throughout a composite ID, including an own __proto__', () => {
+        const storedId = {
+            value: new Double(1000000000000000128),
+            nested: [{ ['__proto__']: new Double(1000000000000000128) }],
+        };
+        const storedBytes = BSON.serialize({ _id: storedId });
+        const promotedDocument = BSON.deserialize(storedBytes);
+        expect(typeof promotedDocument._id.value).toBe('number');
+        expect(typeof promotedDocument._id.nested[0].__proto__).toBe('number');
+
+        const canonical =
+            '{"value":{"$numberDouble":"1000000000000000128.0"},"nested":[{"__proto__":{"$numberDouble":"1000000000000000128.0"}}]}';
+        expect(toDocumentId(promotedDocument)).toBe(canonical);
+        const parsedId = parseDocumentId(canonical) as typeof storedId;
+        expect(parsedId.value).toBeInstanceOf(Double);
+        expect(parsedId.nested[0].__proto__).toBeInstanceOf(Double);
+        expect(Object.hasOwn(parsedId.nested[0], '__proto__')).toBe(true);
+        expect(parsedId).toEqual(storedId);
+        expect(BSON.serialize({ _id: parsedId })).toEqual(storedBytes);
     });
 
     it('requires an own ID and rejects undefined and unsupported root types', () => {

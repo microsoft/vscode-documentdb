@@ -6,6 +6,7 @@
 import { BSONTypes } from '@documentdb-js/schema-analyzer';
 import { EJSON } from 'bson';
 import { type Document } from 'mongodb';
+import { stringifyDocumentId } from '../../documentdb/utils/parseDocumentId';
 
 export interface PageRowIdentity {
     readonly rowKey: string;
@@ -51,7 +52,7 @@ export function toDocumentId(document: Document): string | undefined {
     }
 
     try {
-        const canonical = EJSON.stringify(id, { relaxed: false });
+        const canonical = stringifyDocumentId(id);
         if (typeof canonical !== 'string' || !isSafeIdentityValue(id)) {
             return undefined;
         }

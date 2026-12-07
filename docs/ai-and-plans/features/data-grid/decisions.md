@@ -543,3 +543,8 @@ and finalized it in #1184:
   (previously `Double`). A `Double` must be written as `{"$numberDouble": "…"}`.
 - `parseDocumentId` returns BSON wrappers (`Int32`, `Long`, `Double`) for numeric `_id`s instead
   of JavaScript numbers; the driver matches them as before.
+- 2026-12-07: A promoted whole-number `Double` with magnitude greater than 2^53 can
+  canonical-encode as an inexact `Long`. `stringifyDocumentId` restores `Double` wrappers,
+  including inside composite IDs, for row actions and local delete reconciliation.
+  Long promotion includes ±2^53, where `Long` and `Double` are ambiguous; canonical
+  `$numberLong` encoding at that boundary is unchanged.
