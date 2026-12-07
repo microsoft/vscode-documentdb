@@ -48,6 +48,7 @@ export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): 
     );
 
     React.useEffect(() => {
+        // setValue clears folds when the text changes; this also expands a refresh with identical JSON.
         runFolding('expanded');
     }, [value, runFolding]);
 

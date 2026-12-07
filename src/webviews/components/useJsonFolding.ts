@@ -37,8 +37,6 @@ export function useJsonFolding(
                 mode === 'expanded' ||
                 request !== requestRef.current ||
                 editorRef.current !== editor ||
-                model.isDisposed() ||
-                editor.getModel() !== model ||
                 model.getVersionId() !== version
             ) {
                 return;
