@@ -517,6 +517,12 @@ npx vitest run <path>             # only the tests covering what you touched
 
 Nothing else. `l10n`, `prettier-fix`, `lint`, and `package` each cost minutes and say nothing about whether the change is correct.
 
+If the [Local Quick Start details test](src/webviews/documentdb/localQuickStart/LocalQuickStart.details.test.tsx)
+reports `inherit` instead of `var(--colorNeutralForeground1)`, run `npm ls jsdom` from the repository
+root. An `invalid` entry or a version that differs from `package-lock.json` indicates a stale
+install, not a confirmed webview color regression. Run `npm ci`, then `npm run build`, and rerun
+the test before changing the assertion or the CSS.
+
 ### 4.2. Case 2 — handing over: the full list
 
 All of these must pass locally. The same checks run in CI, so catching failures here saves time.
