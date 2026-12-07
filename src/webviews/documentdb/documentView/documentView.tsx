@@ -83,7 +83,7 @@ export const DocumentView = (): JSX.Element => {
     const initialFocusAppliedRef = useRef(false);
 
     const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
-    const runFolding = useJsonFolding(editorRef);
+    const folding = useJsonFolding(editorRef, trpcClient.common.reportEvent);
     // Monaco can mount after the initial document fetch resolves (e.g. fast local emulator
     // responses beat Monaco's async module load), so we stash the value here and flush it
     // in handleMonacoEditorMount instead of silently dropping it.
@@ -228,6 +228,7 @@ export const DocumentView = (): JSX.Element => {
     ) => {
         // Store the editor instance in ref
         editorRef.current = editor;
+        folding.trackGutterFolding(editor);
 
         // Flush any content that arrived before the editor finished mounting
         if (pendingContentRef.current !== null) {
@@ -472,7 +473,7 @@ export const DocumentView = (): JSX.Element => {
                         }
                         disableRefreshButton={isLoading || unavailableRef.current !== undefined}
                         disableFoldingButtons={!editorMounted || !documentLoaded || isLoading}
-                        folding={{ apply: runFolding }}
+                        folding={folding}
                         onSaveRequest={handleOnSaveRequest}
                         onValidateRequest={handleOnValidateRequest}
                         onRefreshRequest={handleOnRefreshRequest}

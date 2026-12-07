@@ -7,6 +7,7 @@ import { useFocusFinders } from '@fluentui/react-components';
 import * as l10n from '@vscode/l10n';
 import { debounce } from 'es-toolkit';
 import * as React from 'react';
+import { useTrpcClient } from '../../../../_integration/useTrpcClient';
 import { registerJsonFolding } from '../../../../components/jsonFolding';
 import { MonacoEditor } from '../../../../components/MonacoEditor';
 import { useJsonFolding, type JsonFolding } from '../../../../components/useJsonFolding';
@@ -38,19 +39,20 @@ const monacoOptions = {
 export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): React.JSX.Element => {
     const editorRef = React.useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
     const [editorReady, setEditorReady] = React.useState(false);
-    const runFolding = useJsonFolding(editorRef);
+    const trpcClient = useTrpcClient();
+    const folding = useJsonFolding(editorRef, trpcClient.common.reportEvent);
     const { findNextFocusable } = useFocusFinders();
 
     React.useImperativeHandle<JsonFolding | null, JsonFolding | null>(
         foldingRef,
-        () => (editorReady ? { apply: runFolding } : null),
-        [editorReady, runFolding],
+        () => (editorReady ? { apply: folding.apply } : null),
+        [editorReady, folding],
     );
 
     React.useEffect(() => {
         // setValue clears folds when the text changes; this also expands a refresh with identical JSON.
-        runFolding('expanded');
-    }, [value, runFolding]);
+        folding.expandAll();
+    }, [value, folding]);
 
     const handleResize = () => {
         if (editorRef.current) {
@@ -114,6 +116,7 @@ export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): 
             onMount={(editor) => {
                 // Store the editor instance in ref
                 editorRef.current = editor;
+                folding.trackGutterFolding(editor);
                 setEditorReady(true);
                 handleResize();
             }}

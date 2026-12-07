@@ -52,6 +52,13 @@ diagnostics, and formatting still use the worker.
 [#1180](https://github.com/microsoft/vscode-documentdb/issues/1180) tracks worker startup and
 whether folding can move back off the UI thread.
 
+Both views report user folding as the `documentDB.webview.event.<view>.jsonFolding` event.
+`action` is `collapseAll`, `collapseNestedFields` or `expandAll` with `ui: button`, or
+`collapse` or `expand` with `ui: gutter` for margin arrow clicks. Button events add `outcome`
+(`applied` or `failed`) and, for the collapse buttons, the `foldTargetCount` measurement; every
+event measures `lineCount`. Automatic expansion when results change, keyboard shortcuts and
+clicks on a folded `⋯` placeholder are not reported.
+
 ## Identity and action safety
 
 Identity and action eligibility are distinct from whether a row can be browsed or selected:
