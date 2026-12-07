@@ -165,7 +165,10 @@ describe('ClustersClient upsertDocument', () => {
         ) => Promise<Mongodb.UpdateResult>
     >;
     type FindOneMock = Mock<
-        (filter: Mongodb.Filter<Mongodb.Document>) => Promise<Mongodb.WithId<Mongodb.Document> | null>
+        (
+            filter: Mongodb.Filter<Mongodb.Document>,
+            options?: Mongodb.FindOptions,
+        ) => Promise<Mongodb.WithId<Mongodb.Document> | null>
     >;
 
     function createUpsertClient(): {
@@ -204,7 +207,10 @@ describe('ClustersClient upsertDocument', () => {
 
     function createFindOneMock(): FindOneMock {
         return vi.fn(
-            async (filter: Mongodb.Filter<Mongodb.Document>): Promise<Mongodb.WithId<Mongodb.Document> | null> => {
+            async (
+                filter: Mongodb.Filter<Mongodb.Document>,
+                _options?: Mongodb.FindOptions,
+            ): Promise<Mongodb.WithId<Mongodb.Document> | null> => {
                 const { _id } = filter as { _id: unknown };
                 return { _id, value: 'saved' } as Mongodb.WithId<Mongodb.Document>;
             },
@@ -229,6 +235,7 @@ describe('ClustersClient upsertDocument', () => {
         const findFilter = findOne.mock.calls[0][0] as { _id: unknown };
         expect(replaceFilter).toEqual({ _id: id });
         expect(findFilter._id).toBe(replaceFilter._id);
+        expect(findOne.mock.calls[0][1]).toEqual({ promoteValues: false });
         expect(result.documentId).toBe(replaceFilter._id);
     });
 
@@ -242,6 +249,16 @@ describe('ClustersClient upsertDocument', () => {
         expect(replaceFilter._id).toBeInstanceOf(ObjectId);
         expect(findFilter._id).toBe(replaceFilter._id);
         expect(result.documentId).toBe(replaceFilter._id);
+    });
+
+    it('uses the parsed _id filter and preserves BSON values on point reads', async () => {
+        const { client, findOne } = createUpsertClient();
+        const id = new ObjectId('000000000000000000000030');
+
+        await client.pointRead('database', 'collection', EJSON.stringify(id, { relaxed: false }));
+
+        expect(findOne.mock.calls[0][0]).toEqual({ _id: id });
+        expect(findOne.mock.calls[0][1]).toEqual({ promoteValues: false });
     });
 });
 
