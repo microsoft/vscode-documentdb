@@ -1842,6 +1842,7 @@ export class ClustersClient {
 
         const documentContent = await collection.findOne({ _id: parsedDocumentId } as Filter<Document>, {
             promoteValues: false,
+            bsonRegExp: true,
         });
 
         return documentContent;
@@ -1882,7 +1883,10 @@ export class ClustersClient {
         const newDocumentId = (replaceResult.upsertedId as any) ?? parsedId;
 
         // eslint-disable-next-line
-        const newDocument = await collection.findOne({ _id: newDocumentId }, { promoteValues: false });
+        const newDocument = await collection.findOne(
+            { _id: newDocumentId },
+            { promoteValues: false, bsonRegExp: true },
+        );
 
         return { documentId: newDocumentId, document: newDocument };
     }

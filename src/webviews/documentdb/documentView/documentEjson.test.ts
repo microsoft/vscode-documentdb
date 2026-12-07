@@ -3,11 +3,31 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BSON, Code, DBRef, Decimal128, Double, EJSON, Int32, Long, ObjectId } from 'bson';
+import { BSON, BSONRegExp, Code, DBRef, Decimal128, Double, EJSON, Int32, Long, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { parseDocumentFromEditor, stringifyDocumentForEditor } from './documentEjson';
 
 describe('documentEjson', () => {
+    it.each([
+        { _bsontype: 'Code', code: 'x', scope: { n: 1 }, keep: 'valuable' },
+        { _bsontype: 'DBRef', collection: 'items', oid: 1, fields: {}, keep: 'valuable' },
+        { $numberLong: '5', unit: 'kg' },
+        { $numberLong: '5' },
+    ])('refuses to render a literal object as a BSON wrapper', (literal) => {
+        expect(() => stringifyDocumentForEditor({ nested: [literal] })).toThrow(/cannot safely edit/);
+    });
+
+    it('preserves BSON regex options and unrelated literal dollar fields on save', () => {
+        const bytes = BSON.serialize({ regex: new BSONRegExp('a b', 'ix'), nested: { $unit: 'kg' } });
+        const original = BSON.deserialize(bytes, { promoteValues: false, bsonRegExp: true });
+        expect(BSON.serialize(parseDocumentFromEditor(stringifyDocumentForEditor(original)))).toEqual(bytes);
+    });
+
+    it('accepts explicit integer boundaries and a large explicit Double without changing their BSON bytes', () => {
+        const doc = { min: Long.MIN_VALUE, max: Long.MAX_VALUE, int: new Int32(-2147483648), big: new Double(2 ** 63) };
+        expect(BSON.serialize(parseDocumentFromEditor(stringifyDocumentForEditor(doc)))).toEqual(BSON.serialize(doc));
+    });
+
     it('preserves Long, integral Double, and Int32 across read -> editor -> save round-trips', () => {
         const id = new ObjectId('65f1a2b3c4d5e6f708192a3b');
         const original = {

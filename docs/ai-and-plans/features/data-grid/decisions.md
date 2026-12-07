@@ -25,6 +25,7 @@ implementation remains subject to the planned work items and later gates.
 | 0011 | Synchronous native value Copy                     | Partly superseded by 0012 | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
 | 0012 | Native value Copy uses a host clipboard write     | Accepted                  | Placeholder only in remote sessions                   | 2026-12-07 | —     |
 | 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                  | Format choice deferred to #1182                       | 2026-12-08 | #1184 |
+| 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186 | 2026-12-07 | #1184 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -548,3 +549,21 @@ and finalized it in #1184:
   including inside composite IDs, for row actions and local delete reconciliation.
   Long promotion includes ±2^53, where `Long` and `Double` are ambiguous; canonical
   `$numberLong` encoding at that boundary is unchanged.
+
+## 0014 - Fail closed on lossy document actions
+
+**Status:** Accepted · **Date:** 2026-12-07 · **Raised by:** Data-loss review of #1184
+
+The operator chose to keep hybrid Extended JSON and refuse unsafe operations in this PR.
+A self-consistent Extended JSON string is not proof of the original `_id`: a promoted Double
+inside a `Code` scope can already represent a different number by the time the string is parsed.
+Likewise, replacing an entire document can discard untouched fields if a literal embedded
+object is mistaken for a BSON wrapper. Canonical display alone fixes neither problem.
+
+Keep unsafe rows browsable without actions; preserve regex flags; refuse ambiguous stored
+objects and unsafe numeric edits before replacement. The trade-off is that some valid data
+cannot be edited in Document View. The operator chose to track the alternatives together in
+[#1186](https://github.com/microsoft/vscode-documentdb/issues/1186): carry the exact action
+identity separately and retain original BSON so only explicit edits change. Coordinate that
+work with [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182) rather than
+redesigning the editor or changing its default format in this fix.

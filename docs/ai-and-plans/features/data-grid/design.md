@@ -50,6 +50,8 @@ Identity and action eligibility are distinct from whether a row can be browsed o
 - Collection View reads still promote BSON numbers. For row actions and cached delete matching,
   promoted whole numbers with magnitude greater than 2^53 are encoded as Doubles, including
   inside composite IDs. At ±2^53 the promoted number is ambiguous and keeps its previous encoding.
+  An ID containing `Code` with scope or `DBRef` has no row actions: BSON values inside these
+  wrappers are not traversed by the identity serializer.
 - An object `_id` is unsafe when it has more than one own key and any own key matches
   `/^(0|[1-9]\d*)$/`. The object check applies recursively at any depth, including objects inside
   arrays; array indexes are not treated as object keys, and integer-like strings above the
@@ -64,6 +66,11 @@ Identity and action eligibility are distinct from whether a row can be browsed o
   serialized value. Only a missing `_id` uses the existing Add sentinel. The save response uses
   the exact `_id` from the unpromoted post-save read when available, rather than relying on the
   promoted write reply for Refresh.
+- Both Document View reads preserve BSON regex options. The editor refuses to render stored
+  literal objects with an own `_bsontype` or a shape reserved for Extended JSON wrappers:
+  reinterpreting one could drop fields on an unrelated edit. Before a replacement is issued,
+  unsafe plain integers must be written with an explicit, quoted BSON type, and malformed or
+  overflowing numeric wrappers are rejected. Safe plain integers outside Int32 still become Long.
 
 This deliberately does not introduce cross-page or cross-shard uniqueness handling. It also
 does not promise that duplicate IDs will be rejected by the database.

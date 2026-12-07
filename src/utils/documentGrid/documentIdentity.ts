@@ -18,6 +18,10 @@ function isSafeIdentityValue(value: unknown): boolean {
     if (type === BSONTypes.Undefined || type === BSONTypes._UNKNOWN_) {
         return false;
     }
+    // These BSON values contain nested data that the action-ID serializer cannot safely traverse.
+    if (type === BSONTypes.CodeWithScope || type === BSONTypes.DBRef) {
+        return false;
+    }
     if (type === BSONTypes.Date) {
         return Number.isFinite((value as Date).getTime());
     }
@@ -47,13 +51,22 @@ export function toDocumentId(document: Document): string | undefined {
 
     const id: unknown = document._id;
     const type = BSONTypes.inferType(id);
-    if (type === BSONTypes.Array || type === BSONTypes.RegExp || type === BSONTypes.DBRef || type === BSONTypes.Map) {
+    if (
+        type === BSONTypes.Array ||
+        type === BSONTypes.RegExp ||
+        type === BSONTypes.DBRef ||
+        type === BSONTypes.CodeWithScope ||
+        type === BSONTypes.Map
+    ) {
         return undefined;
     }
 
     try {
+        if (!isSafeIdentityValue(id)) {
+            return undefined;
+        }
         const canonical = stringifyDocumentId(id);
-        if (typeof canonical !== 'string' || !isSafeIdentityValue(id)) {
+        if (typeof canonical !== 'string') {
             return undefined;
         }
         return EJSON.stringify(EJSON.parse(canonical, { relaxed: false }), { relaxed: false }) === canonical

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BSON, EJSON, UUID } from 'bson';
+import { BSON, Code, EJSON, UUID } from 'bson';
 import { BSONRegExp, DBRef, Decimal128, Double, Int32, Long, ObjectId, type Document } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { parseDocumentId } from '../../documentdb/utils/parseDocumentId';
@@ -117,6 +117,28 @@ describe('documentIdentity', () => {
         ]) {
             expect(toDocumentId({ _id: id })).toBeUndefined();
         }
+    });
+
+    it('rejects CodeWithScope and nested DBRef identities while keeping safe adjacent actions eligible', () => {
+        const storedCode = new Code('return value', { value: new Double(1000000000000000128) });
+        const promotedId: unknown = BSON.deserialize(BSON.serialize({ _id: storedCode }))._id;
+        expect(promotedId).toBeInstanceOf(Code);
+        expect(typeof (promotedId as Code).scope?.value).toBe('number');
+        expect(toDocumentId({ _id: promotedId })).toBeUndefined();
+
+        const nestedCodeId = { nested: [{ code: promotedId }] };
+        const nestedDBRefId = {
+            nested: {
+                ref: new DBRef('refs', new ObjectId(), 'database', { value: { code: promotedId } }),
+            },
+        };
+        expect(toDocumentId({ _id: nestedCodeId })).toBeUndefined();
+        expect(toDocumentId({ _id: nestedDBRefId })).toBeUndefined();
+
+        expect(assignRowIdentities([{ _id: nestedCodeId }, { _id: 'safe' }], true)).toEqual([
+            { rowKey: 'pos:0' },
+            { rowKey: 'id:"safe"', documentId: '"safe"' },
+        ]);
     });
 
     it('rejects operator-like keys, undefined and invalid dates inside composite IDs', () => {

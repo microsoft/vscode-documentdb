@@ -228,6 +228,21 @@ describe('Document View bound operations', () => {
         expect(upsertDocument).not.toHaveBeenCalled();
     });
 
+    it.each([
+        '{"_id":{"$numberInt":"4294967296"}}',
+        '{"_id":9223372036854775808}',
+        '{"_id":9007199254740993}',
+        '{"nested":[{"$numberLong":"-9223372036854775809"}]}',
+        '{"nested":{"$numberDouble":"1.0oops"}}',
+        '{"nested":{"$numberLong":"5","unit":"kg"}}',
+        '{"nested":{"_bsontype":"Code","code":"x","scope":{},"keep":true}}',
+        '{"$numberLong":"5"}',
+    ])('rejects lossy editor input without issuing a write: %s', async (documentContent) => {
+        await expect(createCaller().saveDocument({ documentContent })).rejects.toThrow();
+        expect(upsertDocument).not.toHaveBeenCalled();
+        expect(showConfirmationAsInSettings).not.toHaveBeenCalled();
+    });
+
     it('routes save retries through the preallocated identity so one insert target is reused', async (): Promise<void> => {
         const preallocatedId = '{"$oid":"000000000000000000000099"}';
         upsertDocument.mockResolvedValue({ documentId: id, document });

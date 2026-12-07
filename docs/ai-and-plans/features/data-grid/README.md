@@ -52,6 +52,9 @@ released extension version or completion of the remaining handover gates.
   visual glyph is decorative and there is no BSON type hover tooltip.
 - Row selection and document-action eligibility are separate. Rows without a safe, unique
   identity remain browsable and selectable, but cannot become View/Edit/Delete targets.
+  This includes IDs containing scoped BSON `Code` or `DBRef`. Document View also refuses
+  lossy Extended JSON edits rather than replacing the original document; see
+  [decision 0014](./decisions.md#0014---fail-closed-on-lossy-document-actions).
 - Tree node keys use the zero-based page position plus typed field/array path segments, so their
   size does not depend on `_id`; Table identity and actions keep the existing `rowKey` contract.
 - A replacement Tree page starts collapsed. When that removes the focused cell, the Tree restores

@@ -235,7 +235,7 @@ describe('ClustersClient upsertDocument', () => {
         const findFilter = findOne.mock.calls[0][0] as { _id: unknown };
         expect(replaceFilter).toEqual({ _id: id });
         expect(findFilter._id).toBe(replaceFilter._id);
-        expect(findOne.mock.calls[0][1]).toEqual({ promoteValues: false });
+        expect(findOne.mock.calls[0][1]).toEqual({ promoteValues: false, bsonRegExp: true });
         expect(result.documentId).toBe(replaceFilter._id);
     });
 
@@ -258,7 +258,7 @@ describe('ClustersClient upsertDocument', () => {
         await client.pointRead('database', 'collection', EJSON.stringify(id, { relaxed: false }));
 
         expect(findOne.mock.calls[0][0]).toEqual({ _id: id });
-        expect(findOne.mock.calls[0][1]).toEqual({ promoteValues: false });
+        expect(findOne.mock.calls[0][1]).toEqual({ promoteValues: false, bsonRegExp: true });
     });
 });
 
