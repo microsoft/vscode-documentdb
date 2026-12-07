@@ -35,3 +35,8 @@
 - **Accepted fix:** Extend the typed `findOne` mock to accept options and assert
   `{ promoteValues: false }` for both the upsert reread and a new point-read test. No production change.
 - **Operator decision:** fix all (operator instruction).
+
+**Done (2026-12-07), commit `fd68556df`:** Extended the existing upsert filter test and added a
+point-read test to pin `{ promoteValues: false }` on both reads without changing production behavior.
+The operator approved the test-only fix; the advisor recommended `gpt-6-luna`, which implemented
+it. The leader confirmed the scoped test diff (100% confidence). The focused file passed 118 tests.
