@@ -94,9 +94,8 @@ for A9 evidence and the remaining workbench checks.
 ## JSON folding
 
 Collection JSON View and the standalone Document Editor share the same folding controls without
-changing the underlying text. Collection results rely on consistent host indentation because the
-view owns the formatting. The Document Editor folds by structure instead, including for unindented
-edits. See [JSON folding in the design](./design.md#json-folding) and the worker follow-up
+changing the underlying text. Both fold by JSON structure through a shared local scanner, including
+unindented edits. See [JSON folding in the design](./design.md#json-folding) and the worker follow-up
 [#1180](https://github.com/microsoft/vscode-documentdb/issues/1180).
 
 ## Code map

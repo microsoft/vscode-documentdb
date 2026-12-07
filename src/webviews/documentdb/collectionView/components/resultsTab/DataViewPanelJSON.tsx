@@ -7,8 +7,9 @@ import { useFocusFinders } from '@fluentui/react-components';
 import * as l10n from '@vscode/l10n';
 import { debounce } from 'es-toolkit';
 import * as React from 'react';
+import { registerJsonFolding } from '../../../../components/jsonFolding';
 import { MonacoEditor } from '../../../../components/MonacoEditor';
-import { useJsonFolding, type JsonCollapseMode, type JsonFolding } from '../../../../components/useJsonFolding';
+import { useJsonFolding, type JsonFolding } from '../../../../components/useJsonFolding';
 
 // eslint-disable-next-line import/no-internal-modules
 import type * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api';
@@ -26,10 +27,6 @@ const monacoOptions = {
         enabled: true,
     },
     scrollBeyondLastLine: false,
-    // Bypass the JSON worker: a failed startup can leave Monaco's folding request pending.
-    // This relies on ClusterSession.getCurrentPageAsJson emitting each document with consistent indentation.
-    // Unlike structural folding, this is only reliable when we control the formatting.
-    foldingStrategy: 'indentation',
     showFoldingControls: 'always',
     guides: {
         bracketPairs: 'active',
@@ -38,35 +35,10 @@ const monacoOptions = {
     automaticLayout: false,
 } satisfies monacoEditor.editor.IStandaloneEditorConstructionOptions;
 
-function getFoldStartLines(model: monacoEditor.editor.ITextModel, mode: JsonCollapseMode): number[] {
-    const lines = model.getLinesContent();
-    const startLines: number[] = [];
-    let fieldIndent = -1;
-    for (const [index, line] of lines.entries()) {
-        // The host emits a bare opening brace and one field per line. The first field sets
-        // the indent used to distinguish top-level containers from deeper fields.
-        if (line === '{') {
-            fieldIndent = lines[index + 1]?.search(/\S/) ?? -1;
-            if (mode === 'documents') {
-                startLines.push(index);
-            }
-        } else if (
-            mode === 'nestedFields' &&
-            fieldIndent > 0 &&
-            line.search(/\S/) === fieldIndent &&
-            line[fieldIndent] === '"' &&
-            (line.endsWith('{') || line.endsWith('['))
-        ) {
-            startLines.push(index);
-        }
-    }
-    return startLines;
-}
-
 export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): React.JSX.Element => {
     const editorRef = React.useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
     const [editorReady, setEditorReady] = React.useState(false);
-    const runFolding = useJsonFolding(editorRef, getFoldStartLines);
+    const runFolding = useJsonFolding(editorRef);
     const { findNextFocusable } = useFocusFinders();
 
     React.useImperativeHandle<JsonFolding | null, JsonFolding | null>(
@@ -137,6 +109,7 @@ export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): 
             width={'100%'}
             language="json"
             options={monacoOptions}
+            beforeMount={registerJsonFolding}
             onMount={(editor) => {
                 // Store the editor instance in ref
                 editorRef.current = editor;

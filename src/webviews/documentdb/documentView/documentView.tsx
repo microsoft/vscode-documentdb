@@ -18,12 +18,12 @@ import { useTrpcClient } from '../../_integration/useTrpcClient';
 import { useViewLoadTelemetry } from '../../_integration/useViewLoadTelemetry';
 import { focusWithVisibleIndicator } from '../../components/accessibility';
 import { DisconnectedOverlay } from '../../components/DisconnectedOverlay';
+import { registerJsonFolding } from '../../components/jsonFolding';
 import { MonacoEditor } from '../../components/MonacoEditor';
 import { useJsonFolding } from '../../components/useJsonFolding';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
 import { explainRecoveryFailure, useBoundViewRecovery } from '../useBoundViewRecovery';
 import { ToolbarDocuments } from './components/toolbarDocuments';
-import { getDocumentFoldStartLines, registerDocumentJsonFolding } from './documentJsonFolding';
 import { type DocumentsViewWebviewConfigurationType } from './documentsViewController';
 import './documentView.scss';
 
@@ -83,8 +83,7 @@ export const DocumentView = (): JSX.Element => {
     const initialFocusAppliedRef = useRef(false);
 
     const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
-    const runFolding = useJsonFolding(editorRef, getDocumentFoldStartLines);
-    const foldingRegistrationRef = useRef<monacoEditor.IDisposable | null>(null);
+    const runFolding = useJsonFolding(editorRef);
     // Monaco can mount after the initial document fetch resolves (e.g. fast local emulator
     // responses beat Monaco's async module load), so we stash the value here and flush it
     // in handleMonacoEditorMount instead of silently dropping it.
@@ -268,8 +267,6 @@ export const DocumentView = (): JSX.Element => {
                 editorRef.current.dispose();
                 editorRef.current = null;
             }
-            foldingRegistrationRef.current?.dispose();
-            foldingRegistrationRef.current = null;
             window.removeEventListener('resize', debouncedResizeHandler);
         };
     }, []);
@@ -493,10 +490,7 @@ export const DocumentView = (): JSX.Element => {
                             readOnly: configuration.mode === 'view' || unavailableRef.current !== undefined,
                         }}
                         value={editorContent}
-                        beforeMount={(monaco) => {
-                            foldingRegistrationRef.current?.dispose();
-                            foldingRegistrationRef.current = registerDocumentJsonFolding(monaco);
-                        }}
+                        beforeMount={registerJsonFolding}
                         onMount={handleMonacoEditorMount}
                         onEscapeEditor={handleEscapeEditor}
                         onChange={() => {

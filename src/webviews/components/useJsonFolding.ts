@@ -4,12 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useRef, type RefObject } from 'react';
+import { getJsonFoldStartLines, type JsonFoldMode } from './jsonFolding';
 
 // eslint-disable-next-line import/no-internal-modules
 import type * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api';
-
-export type JsonFoldMode = 'documents' | 'nestedFields' | 'expanded';
-export type JsonCollapseMode = Exclude<JsonFoldMode, 'expanded'>;
 
 export interface JsonFolding {
     apply: (mode: JsonFoldMode) => void;
@@ -17,7 +15,6 @@ export interface JsonFolding {
 
 export function useJsonFolding(
     editorRef: RefObject<monacoEditor.editor.IStandaloneCodeEditor | null>,
-    getFoldStartLines: (model: monacoEditor.editor.ITextModel, mode: JsonCollapseMode) => number[],
 ): JsonFolding['apply'] {
     const requestRef = useRef(0);
 
@@ -50,13 +47,13 @@ export function useJsonFolding(
             if (!fold) {
                 throw new Error('Monaco fold action is unavailable.');
             }
-            const selectionLines = getFoldStartLines(model, mode);
+            const selectionLines = getJsonFoldStartLines(model.getValue(), mode);
             if (selectionLines.length > 0) {
                 // Fold exactly these ranges, independent of where the caret happens to be.
                 await fold.run({ levels: 1, selectionLines });
             }
         },
-        [editorRef, getFoldStartLines],
+        [editorRef],
     );
 
     return useCallback(

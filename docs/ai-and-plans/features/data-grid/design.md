@@ -41,16 +41,16 @@ expansion bound.
 
 ## JSON folding
 
-The separate Monaco results view keeps each host-serialized document as an independent JSON
-object. Folding does not wrap the results in an array or change copy output. Monaco folds by
-indentation in this view so a JSON worker startup failure cannot block folding; the host's
-four-space layout is covered by a format contract. Bulk folding acts on the current results page.
+Collection JSON results and the standalone Document Editor fold by JSON structure through one
+shared local `jsonc-parser` scanner in `src/webviews/components/jsonFolding.ts`. It replaces only
+Monaco's worker-backed folding provider in each webview, so folding no longer depends on host
+indentation and has no format contract. Collection results are not wrapped in an array, copy
+output is unchanged, and bulk folding acts on the current results page.
 
-The standalone Document Editor shares the toolbar actions, but edited text cannot rely on
-consistent indentation. A local JSON scanner replaces only Monaco's worker-backed folding provider.
-It scans the document on the webview thread when folding ranges are recomputed; hover, completion,
-diagnostics, and formatting still use the worker. [#1180](https://github.com/microsoft/vscode-documentdb/issues/1180)
-tracks investigating worker startup and whether structural folding can move back off the UI thread.
+The scanner runs on the webview thread when Monaco recomputes folds. Hover, completion,
+diagnostics, and formatting still use the worker.
+[#1180](https://github.com/microsoft/vscode-documentdb/issues/1180) tracks worker startup and
+whether folding can move back off the UI thread.
 
 ## Identity and action safety
 

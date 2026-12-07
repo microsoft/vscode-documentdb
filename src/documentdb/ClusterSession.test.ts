@@ -54,29 +54,6 @@ describe('ClusterSession Table pages', () => {
         writeText.mockClear();
     });
 
-    it('TDD: preserves the four-space layout used by Collection JSON View folding', async (): Promise<void> => {
-        runFindQuery.mockResolvedValueOnce([{ _id: 'first', details: { tags: ['one'] } }, { _id: 'second' }]);
-
-        await session.runFindQueryWithCache('db', 'json-folding', {}, 1, 50);
-
-        expect(
-            session.getCurrentPageAsJson(),
-            'Collection JSON View derives folding from this layout. Recheck gutter and bulk folding before changing indentation, including switching to tabs.',
-        ).toEqual([
-            [
-                '{',
-                '    "_id": "first",',
-                '    "details": {',
-                '        "tags": [',
-                '            "one"',
-                '        ]',
-                '    }',
-                '}',
-            ].join('\n'),
-            ['{', '    "_id": "second"', '}'].join('\n'),
-        ]);
-    });
-
     it('uses only executed projection fields without clearing the shared schema', async () => {
         runFindQuery
             .mockResolvedValueOnce([{ _id: 1, title: 'a', rating: 5, secret: 'wide' }])

@@ -306,10 +306,10 @@ on the current results page:
 New results start expanded. Folding doesn't rerun the query or change the JSON text. If folding is
 unavailable on a very large results page, try reducing the page size.
 
-In the standalone **Document Editor**, the margin arrows follow JSON structure rather than
-indentation. You can collapse or expand multi-line objects and arrays while viewing or editing
-without changing the document. The same three toolbar buttons fold the whole document, fold
-only nested objects and arrays, or open every fold.
+In the standalone **Document Editor**, the margin arrows follow JSON structure. You can collapse
+or expand multi-line objects and arrays while viewing or editing without changing the document.
+The same three toolbar buttons fold the whole document, fold only nested objects and arrays, or
+open every fold.
 
 To suppress hover-only row or item highlights in Collection View, enable
 `documentDB.accessibility.disableHighlightOnHover` and close and reopen the affected view. The preference
