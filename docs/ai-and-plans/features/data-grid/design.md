@@ -66,6 +66,9 @@ Identity and action eligibility are distinct from whether a row can be browsed o
   serialized value. Only a missing `_id` uses the existing Add sentinel. The save response uses
   the exact `_id` from the unpromoted post-save read when available, rather than relying on the
   promoted write reply for Refresh.
+- A Document View save may change `_id` (for example to create copies). When the editor `_id`
+  differs from the view's own ID and another document already has it, the user must confirm
+  the overwrite in a modal; declining writes nothing (decision 0015).
 - For point reads and post-save reads, Document View decodes raw BSON with numeric promotion
   disabled and regex options preserved. If re-encoding changes the bytes, the read fails rather
   than offering a lossy replacement (for example a legacy Undefined field or a discarded DBRef

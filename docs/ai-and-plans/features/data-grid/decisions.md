@@ -26,6 +26,7 @@ implementation remains subject to the planned work items and later gates.
 | 0012 | Native value Copy uses a host clipboard write     | Accepted                  | Placeholder only in remote sessions                   | 2026-12-07 | —     |
 | 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                  | Format choice deferred to #1182                       | 2026-12-08 | #1184 |
 | 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
+| 0015 | Confirm before an edited `_id` replaces another   | Accepted                  | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -567,3 +568,40 @@ cannot be edited in Document View. The operator chose to track the alternatives 
 identity separately and retain original BSON so only explicit edits change. Coordinate that
 work with [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182) rather than
 redesigning the editor or changing its default format in this fix.
+
+## 0015 - Confirm before an edited `_id` replaces another document
+
+**Status:** Accepted · **Date:** 2026-12-07 · **Raised by:** Data-loss review of #1184
+
+### Question
+
+A Document View save replaces (upserts) the document with the `_id` in the editor. If the
+user edits the `_id` to one that another document already has, that document is silently
+overwritten, and the originally opened document stays unchanged. The same happens when a
+new document is given an existing `_id`. Should `_id` edits be blocked?
+
+### Decision
+
+No. Editing `_id` stays allowed: the operator uses it to create several documents with the
+same content. Instead, when the editor `_id` differs from the view's own ID (the opened or
+preallocated ID that the webview already sends), the save first asks the server whether
+**another** document has the target `_id`: `{ _id: { $eq: target, $ne: original } }`. If one
+exists, a modal asks whether to overwrite it. Declining keeps the edits in the editor and
+writes nothing. Without a conflict, the check and the write run in one bound operation, so
+an unchanged `_id` costs no extra query.
+
+The server compares the IDs, so an `_id` opened from the promoted grid (`Long(5)` sent as
+`{"$numberInt":"5"}`) is not reported as a different document.
+
+### Rejected alternatives
+
+- **Block `_id` edits:** breaks the copy workflow.
+- **Insert-only for a changed `_id`:** refuses the save instead of letting the user choose.
+
+### Consequences
+
+- A document inserted with the target `_id` between the check and the write can still be
+  replaced. The operator accepted this narrow window to avoid extra scaffolding; concurrent
+  replacement in general remains with [#1186](https://github.com/microsoft/vscode-documentdb/issues/1186).
+- Telemetry on the save event records `idChanged`, and `overwriteConfirmed` when the modal
+  was shown; a declined overwrite is reported as `Canceled`.

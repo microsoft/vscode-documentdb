@@ -292,6 +292,17 @@ it('keeps the same tab usable for the next explicit save after a recoverable fai
     expect(mocks.closeView).not.toHaveBeenCalled();
 });
 
+it('keeps the edits without an error when the user declines to overwrite another document', async (): Promise<void> => {
+    mocks.saveDocument.mockResolvedValueOnce({ overwriteDeclined: true });
+    await render(config('add'));
+    await edit('{"_id":"existing","field":"draft"}');
+    await save();
+
+    expect(mocks.displayErrorMessage).not.toHaveBeenCalled();
+    expect(host.querySelector('textarea')?.value).toBe('{"_id":"existing","field":"draft"}');
+    expect([...host.querySelectorAll('button')].find((button) => button.textContent === 'Save')?.disabled).toBe(false);
+});
+
 it('shows the Save fallback when explanation rejects and reports the bounded failure', async (): Promise<void> => {
     mocks.saveDocument.mockRejectedValueOnce(new Error('driver failure'));
     mocks.explainOperationFailure.mockRejectedValueOnce(new Error('explanation transport failure'));

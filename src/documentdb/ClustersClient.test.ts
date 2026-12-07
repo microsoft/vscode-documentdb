@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BSON, BSONRegExp, EJSON, Int32, ObjectId } from 'bson';
+import { BSON, BSONRegExp, EJSON, Int32, Long, ObjectId } from 'bson';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { UserCancelledError, type IActionContext, type ITelemetryContext } from '@microsoft/vscode-azext-utils';
@@ -243,6 +243,18 @@ describe('ClustersClient upsertDocument', () => {
         expect(replaceFilter._id).toBeInstanceOf(ObjectId);
         expect(findFilter._id).toBe(replaceFilter._id);
         expect(result.documentId).toBe(replaceFilter._id);
+    });
+
+    it('asks the server for a different document with the target _id', async () => {
+        const { client, findOne } = createUpsertClient();
+        findOne.mockResolvedValueOnce(null);
+
+        await expect(
+            client.hasOtherDocumentWithId('database', 'collection', '{"$numberInt":"5"}', '{"$numberLong":"5"}'),
+        ).resolves.toBe(false);
+        // $ne lets the server treat an equal numeric _id of another BSON type as the view's own document.
+        expect(findOne.mock.calls[0][0]).toEqual({ _id: { $eq: new Int32(5), $ne: Long.fromNumber(5) } });
+        expect(findOne.mock.calls[0][1]).toEqual({ projection: { _id: 1 } });
     });
 
     it('uses the parsed _id filter and preserves BSON values on point reads', async () => {

@@ -6,6 +6,7 @@
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
 import { Double, EJSON, Long, ObjectId } from 'bson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as vscode from 'vscode';
 import type * as ClustersClientModule from '../../../documentdb/ClustersClient';
 import { type ClustersClient, type ConnectionBinding } from '../../../documentdb/ClustersClient';
 import {
@@ -43,6 +44,7 @@ const binding = { clusterId: 'cluster', fingerprint: 'host-only-fingerprint', ge
 const newerBinding = { ...binding, generation: 2 };
 const upsertDocument = vi.fn<ClustersClient['upsertDocument']>();
 const pointRead = vi.fn<ClustersClient['pointRead']>();
+const hasOtherDocumentWithId = vi.fn<ClustersClient['hasOtherDocumentWithId']>();
 const viewPanelTitleSetter = vi.fn();
 const setDirty = vi.fn();
 const describeUnavailable = vi.fn((reason: ConnectionUnavailableError['reason']) => ({
@@ -94,7 +96,13 @@ describe('Document View bound operations', () => {
         }));
         mocks.getBinding.mockReturnValue(newerBinding);
         mocks.getEpoch.mockReturnValue(3);
-        mocks.resolveBoundClient.mockResolvedValue({ binding: newerBinding, upsertDocument, pointRead });
+        mocks.resolveBoundClient.mockResolvedValue({
+            binding: newerBinding,
+            upsertDocument,
+            pointRead,
+            hasOtherDocumentWithId,
+        });
+        hasOtherDocumentWithId.mockResolvedValue(false);
     });
 
     it('does not expose the binding through the info procedure', async () => {
@@ -256,6 +264,55 @@ describe('Document View bound operations', () => {
         await expect(createCaller().saveDocument({ documentContent })).rejects.toThrow();
         expect(upsertDocument).not.toHaveBeenCalled();
         expect(showConfirmationAsInSettings).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['confirmed', 'Overwrite', true],
+        ['declined', undefined, false],
+    ])(
+        'asks before an edited _id replaces another existing document (%s)',
+        async (_label, choice, written): Promise<void> => {
+            const otherId = '{"$oid":"000000000000000000000002"}';
+            hasOtherDocumentWithId.mockResolvedValueOnce(true);
+            vi.mocked(vscode.window.showWarningMessage).mockResolvedValueOnce(choice as never);
+            upsertDocument.mockResolvedValue({ documentId: id, document });
+
+            const result = await createCaller().saveDocument({
+                documentContent: `{"_id":${otherId},"field":"value"}`,
+                documentId: serializedId,
+            });
+
+            expect(hasOtherDocumentWithId).toHaveBeenCalledExactlyOnceWith(
+                'database',
+                'collection',
+                otherId,
+                serializedId,
+            );
+            expect(vscode.window.showWarningMessage).toHaveBeenCalledOnce();
+            if (written) {
+                expect(upsertDocument).toHaveBeenCalledOnce();
+            } else {
+                expect(result).toEqual({ overwriteDeclined: true });
+                expect(upsertDocument).not.toHaveBeenCalled();
+                expect(showConfirmationAsInSettings).not.toHaveBeenCalled();
+            }
+        },
+    );
+
+    it.each([
+        ['an unchanged _id', serializedId, false],
+        ['an edited _id that no other document uses', '{"$oid":"000000000000000000000002"}', true],
+    ])('saves %s without asking', async (_label, editorId, checked): Promise<void> => {
+        upsertDocument.mockResolvedValue({ documentId: id, document });
+
+        await createCaller().saveDocument({
+            documentContent: `{"_id":${editorId},"field":"value"}`,
+            documentId: serializedId,
+        });
+
+        expect(hasOtherDocumentWithId).toHaveBeenCalledTimes(checked ? 1 : 0);
+        expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+        expect(upsertDocument).toHaveBeenCalledOnce();
     });
 
     it('records the refusal reason in telemetry for refused reads and saves', async () => {

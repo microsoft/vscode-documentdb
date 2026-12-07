@@ -1859,6 +1859,24 @@ export class ClustersClient {
         return document;
     }
 
+    /**
+     * Whether a document other than `excludedDocumentId` already uses `documentId`. The server compares
+     * the IDs, so a numeric `_id` re-encoded as another numeric type still counts as the same document.
+     */
+    async hasOtherDocumentWithId(
+        databaseName: string,
+        collectionName: string,
+        documentId: string,
+        excludedDocumentId: string,
+    ): Promise<boolean> {
+        const collection = this._mongoClient.db(databaseName).collection(collectionName);
+        const existing = await collection.findOne(
+            { _id: { $eq: parseDocumentId(documentId), $ne: parseDocumentId(excludedDocumentId) } } as Filter<Document>,
+            { projection: { _id: 1 } },
+        );
+        return existing !== null;
+    }
+
     // TODO: add a dedicated insert function. The original idea of keeping it in upsert was to avoid code duplication,
     // however it leads to issues with the upsert logic.
     async upsertDocument(
