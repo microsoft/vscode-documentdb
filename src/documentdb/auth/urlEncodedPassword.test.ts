@@ -24,7 +24,7 @@ function createMockContext(): IActionContext {
         errorHandling: { issueProperties: {} },
         ui: {} as IActionContext['ui'],
         valuesToMask: [],
-    } as unknown as IActionContext;
+    };
 }
 
 describe('tryDecodeUrlEncodedPassword', () => {

@@ -143,17 +143,17 @@ sudo apt upgrade
 
 `FNM` helps with installing and switching Node.js versions easily. This is useful for testing compatibility across different Node.js versions.
 
-The minimum required versions are **Node.js 22.18.0** and **npm 10.0.0** (see `engines` in `package.json`).
+The minimum required versions are **Node.js 24.15.0** and **npm 10.0.0** (see `engines` in `package.json`).
 
 Run the following commands:
 
 ```bash
 curl -fsSL https://fnm.vercel.app/install | bash
 source ~/.bashrc
-fnm install 22.18.0
-fnm use 22.18.0
-fnm default 22.18.0
-node --version   # should print v22.18.0 or later
+fnm install 24.15.0
+fnm use 24.15.0
+fnm default 24.15.0
+node --version   # should print v24.15.0 or later
 npm --version    # should print 10.x or later
 ```
 
@@ -284,7 +284,7 @@ Reopen your terminal after installation, then repeat the check.
 code --version
 ```
 
-Use a version satisfying `engines.vscode` in `package.json` (currently 1.109.0 or
+Use a version satisfying `engines.vscode` in `package.json` (currently 1.125.0 or
 later in the 1.x line). **Install if missing:** visit
 [code.visualstudio.com](https://code.visualstudio.com/), or run:
 
@@ -304,17 +304,17 @@ node --version
 npm --version
 ```
 
-The minimums are currently **Node.js 22.18.0** and **npm 10.0.0**; `package.json`
+The minimums are currently **Node.js 24.15.0** and **npm 10.0.0**; `package.json`
 is authoritative. Node.js includes npm, so you do not need to install npm separately.
 If you already have supported versions, skip installation.
 
-**Option A: the regular Windows installer (simplest).** Download the Node.js 22
+**Option A: the regular Windows installer (simplest).** Download the Node.js 24
 Windows installer (`.msi`) from [nodejs.org](https://nodejs.org/en/download), choosing
-22.18.0 or later in that line and your machine's architecture. Keep npm and PATH
+24.15.0 or later in that line and your machine's architecture. Keep npm and PATH
 integration enabled. Alternatively, install the Node.js 22 line with WinGet:
 
 ```powershell
-winget install --id OpenJS.NodeJS.22 --exact
+winget install --id OpenJS.NodeJS.24 --exact
 ```
 
 Reopen your terminal and repeat the version checks. That's enough to build the
@@ -550,6 +550,14 @@ Case 2 is also where the AI pre-review in [§6](#6-ai-assisted-review-workflow) 
 - **`npm run lint`** checks the current checkout, including new source files, and skips nested Git worktrees and clones. To lint another worktree, run the command from that worktree.
 - **`npm run typecheck:tests`** checks every participating workspace's tests with its own TypeScript configuration, including strict checks that the root build and Vitest runtime do not cover.
 - **`npm run package`** catches Vite host and webview bundling issues and missing assets that unit tests alone will not surface.
+
+### 4.4. CodeQL alert dismissals
+
+Fix valid findings. With maintainer approval, dismiss a false positive individually in GitHub
+and explain why it does not apply. Record the alert link, rule ID, affected code, rationale, and
+conditions for revisiting it in [`.github/codeql-exceptions.md`](.github/codeql-exceptions.md).
+The file is an audit record, not a CodeQL configuration file. Do not disable a rule or exclude a
+source file to handle a single false positive.
 
 ## 5. Documenting Work with AI
 

@@ -14,6 +14,10 @@ import {
     createOidcDestinationPolicy,
 } from './oidcClientOptions';
 
+vi.mock('vscode', () => {
+    throw new Error('Node workers must be able to load OIDC options without the VS Code host module.');
+});
+
 const host = 'cluster.mongocluster.cosmos.azure.com';
 const connectionString = `mongodb://${host}/`;
 const patterns = ['*.mongocluster.cosmos.azure.com'];
@@ -82,11 +86,14 @@ describe('buildOidcClientConfiguration', () => {
         'mongodb://127.0.0.1/',
     ])('rejects before constructing client options or invoking the token callback: %s', (uri) => {
         const callback = vi.fn(oidcCallback);
-        const baseOptions = new Proxy({} as MongoClientOptions, {
-            ownKeys: (): never => {
-                throw new Error('Options must not be accessed before destination validation');
+        const baseOptions = new Proxy(
+            {},
+            {
+                ownKeys: (): never => {
+                    throw new Error('Options must not be accessed before destination validation');
+                },
             },
-        });
+        );
         expect(() =>
             buildOidcClientConfiguration({
                 connectionString: uri,

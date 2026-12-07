@@ -180,8 +180,8 @@ precondition and eligibility gate for presentation and invitation actions. That 
 override is ignored outside Development. Telemetry independently requires
 `isFeedbackPermitted()` even during previews; the survey URL remains unchanged.
 
-Development activation registers `_DocumentDB: Survey: Simulate Milestone` and
-`_DocumentDB: Survey: Reset State`, with no category and palette visibility gated by
+Development activation registers `_DocumentDB: Developer: Survey: Simulate Milestone` and
+`_DocumentDB: Developer: Survey: Reset State`, with no category and palette visibility gated by
 `documentdb-development-mode`. Simulation calls the real inviting entry point with
 `connection`. Reset closes the invitation, invalidates pending work, waits for queued writes,
 deletes `SURVEY_STATE_KEY`, and clears local reservation and session suppression. It can

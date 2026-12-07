@@ -1,0 +1,1107 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>DocumentDB accessibility contrast matrix</title>
+        <script>
+            (() => {
+                const param = new URLSearchParams(window.location.search).get('scoutTheme');
+                const theme = param || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme', theme);
+            })();
+        </script>
+        <style>
+            :root {
+                color-scheme: light;
+                --cp-bg: #f7f4ef;
+                --cp-bg-elevated: #fcfbf8;
+                --cp-surface: #ffffff;
+                --cp-surface-soft: #f5f5f5;
+                --cp-border: #dedede;
+                --cp-border-strong: #919191;
+                --cp-text: #242424;
+                --cp-text-muted: #5c5c5c;
+                --cp-text-soft: #6f6f6f;
+                --cp-accent: #b11f4b;
+                --cp-accent-hover: #9a1a41;
+                --cp-accent-soft: rgba(177, 31, 75, 0.08);
+                --cp-accent-fg: #ffffff;
+                --cp-success: #16a34a;
+                --cp-danger: #dc2626;
+                --cp-warning: #f59e0b;
+                --cp-link: #0078d4;
+                --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+                --cp-overlay: rgba(255, 255, 255, 0.8);
+                --cp-panel: rgba(255, 255, 255, 0.86);
+                --cp-panel-strong: rgba(255, 255, 255, 0.96);
+                --cp-sheen: rgba(255, 255, 255, 0.55);
+                --cp-highlight: rgba(177, 31, 75, 0.12);
+            }
+            html[data-theme='dark'] {
+                color-scheme: dark;
+                --cp-bg: #3d3b3a;
+                --cp-bg-elevated: #343231;
+                --cp-surface: #292929;
+                --cp-surface-soft: #2e2e2e;
+                --cp-border: #474747;
+                --cp-border-strong: #5f5f5f;
+                --cp-text: #dedede;
+                --cp-text-muted: #919191;
+                --cp-text-soft: #b0b0b0;
+                --cp-accent: #fd8ea1;
+                --cp-accent-hover: #fb7b91;
+                --cp-accent-soft: rgba(253, 142, 161, 0.14);
+                --cp-accent-fg: #1a1a1a;
+                --cp-success: #4ade80;
+                --cp-danger: #f87171;
+                --cp-warning: #fbbf24;
+                --cp-link: #4da6ff;
+                --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+                --cp-overlay: rgba(41, 41, 41, 0.88);
+                --cp-panel: rgba(41, 41, 41, 0.72);
+                --cp-panel-strong: rgba(41, 41, 41, 0.96);
+                --cp-sheen: rgba(255, 255, 255, 0.04);
+                --cp-highlight: rgba(253, 142, 161, 0.12);
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                padding: 24px;
+                background: var(--cp-bg);
+                color: var(--cp-text);
+                font-family:
+                    'Segoe UI',
+                    Aptos,
+                    Calibri,
+                    -apple-system,
+                    BlinkMacSystemFont,
+                    sans-serif;
+            }
+            main {
+                max-width: 1800px;
+                margin: 0 auto;
+            }
+            h1,
+            h2,
+            h3,
+            p {
+                margin-top: 0;
+            }
+            h1 {
+                margin-bottom: 8px;
+                font-size: 24px;
+            }
+            .intro {
+                max-width: 1000px;
+                color: var(--cp-text-muted);
+                line-height: 1.5;
+            }
+            .notice {
+                padding: 10px 12px;
+                border: 1px solid var(--cp-border);
+                border-inline-start: 4px solid var(--cp-accent);
+                background: var(--cp-bg-elevated);
+                color: var(--cp-text);
+                line-height: 1.45;
+            }
+            .info-panel {
+                margin: 14px 0;
+                padding: 14px;
+                border: 1px solid var(--cp-border);
+                border-radius: 0.625rem;
+                background: var(--cp-bg-elevated);
+            }
+            .info-panel h2 {
+                margin-bottom: 8px;
+                font-size: 17px;
+            }
+            .info-panel p,
+            .info-panel ul {
+                margin-bottom: 8px;
+                line-height: 1.45;
+            }
+            .controls-grid,
+            .guideline-grid,
+            .issue-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+                gap: 10px;
+            }
+            .control,
+            .guideline,
+            .issue {
+                min-width: 0;
+                padding: 10px;
+                border: 1px solid var(--cp-border);
+                border-radius: 0.625rem;
+                background: var(--cp-surface);
+            }
+            .control-heading {
+                display: flex;
+                justify-content: space-between;
+                gap: 8px;
+                align-items: baseline;
+                font-weight: 600;
+            }
+            .control output {
+                color: var(--cp-accent);
+                font-family: Consolas, 'Courier New', Courier, monospace;
+                font-variant-numeric: tabular-nums;
+            }
+            .control input[type='range'] {
+                width: 100%;
+                margin: 10px 0 4px;
+                accent-color: var(--cp-accent);
+            }
+            .control small,
+            .guideline small,
+            .issue small {
+                display: block;
+                color: var(--cp-text-muted);
+                line-height: 1.4;
+            }
+            .reset-controls {
+                margin-top: 10px;
+                padding: 7px 10px;
+                border: 1px solid var(--cp-border-strong);
+                border-radius: 0.625rem;
+                background: var(--cp-surface);
+                color: var(--cp-text);
+                font: inherit;
+                cursor: pointer;
+            }
+            .reset-controls:focus-visible {
+                outline: 2px solid var(--cp-accent);
+                outline-offset: 2px;
+            }
+            .guideline strong,
+            .issue strong {
+                display: block;
+                margin-bottom: 5px;
+            }
+            .guideline a,
+            .issue a {
+                color: var(--cp-link);
+            }
+            .issue {
+                border-inline-start: 3px solid var(--cp-accent);
+            }
+            .issue p:last-child,
+            .guideline p:last-child {
+                margin-bottom: 0;
+            }
+            .exploration-status {
+                min-height: 1.4em;
+                margin: 8px 0 0;
+                color: var(--cp-text-muted);
+                font-size: 12px;
+            }
+            .theme-card .typed-cell-content [aria-hidden='true'] {
+                opacity: var(--matrix-type-opacity, 0.4);
+            }
+            /* Pinned to the pre-change MetricCard color, so these samples stay a baseline after
+               the product switched the glyph to descriptionForeground (decision 0011). */
+            .theme-card .matrixMetricCurrent .fui-Icon {
+                color: var(--colorNeutralForeground4);
+                opacity: var(--matrix-info-opacity, 0.6);
+            }
+            .theme-card .matrixMetricDescription .fui-Icon {
+                color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+                opacity: 1;
+            }
+            /* The provider carries the captured --vscode-* variables so Fluent tokens such as
+               colorNeutralForeground1: var(--vscode-editor-foreground) resolve as in the
+               product. Its own editor background would show behind the rounded card. */
+            .matrix > .fui-FluentProvider {
+                min-width: 0;
+                background: transparent;
+            }
+            /* Product surfaces inside a card: the editor background and foreground. */
+            .theme-surface {
+                padding: 6px;
+                border-radius: 4px;
+                background: var(--vscode-editor-background);
+                color: var(--vscode-editor-foreground);
+            }
+            .example-row .small-label {
+                color: inherit;
+            }
+            .matrix {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(340px, 1fr));
+                gap: 16px;
+                align-items: start;
+            }
+            .theme-card {
+                min-width: 0;
+                padding: 16px;
+                border: 1px solid var(--cp-border);
+                border-radius: 0.625rem;
+                background: var(--cp-surface);
+                color: var(--cp-text);
+                box-shadow:
+                    0 0 2px rgba(0, 0, 0, 0.12),
+                    0 1px 2px rgba(0, 0, 0, 0.14);
+            }
+            .theme-heading {
+                display: flex;
+                justify-content: space-between;
+                gap: 12px;
+                align-items: baseline;
+                padding-bottom: 10px;
+                border-bottom: 1px solid var(--cp-border);
+            }
+            .theme-heading h2 {
+                margin: 0;
+                font-size: 18px;
+            }
+            .theme-kind,
+            .meta,
+            .fine-print {
+                color: var(--cp-text-muted);
+                font-size: 12px;
+            }
+            .meta {
+                margin: 8px 0 14px;
+                overflow-wrap: anywhere;
+            }
+            .section {
+                margin-top: 14px;
+            }
+            .section h3 {
+                margin-bottom: 8px;
+                font-size: 14px;
+            }
+            .section-label {
+                margin: 9px 0 5px;
+                color: var(--cp-text-muted);
+                font-size: 11px;
+                font-weight: 600;
+                letter-spacing: 0.02em;
+                text-transform: uppercase;
+            }
+            .samples {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 7px;
+            }
+            .sample {
+                min-width: 0;
+                padding: 7px;
+                border: 1px solid var(--cp-border);
+                border-radius: 0.625rem;
+                background: var(--cp-bg-elevated);
+            }
+            .sample-title {
+                min-height: 30px;
+                margin-bottom: 5px;
+                color: var(--cp-text-muted);
+                font-size: 11px;
+            }
+            .focus-preview {
+                position: relative;
+            }
+            .theme-card .documentDataGrid .focus-preview[aria-selected='true'] {
+                outline: var(--rdg-selection-width) solid var(--rdg-selection-color);
+                outline-offset: calc(var(--rdg-selection-width) * -1);
+            }
+            .theme-card .documentDataGrid .focus-preview.fluent[aria-selected='true'] {
+                --rdg-selection-color: var(--colorStrokeFocus2);
+            }
+            /* Outer 1px band: VS Code focusBorder (outline). Inner 1px band: Fluent focus2.
+               The inset shadow is 2px because the outline paints over its outer pixel. */
+            .theme-card .documentDataGrid .focus-preview.dual[aria-selected='true'] {
+                outline: 1px solid var(--theme-focus);
+                outline-offset: -1px;
+                box-shadow: inset 0 0 0 2px var(--colorStrokeFocus2);
+            }
+            .matrix-grid {
+                display: grid;
+            }
+            /* react-data-grid's root ::before claims grid-area -2 / -2 / -1 / -1. With no
+               explicit row template, line -2 creates an implicit track before row 1, which
+               pushes the cell outside the contained (clipped) 39px grid box. The real grid
+               sets explicit rows inline; the matrix does the same in focusSample(). */
+            .matrix-grid > .focus-preview {
+                grid-row: 1;
+                grid-column: 1;
+            }
+            .measure {
+                margin: 6px 0 0;
+                font-family: Consolas, 'Courier New', Courier, monospace;
+                font-size: 11px;
+                line-height: 1.4;
+                overflow-wrap: anywhere;
+            }
+            .measure strong {
+                font-size: 12px;
+            }
+            /* --cp-success alone is 3.18:1 on the light surface; mix toward text for 4.5:1. */
+            .pass {
+                color: color-mix(in srgb, var(--cp-success) 65%, var(--cp-text));
+            }
+            .fail {
+                color: var(--cp-danger);
+            }
+            .example-row {
+                display: flex;
+                min-height: 34px;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding: 5px 8px;
+                border: 1px solid var(--theme-border);
+                background: var(--theme-row-bg);
+                color: var(--theme-row-fg);
+            }
+            .example-row + .example-row {
+                border-top: 0;
+            }
+            .typed-value-solid span:last-child {
+                opacity: 1;
+            }
+            .typed-cell-content {
+                min-width: 0;
+                width: 72%;
+                color: inherit;
+            }
+            .theme-card .matrixMetricSolid .fui-Icon {
+                color: var(--colorNeutralForeground4);
+                opacity: 1;
+            }
+            .focused-row {
+                position: relative;
+                outline: 2px solid var(--theme-focus);
+                outline-offset: -2px;
+            }
+            .selected-row {
+                background: var(--theme-selected-bg);
+                color: var(--theme-selected-fg);
+            }
+            .small-label {
+                color: var(--cp-text-muted);
+                font-size: 11px;
+            }
+            .error {
+                padding: 12px;
+                border: 1px solid var(--cp-danger);
+                color: var(--cp-danger);
+            }
+            .footnote {
+                margin-top: 16px;
+                color: var(--cp-text-muted);
+                font-size: 12px;
+                line-height: 1.5;
+            }
+            .matrixMetricSolid {
+                min-width: 0;
+            }
+            @media (min-width: 1500px) {
+                .matrix {
+                    grid-template-columns: repeat(4, minmax(0, 1fr));
+                }
+            }
+            @media (max-width: 760px) {
+                body {
+                    padding: 12px;
+                }
+                .matrix {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>DocumentDB Table contrast matrix</h1>
+            <p class="intro">
+                First-pass comparison for #775, #382, #771 and the focused Table-row text in #778. Every theme panel
+                uses CSS variables captured from an installed VS Code 1.147.0 webview. Ratios are calculated from those
+                theme definitions and this branch's styles, compositing alpha before WCAG luminance; they are not
+                measured in an installed Collection View.
+            </p>
+            <p class="notice">
+                Probe basis: Light 2026, Dark 2026, Default High Contrast and Default High Contrast Light; no
+                <code>workbench.colorCustomizations</code>. The focus samples use the branch's
+                <code>dataGridTheme.scss</code> plus react-data-grid 7.0.0-beta.64 CSS. Hover is intentionally absent.
+                HC panels are not forced-colors emulation.
+            </p>
+            <section class="info-panel" aria-labelledby="explore-heading">
+                <h2 id="explore-heading">Explore opacity and focus-ring weight</h2>
+                <p>
+                    Adjust a slider to update every theme panel and its calculated ratios. These controls are only for
+                    exploring the captured theme definitions; they do not change VS Code settings or product code.
+                </p>
+                <div class="controls-grid">
+                    <div class="control">
+                        <div class="control-heading">
+                            <label for="type-opacity">Table type-marker opacity</label>
+                            <output id="type-opacity-value" for="type-opacity">40%</output>
+                        </div>
+                        <input id="type-opacity" type="range" min="0" max="100" step="1" value="40" />
+                        <small>Pre-change value: 40% (now 80%, decision 0012). The solid candidate inherits the row foreground.</small>
+                    </div>
+                    <div class="control">
+                        <div class="control-heading">
+                            <label for="info-opacity">Query Insights info-icon opacity</label>
+                            <output id="info-opacity-value" for="info-opacity">60%</output>
+                        </div>
+                        <input id="info-opacity" type="range" min="0" max="100" step="1" value="60" />
+                        <small>
+                            Pre-change value: 60% (now solid <code>descriptionForeground</code>, decision 0011). Compare a
+                            solid Fluent token and a solid VS Code <code>descriptionForeground</code> token.
+                        </small>
+                    </div>
+                    <div class="control">
+                        <div class="control-heading">
+                            <label for="focus-width">Single-color focus-ring width</label>
+                            <output id="focus-width-value" for="focus-width">2px</output>
+                        </div>
+                        <input id="focus-width" type="range" min="1" max="4" step="1" value="2" />
+                        <small>
+                            Contrast ratio does not change with width. Two-tone remains 1px + 1px to compare the VS Code
+                            and Fluent colors at the current Fluent-like 2px total weight.
+                        </small>
+                    </div>
+                </div>
+                <button class="reset-controls" id="reset-controls" type="button">Reset to pre-change values</button>
+                <p class="exploration-status" id="exploration-status" aria-live="polite"></p>
+            </section>
+            <section class="info-panel" aria-labelledby="guidelines-heading">
+                <h2 id="guidelines-heading">What the guidelines require</h2>
+                <div class="guideline-grid">
+                    <div class="guideline">
+                        <strong>
+                            <a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">
+                                WCAG 2.2 SC 1.4.3 · text
+                            </a>
+                            — 4.5:1
+                        </strong>
+                        <p>
+                            Normal-size text must reach 4.5:1; only large text gets 3:1. The small
+                            <code>Ab</code> marker and literal <code>{ }</code> type glyph are treated as text here, so
+                            use 4.5:1.
+                        </p>
+                        <small>
+                            WCAG says not to round before deciding pass/fail; the matrix compares full precision and
+                            rounds only the displayed ratio.
+                        </small>
+                    </div>
+                    <div class="guideline">
+                        <strong>
+                            <a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html">
+                                WCAG 2.2 SC 1.4.11 · non-text
+                            </a>
+                            — 3:1
+                        </strong>
+                        <p>
+                            Meaningful icons and visual component/state indicators need 3:1 against adjacent colors.
+                            This is the basis for the info icon and focus-indicator target.
+                        </p>
+                    </div>
+                    <div class="guideline">
+                        <strong>
+                            <a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html">
+                                WCAG 2.2 SC 2.4.13 · focus appearance (AAA)
+                            </a>
+                        </strong>
+                        <p>
+                            In addition to 3:1 focused-vs-unfocused contrast on the same pixels, the visible indicator
+                            needs area at least equal to a 2 CSS-pixel perimeter. Width alone does not prove a pass.
+                            Fluent's
+                            <code>createFocusOutlineStyle</code> uses a 2px border with <code>colorStrokeFocus2</code>;
+                            its forced-colors rule uses the system <code>Highlight</code> color, which this page does
+                            not emulate.
+                        </p>
+                    </div>
+                </div>
+            </section>
+            <section class="info-panel" aria-labelledby="requests-heading">
+                <h2 id="requests-heading">What the issues and closeout notes asked to verify</h2>
+                <div class="issue-grid">
+                    <article class="issue">
+                        <strong
+                            ><a href="https://github.com/microsoft/vscode-documentdb/issues/775"
+                                >#775 · Table focus outline</a
+                            ></strong
+                        >
+                        <p>
+                            Original report: about 1.948:1 in Light 2026 and 1.857:1 in Dark 2026; expected at least
+                            3:1. It suggests a contrasting 2px+ outline or outline plus shadow.
+                        </p>
+                        <small>
+                            Closeout asks for the actual keyboard indicator against adjacent colors on header/body cells
+                            and selected rows, pointer away from hover, plus an installed Windows contrast theme. Keep
+                            measured values/screenshots; a keyboard journey or forced-colors emulation alone is not
+                            enough. This is parked until the grid update lands.
+                        </small>
+                    </article>
+                    <article class="issue">
+                        <strong
+                            ><a href="https://github.com/microsoft/vscode-documentdb/issues/382"
+                                >#382 · “Ab” marker text</a
+                            ></strong
+                        >
+                        <p>
+                            Original report: 2.8479:1 against a 4.5:1 expectation. The request is to retest the actual
+                            type-marker text at 4.5:1, including focused/selected states where relevant.
+                        </p>
+                        <small>
+                            The closeout notes that announcing the type does not fix visual contrast; a badge is parked,
+                            and no new tooltip or unique CodeWithScope symbol is needed for this criterion.
+                        </small>
+                    </article>
+                    <article class="issue">
+                        <strong
+                            ><a href="https://github.com/microsoft/vscode-documentdb/issues/771"
+                                >#771 · Info and <code>{ }</code> glyphs</a
+                            ></strong
+                        >
+                        <p>
+                            The info icon indicates tooltip availability and is expected to reach 3:1. The issue also
+                            flags the Table <code>{ }</code> icon as a similar symptom.
+                        </p>
+                        <small>
+                            Closeout asks to keep both non-text checks (3:1) in Light/Dark 2026 without assuming one
+                            root cause. #382 separately owns the <code>Ab</code> text check at 4.5:1.
+                        </small>
+                    </article>
+                    <article class="issue">
+                        <strong
+                            ><a href="https://github.com/microsoft/vscode-documentdb/issues/778"
+                                >#778 · Focused Table-row text symptom</a
+                            ></strong
+                        >
+                        <p>
+                            The original issue is primarily the native Connection String Quick Pick (reported around
+                            3.44:1 Light / 3.20:1 Dark). Separately, it notes focused Table-row text below 4.5:1 in Dark
+                            2026.
+                        </p>
+                        <small>
+                            Closeout keeps the Quick Pick with upstream VS Code (<a
+                                href="https://github.com/microsoft/vscode/issues/325289"
+                                >microsoft/vscode#325289</a
+                            >) and requests an independent installed-Table retest against the real focused-row
+                            background after the grid update. This row-text symptom is distinct from #775's outline.
+                        </small>
+                    </article>
+                </div>
+            </section>
+            <div id="matrix" class="matrix" aria-label="Theme-by-theme contrast measurements" role="region">
+                <p>Loading captured themes and branch styles…</p>
+            </div>
+            <p class="footnote">
+                Green/red status is accompanied by an explicit ratio and threshold. Single-color focus previews use the
+                width slider; “two-tone” stays 1px VS Code focusBorder plus 1px Fluent focus2. The query icon and Fluent
+                focus tokens come from the extension's actual Fluent theme factory. Hover and Windows forced-colors are
+                not simulated.
+            </p>
+        </main>
+        <script type="module">
+            const { React, createRoot, FluentProvider, MetricCard, createVSCodeFluentTheme, TypedValueCell } =
+                await import('/build/verification/browser/contrast-matrix-bootstrap.mjs');
+
+            const h = React.createElement;
+            const workspaceRoot = location.pathname.split('/docs/')[0];
+            let components;
+            const fetchModule = async (relativePath) => {
+                const response = await fetch(new URL(`${workspaceRoot}/${relativePath}`, location.origin));
+                if (!response.ok) throw new Error(`Could not load ${relativePath}: HTTP ${response.status}`);
+                return response;
+            };
+
+            const entries = [
+                { file: 'light-2026', title: 'Light 2026', kind: 'vscode-light' },
+                { file: 'dark-2026', title: 'Dark 2026', kind: 'vscode-dark' },
+                { file: 'hc-dark', title: 'Default High Contrast', kind: 'vscode-high-contrast' },
+                { file: 'hc-light', title: 'Default High Contrast Light', kind: 'vscode-high-contrast-light' },
+            ];
+            const matrix = document.getElementById('matrix');
+
+            function parseColor(input) {
+                const value = input.trim().toLowerCase();
+                const hex = value.match(/^#([0-9a-f]{3,8})$/i);
+                if (hex) {
+                    let s = hex[1];
+                    if (s.length === 3 || s.length === 4) s = [...s].map((c) => c + c).join('');
+                    if (s.length !== 6 && s.length !== 8) throw new Error(`Unsupported color ${input}`);
+                    return {
+                        r: parseInt(s.slice(0, 2), 16),
+                        g: parseInt(s.slice(2, 4), 16),
+                        b: parseInt(s.slice(4, 6), 16),
+                        a: s.length === 8 ? parseInt(s.slice(6, 8), 16) / 255 : 1,
+                    };
+                }
+                const rgb = value.match(/^rgba?\((.+)\)$/);
+                if (rgb) {
+                    const parts = rgb[1]
+                        .replace(/\//g, ' ')
+                        .split(/[,\s]+/)
+                        .filter(Boolean);
+                    if (parts.length < 3) throw new Error(`Unsupported color ${input}`);
+                    const channel = (part) => (part.endsWith('%') ? parseFloat(part) * 2.55 : parseFloat(part));
+                    return {
+                        r: channel(parts[0]),
+                        g: channel(parts[1]),
+                        b: channel(parts[2]),
+                        a:
+                            parts[3] === undefined
+                                ? 1
+                                : parts[3].endsWith('%')
+                                  ? parseFloat(parts[3]) / 100
+                                  : parseFloat(parts[3]),
+                    };
+                }
+                throw new Error(`Unsupported color ${input}`);
+            }
+
+            function composite(foreground, background) {
+                const fg = parseColor(foreground);
+                const bg = parseColor(background);
+                const a = fg.a + bg.a * (1 - fg.a);
+                if (a === 0) return { r: 0, g: 0, b: 0, a: 0 };
+                return {
+                    r: (fg.r * fg.a + bg.r * bg.a * (1 - fg.a)) / a,
+                    g: (fg.g * fg.a + bg.g * bg.a * (1 - fg.a)) / a,
+                    b: (fg.b * fg.a + bg.b * bg.a * (1 - fg.a)) / a,
+                    a,
+                };
+            }
+
+            function rgbString(color) {
+                const c = typeof color === 'string' ? parseColor(color) : color;
+                return `rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})`;
+            }
+
+            function hexString(color) {
+                const c = typeof color === 'string' ? parseColor(color) : color;
+                return `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+            }
+
+            function luminance(input) {
+                const color = typeof input === 'string' ? parseColor(input) : input;
+                const linear = [color.r, color.g, color.b].map((v) => {
+                    const c = v / 255;
+                    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+            }
+
+            function ratio(foreground, background) {
+                const fg = composite(foreground, background);
+                const bg = parseColor(background);
+                const [lighter, darker] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
+                return (lighter + 0.05) / (darker + 0.05);
+            }
+
+            function pick(vars, ...keys) {
+                for (const key of keys) {
+                    const value = vars[`--vscode-${key}`];
+                    if (value) return value;
+                }
+                return undefined;
+            }
+
+            function toRgb(color) {
+                const c = parseColor(color);
+                return `${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}`;
+            }
+
+            function formatRatio(value) {
+                return `${value.toFixed(2)}:1`;
+            }
+
+            function status(value, threshold) {
+                const pass = value >= threshold;
+                return `<strong class="${pass ? 'pass' : 'fail'}">${formatRatio(value)} ${pass ? 'PASS' : 'FAIL'}</strong>`;
+            }
+
+            function sample(title, content, measurement, background) {
+                return h(
+                    'div',
+                    { className: 'sample', style: background ? { backgroundColor: background } : undefined },
+                    h('div', { className: 'sample-title' }, title),
+                    content,
+                    h('p', { className: 'measure', dangerouslySetInnerHTML: { __html: measurement } }),
+                );
+            }
+
+            function textSample(label, foreground, background, opacity, displayText, solid = false) {
+                const effectiveOpacity = solid ? 1 : opacity;
+                const effective = composite(`rgba(${toRgb(foreground)}, ${effectiveOpacity})`, background);
+                const value = ratio(`rgba(${toRgb(foreground)}, ${effectiveOpacity})`, background);
+                const type = displayText === '{ }' ? 'object' : 'string';
+                const display = type === 'object' ? '{...}' : 'fixture text';
+                return {
+                    content: h(
+                        'div',
+                        {
+                            className: 'example-row',
+                            style: {
+                                backgroundColor: background,
+                                color: foreground,
+                                '--matrix-type-opacity': effectiveOpacity,
+                            },
+                        },
+                        h('span', { className: 'small-label' }, label),
+                        h(
+                            'span',
+                            { className: `typed-cell-content${solid ? ' typed-value-solid' : ''}` },
+                            h(components.TypedValueCell, { value: { type, display } }),
+                        ),
+                    ),
+                    effective: hexString(effective),
+                    ratio: value,
+                };
+            }
+
+            function focusSample(label, background, focus, fluentFocus, role, focusWidth) {
+                const base = ratio(focus, background);
+                const fluent = ratio(fluentFocus, background);
+                const twoToneFocusBorder = ratio(focus, background);
+                const twoToneFocus2 = ratio(fluentFocus, background);
+                const width = `${focusWidth}px`;
+                const surface = (variant, selectedFocus) =>
+                    h(
+                        'div',
+                        {
+                            className: 'rdg-7-0-0-beta-64-ccd2e5d9 rdg-light documentDataGrid matrix-grid',
+                            role: 'grid',
+                            style: {
+                                '--rdg-selection-width': width,
+                                '--rdg-selection-color': selectedFocus,
+                                '--rdg-background-color': rgbString(background),
+                                '--rdg-color': 'var(--theme-cell-fg)',
+                                '--rdg-header-background-color': rgbString(background),
+                                gridTemplateColumns: 'minmax(0, 1fr)',
+                                gridTemplateRows: '39px',
+                                gridAutoRows: '39px',
+                                blockSize: '39px',
+                                minBlockSize: '39px',
+                                inlineSize: '100%',
+                                border: 0,
+                                overflow: 'visible',
+                            },
+                        },
+                        h(
+                            'div',
+                            {
+                                className: `rdg-7-0-0-beta-64-85c48527 focus-preview ${variant}`,
+                                role,
+                                'aria-selected': 'true',
+                                style: { backgroundColor: rgbString(background), color: 'var(--theme-cell-fg)' },
+                            },
+                            label,
+                        ),
+                    );
+                return [
+                    sample(
+                        `VS Code focusBorder (${width})`,
+                        surface('baseline', focus),
+                        `${rgbString(background)} · focus ${rgbString(composite(focus, background))}<br>${status(base, 3)}`,
+                    ),
+                    sample(
+                        `Fluent focus2 (${width})`,
+                        surface('fluent', 'var(--colorStrokeFocus2)'),
+                        `${rgbString(background)} · ${rgbString(fluentFocus)}<br>${status(fluent, 3)}`,
+                    ),
+                    sample(
+                        'Two-tone (1px + 1px)',
+                        surface('dual', focus),
+                        `focusBorder ${status(twoToneFocusBorder, 3)}<br>focus2 ${status(twoToneFocus2, 3)}`,
+                    ),
+                ];
+            }
+
+            function metricCard(solid = false, infoOpacity = 0.6, descriptionForeground = false) {
+                return h(
+                    'div',
+                    { className: 'theme-surface' },
+                    h(components.MetricCard, {
+                        label: 'Plan time',
+                        value: '12.4 ms',
+                        description: 'Total time the server spent running the query.',
+                        className: descriptionForeground
+                            ? 'matrixMetricDescription'
+                            : solid
+                              ? 'matrixMetricSolid'
+                              : 'matrixMetricCurrent',
+                        style: { '--matrix-info-opacity': infoOpacity },
+                    }),
+                );
+            }
+
+            function buildThemeCard(entry, capture, components, fluentTheme, settings) {
+                const { vars } = capture;
+                const themeFg = pick(vars, 'editor-foreground', 'foreground');
+                const editorBg = pick(vars, 'editor-background');
+                const headerBg = pick(vars, 'editorWidget-background', 'editor-background');
+                const focus = pick(vars, 'focusBorder');
+                const selectedBgToken = pick(
+                    vars,
+                    'list-inactiveSelectionBackground',
+                    'list-activeSelectionBackground',
+                    'list-hoverBackground',
+                );
+                const selectedFg = pick(
+                    vars,
+                    'list-inactiveSelectionForeground',
+                    'list-activeSelectionForeground',
+                    'editor-foreground',
+                    'foreground',
+                );
+                const selectedBg = composite(selectedBgToken, editorBg);
+                const bodyBg = parseColor(editorBg);
+                const headerFill = parseColor(headerBg);
+                const focusColor2 = fluentTheme.colorStrokeFocus2;
+                const fluentFg4 = fluentTheme.colorNeutralForeground4;
+                const descriptionFg = pick(vars, 'descriptionForeground', 'foreground');
+                const commonStyle = {
+                    style: {
+                        ...Object.fromEntries(Object.entries(vars)),
+                        '--theme-focus': focus,
+                        '--colorStrokeFocus2': focusColor2,
+                        '--colorNeutralForeground4': fluentFg4,
+                        '--colorNeutralBackground1': editorBg,
+                        '--theme-cell-fg': themeFg,
+                        '--theme-row-bg': editorBg,
+                        '--theme-row-fg': themeFg,
+                        '--theme-selected-bg': rgbString(selectedBg),
+                        '--theme-selected-fg': selectedFg,
+                        '--theme-border':
+                            pick(vars, 'contrastBorder', 'panel-border', 'widget-border', 'editorWidget-border') ??
+                            'transparent',
+                    },
+                    className: `theme-card ${capture.bodyClass}`,
+                    'data-theme': entry.file,
+                    'data-vscode-theme-id': capture.bodyData['vscodeThemeId'],
+                    'data-vscode-theme-kind': capture.bodyData['vscodeThemeKind'],
+                };
+
+                const focusStates = [
+                    { label: 'Header cell', bg: headerFill, role: 'columnheader' },
+                    { label: 'Ordinary cell', bg: bodyBg, role: 'gridcell' },
+                    { label: 'Cell in selected row', bg: selectedBg, role: 'gridcell' },
+                ];
+                const focusSections = focusStates.map(({ label, bg, role }) =>
+                    h(
+                        'div',
+                        { className: 'section', key: label },
+                        h('div', { className: 'section-label' }, `${label} · adjacent fill ${rgbString(bg)}`),
+                        h(
+                            'div',
+                            { className: 'samples' },
+                            ...focusSample(label, rgbString(bg), focus, focusColor2, role, settings.focusWidth),
+                        ),
+                    ),
+                );
+
+                const typeNormal = textSample('ordinary', themeFg, editorBg, settings.typeOpacity, 'Ab');
+                const typeSelected = textSample(
+                    'selected',
+                    selectedFg,
+                    rgbString(selectedBg),
+                    settings.typeOpacity,
+                    'Ab',
+                );
+                const objectNormal = textSample('ordinary', themeFg, editorBg, settings.typeOpacity, '{ }');
+                const objectSelected = textSample(
+                    'selected',
+                    selectedFg,
+                    rgbString(selectedBg),
+                    settings.typeOpacity,
+                    '{ }',
+                );
+                const infoNormal = textSample('card', fluentFg4, editorBg, settings.infoOpacity, 'i');
+                const card = h(
+                    'article',
+                    commonStyle,
+                    h(
+                        'header',
+                        { className: 'theme-heading' },
+                        h('h2', null, entry.title),
+                        h('span', { className: 'theme-kind' }, `${entry.kind} · VS Code ${capture.vscodeVersion}`),
+                    ),
+                    h(
+                        'p',
+                        { className: 'meta' },
+                        `ID: ${capture.configuredTheme} · ${Object.keys(vars).length} variables · colorCustomizations: none · forced-colors: ${capture.forcedColors ? 'active' : 'not active'}`,
+                    ),
+                    h(
+                        'section',
+                        { className: 'section', 'aria-labelledby': `focus-${entry.file}` },
+                        h('h3', { id: `focus-${entry.file}` }, '#775 · visible focus'),
+                        ...focusSections,
+                    ),
+                    h(
+                        'section',
+                        { className: 'section', 'aria-labelledby': `type-${entry.file}` },
+                        h('h3', { id: `type-${entry.file}` }, '#382 · Ab type marker'),
+                        h(
+                            'div',
+                            { className: 'samples' },
+                            sample(
+                                `Current · opacity ${Math.round(settings.typeOpacity * 100)}%`,
+                                typeNormal.content,
+                                `${typeNormal.effective} over ${rgbString(bodyBg)}<br>${status(typeNormal.ratio, 4.5)}`,
+                            ),
+                            sample(
+                                `Current · selected row (${Math.round(settings.typeOpacity * 100)}%)`,
+                                typeSelected.content,
+                                `${typeSelected.effective} over ${rgbString(selectedBg)}<br>${status(typeSelected.ratio, 4.5)}`,
+                            ),
+                            sample(
+                                'Candidate · inherit row foreground',
+                                textSample('ordinary', themeFg, editorBg, 1, 'Ab', true).content,
+                                `${rgbString(themeFg)} over ${rgbString(bodyBg)}<br>${status(ratio(themeFg, editorBg), 4.5)}`,
+                            ),
+                        ),
+                    ),
+                    h(
+                        'section',
+                        { className: 'section', 'aria-labelledby': `icons-${entry.file}` },
+                        h('h3', { id: `icons-${entry.file}` }, '#771 · info and object glyph'),
+                        h(
+                            'div',
+                            { className: 'samples' },
+                            sample(
+                                `InfoRegular · opacity ${Math.round(settings.infoOpacity * 100)}%`,
+                                metricCard(false, settings.infoOpacity),
+                                `${infoNormal.effective} over ${rgbString(bodyBg)}<br>${status(infoNormal.ratio, 3)}`,
+                            ),
+                            sample(
+                                'InfoRegular · solid candidate',
+                                metricCard(true, settings.infoOpacity),
+                                `${fluentFg4} over ${rgbString(bodyBg)}<br>${status(ratio(fluentFg4, editorBg), 3)}`,
+                            ),
+                            sample(
+                                'InfoRegular · VS Code descriptionForeground',
+                                metricCard(false, settings.infoOpacity, true),
+                                `${hexString(composite(descriptionFg, editorBg))} over ${rgbString(bodyBg)}<br>${status(ratio(descriptionFg, editorBg), 3)}`,
+                            ),
+                            sample(
+                                `{ } · opacity ${Math.round(settings.typeOpacity * 100)}%`,
+                                objectNormal.content,
+                                `${objectNormal.effective} over ${rgbString(bodyBg)}<br>Text (4.5:1): ${status(objectNormal.ratio, 4.5)} · Non-text (3:1): ${status(objectNormal.ratio, 3)}`,
+                            ),
+                            sample(
+                                `{ } · selected row (${Math.round(settings.typeOpacity * 100)}%)`,
+                                objectSelected.content,
+                                `${objectSelected.effective} over ${rgbString(selectedBg)}<br>Text (4.5:1): ${status(objectSelected.ratio, 4.5)} · Non-text (3:1): ${status(objectSelected.ratio, 3)}`,
+                            ),
+                            sample(
+                                '{ } · inherit row foreground',
+                                textSample('object', themeFg, editorBg, 1, '{ }', true).content,
+                                `${themeFg} over ${rgbString(bodyBg)}<br>${status(ratio(themeFg, editorBg), 4.5)}`,
+                            ),
+                        ),
+                    ),
+                    h(
+                        'section',
+                        { className: 'section', 'aria-labelledby': `row-${entry.file}` },
+                        h('h3', { id: `row-${entry.file}` }, '#778 · focused-row text'),
+                        h(
+                            'div',
+                            { className: 'section-label' },
+                            `Normal row: ${status(ratio(themeFg, editorBg), 4.5)} · selected row (inactive pair): ${status(ratio(selectedFg, rgbString(selectedBg)), 4.5)}`,
+                        ),
+                        h(
+                            'div',
+                            {
+                                className: 'example-row focused-row',
+                                style: { backgroundColor: editorBg, color: themeFg, '--theme-focus': focus },
+                            },
+                            h('span', null, 'Focused ordinary row text'),
+                            h('span', null, formatRatio(ratio(themeFg, editorBg))),
+                        ),
+                        h(
+                            'div',
+                            {
+                                className: 'example-row focused-row selected-row',
+                                style: {
+                                    backgroundColor: rgbString(selectedBg),
+                                    color: selectedFg,
+                                    '--theme-focus': focus,
+                                },
+                            },
+                            h('span', null, 'Focused selected row text'),
+                            h('span', null, formatRatio(ratio(selectedFg, rgbString(selectedBg)))),
+                        ),
+                        h(
+                            'p',
+                            { className: 'measure' },
+                            `Selection tokens: ${selectedFg} on ${selectedBgToken} composited over ${editorBg}.`,
+                        ),
+                    ),
+                    h(
+                        'p',
+                        { className: 'footnote' },
+                        `Hover sample not included. Selection hover uses active-selection colors and is outside this first pass. Theme backgrounds: header ${rgbString(headerFill)}; ordinary ${rgbString(bodyBg)}; selected ${rgbString(selectedBg)}.`,
+                    ),
+                );
+                return h(
+                    FluentProvider,
+                    { key: entry.file, theme: fluentTheme, style: Object.fromEntries(Object.entries(vars)) },
+                    card,
+                );
+            }
+
+            async function start() {
+                const captures = await Promise.all(
+                    entries.map(async (entry) => {
+                        const response = await fetchModule(
+                            `docs/ai-and-plans/features/accessibility/theme-captures/captures/vscode-1.147.0/${entry.file}.json`,
+                        );
+                        return [entry.file, await response.json()];
+                    }),
+                );
+                const captureMap = Object.fromEntries(captures);
+                components = { TypedValueCell, MetricCard };
+                const root = createRoot(matrix);
+                const typeOpacity = document.querySelector('#type-opacity');
+                const infoOpacity = document.querySelector('#info-opacity');
+                const focusWidth = document.querySelector('#focus-width');
+                const typeOpacityValue = document.querySelector('#type-opacity-value');
+                const infoOpacityValue = document.querySelector('#info-opacity-value');
+                const focusWidthValue = document.querySelector('#focus-width-value');
+                const status = document.querySelector('#exploration-status');
+
+                const render = () => {
+                    const settings = {
+                        typeOpacity: Number(typeOpacity.value) / 100,
+                        infoOpacity: Number(infoOpacity.value) / 100,
+                        focusWidth: Number(focusWidth.value),
+                    };
+                    typeOpacityValue.textContent = `${Math.round(settings.typeOpacity * 100)}%`;
+                    infoOpacityValue.textContent = `${Math.round(settings.infoOpacity * 100)}%`;
+                    focusWidthValue.textContent = `${settings.focusWidth}px`;
+                    status.textContent = `Preview: type marker ${typeOpacityValue.textContent}, info icon ${infoOpacityValue.textContent}, focus ring ${focusWidthValue.textContent}.`;
+
+                    const cards = entries.map((entry) => {
+                        const capture = captureMap[entry.file];
+                        const theme = createVSCodeFluentTheme(entry.kind);
+                        return buildThemeCard(entry, capture, components, theme, settings);
+                    });
+                    root.render(cards);
+                };
+
+                [typeOpacity, infoOpacity, focusWidth].forEach((input) => input.addEventListener('input', render));
+                document.querySelector('#reset-controls').addEventListener('click', () => {
+                    typeOpacity.value = '40';
+                    infoOpacity.value = '60';
+                    focusWidth.value = '2';
+                    render();
+                });
+                render();
+            }
+
+            start().catch((error) => {
+                matrix.innerHTML = `<p class="error" role="alert">Could not build the matrix: ${String(error)}</p>`;
+            });
+        </script>
+    </body>
+</html>

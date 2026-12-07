@@ -62,7 +62,7 @@ keeps proof controls path-scoped instead of repeating them on every PR.
 | L1 verification-tool tests and self-tests                  | `Self-test: inspection rejects broken VSIXs`, `Test the verification tools` | no   | when verification or Vite paths change        | yes  | Includes `test:verification` and `prove:vsix`.                                                     |
 | L3: installed-VSIX activation                              | `VSIX: activate in VS Code`                                                 | no   | yes                                           | yes  | Runs on GitHub Actions because it downloads and launches VS Code. Requires every declared command. |
 | L3 self-test                                               | `Self-test: activation check catches a swallowed error`                     | no   | when verification or Vite paths change        | yes  | `prove:activation` proves an injected activation failure is detected.                              |
-| Unbundled webview host probe                               | `Webview host in unbundled extensions`                                      | no   | when `packages/vscode-ext-webview/**` changes | yes  | Characterizes ESM loading from real VS Code.                                                       |
+| Unbundled webview host probe                               | `Webview host in unbundled extensions`                                      | no   | when `packages/vscode-ext-webview/**` changes | yes  | All four loading variants must pass on the current VS Code baseline.                               |
 
 The CI names and the PR report rows carry no L-numbers ([decision 0014](./decisions.md#0014-ci-jobs-run-in-parallel-where-safe-under-descriptive-names));
 the L-numbers remain the docs' vocabulary.
@@ -72,7 +72,9 @@ A ready PR and a push to `main` or `release/**` use the standard tier. The one-s
 `dev/**`. Automatic and requested runs call the same reusable pipeline; only the automatic entry
 point filters target branches. Each caller retains a top-level `Merge gate` job so extracting the
 pipeline does not change the ruleset's required check name. The workflow report lists every layer
-and why it ran or was skipped.
+and why it ran or was skipped. The same comment includes
+[informational PR change stats](../../../../build/verification/README.md#ci) in every PR tier,
+separate from the packaged build sizes.
 
 L2-dev is a development tool, not a CI layer. `npm run watch:views` serves typed source scenarios at
 `http://localhost:18080/scenarios/`; browser tools drive `/scenarios/run-all.js`. Screenshots are

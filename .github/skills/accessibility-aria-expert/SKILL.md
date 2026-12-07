@@ -321,6 +321,16 @@ import { Announcer } from '<relative-path>/components/accessibility';
 - **Condition resets automatically** - when `when` goes back to `false`, it's ready for the next announcement
 - **Prefer 'assertive'** for user-initiated actions, 'polite' for background updates
 
+## Known VS Code-Owned Behavior
+
+**F6 / Shift+F6 stays inside a webview tab (#769).** This is a VS Code 1.147 workbench
+defect, not ours: the webview overlay can lose its link to the editor area
+(`data-parent-flow-to-element-id=""`), so F6 refocuses the same webview. It reproduces with
+the built-in Markdown Preview, and switching tabs repairs it. Do not add an F6 handler, force
+focus, or remove the Monaco focus-trap bumper for it. See
+`docs/ai-and-plans/features/accessibility/iterations/02-f6-webview-trap-investigation.md`
+and decision 0013.
+
 ## Quick Checklist
 
 - [ ] Icon-only buttons have `aria-label`

@@ -3,42 +3,42 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type FieldEntry } from '@documentdb-js/schema-analyzer';
+import { BSONTypes, type FieldEntry } from '@documentdb-js/schema-analyzer';
+import { UserCancelledError } from '@microsoft/vscode-azext-utils';
 import { ParseMode, parse as parseShellBSON } from '@mongodb-js/shell-bson-parser';
 import * as l10n from '@vscode/l10n';
 import { EJSON } from 'bson';
 import { type Document, type Filter, type WithId } from 'mongodb';
+import { randomUUID } from 'node:crypto';
 import { ext } from '../extensionVariables';
-import { getDataAtPath } from '../utils/slickgrid/mongo/toSlickGridTable';
-import { toSlickGridTree, type TreeData } from '../utils/slickgrid/mongo/toSlickGridTree';
+import { isIdentityTrustedForProjection } from '../utils/documentGrid/documentIdentity';
+import { formatGridValue } from '../utils/documentGrid/formatGridValue';
+import { getOwnValueAtPath, toTablePage } from '../utils/documentGrid/toTablePage';
+import { toTreeNodes } from '../utils/documentGrid/toTreeNodes';
+import {
+    fieldColumnKey,
+    fieldFromColumnKey,
+    getCell,
+    ROOT_ID_COLUMN_KEY,
+    type ColumnKey,
+    type GridCellAddress,
+    type GridValueCopyFormat,
+    type TableCellAddress,
+    type TableColumn,
+    type TablePage,
+    type TreePage,
+} from '../utils/documentGrid/types';
+import { treeTypeText } from '../utils/documentGrid/typeToDisplayString';
 import { type QueryInsightsStage2Response } from '../webviews/documentdb/collectionView/types/queryInsights';
-import { ClustersClient, type FindQueryParams } from './ClustersClient';
+import { ClustersClient, type ConnectionBinding, type FindQueryParams } from './ClustersClient';
+import { getRetiredBindingReason, isRetiredConnectionBinding } from './connectionBindingRetirement';
+import { classifyConnectionFailure } from './connectionFailures';
+import { ConnectionUnavailableError } from './ConnectionUnavailableError';
+import { runWithClient } from './runWithClient';
 import { SchemaStore } from './SchemaStore';
 import { fixupDocumentDbExplain } from './utils/fixupDocumentDbExplain';
 import { parseDocumentId } from './utils/parseDocumentId';
 import { toFilterQueryObj } from './utils/toFilterQuery';
-
-export type TableDataEntry = {
-    /**
-     * The unique identifier for the entry. It is used to identify the document in the table.
-     *
-     * @remarks
-     * The format of this identifier is a copy of the original '_id' value that is converted to EJSON and then stringified.
-     * This conversion is necessary to facilitate the movement of data between the extension and the webview,
-     * as webviews do not have access to the BSON library and require the identifier to be in string format.
-     *
-     * @type {string}
-     * @optional
-     */
-    'x-objectid'?: string;
-    [key: string]: unknown;
-};
-
-export interface TableData {
-    path: string[];
-    headers: string[];
-    data: TableDataEntry[];
-}
 
 /**
  * Parsed query parameters with BSON objects
@@ -70,15 +70,67 @@ export class ClusterSession {
      * Private constructor to enforce the use of `initNewSession` for creating new sessions.
      * This ensures that sessions are properly initialized and managed.
      */
-    private constructor(
-        private _client: ClustersClient,
-        private readonly _clusterId: string,
-    ) {
-        return;
+    private constructor(private readonly binding: ConnectionBinding) {}
+
+    public getBinding(): ConnectionBinding {
+        return this.binding;
     }
 
-    public getClient(): ClustersClient {
-        return this._client;
+    public async getClient(): Promise<ClustersClient> {
+        return ClustersClient.resolveBoundClient(this.binding, { trigger: 'collectionView' });
+    }
+
+    public getEpoch(): number {
+        return ClustersClient.getEpoch(this.binding.clusterId);
+    }
+
+    private isCurrent(epoch: number): boolean {
+        const { clusterId, fingerprint } = this.binding;
+        return (
+            epoch === ClustersClient.getEpoch(clusterId) &&
+            !isRetiredConnectionBinding(this.binding) &&
+            ClustersClient.getLatchReason(clusterId) === undefined &&
+            ClustersClient.getBinding(clusterId)?.fingerprint === fingerprint
+        );
+    }
+
+    public assertCurrent(epoch: number, signal?: AbortSignal): void {
+        if (signal?.aborted || !this.isCurrent(epoch)) {
+            throw new UserCancelledError('staleCollectionViewOperation');
+        }
+    }
+
+    public assertAvailable(signal?: AbortSignal): void {
+        if (signal?.aborted) {
+            throw new UserCancelledError('staleCollectionViewOperation');
+        }
+        const reason = getRetiredBindingReason(this.binding) ?? ClustersClient.getLatchReason(this.binding.clusterId);
+        if (reason) {
+            throw new ConnectionUnavailableError(reason);
+        }
+        const current = ClustersClient.getBinding(this.binding.clusterId);
+        if (current?.fingerprint !== this.binding.fingerprint) {
+            throw new ConnectionUnavailableError(current ? 'identityChanged' : 'unreachable');
+        }
+    }
+
+    // Keep the existing procedure return types until the routers map unavailable results.
+    public async runWithClient<T>(
+        operation: (client: ClustersClient, epoch: number) => Promise<T>,
+        epoch = this.getEpoch(),
+    ): Promise<T> {
+        const result = await runWithClient(
+            this.binding,
+            async (client) => {
+                this.assertCurrent(epoch);
+                return { value: await operation(client, epoch) };
+            },
+            { trigger: 'collectionView' },
+        );
+        if ('unavailable' in result) {
+            throw new ConnectionUnavailableError(result.unavailable.reason);
+        }
+        return result.value;
     }
 
     /**
@@ -111,10 +163,16 @@ export class ClusterSession {
      * This is NOT accumulated - it only contains the current page's data.
      */
     private _currentRawDocuments: WithId<Document>[] = [];
+    private _currentPageIdentityTrusted = false;
+    private _currentPageProjection: Document | undefined;
+    private _queryGeneration = 0;
+    private _currentGridPage:
+        | { view: 'table'; page: TablePage; documents: (Document | undefined)[] }
+        | { view: 'tree'; page: TreePage; documents: readonly Document[] }
+        | undefined;
 
     /**
      * Query Insights caching
-     * Note: QueryInsightsApis instance is accessed via this._client.queryInsightsApis
      *
      * Timestamps are included for potential future features:
      * - Time-based cache invalidation (e.g., expire after N seconds)
@@ -177,6 +235,8 @@ export class ClusterSession {
         // approximate/relative (e.g., "mostly String").
         this._currentPageSize = null;
         this._currentRawDocuments = [];
+        this._currentPageIdentityTrusted = false;
+        this._currentPageProjection = undefined;
         this._lastExecutionTimeMs = undefined;
 
         // Clear query insights caches
@@ -248,7 +308,29 @@ export class ClusterSession {
         pageNumber: number,
         pageSize: number,
         executionIntent: 'initial' | 'refresh' | 'pagination' = 'pagination',
+        signal?: AbortSignal,
     ): Promise<number> {
+        const generation = ++this._queryGeneration;
+        this._currentGridPage = undefined;
+        let projection: Document | undefined;
+        let identityTrusted = true;
+        if (queryParams.project && queryParams.project.trim() !== '{}') {
+            try {
+                const parsed: unknown = parseShellBSON(queryParams.project, { mode: ParseMode.Loose });
+                if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    if (Object.keys(parsed).length > 0) {
+                        projection = parsed as Document;
+                    }
+                    identityTrusted = isIdentityTrustedForProjection(projection);
+                } else {
+                    identityTrusted = false;
+                }
+            } catch {
+                // The query execution retains its existing projection-error reporting.
+                identityTrusted = false;
+            }
+        }
+
         const querySkip = queryParams.skip ?? 0;
         const queryLimit = queryParams.limit ?? 0;
 
@@ -261,9 +343,17 @@ export class ClusterSession {
         // Early return if trying to skip beyond the query limit
         // Note: queryLimit=0 means no limit, so only check when queryLimit > 0
         if (queryLimit > 0 && pageOffset >= queryLimit) {
-            // We're trying to page beyond the query's limit - return empty results
-            this._currentRawDocuments = [];
-            return 0;
+            return this.runWithClient((_client, epoch) => {
+                this.assertCurrent(epoch, signal);
+                if (generation !== this._queryGeneration) {
+                    return Promise.resolve(0);
+                }
+                // We're trying to page beyond the query's limit - return empty results
+                this._currentRawDocuments = [];
+                this._currentPageIdentityTrusted = false;
+                this._currentPageProjection = projection;
+                return Promise.resolve(0);
+            });
         }
 
         // Calculate effective limit:
@@ -275,18 +365,6 @@ export class ClusterSession {
             dbLimit = Math.min(pageSize, remainingInWindow);
         }
 
-        // Check if the user's query has changed (not pagination, just the actual query)
-        this.resetCachesIfUserQueryChanged(queryParams);
-
-        // Check if page size has changed (invalidates accumulation strategy)
-        this.resetAccumulationIfPageSizeChanged(pageSize);
-
-        // Force clear query insights caches for initial/refresh operations
-        // This ensures fresh performance data when user explicitly requests it
-        if (executionIntent === 'initial' || executionIntent === 'refresh') {
-            this.clearQueryInsightsCaches();
-        }
-
         // Build final query parameters with computed skip/limit
         const paginatedQueryParams: FindQueryParams = {
             ...queryParams,
@@ -294,17 +372,54 @@ export class ClusterSession {
             limit: dbLimit,
         };
 
-        // Track execution time for query insights
-        const startTime = performance.now();
-        const documents: WithId<Document>[] = await this._client.runFindQuery(
-            databaseName,
-            collectionName,
-            paginatedQueryParams,
-        );
-        this._lastExecutionTimeMs = performance.now() - startTime;
+        const epoch = this.getEpoch();
+        let ran: ConnectionBinding | undefined;
+        let ranAuthMethod: ClustersClient['authMethod'] | undefined;
+        let queryResult: { documents: WithId<Document>[]; executionTimeMs: number };
+        try {
+            queryResult = await this.runWithClient(async (client) => {
+                this.assertCurrent(epoch, signal);
+                const startTime = performance.now();
+                ran = client.binding;
+                ranAuthMethod = client.authMethod;
+                const documents = await client.runFindQuery(databaseName, collectionName, paginatedQueryParams);
+                return { documents, executionTimeMs: performance.now() - startTime };
+            }, epoch);
+        } catch (error) {
+            if (
+                error instanceof Error &&
+                ran !== undefined &&
+                classifyConnectionFailure(error, ranAuthMethod).generation === 'replaceOnNextForeground' &&
+                !signal?.aborted &&
+                ClustersClient.getEpoch(ran.clusterId) === epoch &&
+                ClustersClient.getBinding(ran.clusterId) === ran &&
+                !ClustersClient.hasReusableClient(ran.clusterId) &&
+                ClustersClient.getLatchReason(ran.clusterId) === undefined
+            ) {
+                throw new Error(`${error.message} ${l10n.t('Run the query again to retry the connection.')}`, {
+                    cause: error,
+                });
+            }
+            throw error;
+        }
+        const { documents, executionTimeMs } = queryResult;
+
+        this.assertCurrent(epoch, signal);
+        if (generation !== this._queryGeneration) {
+            return documents.length;
+        }
+        this.resetCachesIfUserQueryChanged(queryParams);
+        this.resetAccumulationIfPageSizeChanged(pageSize);
+        if (executionIntent === 'initial' || executionIntent === 'refresh') {
+            this.clearQueryInsightsCaches();
+        }
+        this._lastExecutionTimeMs = executionTimeMs;
 
         // Update current page documents (always replace, not accumulate)
+        this._currentGridPage = undefined;
         this._currentRawDocuments = documents;
+        this._currentPageIdentityTrusted = identityTrusted;
+        this._currentPageProjection = projection;
 
         // Store database/collection context for schema operations
         this._databaseName = databaseName;
@@ -313,10 +428,11 @@ export class ClusterSession {
         // Feed documents to the shared SchemaStore
         if (documents.length > 0) {
             const store = SchemaStore.getInstance();
-            store.addDocuments(this._clusterId, databaseName, collectionName, documents);
+            const { clusterId } = this.binding;
+            store.addDocuments(clusterId, databaseName, collectionName, documents);
 
             ext.outputChannel.trace(
-                `[SchemaStore] Fed ${String(documents.length)} documents, ${String(store.getDocumentCount(this._clusterId, databaseName, collectionName))} total, ${String(store.getKnownFields(this._clusterId, databaseName, collectionName).length)} known fields`,
+                `[SchemaStore] Fed ${String(documents.length)} documents, ${String(store.getDocumentCount(clusterId, databaseName, collectionName))} total, ${String(store.getKnownFields(clusterId, databaseName, collectionName).length)} known fields`,
             );
         }
 
@@ -324,19 +440,33 @@ export class ClusterSession {
     }
 
     public getCurrentPageAsJson(): string[] {
+        this._currentGridPage = undefined;
         return this._currentRawDocuments.map((doc) => JSON.stringify(doc, null, 4));
     }
 
-    public getCurrentPageAsTree(): TreeData[] {
-        return toSlickGridTree(this._currentRawDocuments);
+    public getCurrentPageAsTree(): TreePage {
+        const documents = this._currentRawDocuments;
+        const page = { nodes: toTreeNodes(documents), copyPageId: randomUUID() };
+        this._currentGridPage = { view: 'tree', page, documents };
+        return page;
     }
 
-    async deleteDocuments(databaseName: string, collectionName: string, documentIds: string[]): Promise<boolean> {
-        const acknowledged = await this._client.deleteDocuments(databaseName, collectionName, documentIds);
+    public async deleteDocuments(
+        databaseName: string,
+        collectionName: string,
+        documentIds: string[],
+        epoch = this.getEpoch(),
+    ): Promise<boolean> {
+        const acknowledged = await this.runWithClient(
+            (client) => client.deleteDocuments(databaseName, collectionName, documentIds),
+            epoch,
+        );
 
-        if (acknowledged) {
+        // Acknowledge a completed write, but don't update the page from an old operation.
+        if (acknowledged && this.isCurrent(epoch)) {
+            const removed = new Set<Document>();
             this._currentRawDocuments = this._currentRawDocuments.filter((doc) => {
-                return !documentIds.some((id) => {
+                const deleted = documentIds.some((id) => {
                     const parsedId = parseDocumentId(id);
 
                     const docIdStr = EJSON.stringify(doc._id, { relaxed: false }, 0);
@@ -344,24 +474,148 @@ export class ClusterSession {
 
                     return docIdStr === parsedIdStr;
                 });
+                if (deleted) {
+                    removed.add(doc);
+                }
+                return !deleted;
             });
+            const grid = this._currentGridPage;
+            if (grid?.view === 'table') {
+                // The webview also removes rows locally. Keep the remaining original copy indexes stable.
+                grid.documents = grid.documents.map((doc) => (doc && removed.has(doc) ? undefined : doc));
+            } else if (removed.size > 0) {
+                this._currentGridPage = undefined;
+            }
         }
 
         return acknowledged;
     }
 
-    public getCurrentPageAsTable(path: string[]): TableData {
-        const store = SchemaStore.getInstance();
-        const responsePack: TableData = {
-            path: path,
-            headers:
-                this._databaseName && this._collectionName
-                    ? store.getPropertyNamesAtLevel(this._clusterId, this._databaseName, this._collectionName, path)
-                    : [],
-            data: getDataAtPath(this._currentRawDocuments, path),
-        };
+    /**
+     * Converts positive selections in the executed projection into additive headers at the current path.
+     * Exclusions supply no hints; expression arguments are not treated as selected field paths.
+     */
+    private getTableHeadersHint(path: readonly string[]): TableColumn[] {
+        const projection = this._currentPageProjection;
+        if (!projection) {
+            return [];
+        }
+        const selectedPaths: string[][] = [];
 
-        return responsePack;
+        /** Flattens dotted and nested selections while keeping computed expressions as output leaves. */
+        function collectSelectedPaths(document: Document, prefix: readonly string[]): void {
+            for (const [field, value] of Object.entries(document)) {
+                if (value === 0 || value === false) {
+                    continue;
+                }
+                const segments = [...prefix, ...field.split('.')];
+                if (
+                    BSONTypes.inferType(value) === BSONTypes.Object &&
+                    !Object.keys(value as Document).some((key) => key.startsWith('$'))
+                ) {
+                    collectSelectedPaths(value as Document, segments);
+                } else {
+                    selectedPaths.push(segments);
+                }
+            }
+        }
+
+        collectSelectedPaths(projection, []);
+        const hints = new Map<ColumnKey, TableColumn>();
+        if (selectedPaths.length > 0 && projection._id !== 0 && projection._id !== false) {
+            hints.set(ROOT_ID_COLUMN_KEY, { key: ROOT_ID_COLUMN_KEY, label: '_id' });
+        }
+        for (const segments of selectedPaths) {
+            if (!path.every((segment, index) => segment === segments[index])) {
+                continue;
+            }
+            const field = segments[path.length];
+            if (field === undefined || field === '$') {
+                continue;
+            }
+            const key = path.length === 0 && field === '_id' ? ROOT_ID_COLUMN_KEY : fieldColumnKey(field);
+            hints.set(key, { key, label: field });
+        }
+        return [...hints.values()];
+    }
+
+    /** Shapes the current results with executed-projection hints and replaces the full-value copy handle. */
+    public getCurrentPageAsTable(path: string[]): TablePage & { readonly copyPageId: string } {
+        let headers: readonly string[] | undefined;
+        if (!this._currentPageProjection) {
+            headers =
+                this._databaseName && this._collectionName
+                    ? SchemaStore.getInstance().getPropertyNamesAtLevel(
+                          this.binding.clusterId,
+                          this._databaseName,
+                          this._collectionName,
+                          path,
+                      )
+                    : [];
+        }
+        const page = {
+            ...toTablePage(
+                this._currentRawDocuments,
+                path,
+                headers,
+                this._currentPageIdentityTrusted,
+                this.getTableHeadersHint(path),
+            ),
+            copyPageId: randomUUID(),
+        };
+        this._currentGridPage = { view: 'table', page, documents: [...this._currentRawDocuments] };
+        return page;
+    }
+
+    public getGridCellCopyText(address: GridCellAddress, format: GridValueCopyFormat = 'shell'): string | undefined {
+        if (address.view === 'table') {
+            return this.getTableCellCopyText(address, format);
+        }
+
+        const tree = this._currentGridPage;
+        if (tree?.view !== 'tree' || tree.page.copyPageId !== address.pageId) {
+            return undefined;
+        }
+        const node = tree.page.nodes[address.nodeIndex];
+        if (!node) {
+            return undefined;
+        }
+        if (address.column === 'field') {
+            return node.field;
+        }
+        if (address.column === 'type') {
+            return treeTypeText(node);
+        }
+
+        // Only keys created by toTreeNodes are decoded; the webview sends an opaque node index.
+        const [index, ...path] = JSON.parse(node.key) as [number, ...(string | number)[]];
+        const document = tree.documents[index];
+        return document === undefined
+            ? undefined
+            : formatGridValue(getOwnValueAtPath(document, path), node.value.display, format);
+    }
+
+    /** Resolves a populated cell's full value from the rendered page; stale or missing cells are not copyable. */
+    private getTableCellCopyText(
+        { pageId, rowIndex, columnIndex }: TableCellAddress,
+        format: GridValueCopyFormat,
+    ): string | undefined {
+        const table = this._currentGridPage;
+        if (table?.view !== 'table' || table.page.copyPageId !== pageId) {
+            return undefined;
+        }
+        const { page, documents } = table;
+        const column = page.columns[columnIndex];
+        const row = page.rows[rowIndex];
+        const document = documents[rowIndex];
+        const cell = column && row && getCell(row, column.key);
+        if (!column || !document || !cell) {
+            return undefined;
+        }
+
+        const field = fieldFromColumnKey(column.key);
+        const path = field === undefined ? ['_id'] : [...page.path, field];
+        return formatGridValue(getOwnValueAtPath(document, path), cell.display, format);
     }
 
     /**
@@ -372,7 +626,11 @@ export class ClusterSession {
         if (!this._databaseName || !this._collectionName) {
             return [];
         }
-        return SchemaStore.getInstance().getKnownFields(this._clusterId, this._databaseName, this._collectionName);
+        return SchemaStore.getInstance().getKnownFields(
+            this.binding.clusterId,
+            this._databaseName,
+            this._collectionName,
+        );
     }
 
     // ============================================================================
@@ -393,6 +651,8 @@ export class ClusterSession {
      * @returns Explain output from queryPlanner verbosity
      */
     public async getQueryPlannerInfo(
+        client: ClustersClient,
+        epoch: number,
         databaseName: string,
         collectionName: string,
         filter: Document,
@@ -402,14 +662,16 @@ export class ClusterSession {
             skip?: number;
             limit?: number;
         },
+        signal?: AbortSignal,
     ): Promise<Document> {
+        this.assertCurrent(epoch, signal);
         // Check cache
         if (this._queryPlannerCache) {
             return this._queryPlannerCache.result;
         }
 
         // Execute explain("queryPlanner") using QueryInsightsApis from ClustersClient
-        const rawResult = await this._client.queryInsightsApis.explainFind(databaseName, collectionName, filter, {
+        const rawResult = await client.queryInsightsApis.explainFind(databaseName, collectionName, filter, {
             verbosity: 'queryPlanner',
             sort: options?.sort,
             projection: options?.projection,
@@ -418,10 +680,11 @@ export class ClusterSession {
         });
 
         // Apply Azure DocumentDB explain fixup (see fixupDocumentDbExplain for details)
-        const clusterMetadata = await this._client.getClusterMetadata();
+        const clusterMetadata = await client.getClusterMetadata();
         const explainResult = fixupDocumentDbExplain(rawResult, clusterMetadata) ?? rawResult;
 
         // Cache result
+        this.assertCurrent(epoch, signal);
         this._queryPlannerCache = {
             result: explainResult,
             timestamp: Date.now(),
@@ -447,6 +710,8 @@ export class ClusterSession {
      * @returns Explain output with executionStats
      */
     public async getExecutionStats(
+        client: ClustersClient,
+        epoch: number,
         databaseName: string,
         collectionName: string,
         filter: Document,
@@ -456,7 +721,9 @@ export class ClusterSession {
             skip?: number;
             limit?: number;
         },
+        signal?: AbortSignal,
     ): Promise<Document> {
+        this.assertCurrent(epoch, signal);
         // Check cache
         if (this._executionStatsCache) {
             return this._executionStatsCache.result;
@@ -464,7 +731,7 @@ export class ClusterSession {
 
         // Determine verbosity based on cluster type
         // Azure DocumentDB clusters support allPlansExecution for richer plan data
-        const clusterMetadata = await this._client.getClusterMetadata();
+        const clusterMetadata = await client.getClusterMetadata();
         const verbosity =
             clusterMetadata.domainInfo_isAzure === 'true' && clusterMetadata.domainInfo_api === 'vCore'
                 ? 'allPlansExecution'
@@ -472,7 +739,8 @@ export class ClusterSession {
 
         // Execute explain using QueryInsightsApis from ClustersClient
         // This re-runs the query to get authoritative execution metrics
-        const rawResult = await this._client.queryInsightsApis.explainFind(databaseName, collectionName, filter, {
+        this.assertCurrent(epoch, signal);
+        const rawResult = await client.queryInsightsApis.explainFind(databaseName, collectionName, filter, {
             verbosity,
             sort: options?.sort,
             projection: options?.projection,
@@ -484,6 +752,7 @@ export class ClusterSession {
         const explainResult = fixupDocumentDbExplain(rawResult, clusterMetadata) ?? rawResult;
 
         // Cache result
+        this.assertCurrent(epoch, signal);
         this._executionStatsCache = {
             result: explainResult,
             timestamp: Date.now(),
@@ -606,7 +875,13 @@ export class ClusterSession {
      * Caches the transformed Stage 2 response and total collection docs
      * for use by Stage 3 when building the static analysis summary.
      */
-    public setStage2Response(response: QueryInsightsStage2Response, totalCollectionDocs?: number): void {
+    public setStage2Response(
+        epoch: number,
+        response: QueryInsightsStage2Response,
+        totalCollectionDocs?: number,
+        signal?: AbortSignal,
+    ): void {
+        this.assertCurrent(epoch, signal);
         this._stage2ResponseCache = { response, totalCollectionDocs };
     }
 
@@ -635,7 +910,7 @@ export class ClusterSession {
      *
      * @remarks
      * This method will be implemented in Phase 3. The AI service is accessed via
-     * this._client.queryInsightsAIService (similar to queryInsightsApis pattern).
+     * the resolved client's Query Insights service.
      */
     public getAIRecommendations(
         _databaseName: string,
@@ -649,7 +924,7 @@ export class ClusterSession {
         }
 
         // TODO: Phase 3 implementation
-        // const recommendations = await this._client.queryInsightsAIService.generateRecommendations(
+        // const recommendations = await client.queryInsightsAIService.generateRecommendations(
         //     databaseName,
         //     collectionName,
         //     filter,
@@ -687,12 +962,21 @@ export class ClusterSession {
      *
      * @throws Will throw an error if the client cannot be obtained using the provided cluster ID.
      */
-    public static async initNewSession(clusterId: string): Promise<string> {
-        const client = await ClustersClient.getClient(clusterId, undefined, undefined, 'collectionView');
+    public static async initNewSession(
+        clusterId: string,
+        options?: { readonly origin?: ConnectionBinding; readonly signal?: AbortSignal },
+    ): Promise<string> {
+        const client = options?.origin
+            ? await ClustersClient.resolveBoundClient(options.origin, { trigger: 'collectionView' })
+            : await ClustersClient.getClient(clusterId, undefined, undefined, 'collectionView');
+
+        if (options?.signal?.aborted) {
+            throw new UserCancelledError('staleBoundViewOperation');
+        }
 
         const sessionId = Math.random().toString(16).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 
-        const session = new ClusterSession(client, clusterId);
+        const session = new ClusterSession(client.binding);
 
         ClusterSession._sessions.set(sessionId, session);
 

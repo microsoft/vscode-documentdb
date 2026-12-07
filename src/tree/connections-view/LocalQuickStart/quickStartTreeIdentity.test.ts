@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { QuickStartService } from '../../../services/localQuickStart/QuickStartService';
-import { InstanceState, type QuickStartStatus } from '../../../services/localQuickStart/quickStartTypes';
+import { InstanceState } from '../../../services/localQuickStart/quickStartTypes';
 import {
     buildQuickStartInstanceTreeId,
     buildQuickStartTreeId,
@@ -42,7 +42,7 @@ describe('Quick Start tree identity', () => {
             },
             missing: false,
             canResumeReadiness: false,
-        } as QuickStartStatus);
+        });
 
         expect(resolveQuickStartClusterTreeId('quickstart-vscode-documentdb-local')).toBe(
             'connectionsView/localQuickStart/instance',
@@ -56,7 +56,7 @@ describe('Quick Start tree identity', () => {
             metadata: undefined,
             missing: false,
             canResumeReadiness: false,
-        } as QuickStartStatus);
+        });
 
         expect(resolveQuickStartClusterTreeId('quickstart-vscode-documentdb-local')).toBeUndefined();
     });

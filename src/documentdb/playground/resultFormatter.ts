@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as l10n from '@vscode/l10n';
-import { EJSON } from 'bson';
+import { Decimal128, Double, EJSON, Int32, Long } from 'bson';
 import { SettingsHintError } from '../shell/SettingsHintError';
 import { extractErrorCode } from '../shell/ShellOutputFormatter';
 import { type ExecutionResult, type PlaygroundConnection } from './types';
@@ -26,6 +26,39 @@ function stripAnsi(str: string): string {
  */
 function isMaxTimeMSError(error: unknown): boolean {
     return error instanceof Error && 'code' in error && (error as { code: unknown }).code === 50;
+}
+
+export function describeResult(result: ExecutionResult): string | undefined {
+    const unwrapped = unwrapCursorResult(result.printable);
+    if (result.type === 'Cursor' && Array.isArray(unwrapped)) {
+        return l10n.t('Cursor ({0} documents)', unwrapped.length);
+    }
+    if (result.type) {
+        return result.type;
+    }
+    if (Array.isArray(unwrapped)) {
+        return l10n.t('Array ({0} elements)', unwrapped.length);
+    }
+    return undefined;
+}
+
+export function describeCompletion(result: ExecutionResult): string | undefined {
+    if (result.printableIsUndefined === true) {
+        return undefined;
+    }
+    const summary = describeResult(result);
+    if (summary !== undefined) {
+        return summary;
+    }
+    if (
+        result.printable instanceof Int32 ||
+        result.printable instanceof Double ||
+        result.printable instanceof Long ||
+        result.printable instanceof Decimal128
+    ) {
+        return 'number';
+    }
+    return result.printable === null ? 'null' : typeof result.printable;
 }
 
 /**

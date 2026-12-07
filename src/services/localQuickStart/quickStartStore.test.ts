@@ -42,7 +42,7 @@ function fakeMemento(): vscode.Memento {
             }
             return Promise.resolve();
         },
-    } as unknown as vscode.Memento;
+    };
 }
 
 function fakeSecretStorage(seed: Record<string, string> = {}): vscode.SecretStorage & {

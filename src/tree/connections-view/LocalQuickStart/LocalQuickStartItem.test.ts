@@ -112,7 +112,7 @@ describe('LocalQuickStartItem — action states', () => {
             metadata: undefined,
             missing: false,
             canResumeReadiness: false,
-        } as QuickStartStatus);
+        });
 
         const item = new LocalQuickStartItem('connectionsView/root');
         const children = await item.getChildren();

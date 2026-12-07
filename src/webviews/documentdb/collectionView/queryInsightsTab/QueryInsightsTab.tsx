@@ -37,13 +37,12 @@ import { MetricGrid } from '@microsoft/vscode-ext-webview-fluentui/components';
 import { useConfiguration } from '@microsoft/vscode-ext-webview/react';
 import * as l10n from '@vscode/l10n';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { isConnectionUnavailableResponse } from '../../../_integration/connectionUnavailable';
 import { useTrpcClient } from '../../../_integration/useTrpcClient';
 import { CollectionViewContext } from '../collectionViewContext';
 import { type CollectionViewWebviewConfigurationType } from '../collectionViewController';
 import {
-    applyStage3Event,
     cancelStage3,
-    failStage3,
     stage1Failed,
     stage1Succeeded,
     stage2Failed,
@@ -69,6 +68,7 @@ import { QueryPlanSummary } from './components/queryPlanSummary';
 import { GenericCell, PerformanceRatingCell, SummaryCard } from './components/summaryCard';
 import './queryInsights.scss';
 import './QueryInsightsTab.scss';
+import { createStage3Observer } from './stage3Observer';
 
 export const QueryInsightsMain = (): JSX.Element => {
     // The query-insights pipeline (`pipeline` below) is a single
@@ -93,6 +93,7 @@ export const QueryInsightsMain = (): JSX.Element => {
     const trpcClient = useTrpcClient();
     const [currentContext, setCurrentContext] = useContext(CollectionViewContext);
     const pipeline = currentContext.queryInsights;
+    const { beginOperation, isOperationCurrent, showUnavailable, unavailable } = currentContext.lifecycle;
 
     /** Apply a pipeline transition. Wraps the global setState helper. */
     const dispatch = useCallback(
@@ -109,7 +110,10 @@ export const QueryInsightsMain = (): JSX.Element => {
 
     /** Stage 1 result (if Stage 1 has succeeded — present from `s2Loading` onward). */
     const stage1Data =
-        pipeline.kind === 'idle' || pipeline.kind === 's1Loading' || pipeline.kind === 's1Error'
+        pipeline.kind === 'idle' ||
+        pipeline.kind === 's1Loading' ||
+        pipeline.kind === 's1Error' ||
+        pipeline.kind === 's1Cancelled'
             ? null
             : pipeline.stage1;
 
@@ -118,8 +122,10 @@ export const QueryInsightsMain = (): JSX.Element => {
         pipeline.kind === 'idle' ||
         pipeline.kind === 's1Loading' ||
         pipeline.kind === 's1Error' ||
+        pipeline.kind === 's1Cancelled' ||
         pipeline.kind === 's2Loading' ||
-        pipeline.kind === 's2Error'
+        pipeline.kind === 's2Error' ||
+        pipeline.kind === 's2Cancelled'
             ? null
             : pipeline.stage2;
 
@@ -163,6 +169,8 @@ export const QueryInsightsMain = (): JSX.Element => {
      * in lock step. See packages/vscode-ext-webview ADVANCED.md.
      */
     const stage3SubscriptionRef = useRef<{ unsubscribe: () => void } | null>(null);
+    const stage2InFlightRef = useRef(false);
+    const stage2RequestRevisionRef = useRef(0);
 
     /**
      * Timer ref for the delayed 'Query Execution Failed' card surfaced when
@@ -230,6 +238,17 @@ export const QueryInsightsMain = (): JSX.Element => {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- mount/unmount only; dispatch is stable
     }, []);
+
+    useEffect(() => {
+        if (!unavailable) {
+            return;
+        }
+        stage2RequestRevisionRef.current += 1;
+        stage2InFlightRef.current = false;
+        stage3SubscriptionRef.current?.unsubscribe();
+        stage3SubscriptionRef.current = null;
+        dispatch(cancelStage3);
+    }, [unavailable, dispatch]);
 
     /**
      * Display error message to user for the given stage.
@@ -317,13 +336,27 @@ export const QueryInsightsMain = (): JSX.Element => {
     // IMPORTANT: wait for query execution (isLoading=false) before fetching.
     useEffect(() => {
         if (!currentContext.isLoading && pipeline.kind === 'idle') {
+            const lifecycleRevision = beginOperation();
+            if (lifecycleRevision === undefined) {
+                return;
+            }
             dispatch(startStage1Load);
             void trpcClient.mongoClusters.collectionView.queryInsights.getQueryInsightsStage1
                 .query()
                 .then((data) => {
+                    if (!isOperationCurrent(lifecycleRevision)) {
+                        return;
+                    }
+                    if (isConnectionUnavailableResponse(data)) {
+                        showUnavailable(data.unavailable);
+                        return;
+                    }
                     dispatch((prev) => stage1Succeeded(prev, data));
                 })
                 .catch((error) => {
+                    if (!isOperationCurrent(lifecycleRevision)) {
+                        return;
+                    }
                     const errorMessage = error instanceof Error ? error.message : String(error);
                     const errorCode = extractErrorCode(error);
                     dispatch((prev) => stage1Failed(prev, errorMessage, errorCode));
@@ -331,7 +364,16 @@ export const QueryInsightsMain = (): JSX.Element => {
                     displayStageError(1, errorMessage);
                 });
         }
-    }, [currentContext.isLoading, pipeline.kind, trpcClient, dispatch, displayStageError]);
+    }, [
+        currentContext.isLoading,
+        pipeline.kind,
+        trpcClient,
+        dispatch,
+        displayStageError,
+        beginOperation,
+        isOperationCurrent,
+        showUnavailable,
+    ]);
 
     // ---------- Surface errors as VS Code notifications -------------------
     //
@@ -361,10 +403,14 @@ export const QueryInsightsMain = (): JSX.Element => {
     // pipeline leaves `s2Loading`, but we may have already re-rendered in
     // `s2Loading` once before that. The ref prevents the effect from
     // double-firing within that window.
-    const stage2InFlightRef = useRef(false);
     useEffect(() => {
         if (pipeline.kind === 's2Loading' && !stage2InFlightRef.current) {
+            const lifecycleRevision = beginOperation();
+            if (lifecycleRevision === undefined) {
+                return;
+            }
             stage2InFlightRef.current = true;
+            const requestRevision = ++stage2RequestRevisionRef.current;
 
             // Track start time to ensure minimum duration for better UX.
             const startTime = performance.now();
@@ -380,19 +426,31 @@ export const QueryInsightsMain = (): JSX.Element => {
                 .query()
                 .then(async (data) => {
                     await ensureMinDuration();
+                    if (!isOperationCurrent(lifecycleRevision)) {
+                        return;
+                    }
+                    if (isConnectionUnavailableResponse(data)) {
+                        showUnavailable(data.unavailable);
+                        return;
+                    }
                     dispatch((prev) => stage2Succeeded(prev, data));
                 })
                 .catch(async (error) => {
                     await ensureMinDuration();
+                    if (!isOperationCurrent(lifecycleRevision)) {
+                        return;
+                    }
                     const errorMessage = error instanceof Error ? error.message : String(error);
                     const errorCode = extractErrorCode(error);
                     dispatch((prev) => stage2Failed(prev, errorMessage, errorCode));
                 })
                 .finally(() => {
-                    stage2InFlightRef.current = false;
+                    if (requestRevision === stage2RequestRevisionRef.current) {
+                        stage2InFlightRef.current = false;
+                    }
                 });
         }
-    }, [pipeline.kind, trpcClient, dispatch]);
+    }, [pipeline.kind, trpcClient, dispatch, beginOperation, isOperationCurrent, showUnavailable]);
 
     // Debug logging for pipeline state changes
     useEffect(() => {
@@ -409,7 +467,11 @@ export const QueryInsightsMain = (): JSX.Element => {
     // Skeleton while Stage 1 or Stage 2 is loading (NOT during Stage 3).
     // N/A only on Stage 1 / Stage 2 errors (Stage 3 errors don't affect metrics).
     const showMetricsSkeleton = pipeline.kind === 's1Loading' || pipeline.kind === 's2Loading';
-    const hasMetricsError = pipeline.kind === 's1Error' || pipeline.kind === 's2Error';
+    const hasMetricsError =
+        pipeline.kind === 's1Error' ||
+        pipeline.kind === 's1Cancelled' ||
+        pipeline.kind === 's2Error' ||
+        pipeline.kind === 's2Cancelled';
 
     // Value resolution for metric/summary cells. The result drives the cell's
     // placeholder logic (see `MetricCard`): `null` → "N/A" (unavailable), `undefined`
@@ -479,6 +541,10 @@ export const QueryInsightsMain = (): JSX.Element => {
     }, [trpcClient]);
 
     const handleGetAISuggestions = (): void => {
+        const lifecycleRevision = beginOperation();
+        if (lifecycleRevision === undefined) {
+            return;
+        }
         // PRECONDITION (review item M8): this handler only ever runs from the
         // "Get AI Performance Insights" button, which is rendered solely in the
         // `s3Idle` state (and the retry affordances in `s3Error` / `s3Cancelled`)
@@ -541,26 +607,18 @@ export const QueryInsightsMain = (): JSX.Element => {
 
         const subscription = trpcClient.mongoClusters.collectionView.queryInsights.streamStage3.subscribe(
             { requestKey },
-            {
-                onData(event) {
-                    dispatch((prev) => applyStage3Event(prev, requestKey, event));
-                },
-                onError(error) {
-                    const errorMessage = error instanceof Error ? error.message : String(error);
-                    const errorCode = extractErrorCode(error);
-                    dispatch((prev) => failStage3(prev, requestKey, errorMessage, errorCode));
+            createStage3Observer({
+                requestKey,
+                isCurrent: (): boolean =>
+                    stage3SubscriptionRef.current === subscription && isOperationCurrent(lifecycleRevision),
+                clearIfCurrent: (): void => {
                     if (stage3SubscriptionRef.current === subscription) {
                         stage3SubscriptionRef.current = null;
                     }
                 },
-                onComplete() {
-                    // UI state was driven by the terminal `complete` event
-                    // in onData; nothing else to do here.
-                    if (stage3SubscriptionRef.current === subscription) {
-                        stage3SubscriptionRef.current = null;
-                    }
-                },
-            },
+                dispatch,
+                showUnavailable,
+            }),
         );
         stage3SubscriptionRef.current = subscription;
     };
@@ -582,22 +640,48 @@ export const QueryInsightsMain = (): JSX.Element => {
 
     const handlePrimaryAction = useCallback(
         async (actionId: string, payload: unknown): Promise<{ success: boolean; message?: string }> => {
-            return await trpcClient.mongoClusters.collectionView.queryInsights.executeQueryInsightsAction.mutate({
-                actionId,
-                payload,
-            });
+            const lifecycleRevision = beginOperation();
+            if (lifecycleRevision === undefined) {
+                return { success: false };
+            }
+            const result =
+                await trpcClient.mongoClusters.collectionView.queryInsights.executeQueryInsightsAction.mutate({
+                    actionId,
+                    payload,
+                });
+            if (!isOperationCurrent(lifecycleRevision)) {
+                return { success: false };
+            }
+            if (isConnectionUnavailableResponse(result)) {
+                showUnavailable(result.unavailable);
+                return { success: false };
+            }
+            return result;
         },
-        [],
+        [trpcClient, beginOperation, isOperationCurrent, showUnavailable],
     );
 
     const handleSecondaryAction = useCallback(
         async (actionId: string, payload: unknown): Promise<{ success: boolean; message?: string }> => {
-            return await trpcClient.mongoClusters.collectionView.queryInsights.executeQueryInsightsAction.mutate({
-                actionId,
-                payload,
-            });
+            const lifecycleRevision = beginOperation();
+            if (lifecycleRevision === undefined) {
+                return { success: false };
+            }
+            const result =
+                await trpcClient.mongoClusters.collectionView.queryInsights.executeQueryInsightsAction.mutate({
+                    actionId,
+                    payload,
+                });
+            if (!isOperationCurrent(lifecycleRevision)) {
+                return { success: false };
+            }
+            if (isConnectionUnavailableResponse(result)) {
+                showUnavailable(result.unavailable);
+                return { success: false };
+            }
+            return result;
         },
-        [],
+        [trpcClient, beginOperation, isOperationCurrent, showUnavailable],
     );
 
     // ---------- Build the animated card list ------------------------------

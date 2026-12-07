@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>DocumentDB Table type-marker proposals</title>
+        <script>
+            (() => {
+                const param = new URLSearchParams(window.location.search).get('scoutTheme');
+                const theme = param || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme', theme);
+            })();
+        </script>
+        <style>
+            :root {
+                color-scheme: light;
+                --cp-bg: #f7f4ef;
+                --cp-bg-elevated: #fcfbf8;
+                --cp-surface: #ffffff;
+                --cp-surface-soft: #f5f5f5;
+                --cp-border: #dedede;
+                --cp-border-strong: #919191;
+                --cp-text: #242424;
+                --cp-text-muted: #5c5c5c;
+                --cp-text-soft: #6f6f6f;
+                --cp-accent: #b11f4b;
+                --cp-accent-hover: #9a1a41;
+                --cp-accent-soft: rgba(177, 31, 75, 0.08);
+                --cp-accent-fg: #ffffff;
+                --cp-success: #16a34a;
+                --cp-danger: #dc2626;
+                --cp-warning: #f59e0b;
+                --cp-link: #0078d4;
+                --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+                --cp-overlay: rgba(255, 255, 255, 0.8);
+                --cp-panel: rgba(255, 255, 255, 0.86);
+                --cp-panel-strong: rgba(255, 255, 255, 0.96);
+                --cp-sheen: rgba(255, 255, 255, 0.55);
+                --cp-highlight: rgba(177, 31, 75, 0.12);
+            }
+            html[data-theme='dark'] {
+                color-scheme: dark;
+                --cp-bg: #3d3b3a;
+                --cp-bg-elevated: #343231;
+                --cp-surface: #292929;
+                --cp-surface-soft: #2e2e2e;
+                --cp-border: #474747;
+                --cp-border-strong: #5f5f5f;
+                --cp-text: #dedede;
+                --cp-text-muted: #919191;
+                --cp-text-soft: #b0b0b0;
+                --cp-accent: #fd8ea1;
+                --cp-accent-hover: #fb7b91;
+                --cp-accent-soft: rgba(253, 142, 161, 0.14);
+                --cp-accent-fg: #1a1a1a;
+                --cp-success: #4ade80;
+                --cp-danger: #f87171;
+                --cp-warning: #fbbf24;
+                --cp-link: #4da6ff;
+                --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+                --cp-overlay: rgba(41, 41, 41, 0.88);
+                --cp-panel: rgba(41, 41, 41, 0.72);
+                --cp-panel-strong: rgba(41, 41, 41, 0.96);
+                --cp-sheen: rgba(255, 255, 255, 0.04);
+                --cp-highlight: rgba(253, 142, 161, 0.12);
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                padding: 24px;
+                background: var(--cp-bg);
+                color: var(--cp-text);
+                font-family:
+                    'Segoe UI',
+                    Aptos,
+                    Calibri,
+                    -apple-system,
+                    BlinkMacSystemFont,
+                    sans-serif;
+            }
+            main {
+                max-width: 1700px;
+                margin: 0 auto;
+            }
+            h1 {
+                margin: 0 0 8px;
+                font-size: 24px;
+            }
+            h2 {
+                margin: 0;
+                font-size: 18px;
+            }
+            p {
+                margin: 0 0 8px;
+                line-height: 1.45;
+            }
+            code {
+                font-family: Consolas, 'Courier New', Courier, monospace;
+            }
+            .muted {
+                color: var(--cp-text-muted);
+            }
+            .panel {
+                margin: 14px 0;
+                padding: 14px 16px;
+                border: 1px solid var(--cp-border);
+                border-radius: 0.625rem;
+                background: var(--cp-surface);
+            }
+            .notice {
+                border-inline-start: 4px solid var(--cp-accent);
+            }
+            .control {
+                display: grid;
+                grid-template-columns: auto minmax(160px, 360px) auto;
+                gap: 12px;
+                align-items: center;
+            }
+            .control input {
+                accent-color: var(--cp-accent);
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            th,
+            td {
+                padding: 6px 5px;
+                border-bottom: 1px solid var(--cp-border);
+                text-align: start;
+                vertical-align: top;
+            }
+            th {
+                color: var(--cp-text-muted);
+                font-size: 12px;
+                font-weight: 600;
+            }
+            .summary td {
+                font-size: 14px;
+            }
+            .recommended {
+                background: var(--cp-accent-soft);
+            }
+            .tag {
+                display: inline-block;
+                margin-inline-start: 6px;
+                padding: 0 6px;
+                border-radius: 0.625rem;
+                background: var(--cp-accent);
+                color: var(--cp-accent-fg);
+                font-size: 11px;
+                font-weight: 600;
+            }
+            .theme-card {
+                margin-top: 16px;
+                padding: 16px;
+                border: 1px solid var(--cp-border);
+                border-radius: 16px;
+                background: var(--cp-surface);
+                box-shadow:
+                    0 0 2px rgba(0, 0, 0, 0.12),
+                    0 1px 2px rgba(0, 0, 0, 0.14);
+                overflow-x: auto;
+            }
+            .theme-heading {
+                display: flex;
+                gap: 12px;
+                align-items: baseline;
+                margin-bottom: 10px;
+            }
+            .theme-grid th:first-child,
+            .theme-grid td:first-child {
+                min-width: 90px;
+            }
+            .theme-grid td {
+                min-width: 120px;
+            }
+            .preview {
+                padding: 4px 8px;
+                border: 1px solid var(--cp-border);
+                font-family: var(--vscode-font-family);
+                font-size: var(--vscode-font-size);
+                font-weight: var(--vscode-font-weight);
+                line-height: 22px;
+            }
+            .preview [aria-hidden='true'] {
+                opacity: var(--marker-opacity);
+                color: var(--marker-color, inherit);
+            }
+            .measure {
+                margin-top: 4px;
+                font-family: Consolas, 'Courier New', Courier, monospace;
+                font-size: 11px;
+                line-height: 1.4;
+            }
+            .pass {
+                color: color-mix(in srgb, var(--cp-success) 65%, var(--cp-text));
+            }
+            .fail {
+                color: var(--cp-danger);
+            }
+            .error {
+                padding: 12px;
+                border: 1px solid var(--cp-danger);
+                color: var(--cp-danger);
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>Table type-marker proposals</h1>
+            <p class="muted">
+                Covers the <code>Ab</code> marker (#382) and the <code>{ }</code> glyph (#771). Both are the same
+                <code>TypedValueCell</code> span, at <code>font-size: smaller</code>; its opacity was <code>0.4</code> and
+                is <code>0.8</code> since decision 0012. Each column below sets its own opacity.
+                Ratios are <strong>calculated from theme definitions</strong> (VS Code 1.147.0 captures, no color
+                customizations) and this branch's real component; they are not measured in an installed VS Code.
+            </p>
+            <div class="panel notice">
+                <p>
+                    <strong>Target:</strong> 4.5:1, WCAG 2.2 SC 1.4.3. The marker is small text that tells the user the
+                    value's type, so the large-text and incidental exceptions do not apply. The target holds in every
+                    row state, hover included.
+                </p>
+                <p class="muted">
+                    Already settled: Table focus ring = Fluent <code>colorStrokeFocus2</code>, 2px. Query Insights info
+                    icon = <code>descriptionForeground</code>. Opacity is composited over the row background before the
+                    ratio is computed. Hover is shown as a static preview.
+                </p>
+            </div>
+            <div class="panel">
+                <div class="control">
+                    <label for="custom-opacity"><strong>Try another opacity</strong></label>
+                    <input id="custom-opacity" type="range" min="40" max="100" step="5" value="80" />
+                    <output id="custom-opacity-value" for="custom-opacity">80%</output>
+                </div>
+                <p class="muted" style="margin-top: 8px">Updates the “Your value” column and its summary row.</p>
+            </div>
+            <section class="panel" aria-labelledby="summary-heading">
+                <h2 id="summary-heading" style="margin-bottom: 8px">Worst case across all four themes and row states</h2>
+                <div id="summary"></div>
+            </section>
+            <div id="themes"><p class="muted">Loading captured themes…</p></div>
+            <p class="muted" style="margin-top: 16px">
+                Forced colors is not emulated. With any opacity below 1, Windows forced colors still dims the system
+                text color, as it does today at 40%.
+            </p>
+        </main>
+        <script type="module">
+            const { React, createRoot, TypedValueCell } = await import(
+                '/build/verification/browser/contrast-matrix-bootstrap.mjs'
+            );
+            const h = React.createElement;
+            const workspaceRoot = location.pathname.split('/docs/')[0];
+            const captureDir = 'docs/ai-and-plans/features/accessibility/theme-captures/captures/vscode-1.147.0';
+            const themes = [
+                { file: 'light-2026', title: 'Light 2026' },
+                { file: 'dark-2026', title: 'Dark 2026' },
+                { file: 'hc-dark', title: 'Default High Contrast' },
+                { file: 'hc-light', title: 'Default High Contrast Light' },
+            ];
+
+            function parseColor(input) {
+                const value = input.trim().toLowerCase();
+                const hex = value.match(/^#([0-9a-f]{3,8})$/);
+                if (hex) {
+                    let s = hex[1];
+                    if (s.length <= 4) s = [...s].map((c) => c + c).join('');
+                    return {
+                        r: parseInt(s.slice(0, 2), 16),
+                        g: parseInt(s.slice(2, 4), 16),
+                        b: parseInt(s.slice(4, 6), 16),
+                        a: s.length === 8 ? parseInt(s.slice(6, 8), 16) / 255 : 1,
+                    };
+                }
+                const rgb = value.match(/^rgba?\((.+)\)$/);
+                if (rgb) {
+                    const p = rgb[1].split(/[,\s/]+/).filter(Boolean).map(parseFloat);
+                    return { r: p[0], g: p[1], b: p[2], a: p[3] ?? 1 };
+                }
+                throw new Error(`Unsupported color ${input}`);
+            }
+            function composite(fg, bg) {
+                const a = fg.a + bg.a * (1 - fg.a);
+                const mix = (f, b) => (f * fg.a + b * bg.a * (1 - fg.a)) / a;
+                return { r: mix(fg.r, bg.r), g: mix(fg.g, bg.g), b: mix(fg.b, bg.b), a };
+            }
+            function luminance(c) {
+                const [r, g, b] = [c.r, c.g, c.b].map((v) => {
+                    const s = v / 255;
+                    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            }
+            function contrast(fg, bg) {
+                const [hi, lo] = [luminance(composite(fg, bg)), luminance(bg)].sort((x, y) => y - x);
+                return (hi + 0.05) / (lo + 0.05);
+            }
+            const hexOf = (c) => `#${[c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+            const verdict = (value) =>
+                h('strong', { className: value >= 4.5 ? 'pass' : 'fail' }, `${value.toFixed(2)}:1 ${value >= 4.5 ? 'PASS' : 'FAIL'}`);
+
+            function rowStates(vars) {
+                const pick = (...keys) => keys.map((k) => vars[`--vscode-${k}`]).find(Boolean);
+                const editorBg = parseColor(pick('editor-background'));
+                const rowFg = parseColor(pick('editor-foreground', 'foreground'));
+                const fill = (...keys) => composite(parseColor(pick(...keys)), editorBg);
+                return {
+                    descriptionForeground: parseColor(pick('descriptionForeground', 'foreground')),
+                    states: [
+                        { label: 'Ordinary', fg: rowFg, bg: editorBg },
+                        {
+                            label: 'Hover',
+                            fg: rowFg,
+                            bg: fill('list-hoverBackground', 'editorWidget-background', 'editor-background'),
+                        },
+                        {
+                            label: 'Selected',
+                            fg: parseColor(pick('list-inactiveSelectionForeground', 'editor-foreground', 'foreground')),
+                            bg: fill(
+                                'list-inactiveSelectionBackground',
+                                'list-activeSelectionBackground',
+                                'list-hoverBackground',
+                            ),
+                        },
+                        {
+                            label: 'Selected + hover',
+                            fg: parseColor(
+                                pick(
+                                    'list-activeSelectionForeground',
+                                    'list-inactiveSelectionForeground',
+                                    'editor-foreground',
+                                    'foreground',
+                                ),
+                            ),
+                            bg: fill(
+                                'list-activeSelectionBackground',
+                                'list-inactiveSelectionBackground',
+                                'list-hoverBackground',
+                            ),
+                        },
+                    ],
+                };
+            }
+
+            function proposals(customOpacity) {
+                const opacity = (value) => ({
+                    markerColor: (state) => ({ ...state.fg, a: state.fg.a * value }),
+                    style: { '--marker-opacity': value },
+                });
+                return [
+                    { id: 'current', label: 'Current · 40%', ...opacity(0.4) },
+                    { id: 'o70', label: '70%', ...opacity(0.7) },
+                    { id: 'o80', label: '80% (your pick)', recommended: true, ...opacity(0.8) },
+                    { id: 'solid', label: 'Solid · 100%', ...opacity(1) },
+                    {
+                        id: 'description',
+                        label: 'descriptionForeground',
+                        markerColor: (_state, theme) => theme.descriptionForeground,
+                        style: (theme) => ({ '--marker-opacity': 1, '--marker-color': hexOrRgba(theme.descriptionForeground) }),
+                    },
+                    { id: 'custom', label: `Your value · ${Math.round(customOpacity * 100)}%`, ...opacity(customOpacity) },
+                ];
+            }
+            const hexOrRgba = (c) => `rgba(${c.r}, ${c.g}, ${c.b}, ${c.a})`;
+
+            function previewCell(state, proposal, theme) {
+                const markerColor = proposal.markerColor(state, theme);
+                const value = contrast(markerColor, state.bg);
+                const style = typeof proposal.style === 'function' ? proposal.style(theme) : proposal.style;
+                return {
+                    value,
+                    node: h(
+                        'td',
+                        { key: proposal.id, className: proposal.recommended ? 'recommended' : undefined },
+                        h(
+                            'div',
+                            {
+                                className: 'preview',
+                                style: { ...style, backgroundColor: hexOf(state.bg), color: hexOf(state.fg) },
+                            },
+                            h(TypedValueCell, { value: { type: 'string', display: 'Seattle' } }),
+                            h(TypedValueCell, { value: { type: 'object', display: '{...}' } }),
+                        ),
+                        h(
+                            'div',
+                            { className: 'measure' },
+                            `${hexOf(composite(markerColor, state.bg))} on ${hexOf(state.bg)} `,
+                            verdict(value),
+                        ),
+                    ),
+                };
+            }
+
+            function render(captures, customOpacity) {
+                const list = proposals(customOpacity);
+                const worst = Object.fromEntries(list.map((p) => [p.id, { value: Infinity, where: '' }]));
+                const cards = themes.map(({ file, title }) => {
+                    const capture = captures[file];
+                    const theme = rowStates(capture.vars);
+                    const rows = theme.states.map((state) =>
+                        h(
+                            'tr',
+                            { key: state.label },
+                            h('th', { scope: 'row' }, state.label),
+                            ...list.map((proposal) => {
+                                const cell = previewCell(state, proposal, theme);
+                                if (cell.value < worst[proposal.id].value) {
+                                    worst[proposal.id] = { value: cell.value, where: `${title} · ${state.label}` };
+                                }
+                                return cell.node;
+                            }),
+                        ),
+                    );
+                    return h(
+                        'section',
+                        { key: file, className: 'theme-card', style: capture.vars, 'aria-labelledby': `t-${file}` },
+                        h(
+                            'div',
+                            { className: 'theme-heading' },
+                            h('h2', { id: `t-${file}` }, title),
+                            h(
+                                'span',
+                                { className: 'muted' },
+                                `Theme ID “${capture.configuredTheme}” · ${capture.bodyClass} · VS Code ${capture.vscodeVersion}`,
+                            ),
+                        ),
+                        h(
+                            'table',
+                            { className: 'theme-grid' },
+                            h(
+                                'thead',
+                                null,
+                                h(
+                                    'tr',
+                                    null,
+                                    h('th', { scope: 'col' }, 'Row state'),
+                                    ...list.map((p) => h('th', { scope: 'col', key: p.id }, p.label)),
+                                ),
+                            ),
+                            h('tbody', null, ...rows),
+                        ),
+                    );
+                });
+
+                const notes = {
+                    current: 'Today. Fails in every theme.',
+                    o70: 'Passes, but the margin is thin for custom themes and small glyphs.',
+                    o80: 'Passes everywhere with margin. One-line change; follows the row and selection foreground and any user theme override.',
+                    solid: 'Maximum contrast, but the marker no longer reads as secondary to the value.',
+                    description:
+                        'Would match the info-icon decision, but ignores the selection foreground, so dark selected rows fail. Needs a separate selected-row color pair.',
+                    custom: 'Slider value.',
+                };
+                const summary = h(
+                    'table',
+                    { className: 'summary' },
+                    h(
+                        'thead',
+                        null,
+                        h('tr', null, h('th', null, 'Proposal'), h('th', null, 'Worst ratio'), h('th', null, 'Where'), h('th', null, 'Assessment')),
+                    ),
+                    h(
+                        'tbody',
+                        null,
+                        ...list.map((p) =>
+                            h(
+                                'tr',
+                                { key: p.id, className: p.recommended ? 'recommended' : undefined },
+                                h('td', null, p.label, p.recommended ? h('span', { className: 'tag' }, 'Recommended') : null),
+                                h('td', null, verdict(worst[p.id].value)),
+                                h('td', null, worst[p.id].where),
+                                h('td', null, notes[p.id]),
+                            ),
+                        ),
+                    ),
+                );
+                return { cards, summary };
+            }
+
+            async function start() {
+                const captures = Object.fromEntries(
+                    await Promise.all(
+                        themes.map(async ({ file }) => {
+                            const response = await fetch(`${workspaceRoot}/${captureDir}/${file}.json`);
+                            if (!response.ok) throw new Error(`Could not load ${file}: HTTP ${response.status}`);
+                            return [file, await response.json()];
+                        }),
+                    ),
+                );
+                const themesRoot = createRoot(document.getElementById('themes'));
+                const summaryRoot = createRoot(document.getElementById('summary'));
+                const slider = document.getElementById('custom-opacity');
+                const output = document.getElementById('custom-opacity-value');
+                const update = () => {
+                    const value = Number(slider.value) / 100;
+                    output.textContent = `${slider.value}%`;
+                    const { cards, summary } = render(captures, value);
+                    themesRoot.render(cards);
+                    summaryRoot.render(summary);
+                };
+                slider.addEventListener('input', update);
+                update();
+                document.body.dataset.ready = 'true';
+            }
+
+            start().catch((error) => {
+                document.getElementById('themes').innerHTML =
+                    `<p class="error" role="alert">Could not build the page: ${String(error)}</p>`;
+            });
+        </script>
+    </body>
+</html>

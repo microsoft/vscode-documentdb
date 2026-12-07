@@ -36,10 +36,22 @@ import { ExecuteStep } from './ExecuteStep';
 import { type UpdateCSWizardContext } from './UpdateCSWizardContext';
 import { updateConnectionString } from './updateConnectionString';
 
-const { capturedContexts, showInputBox, showQuickPick } = vi.hoisted(() => ({
+const {
+    capturedContexts,
+    showInputBox,
+    showQuickPick,
+    getConflictingTasks,
+    getPlaygroundEvaluators,
+    getRegisteredShellTerminals,
+    stopPlaygroundEvaluator,
+} = vi.hoisted(() => ({
     capturedContexts: [] as UpdateCSWizardContext[],
     showInputBox: vi.fn(),
     showQuickPick: vi.fn(),
+    getConflictingTasks: vi.fn(),
+    getPlaygroundEvaluators: vi.fn(),
+    getRegisteredShellTerminals: vi.fn(),
+    stopPlaygroundEvaluator: vi.fn(),
 }));
 
 vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
@@ -73,9 +85,13 @@ vi.mock('@microsoft/vscode-azext-utils', async (importOriginal) => ({
         _name: string,
         callback: (context: IActionContext) => Promise<unknown>,
     ): Promise<unknown> => {
+        const context = makeContext();
         try {
-            return await callback(makeContext());
-        } catch {
+            return await callback(context);
+        } catch (error) {
+            if (context.errorHandling.rethrow && !(error instanceof UserCancelledError)) {
+                throw error;
+            }
             return undefined;
         }
     },
@@ -85,7 +101,21 @@ vi.mock('../../services/connectionStorageService', async (importOriginal) => ({
     ConnectionStorageService: { get: vi.fn(), save: vi.fn() },
 }));
 vi.mock('../../documentdb/ClustersClient', () => ({
-    ClustersClient: { getClient: vi.fn(), deleteClient: vi.fn(), exists: vi.fn() },
+    addEstablishedConnectionContext: vi.fn(),
+    ClustersClient: {
+        connectInteractive: vi.fn(),
+        deleteClient: vi.fn(),
+        exists: vi.fn(),
+        hasPendingStartup: vi.fn(),
+        getEpoch: vi.fn(() => 0),
+        getLatchReason: vi.fn(),
+        getExistingClient: vi.fn(),
+        latch: vi.fn(),
+        unlatch: vi.fn(),
+        retireBoundViews: vi.fn(),
+        clearLastVerifiedIdentity: vi.fn(),
+        discardEntraPinForDifferentTenant: vi.fn(),
+    },
 }));
 vi.mock('../../services/connectionReachabilityService', () => ({
     ConnectionReachabilityService: { ensureReachable: vi.fn() },
@@ -94,6 +124,9 @@ vi.mock('../../services/SettingsService', () => ({
     SettingsService: { getSetting: vi.fn(() => false) },
 }));
 vi.mock('../../utils/dialogs/showConfirmation', () => ({ showConfirmationAsInSettings: vi.fn() }));
+vi.mock('../../services/taskService/taskService', () => ({ TaskService: { getConflictingTasks } }));
+vi.mock('../playground/executePlaygroundCode', () => ({ getPlaygroundEvaluators, stopPlaygroundEvaluator }));
+vi.mock('../../documentdb/shell/ShellTerminalLinkProvider', () => ({ getRegisteredShellTerminals }));
 vi.mock('../../extensionVariables', () => ({
     ext: {
         outputChannel: { appendLine: vi.fn(), append: vi.fn(), debug: vi.fn(), info: vi.fn(), error: vi.fn() },
@@ -106,6 +139,12 @@ vi.mock('../../tree/connections-view/LocalQuickStart/LocalQuickStartItem', () =>
 const originalUri = 'mongodb://old.example.com/';
 const approvedUri = 'mongodb://new.mongocluster.cosmos.azure.com/';
 const deleteCredentials = vi.spyOn(CredentialCache, 'deleteCredentials');
+const showWarningMessage: (
+    message: string,
+    options: vscode.MessageOptions,
+    ...items: string[]
+) => Thenable<string | undefined> = vscode.window.showWarningMessage;
+const showWarning = vi.mocked(showWarningMessage);
 
 function makeContext(): IActionContext {
     return {
@@ -145,10 +184,35 @@ describe('updateConnectionString rejected-destination recovery', () => {
     let provider: ConnectionsBranchDataProvider;
     let storedConnection: ConnectionItem;
     let item: DocumentDBClusterItem;
+    let epoch: number;
+    let latch: ReturnType<typeof ClustersClient.getLatchReason>;
 
     beforeEach((): void => {
         CredentialCache.deleteCredentials('stable-id');
         vi.resetAllMocks();
+        epoch = 0;
+        latch = undefined;
+        vi.mocked(ClustersClient.getEpoch).mockImplementation(() => epoch);
+        vi.mocked(ClustersClient.getLatchReason).mockImplementation(() => latch);
+        vi.mocked(ClustersClient.latch).mockImplementation((_id, reason): void => {
+            latch = reason;
+            epoch++;
+        });
+        vi.mocked(ClustersClient.unlatch).mockImplementation((): void => {
+            latch = undefined;
+            epoch++;
+        });
+        vi.mocked(ClustersClient.exists).mockReturnValue(false);
+        vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(false);
+        getConflictingTasks.mockReturnValue([]);
+        getPlaygroundEvaluators.mockReturnValue(new Map());
+        getRegisteredShellTerminals.mockReturnValue([]);
+        showWarning.mockImplementation(
+            async (_message, _options, ...items) => items.find((item) => item === 'Keep open') ?? items[0],
+        );
+        vi.spyOn(vscode.l10n, 't').mockImplementation((message) =>
+            typeof message === 'string' ? message : message.message,
+        );
         capturedContexts.length = 0;
         provider = new ConnectionsBranchDataProvider();
         ext.connectionsBranchDataProvider = provider;
@@ -166,7 +230,7 @@ describe('updateConnectionString rejected-destination recovery', () => {
             items.find((entry) => entry.authMethod === AuthMethodId.NoAuth),
         );
         CredentialCache.setAuthCredentials('stable-id', AuthMethodId.ManagedIdentity, originalUri);
-        vi.mocked(ClustersClient.getClient).mockRejectedValue(
+        vi.mocked(ClustersClient.connectInteractive).mockRejectedValue(
             new EntraDestinationRejectedError({ firstHost: 'old.example.com', hostCount: 1 }),
         );
     });
@@ -180,11 +244,12 @@ describe('updateConnectionString rejected-destination recovery', () => {
             const failedChildren = await provider.getChildren(item);
             expect(provider.hasNodeErrorState(item.id)).toBe(true);
             expect(item.lastConnectionFailureReason).toBe('entraDestinationRejected');
+            vi.mocked(ClustersClient.hasPendingStartup).mockReturnValue(true);
             const resetError = vi.spyOn(provider, 'resetNodeErrorState');
             const refresh = vi.spyOn(provider, 'refresh');
             showInputBox.mockResolvedValue(newUri);
             vi.mocked(ClustersClient.deleteClient).mockImplementation(async (): Promise<void> => {
-                expect(storedConnection.secrets.connectionString).toBe(newUri);
+                expect(storedConnection.secrets.connectionString).toBe(originalUri);
                 expect(provider.hasNodeErrorState(item.id)).toBe(true);
                 expect(CredentialCache.hasCredentials('stable-id')).toBe(true);
             });
@@ -192,28 +257,34 @@ describe('updateConnectionString rejected-destination recovery', () => {
             await updateConnectionString(makeContext(), item);
 
             expect(capturedContexts[0].connectionStringSaved).toBe(true);
-            expect(ClustersClient.deleteClient).toHaveBeenCalledExactlyOnceWith('stable-id');
+            expect(ClustersClient.deleteClient).toHaveBeenCalledExactlyOnceWith('stable-id', {
+                alreadyInvalidated: true,
+            });
             expect(deleteCredentials).toHaveBeenCalledExactlyOnceWith('stable-id');
             expect(resetError).toHaveBeenCalledExactlyOnceWith(item.id);
             expect(provider.hasNodeErrorState(item.id)).toBe(false);
             expect(CredentialCache.hasCredentials('stable-id')).toBe(false);
             expect(item.lastConnectionFailureReason).toBeUndefined();
             expect(item.lastConnectionOutcome).toBeUndefined();
-            expect(vi.mocked(ConnectionStorageService.save).mock.invocationCallOrder[0]).toBeLessThan(
-                vi.mocked(ClustersClient.deleteClient).mock.invocationCallOrder[0],
-            );
+            expect(ClustersClient.deleteClient).toHaveBeenCalledBefore(showInputBox);
+            expect(ClustersClient.deleteClient).toHaveBeenCalledBefore(vi.mocked(ConnectionStorageService.save));
             expect(deleteCredentials.mock.invocationCallOrder[0]).toBeLessThan(resetError.mock.invocationCallOrder[0]);
-            expect(resetError.mock.invocationCallOrder[0]).toBeLessThan(refresh.mock.invocationCallOrder[0]);
+            expect(resetError.mock.invocationCallOrder[0]).toBeLessThan(
+                refresh.mock.invocationCallOrder[refresh.mock.invocationCallOrder.length - 1],
+            );
             const client = { listDatabases: vi.fn().mockResolvedValue([]), connectionCorrelationId: 'retry' };
-            vi.mocked(ClustersClient.getClient).mockImplementation(async (clusterId): Promise<ClustersClient> => {
-                expect(clusterId).toBe('stable-id');
-                expect(CredentialCache.getCredentials(clusterId)).toMatchObject({
-                    connectionString: newUri,
-                    authMechanism: expectedMethod,
-                });
-                return client as unknown as ClustersClient;
-            });
+            vi.mocked(ClustersClient.connectInteractive).mockImplementation(
+                async (clusterId): Promise<ClustersClient> => {
+                    expect(clusterId).toBe('stable-id');
+                    expect(CredentialCache.getCredentials(clusterId)).toMatchObject({
+                        connectionString: newUri,
+                        authMechanism: expectedMethod,
+                    });
+                    return client as unknown as ClustersClient;
+                },
+            );
 
+            ClustersClient.unlatch('stable-id');
             const retriedChildren = await provider.getChildren(item);
 
             expect(retriedChildren).not.toEqual(failedChildren);
@@ -263,21 +334,68 @@ describe('updateConnectionString rejected-destination recovery', () => {
         },
     );
 
-    it('leaves the existing connected-edit lifecycle unchanged after a successful ordinary edit', async (): Promise<void> => {
+    it('ends the old session before an ordinary saved edit', async (): Promise<void> => {
         const resetError = vi.spyOn(provider, 'resetNodeErrorState');
         const refresh = vi.spyOn(provider, 'refresh');
         item.lastConnectionOutcome = 'connected';
-        const cachedCredentials = CredentialCache.getCredentials('stable-id');
+        vi.mocked(ClustersClient.exists).mockReturnValue(true);
 
         await updateConnectionString(makeContext(), item);
 
         expect(capturedContexts[0].connectionStringSaved).toBe(true);
         expect(storedConnection.secrets.connectionString).toBe(approvedUri);
-        expect(ClustersClient.deleteClient).not.toHaveBeenCalled();
-        expect(deleteCredentials).not.toHaveBeenCalled();
+        expect(ClustersClient.retireBoundViews).toHaveBeenNthCalledWith(1, 'stable-id');
+        expect(ClustersClient.retireBoundViews).toHaveBeenNthCalledWith(2, 'stable-id');
+        expect(ClustersClient.deleteClient).toHaveBeenCalledExactlyOnceWith('stable-id', { alreadyInvalidated: true });
+        expect(deleteCredentials).toHaveBeenCalledExactlyOnceWith('stable-id');
         expect(resetError).not.toHaveBeenCalled();
-        expect(CredentialCache.getCredentials('stable-id')).toBe(cachedCredentials);
+        expect(CredentialCache.getCredentials('stable-id')).toBeUndefined();
         expect(item.lastConnectionOutcome).toBe('connected');
-        expect(refresh).toHaveBeenCalledOnce();
+        expect(refresh).toHaveBeenCalledTimes(2);
+        expect(latch).toBe('userDisconnected');
+    });
+
+    it('does not save an ordinary edit superseded while the input is open', async (): Promise<void> => {
+        const refresh = vi.spyOn(provider, 'refresh');
+        item.lastConnectionOutcome = 'connected';
+        showInputBox.mockImplementationOnce(async (): Promise<string> => {
+            epoch++;
+            return approvedUri;
+        });
+
+        await updateConnectionString(makeContext(), item);
+
+        expect(storedConnection.secrets.connectionString).toBe(originalUri);
+        expect(capturedContexts[0].connectionStringSaved).toBe(false);
+        expect(ConnectionStorageService.save).not.toHaveBeenCalled();
+        expect(deleteCredentials).not.toHaveBeenCalled();
+        expect(refresh).not.toHaveBeenCalled();
+        expect(vscode.window.showErrorMessage).toHaveBeenCalledExactlyOnceWith(
+            'This connection changed. Refresh the tree and try again.',
+        );
+    });
+
+    it('does not begin the wizard or save when Disconnect is declined', async (): Promise<void> => {
+        vi.mocked(ClustersClient.exists).mockReturnValue(true);
+        showWarning.mockResolvedValueOnce(undefined);
+
+        await expect(updateConnectionString(makeContext(), item)).rejects.toBeInstanceOf(UserCancelledError);
+
+        expect(capturedContexts).toHaveLength(0);
+        expect(showInputBox).not.toHaveBeenCalled();
+        expect(ConnectionStorageService.get).not.toHaveBeenCalled();
+        expect(ConnectionStorageService.save).not.toHaveBeenCalled();
+    });
+
+    it('keeps the connection disconnected when the edit wizard is cancelled', async (): Promise<void> => {
+        vi.mocked(ClustersClient.exists).mockReturnValue(true);
+        showInputBox.mockRejectedValueOnce(new UserCancelledError());
+
+        await expect(updateConnectionString(makeContext(), item)).rejects.toBeInstanceOf(UserCancelledError);
+
+        expect(latch).toBe('userDisconnected');
+        expect(ClustersClient.deleteClient).toHaveBeenCalledOnce();
+        expect(ConnectionStorageService.save).not.toHaveBeenCalled();
+        expect(ClustersClient.unlatch).not.toHaveBeenCalled();
     });
 });

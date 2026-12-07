@@ -3,9 +3,10 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as vscode from 'vscode';
+import { ClustersClient } from '../ClustersClient';
 import { PlaygroundCodeLensProvider } from './PlaygroundCodeLensProvider';
 import { PlaygroundService } from './PlaygroundService';
 import { PlaygroundCommandIds } from './constants';
@@ -31,6 +32,12 @@ function mockDocument(text: string): vscode.TextDocument {
 describe('PlaygroundCodeLensProvider', () => {
     let provider: PlaygroundCodeLensProvider;
     let service: PlaygroundService;
+    let latchTestSequence = 0;
+    const latchedClusterIds = new Set<string>();
+
+    function uniqueLatchClusterId(prefix: string): string {
+        return `${prefix}-${++latchTestSequence}`;
+    }
 
     beforeEach(() => {
         service = PlaygroundService.getInstance();
@@ -38,6 +45,10 @@ describe('PlaygroundCodeLensProvider', () => {
     });
 
     afterEach(() => {
+        for (const clusterId of latchedClusterIds) {
+            ClustersClient.unlatch(clusterId);
+        }
+        latchedClusterIds.clear();
         provider.dispose();
         service.dispose();
     });
@@ -67,6 +78,62 @@ describe('PlaygroundCodeLensProvider', () => {
         expect(connectionLens.command?.title).toContain('MyCluster / orders');
     });
 
+    it('refreshes the connection lens immediately for an explicit disconnect and unlatch', () => {
+        const doc = mockDocument('db.test.find({})');
+        const clusterId = uniqueLatchClusterId('playground-lens-disconnect');
+        const connection = {
+            clusterId,
+            clusterDisplayName: 'MyCluster',
+            databaseName: 'orders',
+        };
+        service.setConnection(doc.uri, connection);
+        const refreshed = vi.fn();
+        provider.onDidChangeCodeLenses(refreshed);
+
+        latchedClusterIds.add(clusterId);
+        ClustersClient.latch(clusterId, 'userDisconnected');
+
+        expect(refreshed).toHaveBeenCalledTimes(1);
+        const disconnected = provider.provideCodeLenses(doc)[0];
+        expect(disconnected.command).toMatchObject({
+            title: '$(warning) Disconnected',
+            command: PlaygroundCommandIds.showConnectionInfo,
+            tooltip: 'This connection is disconnected. Reconnect from the tree, then run the script again.',
+        });
+        expect(service.getConnection(doc.uri)).toBe(connection);
+        expect(service.isExecuting()).toBe(false);
+
+        ClustersClient.unlatch(clusterId);
+
+        expect(refreshed).toHaveBeenCalledTimes(2);
+        const reconnected = provider.provideCodeLenses(doc)[0];
+        expect(reconnected.command).toMatchObject({
+            title: '$(plug) MyCluster / orders',
+            command: PlaygroundCommandIds.showConnectionInfo,
+            tooltip: 'Connected to MyCluster / orders',
+        });
+        expect(service.getConnection(doc.uri)).toBe(connection);
+        expect(service.isExecuting()).toBe(false);
+    });
+
+    it.each(['signInRequired', 'unreachable', 'identityChanged'] as const)(
+        'keeps the normal connection lens for the %s hold',
+        (reason) => {
+            const doc = mockDocument('db.test.find({})');
+            const clusterId = uniqueLatchClusterId(`playground-lens-${reason}`);
+            service.setConnection(doc.uri, {
+                clusterId,
+                clusterDisplayName: 'MyCluster',
+                databaseName: 'orders',
+            });
+            latchedClusterIds.add(clusterId);
+
+            ClustersClient.latch(clusterId, reason);
+
+            expect(provider.provideCodeLenses(doc)[0].command?.title).toBe('$(plug) MyCluster / orders');
+        },
+    );
+
     it('provides Run All lens at line 0', () => {
         const doc = mockDocument('db.test.find({})');
         const lenses = provider.provideCodeLenses(doc);
@@ -74,6 +141,7 @@ describe('PlaygroundCodeLensProvider', () => {
         const runAllLens = lenses[1];
         expect(runAllLens.command?.command).toBe(PlaygroundCommandIds.runAll);
         expect(runAllLens.command?.title).toContain('Run All');
+        expect(runAllLens.command?.arguments).toEqual([{ activationSource: 'playgroundCodeLens' }]);
         expect(runAllLens.range.start.line).toBe(0);
     });
 

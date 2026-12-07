@@ -27,11 +27,11 @@ function createPanel(visible: boolean): {
     };
     return {
         source: {
-            panel: panel as unknown as Parameters<typeof trackDashboardLifetime>[0]['panel'],
-            onDisposed: ((listener: () => void) => {
+            panel: panel,
+            onDisposed: (listener: () => void) => {
                 disposedListener = listener;
                 return { dispose: vi.fn() };
-            }) as unknown as Parameters<typeof trackDashboardLifetime>[0]['onDisposed'],
+            },
         },
         setVisible: (next) => viewStateListener?.({ webviewPanel: { visible: next } }),
         close: () => disposedListener?.(),

@@ -8,6 +8,8 @@ import { type DeepLinkTelemetry } from '../../../deepLinks/deepLinkTelemetry';
 import { API } from '../../../DocumentDBExperiences';
 import { ext } from '../../../extensionVariables';
 import { type InstanceState, type QuickStartWizardPhase } from '../../../services/localQuickStart/quickStartTypes';
+import { SettingsService } from '../../../services/SettingsService';
+import { settingsKeys } from '../../../settingsKeys';
 import { isFeedbackPermitted } from '../../../utils/feedbackPermission';
 import { type AppWebviewController, openAppWebview } from '../../_integration/openAppWebview';
 import { type RouterContext } from './localQuickStartRouter';
@@ -16,6 +18,8 @@ import { createWizardSession, reportWizardClosed } from './wizardTelemetry';
 export type LocalQuickStartConfigurationType = {
     id: string;
     feedbackPermitted?: boolean;
+    /** Applied only when the panel opens, like other webview configuration settings. */
+    disableHighlightOnHover?: boolean;
     /** Instance status at open time, so the first render already knows which step and guard to show. */
     initialInstanceState?: InstanceState;
     initialInstanceMissing?: boolean;
@@ -64,7 +68,11 @@ export function openLocalQuickStartWebview(
         title: vscode.l10n.t('Your own DocumentDB'),
         webviewName: 'localQuickStart',
         panelViewType: 'vscode-documentdb-local-quick-start',
-        config: { ...initialData, feedbackPermitted: isFeedbackPermitted() },
+        config: {
+            ...initialData,
+            feedbackPermitted: isFeedbackPermitted(),
+            disableHighlightOnHover: SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
+        },
         context: trpcContext,
         viewColumn: vscode.ViewColumn.Active,
         icon: {

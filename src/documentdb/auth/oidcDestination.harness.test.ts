@@ -113,17 +113,16 @@ function notify(): void {
 }
 
 function useSrv(records: () => dns.SrvRecord[]): void {
-    vi.mocked(dns.promises.resolve).mockImplementation((async (
-        hostname: string,
-        rrtype: string,
-    ): Promise<dns.SrvRecord[] | string[][]> => {
-        expect(hostname).toBe(rrtype === 'TXT' ? SEED : `_mongodb._tcp.${SEED}`);
-        if (rrtype === 'TXT') {
-            return [[]];
-        }
-        expect(rrtype).toBe('SRV');
-        return records();
-    }) as typeof dns.promises.resolve);
+    vi.mocked(dns.promises.resolve).mockImplementation(
+        async (hostname: string, rrtype: string): Promise<dns.SrvRecord[] | string[][]> => {
+            expect(hostname).toBe(rrtype === 'TXT' ? SEED : `_mongodb._tcp.${SEED}`);
+            if (rrtype === 'TXT') {
+                return [[]];
+            }
+            expect(rrtype).toBe('SRV');
+            return records();
+        },
+    );
 }
 
 function hello(): Record<string, unknown> {

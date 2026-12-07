@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { type DiagnosticsTarget } from '../../../connectionDiagnostics/types';
+import { settingsKeys } from '../../../settingsKeys';
 import { type EphemeralClusterCredentials } from '../../../tree/documentdb/ClusterItemBase';
 import { ConnectionSourceUnavailableError } from '../../../tree/documentdb/diagnosticCredentialRead';
 import { isFeedbackPermitted } from '../../../utils/feedbackPermission';
@@ -20,6 +21,10 @@ import { type ConnectionDiagnosticsConfiguration } from './connectionDiagnostics
 
 vi.mock('../../_integration/openAppWebview', () => ({ openAppWebview: vi.fn() }));
 vi.mock('../../../utils/feedbackPermission', () => ({ isFeedbackPermitted: vi.fn(() => true) }));
+const settings = vi.hoisted(() => new Map<string, unknown>());
+vi.mock('../../../services/SettingsService', () => ({
+    SettingsService: { getSetting: vi.fn((key: string) => settings.get(key)) },
+}));
 vi.mock('../../../extensionVariables', async () => {
     const vscodeMock = await import('vscode');
     return { ext: { context: { extensionUri: vscodeMock.Uri.file('/fixture/extension') } } };
@@ -52,6 +57,7 @@ function open(clusterId: string, treeId?: string): ReturnType<typeof openConnect
 describe('openConnectionDiagnostics', (): void => {
     beforeEach((): void => {
         vi.clearAllMocks();
+        settings.clear();
         opened.length = 0;
         vi.mocked(openAppWebview).mockImplementation(
             <T>(options: OpenAppWebviewOptions<T>): AppWebviewController<T> => {
@@ -119,6 +125,7 @@ describe('openConnectionDiagnostics', (): void => {
             connectionName: 'Connection fixture',
             diagnosticsSessionId: result.diagnosticsSessionId,
             feedbackPermitted: true,
+            disableHighlightOnHover: false,
         });
         expect(opened[0].context).toMatchObject({
             session: { subject: { target: { clusterId: 'fixture' }, entryPoint: 'contextMenu' } },
@@ -146,6 +153,14 @@ describe('openConnectionDiagnostics', (): void => {
         vi.mocked(isFeedbackPermitted).mockReturnValueOnce(false);
         open('fixture');
         expect(opened[0].config.feedbackPermitted).toBe(false);
+    });
+
+    it('passes the hover-highlight opt-out read when the panel opens', (): void => {
+        settings.set(settingsKeys.disableHighlightOnHover, true);
+
+        open('fixture');
+
+        expect(opened[0].config.disableHighlightOnHover).toBe(true);
     });
 
     it.each([false, true])(

@@ -61,6 +61,9 @@ are preserved. Database/user field text remains escaped and untrusted. See the
 - **Schema is shared, not per-tab.** `SchemaStore` accumulates documents from the Collection View,
   the Playground, and the Shell against the same key. One surface feeding bad data degrades all of
   them.
+- **Schema cache commands are development-only.** `_DocumentDB: Developer: Show Schema Store Stats`
+  and `_DocumentDB: Developer: Clear Schema Cache` are available in the Extension Development Host, not in an
+  installed extension.
 - **Schema teardown precedes output-channel disposal.** Activation registers the store with
   `SchemaStore.registerForDisposal`, which keeps its logging dependency alive through final
   statistics reporting and cache/timer cleanup. A closed-channel exception must not interrupt

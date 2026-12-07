@@ -37,6 +37,7 @@ The three inline icons next to each collection node are (from left to right): **
 - [Hover Documentation](#hover-documentation)
 - [Real-Time Validation](#real-time-validation)
 - [Relaxed Query Syntax](#relaxed-query-syntax)
+- [Navigating Nested Results](#navigating-nested-results)
 - [Navigating to Other Features](#navigating-to-other-features)
 
 ## The Three Query Editors
@@ -97,6 +98,24 @@ The project editor controls which fields appear in the results. Use `1` to inclu
 ```
 
 > **Note:** You cannot mix inclusion and exclusion in the same projection, except for the `_id` field which can always be explicitly excluded.
+
+In Table View, selected projection fields remain as columns even when no returned document contains them or the query returns no documents. Missing values are shown as unset, not as `null`. Fields actually returned on the current page also appear, including fields missing from some rows. Root `_id` stays first when returned or included by the projection. Exclusion-only projections discover columns from returned documents. Clear the projection and run the query again to restore normal column discovery.
+
+### Copy a Table or Tree cell
+
+Use native **Copy**, **Ctrl+C** (**Cmd+C** on macOS), or a platform alternative such as **Ctrl+Insert** to copy the focused cell. To open its menu, press **Shift+F10** or the **Context Menu** key. Right-clicking instead opens the menu for the clicked cell, regardless of focus or row selection.
+
+- A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
+- Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.
+- Table cells and Tree **Value** cells copy the full returned value by default. The cell menu's **Copy Cell Value** does the same. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` is required.
+
+Value cells also offer **Copy As**:
+
+- **Shell Literal**: The default, ready to paste into a filter or shell expression. A string is quoted and escaped; an ObjectId is copied as `ObjectId("...")`.
+- **Display Text**: The text shown in the grid, including a preview or count when applicable, without icons or accessibility labels.
+- **Extended JSON (Canonical)**: The full value with the BSON type information available from the driver. It cannot recover numeric subtypes the driver already converted.
+
+A missing field or stale result leaves the clipboard unchanged. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
 
 ## Writing Sort Expressions
 
@@ -237,6 +256,73 @@ The Collection View editors accept relaxed JavaScript expression syntax, not jus
 | Comments                        | `{ /* filter */ name: "Alice" }`    |    Yes     |
 
 This is a significant improvement over earlier versions of the extension, which required strict JSON and didn't support BSON constructors or unquoted keys.
+
+## Navigating Nested Results
+
+In **Table View**, focus an object cell and press **Enter**, or double-click the cell, to step into
+that field. After **Enter**, focus moves to the same document row's `_id` cell, so you can continue
+with the arrow keys or press **Space** to select that row. To return one level, press
+**Backspace** on a cell or column header in a nested table, or use **Level Up**. After
+**Backspace** from a cell, focus returns to the object cell in the same document if available,
+or to another cell in the grid. From a column header, focus stays in the header row. Activate an
+ancestor breadcrumb to jump back to it, or choose **Root Level** to return to the document root.
+The help beside the navigation controls describes the breadcrumb and Level Up actions.
+
+In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
+The chevron button beside the field also toggles expansion. New results start collapsed. If a
+refresh removes the nested cell you were on, focus returns to the same column of its root row,
+or the first row if the root is no longer present. Focus on another control stays there.
+
+Table object cells preview their first two fields, with placeholders for nested objects and
+arrays. Tree containers show their direct field or element count; arrays with more than ten
+elements show the count without expanding.
+
+See [Copy a Table or Tree cell](#copy-a-table-or-tree-cell) for Copy and Copy As behavior.
+Cells do not support selecting a substring.
+
+In either grid, use the arrow keys to move through visible cells and **Tab** or **Shift+Tab** to
+move forward or backward through the grid. In Table View, if rows are selected, press plain
+**Escape** once to clear the selection while keeping focus on the current cell or header. Press
+**Escape** again to return focus to the view picker. After clearing, press **Space** on a focused
+data cell to select only that row if desired. With no selected rows, **Escape** returns to the
+view picker immediately; in Tree View it exits immediately as well. A popup that handles
+**Escape** takes precedence.
+
+A brief polite Escape hint is announced once on entry to Table or Tree, not on each cell move.
+Switching windows alone does not repeat the hint.
+
+To suppress hover-only row or item highlights in Collection View, enable
+`documentDB.accessibility.disableHighlightOnHover` and close and reopen the affected view. The preference
+also applies to Indexes, Cluster Dashboard namespace rows, Connection Diagnostics check rows and
+Local Quick Start status and setup-setting rows. Reduced motion suppresses these highlights
+immediately, even when the setting is off. Focus, selection, actionable controls and keyboard
+feedback remain visible.
+
+### Results Column Widths
+
+In Table and Tree, drag a column header edge to choose its width. With a header focused, you can
+also use **Ctrl+Arrow Left** or **Ctrl+Arrow Right** (**Cmd+Arrow** on macOS), or double-click the
+resize handle to fit the visible content.
+
+For a single-pointer or keyboard-only alternative, open the focused column header's context menu
+with a pointer, the **Context Menu** key, or **Shift+F10**, then choose:
+
+- **Set Column Width…** to enter an exact width in pixels: 50–2000 in Table, 100–2000 in Tree.
+  The prompt starts with the column's current rendered width. Cancel leaves the layout unchanged.
+- **Size Column to Fit** to fit the header and the values currently rendered in that column, like
+  double-clicking the column edge. This uses no new database query and is not limited to Table's
+  320 px automatic width.
+
+Both menu actions apply only to the selected column and store an explicit width. Automatic columns
+can reflow when the pane changes width, while explicitly resized or content-fitted columns stay
+fixed. In Table, neighboring columns stay still during pointer resizing, spare space is shared
+among automatic columns when they fit, and an all-manual layout may leave unused space. Tree
+automatic columns keep normal automatic sizing.
+
+Table manual widths are remembered for each inspected Table path while Collection View stays open,
+including across pages and Table/Tree/JSON view switches. Running a different query or closing the
+panel clears them; automatic widths are measured again for the available pane. Tree manual widths
+last while the Tree view stays open and are not remembered across view switches.
 
 ## Navigating to Other Features
 

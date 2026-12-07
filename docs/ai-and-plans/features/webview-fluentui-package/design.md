@@ -37,6 +37,12 @@ Three entries.
 
 Not in v1: `./tokens` (0008), `./styles.css` (0010), `./testing`.
 
+`StatusList.rowHighlight` selects whole-row highlighting (`none`, `hover`, `focus`, or `hover-and-focus`).
+Hover and visible keyboard focus are independent triggers; neither changes the indicators on controls
+inside a row. Consumers map their accessibility settings to the appropriate mode. The list and its
+items own their `list` and `listitem` roles so forwarded DOM props cannot break the list semantics or
+the role-based row highlighting.
+
 `./monaco` is Fluent-free on purpose. It shares the colour source, not the adaptation - see §3 - and
 its data is structurally assignable to `monaco.editor.IStandaloneThemeData` so that the consumer
 needs no cast and the package needs no Monaco dependency.

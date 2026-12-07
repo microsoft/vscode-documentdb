@@ -15,6 +15,7 @@ export {
     type StatusListItemProps,
     type StatusListItemStatus,
     type StatusListProps,
+    type StatusListRowHighlight,
 } from './StatusList.types.js';
 export { StatusListDetailsFacts, StatusListDetailsMessage, StatusListDetailsSection } from './StatusListDetails.js';
 export { StatusListItem } from './StatusListItem.js';

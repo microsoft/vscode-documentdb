@@ -68,13 +68,13 @@ Opening one panel does not evaluate every view module.
 Rolldown's `output.codeSplitting.groups` replaces the deprecated `manualChunks` / `advancedChunks`.
 The groups capture modules in this priority order:
 
-| Group            | `priority` | Match                                                                                    |
-| ---------------- | ---------- | ---------------------------------------------------------------------------------------- |
-| `preload-helper` | `50`       | Vite's virtual preload helper.                                                           |
-| `react`          | `40`       | `react`, `react-dom`, `scheduler`.                                                       |
-| `fluentui`       | `30`       | `@fluentui`, `@griffel`.                                                                 |
-| `slickgrid`      | `20`       | `slickgrid-react`, `@slickgrid-universal`.                                               |
-| `monaco`         | `10`       | `monaco-editor`, `@monaco-editor`, and the plugin's `monacoVirtualModulePrefix` modules. |
+| Group             | `priority` | Match                                                                                    |
+| ----------------- | ---------- | ---------------------------------------------------------------------------------------- |
+| `preload-helper`  | `50`       | Vite's virtual preload helper.                                                           |
+| `react`           | `40`       | `react`, `react-dom`, `scheduler`.                                                       |
+| `fluentui`        | `30`       | `@fluentui`, `@griffel`.                                                                 |
+| `react-data-grid` | `20`       | `react-data-grid`.                                                                       |
+| `monaco`          | `10`       | `monaco-editor`, `@monaco-editor`, and the plugin's `monacoVirtualModulePrefix` modules. |
 
 Order matters because `includeDependenciesRecursively` remains at its default, enabled:
 a group also takes its dependencies that earlier groups have not captured. Capturing Monaco
@@ -84,10 +84,10 @@ without introducing circular chunks.
 
 There is deliberately no catch-all vendor group. A group shared by the entry and a lazy view
 would hoist the view's dependencies into the entry's static graph. React and Fluent UI are
-needed by the entry; Monaco remains behind editor views, and SlickGrid behind Collection View.
+needed by the entry; Monaco remains behind editor views, and React Data Grid behind Collection View.
 Other modules are split automatically. L1 requires each registry-backed lazy chunk and excludes
-Monaco/SlickGrid from Local Quick Start and Atlas Credentials. L2 checks actual fetched chunks
-and SlickGrid's rendered rows/styles, not just an apparent drop in `views.js` size.
+Monaco/React Data Grid from Local Quick Start and Atlas Credentials. L2 checks actual fetched chunks
+and Collection View's rendered application and Monaco, not just an apparent drop in `views.js` size.
 
 ### Monaco features and workers
 
@@ -134,7 +134,7 @@ worker check.
 | `server.host: '127.0.0.1'`, `server.port: 18080`, `server.strictPort: true` | `npm run watch:views` binds locally at the fixed port expected by the host. A busy port must fail, not silently move to a URL outside the development CSP.                                                                                                                                                                                                                                                                           |
 | `server.origin: 'http://localhost:18080'`                                   | Match `WebviewController`'s `DEFAULT_DEV_SERVER_HOST` exactly for absolute asset and worker URLs, even though the listener binds to `127.0.0.1`.                                                                                                                                                                                                                                                                                     |
 | `server.cors: { origin: allowedDevOrigins }`                                | Allow module fetches from `vscode-webview://` pages and Vite's local-machine origins, including Blob-worker fetches, without accepting arbitrary origins.                                                                                                                                                                                                                                                                            |
-| `optimizeDeps.include`                                                      | Pre-bundle Fluent UI/Griffel, React (including JSX runtimes), SlickGrid, the Monaco React wrapper, and `monaco.optimizeDepsInclude` (all feature/API/language imports plus the JavaScript tokenizer) together. Avoid first-editor re-optimization, page reloads and split Monaco identities.                                                                                                                                         |
+| `optimizeDeps.include`                                                      | Pre-bundle Fluent UI/Griffel, React (including JSX runtimes), React Data Grid, the Monaco React wrapper, and `monaco.optimizeDepsInclude` (all feature/API/language imports plus the JavaScript tokenizer) together. Avoid first-editor re-optimization, page reloads and split Monaco identities.                                                                                                                                   |
 | `server.warmup.clientFiles`                                                 | Transform the entry and `./src/webviews/**/*.tsx` early to reduce first-panel latency; this is not a production eager-import boundary.                                                                                                                                                                                                                                                                                               |
 | [webview-dev-entry.mjs](./webview-dev-entry.mjs)                            | Serve `/views.js` without a prebuilt disk entry. Its first import is a separate React Refresh preamble module, then it re-exports the source entry's `render`. plugin-react normally injects the preamble into `index.html`, which this host does not use; a separate allowed-origin module avoids adding an inline script/nonce to the template. The middleware supplies CORS itself because it runs before Vite's CORS middleware. |
 | [webview-scenarios.mjs](./webview-scenarios.mjs)                            | Serve-only L2-dev index, typed scenario pages and runner endpoints via `ssrLoadModule`. Unknown routes return 404; source/HMR/asset requests pass to Vite. Nothing is added to production bundles.                                                                                                                                                                                                                                   |
@@ -213,18 +213,13 @@ rather than reproducing webpack's CommonJS resolution globally. The `module` con
 `tslib.es6.mjs`, so no `tslib` alias is needed. Treat resolution changes as runtime changes,
 not just size optimizations.
 
-One targeted exception is `resolve.alias` for `/^@azure\/arm-resources-subscriptions$/`, pointing
-to `require.resolve('@azure/arm-resources-subscriptions')`, its CommonJS `dist/index.js`.
-**G5-I01:** azureauth uses `Promise.resolve().then(() => require('x'))`, TypeScript's lowered
-dynamic import. When `x` resolved to ESM, Rolldown 1.0.3 emitted a call to its ESM initializer
-that returned `undefined`, not the module namespace; reading `SubscriptionClient` then failed.
-Pinning this package to CommonJS restores the expected result without rewriting dependencies.
-`TODO(#990)` tracks upgrading azureauth to real `import()` and removing the alias in
-[#990](https://github.com/microsoft/vscode-documentdb/issues/990). There is no L1 invariant for
-this lowering bug, and L3 does not call Azure discovery; the build-time
-[lowered-import probe](../verification/README.md#bson-identity-runtime) bundles the same lowered
-`require` with this config and fails without the alias. Re-test discovery and
-both azureauth subscription-provider paths when removing the workaround.
+The older azureauth CommonJS build needed an alias for `@azure/arm-resources-subscriptions`
+because Rolldown could return `undefined` instead of its module namespace (G5-I01).
+[#990](https://github.com/microsoft/vscode-documentdb/issues/990) removed that workaround:
+azureauth v6 uses static ESM subpath imports. The
+[Azure ARM ESM probe](../verification/README.md#azure-arm-esm-runtime) checks those exports
+and their ESM provenance with the production host config. L3 activation does not exercise
+live Azure Discovery.
 
 ### Externals: deliberate runtime requests
 
@@ -316,20 +311,20 @@ for a downloaded VSIX; unrelated local reports cannot establish provenance.
 
 See [verification commands and limits](../verification/README.md) for complete recipes.
 
-| Setting / boundary                                               | Guard                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `views.js`, `preserveEntrySignatures`, relative chunk/asset URLs | L1 named `render`, packaged literal imports / `new URL(..., import.meta.url)` targets, report hashes; L2 network, CSP and preload diagnostics.                                                                                                                                                                                            |
-| `cssCodeSplit`, CSS injection, fonts-as-files                    | L2 computed styles, font requests and marked-CSS removal negative control; L1 literal asset targets.                                                                                                                                                                                                                                      |
-| `React.lazy`, group priority, no catch-all vendor                | L1 registry-backed lazy chunks and lightweight-view exclusions; L2 fetched chunks and grid interop.                                                                                                                                                                                                                                       |
-| Monaco worker format and Blob trampoline                         | L1 worker targets / nonliteral import budget; L2 actual editor worker responses; installed-VSIX real-origin check.                                                                                                                                                                                                                        |
-| Dev origin, preamble, optimization/warmup, readiness hooks       | L2-dev source scenarios; F5/HMR/rapid-save checks. L1 rejects the production dev-server strings; it does not test HMR.                                                                                                                                                                                                                    |
-| Host ESM loader, strict exports, banner/global handling          | L1 required entries, extension dynamic boundary and Kubernetes startup exclusion; L3 activation, late commands, clean logs and activation-error proof.                                                                                                                                                                                    |
-| Host `keepNames`                                                 | L1 `keptClassName` (`UserCancelledError`) and `keepnames-class-name-lost` negative control.                                                                                                                                                                                                                                               |
-| BSON aliases                                                     | L1 implementation count per graph; runtime `bson-identity` probe with alias-removed control.                                                                                                                                                                                                                                              |
-| Azure alias / optional externals / default resolution conditions | L3 normal startup only; targeted discovery, auth, proxy and worker tests for paths it does not exercise. G5-I01 has no dedicated automated invariant.                                                                                                                                                                                     |
-| CommonJS plugin and copied assets                                | L1 required `.cjs`, CommonJS `import.meta` rejection, manifest paths and `runtimeAssets`; TS-server completions/hover check separately.                                                                                                                                                                                                   |
-| Bundle-report ownership / `append`                               | L1 report-to-VSIX hashes and host-owned graph closure; proof controls reject missing/unowned chunks.                                                                                                                                                                                                                                      |
-| Overall loading cost                                             | Warning-only [size report](../verification/README.md#size-report-warning-only): full host graphs, `mainStartup`, views entry/per-view JavaScript closures, `viewsAssets` for all report-owned non-script view assets, each worker and compressed VSIX, compared with the base branch on PRs. A smaller entry alone is not a smaller view. |
+| Setting / boundary                                                 | Guard                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `views.js`, `preserveEntrySignatures`, relative chunk/asset URLs   | L1 named `render`, packaged literal imports / `new URL(..., import.meta.url)` targets, report hashes; L2 network, CSP and preload diagnostics.                                                                                                                                                                                            |
+| `cssCodeSplit`, CSS injection, fonts-as-files                      | L2 computed styles, font requests and marked-CSS removal negative control; L1 literal asset targets.                                                                                                                                                                                                                                      |
+| `React.lazy`, group priority, no catch-all vendor                  | L1 registry-backed lazy chunks and lightweight-view exclusions; L2 fetched chunks and grid interop.                                                                                                                                                                                                                                       |
+| Monaco worker format and Blob trampoline                           | L1 worker targets / nonliteral import budget; L2 actual editor worker responses; installed-VSIX real-origin check.                                                                                                                                                                                                                        |
+| Dev origin, preamble, optimization/warmup, readiness hooks         | L2-dev source scenarios; F5/HMR/rapid-save checks. L1 rejects the production dev-server strings; it does not test HMR.                                                                                                                                                                                                                    |
+| Host ESM loader, strict exports, banner/global handling            | L1 required entries, extension dynamic boundary and Kubernetes startup exclusion; L3 activation, late commands, clean logs and activation-error proof.                                                                                                                                                                                    |
+| Host `keepNames`                                                   | L1 `keptClassName` (`UserCancelledError`) and `keepnames-class-name-lost` negative control.                                                                                                                                                                                                                                               |
+| BSON aliases                                                       | L1 implementation count per graph; runtime `bson-identity` probe with alias-removed control.                                                                                                                                                                                                                                              |
+| Azure ARM ESM / optional externals / default resolution conditions | Production host probe for ARM exports and ESM provenance; L3 activation; targeted discovery, auth, proxy and worker tests for paths activation does not exercise.                                                                                                                                                                         |
+| CommonJS plugin and copied assets                                  | L1 required `.cjs`, CommonJS `import.meta` rejection, manifest paths and `runtimeAssets`; TS-server completions/hover check separately.                                                                                                                                                                                                   |
+| Bundle-report ownership / `append`                                 | L1 report-to-VSIX hashes and host-owned graph closure; proof controls reject missing/unowned chunks.                                                                                                                                                                                                                                      |
+| Overall loading cost                                               | Warning-only [size report](../verification/README.md#size-report-warning-only): full host graphs, `mainStartup`, views entry/per-view JavaScript closures, `viewsAssets` for all report-owned non-script view assets, each worker and compressed VSIX, compared with the base branch on PRs. A smaller entry alone is not a smaller view. |
 
 L2 and L2-dev use fixture backends and ordinary browser origins. L3 is installed-VSIX activation,
 not discovery, playground execution or a complete editor workflow suite. Do not weaken the CSP

@@ -1,0 +1,502 @@
+---
+feature: data-grid
+kind: decisions
+status: active
+created: 2026-11-26
+---
+
+# Data grid decisions
+
+G1 was released by the operator on 2026-11-26. These entries record the accepted decisions;
+implementation remains subject to the planned work items and later gates.
+
+| #    | Decision                                          | Status                    | Changed from the proposal?                            | Date       | PR    |
+| ---- | ------------------------------------------------- | ------------------------- | ----------------------------------------------------- | ---------- | ----- |
+| 0001 | React Data Grid, beta candidate and document tree | Accepted                  | Exact pin and VS Code support floor finalized         | 2026-11-26 | —     |
+| 0002 | Migration workflow and menus                      | Accepted                  | Playwright checks are on demand, not in CI            | 2026-11-26 | —     |
+| 0003 | Confirmed migration scope                         | Accepted                  | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
+| 0004 | RDG migration review outcomes                     | Accepted                  | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
+| 0005 | Object `_id` values with integer-like keys        | Accepted                  | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
+| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted                  | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
+| 0007 | Column-width hold release and width scope         | Accepted                  | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
+| 0008 | Position-based Tree node keys                     | Accepted                  | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
+| 0009 | Header-menu column sizing without dragging        | Accepted                  | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
+| 0010 | Additive projection header hints                  | Accepted                  | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
+| 0011 | Synchronous native value Copy                     | Partly superseded by 0012 | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
+| 0012 | Native value Copy uses a host clipboard write     | Accepted                  | Placeholder only in remote sessions                   | 2026-12-07 | —     |
+
+## 0001 - React Data Grid, beta candidate and document tree
+
+**Status:** Accepted · **Date:** 2026-11-26
+
+### Question
+
+Which grid foundation and tree implementation should the migration use?
+
+### Decision
+
+Replace SlickGrid with upstream React Data Grid, without a fork, exact-pinned to
+`react-data-grid@7.0.0-beta.64`. WI-4a installs the dependency; the pin is not yet installed.
+Set the VS Code support floor to `^1.123.0`, committed in `a81d40fc`. The operator accepted the
+shipped-release evidence and beta.64 standalone Chromium 148 smoke in lieu of an exact stable
+1.123.0 workbench smoke; that workbench run was not done. No compatibility shim is required.
+
+Build the arbitrary-depth document tree in the application rather than treating RDG's `TreeDataGrid`
+as a drop-in. Keep a grid-neutral boundary.
+
+Reopen the grid choice if SlickGrid's row selection and tree pass a future screen-reader check, if
+RDG stalls or its API changes make exact pinning unworkable, or if the RDG tree or selection cannot
+meet the accessibility gate after the planned retry.
+
+### Evidence
+
+- [Grid scorecard: priorities and conclusion](./grid-scorecard.md#our-priorities),
+  [scorecard conclusion](./grid-scorecard.md#conclusion), and
+  [sensitivity](./grid-scorecard.md#sensitivity).
+- [RDG version recommendation and runtime caveats](./react-data-grid-capabilities.md#1-version-matters-more-than-the-beta-label-alone),
+  [arbitrary document tree limitations](./react-data-grid-capabilities.md#3-available-library-features-that-are-not-cheap-database-features).
+- [Tree parity contract](./migration-parity.md#3-tree-view-is-a-separate-release-gate).
+- [Iteration 1 guiding rules](./iterations/01-rdg-migration-plan.md#guiding-rules) and
+  [reversal trigger](./iterations/01-rdg-migration-plan.md#cross-cutting).
+- [Iteration 2 G1](./iterations/02-rdg-execution-plan.md#g1-scope-pin-interfaces-gestures-operator-decision-gate)
+  and [tree/selection escalation](./iterations/02-rdg-execution-plan.md#escalations).
+- [Accepted VS Code 1.123.0 release evidence](./iterations/02-rdg-execution-plan.md#candidate-minimum-for-beta64)
+  and [WI-4a support-floor change](./iterations/02-rdg-execution-plan.md#work-item-detail).
+
+## 0002 - Migration workflow and menus
+
+**Status:** Accepted · **Date:** 2026-11-26
+
+### Question
+
+How should the migration be organized, verified and integrate any grid menus?
+
+### Decision
+
+Use one feature branch, with no SlickGrid/RDG coexistence and automation-first verification.
+Playwright contract checks run on demand only, not in CI. If a grid menu is later needed, use native
+VS Code context menus with the
+`webview/context` contribution, `data-vscode-context` on the target and host-executed commands, not
+Fluent UI or grid-owned menus. The migration plan adds no menus; this rule applies if a menu is
+introduced later.
+
+### Evidence
+
+- [Iteration 1 work organization](./iterations/01-rdg-migration-plan.md#how-the-work-is-organised)
+  sets out the feature branch, no coexistence, automation-first verification and native-menu
+  approach.
+- [Iteration 2 WI-0a](./iterations/02-rdg-execution-plan.md#step-0) assigns drafting decisions to
+  this entry and branch creation to the leader.
+- [G1 decision](./iterations/02-rdg-execution-plan.md#g1-scope-pin-interfaces-gestures-operator-decision-gate)
+  confirms on-demand Playwright checks.
+
+## 0003 - Confirmed migration scope
+
+**Status:** Accepted · **Date:** 2026-11-26
+
+### Question
+
+Which proposed migration scope rows are confirmed?
+
+### Decision
+
+Retain all M1–M7 and K1–K11 rows in the iteration 1 scope tables as requirements. Treat D1–D10 as
+RDG defaults. The linked tables remain the definitions of those rows; this entry records their
+accepted status.
+
+Accept C1–C8 and the assigned per-item models as written in the G1 plan.
+
+The exact pin is `react-data-grid@7.0.0-beta.64`, with VS Code minimum `^1.123.0`; Playwright
+contract checks are on demand only, not in CI. The row gestures are provisional until G2: click
+selects one row; Ctrl/Cmd+click or Space toggles; Shift+click or Shift+Space extends; Enter on an
+object cell steps in. Shift+Arrow is future cell-range work (F-3), not part of this migration.
+
+For O1–O5:
+
+- **O1:** Keep the current nested root-`_id` presentation.
+- **O2:** Keep tree siblings in Field-ascending order.
+- **O3:** Withhold document actions when identity is not reliable.
+- **O4:** All browsable rows remain selectable, even without a safe action target; selection does
+  not imply action eligibility.
+- **O5:** Cross-page/shard uniqueness mitigation is out of scope. Continue surfacing existing
+  server errors, but do not promise duplicate documents will cause an error.
+
+### Evidence
+
+- [Iteration 1 proposed scope and operator scope check](./iterations/01-rdg-migration-plan.md#scope-what-the-migration-replicates).
+- [Iteration 2 G1 decisions](./iterations/02-rdg-execution-plan.md#g1-scope-pin-interfaces-gestures-operator-decision-gate)
+  and [WI-0b](./iterations/02-rdg-execution-plan.md#work-item-detail).
+- [Accepted runtime and support-floor evidence](./iterations/02-rdg-execution-plan.md#candidate-minimum-for-beta64).
+- [Accepted interface spec and O1–O5](./iterations/02-rdg-execution-plan.md#wi-1c-interface-spec).
+- [No-loss contract](./migration-parity.md), which inventories current behavior but does not itself
+  determine the migration scope.
+
+## 0004 - RDG migration review outcomes
+
+**Status:** Accepted · **Date:** 2026-11-27
+
+### Question
+
+Which findings from the iteration 3 review change #1142 before handover, and which
+simplifications are applied?
+
+### Decision
+
+The operator's direction for this review was to avoid over-engineering and keep the code easy to
+maintain. Items the operator did not address individually take the reviewer's recommendation.
+
+- **R1:** Document View save keeps a falsy `_id` (`0`, `false`, `""`, `null`) by checking for an
+  own `_id` property instead of truthiness. Add without an `_id` still generates one.
+- **R2:** after keyboard step-in, focus moves to the root `_id` cell of the same row.
+- **R3:** the packaged L2 check requires Collection View results.
+- **R4:** no code change; the review thread is answered with the trigger analysis.
+- **R5:** Table cells drop the BSON type tooltip. The type glyph is hidden from assistive
+  technology, and the full type name is visually hidden text before the value, so a focused cell
+  reads, for example, "Int32 7". Missing-field cells keep "This field is not set".
+- **S1–S5:** collapse the overlapping stale-reply guards; use one selection-to-targets helper;
+  step-in keeps only the current-page check, a defined field, the `_id` rule from O1 (with a
+  comment) and the object-type check; remove `isRootId` from the wire type, cell props and tests;
+  extract the inline Escape handler.
+- **S6–S8:** keep the identity and column-key design, the `useTreeRows` reset and the
+  verification infrastructure as they are.
+
+### Evidence
+
+- [Iteration 3 review: author decisions](./iterations/03-rdg-migration-review.md#author-decisions)
+  and the [simplicity pass](./iterations/03-rdg-migration-review.md#simplicity-pass).
+- `isRootId` was added in this migration and never read; the nested-`_id` handling is the older,
+  separate O1 rule. See S3–S4 provenance in the same review.
+
+## 0005 - Object `_id` values with integer-like keys
+
+**Status:** Accepted · **Date:** 2026-11-27
+
+### Question
+
+Can document actions safely target an object `_id` whose keys change order when read, and should
+a comparator make `_id` equality order-insensitive?
+
+### Decision
+
+Extend O3: withhold View, Edit and Delete for an object `_id` that, at any depth, has more than
+one key where any key is integer-like (`/^(0|[1-9]\d*)$/`). JavaScript lists such keys first, so
+the driver's plain-object read changes the stored order, and the server compares embedded
+documents including field order. Rows stay browsable and selectable (O4). The check may also
+withhold an `_id` whose stored order happens to match; that is accepted.
+
+Rejected alternatives:
+
+- An order-insensitive comparator: it would merge `_id`s that the server keeps distinct, and it
+  cannot change the server filter, where the mismatch happens.
+- Exact identity from raw BSON bytes with `Map` filters: correct, but too large for a rare shape.
+- Won't fix: it leaves a possible wrong-document delete and a false "deleted" message.
+
+Telling the user why actions are unavailable, with a link to a manual page, is follow-up
+[#1144](https://github.com/microsoft/vscode-documentdb/issues/1144). The adjacent Document View
+type change on save is tracked separately in
+[#1145](https://github.com/microsoft/vscode-documentdb/issues/1145).
+
+Reopen if js-bson gains order-preserving deserialization (upstream NODE-4508), or if users
+report such `_id`s often enough to justify exact identity.
+
+### Evidence
+
+- [Object `_id` field order and document identity](./iterations/04-object-id-field-order.md),
+  including the offline `bson` 7.2.0 experiment in its appendix. Server matching follows the
+  MongoDB documentation and was not reproduced; DocumentDB was not verified.
+
+## 0006 - UX review: sizing gate, previews, copy and hover
+
+**Status:** Accepted; implemented on the feature branch, manual checks pending · **Date:** 2026-11-30
+
+These O-numbers refer to the [iteration 6 UX review](./iterations/06-rdg-ux-review.md),
+not the earlier migration gates.
+
+- **O1 — approve the evaluation, not the width policy.** Prototype stable neighbors during
+  header drag and reflow of automatic columns on pane resize. Stop for the operator to test
+  it under F5 before proceeding. Decide the policy and automatic width cap at that hands-on
+  test; if it cannot run yet, leave them undecided.
+- **O2 — B in Table, A in Tree.** Preserve at-a-glance comparison by previewing the first two
+  fields in Table. Use short type placeholders for nested objects and arrays; do not recurse
+  or stringify them. In Tree, show direct field/element counts; contents can be expanded there
+  within the existing expansion limit.
+- **O3 — B now, C later.** Replace native substring selection with active-cell display-text
+  copy (Ctrl/Cmd+C) in the migration. It can copy a preview as shown. Host-backed typed copy
+  (e.g. EJSON) is future work and must not derive its output from that preview.
+- **Item 6 — either preference suppresses hover.** Disable pointer tracking in Table and Tree
+  when the extension opt-out is true **or** reduced motion is enabled. Preserve keyboard focus
+  and selection feedback. The setting is `documentDB.accessibility.disableHighlightOnHover`, default
+  `false`; the setting description must say reduced motion overrides it. The follow-up rollout
+  reuses this rule for Collection View Indexes, Cluster Dashboard namespace rows, Connection
+  Diagnostics check rows and Local Quick Start status and setup-setting rows. Workbench-rendered
+  surfaces and control/link/tool-tip hover states stay outside its scope.
+- **Item 7 — keep the Escape hint on entry.** Announce it once per entry to Table or Tree,
+  not on each cell move. With Table rows selected, Escape clears selection before a second
+  press exits. NVDA/Narrator checks verify delivery; they do not reopen the feature decision.
+
+### F5 follow-up - selected prototypes, not final cap
+
+The operator tested the sizing prototype in `cf26da52d`: drag stability, manual resizing
+above the trial cap, pane resizing, paging and all-manual layouts passed. Offscreen behavior
+was inconclusive. They reported that stepping out loses prior manual widths and that six or
+seven columns leave unused pane space, then requested proposals before closing the gate.
+
+The operator selected these follow-ups and explicitly approved recording the choices here:
+
+- **Content cap, then fill:** bound content-fit sizing and distribute remaining pane space
+  equally as extra width among automatic columns. Manual widths are not stretched. The final
+  allocated automatic width may exceed the content-fit cap.
+- **Panel-lifetime path cache:** keep manual widths in memory per executed query and visited
+  path, restoring them on return. The cache survives Tree/JSON view switches within the same
+  Collection View; a different query or panel close resets it. Do not cache stale automatic
+  layouts or persist widths/query text across sessions.
+
+These choices authorize the next prototypes, not release of G-F5. The cap field was left
+blank; 320 px remains the existing trial value, not a finalized numeric decision. Repeat F5
+for the changed sizing and path restoration before proceeding to the other UX work.
+See [iteration 07](./iterations/07-rdg-ux-execution-plan.md) for interfaces and evidence.
+
+### Final F5 acceptance
+
+After correction `c3a1461d`, the operator explicitly selected
+"Accept — the new F5 checks are complete" and "Keep 320 px".
+G-F5 is released. The accepted policy caps content-fit measurements at 320 px, then
+distributes spare pane space equally as extra width among automatic columns. Final
+allocated widths may exceed 320 px; explicit manual widths are not capped or stretched.
+The panel-lifetime manual path cache above is accepted with this policy.
+
+The operator requested a fresh-session handoff instead of continuing implementation there.
+At that handoff, O2, O3, hover suppression and the Escape entry hint remained authorized
+but unimplemented. Their continuation evidence is recorded in iteration 07.
+
+### Copy-command scope clarification
+
+On continuation, the operator explicitly selected **A - Native platform Copy**.
+Use RDG's native copy event for active-cell display text, including menu Copy
+and platform copy shortcuts such as Ctrl+Insert, rather than restricting the
+implementation to a remembered Ctrl/Cmd+C keydown. This clarifies O3's input
+route; typed copy and range selection remain out of scope.
+
+The display-only restriction was superseded on the unified Table/Tree Copy branch. See
+[the current design](./design.md) for native label and value Copy. Range selection remains out of scope.
+
+## 0007 - Column-width hold release and width scope
+
+**Status:** Accepted · **Date:** 2026-12-01
+
+### Question
+
+An over-engineering review of #1142 found that `useStableColumnWidths` released the resize
+hold with `setTimeout(0)` after `pointerup`, and checked the width scope in three places:
+a page-identity snapshot in the Table, a reset effect, and `sameScope` guards in callbacks.
+Can both be simpler without changing the accepted G-F5 behavior?
+
+### Decision
+
+- **Gesture-specific release.** A hold records the gesture that started it. A document
+  bubble-phase listener releases it on the event that ends that gesture in RDG: lost pointer
+  capture for a drag, `keyup` or `focusout` for keyboard resizing, and `dblclick` for
+  autosize. React's delegated handlers run first, so RDG has reported the final width.
+  `setTimeout(0)` was replaced because it depended on timing, not on RDG's event order.
+- **Scope set when the page is accepted.** Collection View attaches the executed query and
+  path to each Table page when it accepts the page. The hook resets its state during render
+  when that scope changes. The page-identity snapshot, reset effect and `sameScope` guards
+  were removed: the scope logic had been in three places.
+
+Rejected alternative:
+
+- Remounting the grid with `key` set to the scope: simpler state, but it loses the scroll
+  position and the focused cell.
+
+Deferred: freezing measured automatic widths as numbers.
+
+The release depends on RDG not stopping the propagation of those events, and on RDG calling
+`onColumnWidthsChange` before them. Recheck both on any RDG upgrade; see
+[#1151](https://github.com/microsoft/vscode-documentdb/issues/1151). If lost pointer capture
+never fires, the hold stays until the next gesture or column change.
+
+### Evidence
+
+- Ordering tests in `useStableColumnWidths.test.tsx` fail when the release listener is
+  registered in the capture phase instead.
+- `CollectionView.test.tsx` checks that each Table page keeps the query and path it was
+  loaded for, through step-in, view switches and a new query.
+
+## 0008 - Position-based Tree node keys
+
+**Status:** Accepted · **Date:** 2026-12-01
+
+The Tree key contract is `JSON.stringify([index, ...segments])`, where `index` is the document's
+zero-based position in the current page and path segments retain their field-string or array-index
+number types. Table row identity and document-action eligibility are unchanged and continue to
+use `documentId`/`rowKey`. This changes only Tree node identity; root labels and display values,
+field/path order, preorder, and the array expansion bound remain unchanged.
+
+This approval is recorded as WI-R1/C4 option A in the
+[Copilot PR review triage table](./iterations/08-copilot-pr-review-triage.md#operator-decisions-2026-12-01).
+
+## 0009 - Header-menu column sizing without dragging
+
+**Status:** Accepted · **Date:** 2026-12-02
+
+### Question
+
+[#776](https://github.com/microsoft/vscode-documentdb/issues/776) needs column resizing in
+Table and Tree with a single pointer, without dragging or a physical keyboard. How should
+**Size Column to Fit** measure the content, and how much of Table's width policy should Tree
+share?
+
+### Decision
+
+- **Native header menu.** **Set Column Width…** and **Size Column to Fit** are host commands
+  under `webview/context`. Each header gets its scoped `data-vscode-context` in a capture-phase
+  `contextmenu` listener, because RDG virtualizes headers. Collection View's context-menu
+  suppression exempts stamped headers, since VS Code ignores a prevented `contextmenu` event.
+- **Set Column Width…** uses a VS Code input box prefilled with the rendered width. It accepts
+  the column minimum up to 2000 px and stores `{ type: 'resized', width }` for that column only.
+- **Size Column to Fit uses RDG's own fit.** It sends a synthetic `dblclick` to the header's
+  `.rdg-resize-handle`, so RDG fits the column to `max-content` and reports a `resized` width.
+  It fits **rendered rows only**. The operator chose this for minimal code and accepted the
+  dependence on scroll position.
+- **Tree keeps RDG's automatic sizing.** Tree has three columns and holds only explicit
+  overrides in a plain `columnWidths` map. It does not use Table's 320 px cap, fill or holds.
+- **Focus.** After a command, and when the webview regains focus after the menu closed with
+  `body` active, focus returns to the invoking header. A later click on a data cell may need
+  a second click; the operator accepted this.
+
+Rejected alternatives:
+
+- **Measuring every loaded row ourselves** with canvas text metrics. It included offscreen
+  rows, but added measurement code that had to mirror cell fonts, padding and type glyphs.
+- **Deleting the width override to refit,** as Cosmos DB's Query Editor does. That is reset to
+  automatic, which belongs to [#1161](https://github.com/microsoft/vscode-documentdb/issues/1161),
+  and the result is not fixed when the pane resizes.
+- **A Fluent menu and dialog in the webview.** Decision 0002 requires native menus.
+- **Sharing `useStableColumnWidths` with Tree.** It imposed Table's automatic-width policy.
+
+Recheck the synthetic double-click and the header DOM on any RDG upgrade; see
+[#1151](https://github.com/microsoft/vscode-documentdb/issues/1151#issuecomment-7349846705).
+
+### Evidence
+
+- `DataViewPanelTable.test.tsx` and `DataViewPanelTree.test.tsx` cover exact width, Cancel,
+  one handle `dblclick` per fit, stable neighbors, pane-resize stability, menu context on a
+  header rendered after mount, and focus return after focus moved elsewhere.
+- An operator F5 pass on 2026-12-02 confirmed both commands, pointer and keyboard menus,
+  scrolled-in headers, Tree sizing and focus after Escape.
+
+## 0010 - Additive projection header hints
+
+**Status:** Accepted · **Date:** 2026-12-03 · **PR:** #1171
+
+### Decision
+
+Merge header hints from the executed projection with columns discovered from the current page.
+Hints retain selected columns even when every returned document lacks the field or the result
+is empty. They never hide fields returned by the data or manufacture rows, cell values,
+document identities or shared completion-schema knowledge.
+
+Root `_id` remains first when returned or hinted. Other hinted columns follow projection order,
+then additional returned columns follow discovery order. Positive selections and computed
+outputs contribute hints at the active nested path; exclusions do not. Inclusion projections
+retain their implicit root `_id` unless explicitly excluded.
+
+### Rationale and alternatives
+
+The operator approved additive hints because "it's just a hint and fields in data will still
+show up." This replaces the draft's result-only discovery and its no-columns-on-empty-result
+behavior, while retaining real data as the source of cell values.
+
+A dummy document was considered and rejected in favor of explicit column metadata: hints do
+not need synthetic result rows and cannot contaminate row identity, copy addresses or schema
+inference.
+
+## 0011 - Synchronous native value Copy
+
+**Status:** Partly superseded by [0012](#0012---native-value-copy-uses-a-host-clipboard-write) · **Date:** 2026-12-04
+
+### Decision and rationale
+
+The operator requires native platform Copy to copy complete shell literals from focused Table
+data and Tree Value cells, including collapsed containers and a complete returned Tree root.
+Headers and Tree Field/Type cells copy exact visible labels. Remove the custom full-value
+shortcut: it no longer distinguishes a different action.
+
+The host includes complete shell literals alongside populated rendered-page values. The shared
+document-level native Copy listener supplies `text/plain` synchronously before cancelling the
+event. This also handles desktop body-targeted Copy and immediate focus-then-copy without a
+focus-time request. Ownership follows focus rather than the event target, because Chromium
+targets the element holding the last text selection. Grid cells are `user-select: none`, so
+after the query editor had focus, Copy on a focused cell targets Monaco's textarea, and Monaco
+would copy its current line. Context-menu addresses, host clipboard writes and Copy As formats remain
+unchanged. Current-page guards reject stale value text.
+
+The operator approved recording the payload trade-off: full literals increase rendered-page
+size, especially for Tree ancestors, but allow native Copy to own one synchronous clipboard
+transaction. The former asynchronous host write left the native clipboard transaction active;
+it did not supply the value to that transaction. A keydown-only route would miss native Copy
+and platform alternatives; cancelling without supplying data can clear the clipboard. Neither
+is an acceptable substitute.
+
+## 0012 - Native value Copy uses a host clipboard write
+
+**Status:** Accepted · **Date:** 2026-12-07 · **Raised by:** operator review of #1179's payload cost
+
+### Question
+
+How should native Copy supply a focused Table or Tree value without precomputing every value's
+shell literal into each rendered page?
+
+### Decision
+
+The operator selected variant 1b of the
+[native Copy value source report](./iterations/10-native-copy-value-source.md): "I will adopt
+1b, and I agree with the vscode.env.remoteName check suggestion and the updated wording that
+suggests to copy again."
+
+- Rendered pages no longer carry `copyText`. For a focused value cell on the current page, the
+  capture-phase Copy listener cancels native Copy and, in the next task, asks the host to format
+  the value and write it with `vscode.env.clipboard.writeText` (the existing `copyGridCell`
+  path, which context-menu Copy already uses).
+- In remote sessions (`vscode.env.remoteName` is set), the listener first supplies this
+  placeholder with `setData`: "DocumentDB: value not copied yet. Copy the cell again if you see
+  this." Locally, it cancels without supplying data.
+- Unchanged from 0011: focus-based ownership in the capture phase, synchronous labels for headers
+  and Tree Field/Type cells, no separate full-value shortcut, context-menu Copy and Copy As.
+
+### Rationale
+
+The operator questioned the cost of #1179's precompute: "changes in this file on that PR worry
+me. explain the memory and computational cost here". The report measured Tree payload growing
+with document size × depth (for 50 documents nested 200 levels deep, 147 → 220 MB and
+265 ms → 5.7 s), with literals re-sent on every view switch and Table step-in.
+
+This also corrects 0011. Cancelling native Copy without supplying data leaves the clipboard
+unchanged in Chromium: a headless experiment showed it for both the keyboard and the
+`execCommand('copy')` paths, and Chromium's `ScopedClipboardWriter` writes nothing when it holds
+no data. 0011's statement that it "can clear the clipboard" was the reason an asynchronous design
+was rejected; no evidence for it was recorded. Confirmation in desktop VS Code remains a manual
+gate.
+
+### Alternatives compared in the report
+
+- Webview formatting from raw driver BSON (scored 74/100): synchronous, but adds `bson` to the
+  webview bundle, a raw-BSON path through several layers, about one extra page of payload, and
+  UI-thread decoding for large copies. It remains the fallback if an explicit placeholder proves
+  unacceptable. Any Extended JSON wire format is disqualified because it changes values, for
+  example by silently rounding large `NumberLong` values.
+- #1179's precomputed literals (72/100): cost grows with document size × depth.
+- A placeholder in every session: adds a clipboard-history entry per copy where the window is
+  expected to be milliseconds.
+- "Fetching data…" as the placeholder: misleading once it persists after a failure.
+
+### Consequences
+
+- An early paste gets the previous clipboard content locally, for one host round trip, and the
+  placeholder in remote sessions.
+- If the host fails or the page changes first, the clipboard is unchanged locally; in remote
+  sessions the placeholder remains, and its wording covers that state.
+- The host call must be posted after the Copy event, never inside the listener, so the
+  placeholder cannot be committed after the value.
+- Implementation and manual gates are tracked in the
+  [development plan](./iterations/11-native-copy-host-write-plan.md).

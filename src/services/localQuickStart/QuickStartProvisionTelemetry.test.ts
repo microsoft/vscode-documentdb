@@ -92,7 +92,7 @@ function fakeMemento(): vscode.Memento {
             }
             return Promise.resolve();
         },
-    } as unknown as vscode.Memento;
+    };
 }
 
 function fakeSecretStorage(): vscode.SecretStorage {

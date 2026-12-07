@@ -75,6 +75,8 @@ export interface ConnectionDiagnosticsConfiguration {
     readonly diagnosticsSessionId: string;
     /** Read when the panel opens; the host checks again when Give Feedback is clicked. */
     readonly feedbackPermitted?: boolean;
+    /** Applied only when the panel opens, like other webview configuration settings. */
+    readonly disableHighlightOnHover?: boolean;
     /**
      * How the panel paces settled rows (decision 0043). The extension never sets it, so the panel's
      * default applies; the view's tests and the static L2-dev fixtures turn pacing off with zeros.

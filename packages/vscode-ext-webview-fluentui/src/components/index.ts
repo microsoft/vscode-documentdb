@@ -38,6 +38,7 @@ export {
     type StatusListItemProps,
     type StatusListItemStatus,
     type StatusListProps,
+    type StatusListRowHighlight,
 } from './StatusList/index.js';
 export {
     StepList,

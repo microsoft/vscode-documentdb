@@ -29,7 +29,7 @@ const telemetryContextMock = {
 vi.mock('@microsoft/vscode-azext-utils', () => ({
     callWithTelemetryAndErrorHandling: vi.fn(
         async (_eventName: string, callback: (context: IActionContext) => Promise<unknown>) => {
-            return await callback(telemetryContextMock as unknown as IActionContext);
+            return await callback(telemetryContextMock);
         },
     ),
     createContextValue: vi.fn((values: string[]) => values.join(';')),

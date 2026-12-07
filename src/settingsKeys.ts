@@ -19,6 +19,7 @@ export namespace settingsKeys {
 
     // Connections & Discovery
     export const connectionTimeout = 'documentDB.connectionTimeout';
+    export const openTabsOnDisconnect = 'documentDB.connections.openTabsOnDisconnect';
     export const localPort = 'documentDB.local.port';
     export const kubernetesLocalPortStrategy = 'documentDB.serviceDiscovery.kubernetes.portForward.localPortStrategy';
     export const kubernetesLocalPortBase = 'documentDB.serviceDiscovery.kubernetes.portForward.localPortBase';
@@ -34,6 +35,7 @@ export namespace settingsKeys {
 
     // Query Playground
     export const playgroundConfirmRunAll = 'documentDB.playground.confirmRunAll';
+    export const playgroundAfterRun = 'documentDB.playground.afterRun';
 
     // Interactive Shell
     export const shellMultiLinePasteBehavior = 'documentDB.shell.multiLinePasteBehavior';
@@ -53,6 +55,7 @@ export namespace settingsKeys {
 
     // Accessibility
     export const hideCountPrefix = 'documentDB.accessibility.hideCountPrefix';
+    export const disableHighlightOnHover = 'documentDB.accessibility.disableHighlightOnHover';
 
     /** Settings owned by VS Code itself, read but never contributed by this extension. */
     export namespace vsCode {

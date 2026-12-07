@@ -13,7 +13,6 @@ import { QuickStartService } from '../../../services/localQuickStart/QuickStartS
 import {
     InstanceState,
     type DockerReadiness,
-    type InstanceMetadata,
     type QuickStartStatus,
 } from '../../../services/localQuickStart/quickStartTypes';
 import { CLUSTER_ITEM_CONTEXT_VALUE, type ClusterItemBase } from '../../documentdb/ClusterItemBase';
@@ -77,9 +76,12 @@ vi.mock('../../../services/SettingsService', () => ({
 
 const mockGetClient = vi.fn();
 vi.mock('../../../documentdb/ClustersClient', () => ({
+    addEstablishedConnectionContext: vi.fn(),
     ClustersClient: {
+        getEpoch: vi.fn(() => 0),
+        getLatchReason: vi.fn(),
         exists: vi.fn().mockReturnValue(false),
-        getClient: (...args: unknown[]) => mockGetClient(...args),
+        connectInteractive: (...args: unknown[]) => mockGetClient(...args),
     },
 }));
 
@@ -115,8 +117,8 @@ function runningStatus(): QuickStartStatus {
             connectionString: CONNECTION_STRING,
             username: 'qs_user',
             imageRef: 'ghcr.io/documentdb/documentdb-local:latest',
-        } as InstanceMetadata,
-    } as QuickStartStatus;
+        },
+    };
 }
 
 /** The Running row is always a single cluster item; unwrap it with the base type. */
@@ -169,7 +171,7 @@ describe('QuickStartClusterItem — credential source of truth (H5)', () => {
         mockGetClient.mockResolvedValue({ listDatabases });
         vi.spyOn(vscode.window, 'withProgress').mockImplementation(
             (_options: unknown, task: (progress: unknown, token: unknown) => Thenable<unknown>) =>
-                task({ report: vi.fn() }, { onCancellationRequested: vi.fn() }) as Thenable<never>,
+                task({ report: vi.fn() }, { onCancellationRequested: vi.fn() }),
         );
 
         // The cache is empty — exactly the post-reload state that made H5 reproducible.
@@ -378,7 +380,7 @@ describe('QuickStartClusterItem — credential source of truth (H5)', () => {
             daemonReachable: true,
             osType: 'linux',
             daemonArchitecture: 'amd64',
-        } as DockerReadiness);
+        });
 
         const tooltip = (await getClusterItem()).getTreeItem().tooltip as vscode.MarkdownString;
 
