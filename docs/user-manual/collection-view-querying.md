@@ -43,6 +43,7 @@ The three inline icons next to each collection node are (from left to right): **
 - [Relaxed Query Syntax](#relaxed-query-syntax)
 - [Navigating Nested Results](#navigating-nested-results)
 - [Selecting Documents for View, Edit, or Delete](#selecting-documents-for-view-edit-or-delete)
+  - [Saving Numbers in Document View](#saving-numbers-in-document-view)
 - [Copy a Table or Tree cell](#copy-a-table-or-tree-cell)
 - [Results Column Widths](#results-column-widths)
 - [Navigating to Other Features](#navigating-to-other-features)
@@ -328,6 +329,22 @@ also prevents these actions.
 
 When saving in Document View, an explicit `_id` of `0`, `false`, `""` or `null` is kept as
 supplied. Leave `_id` out when creating a document if you want an ID generated for you.
+
+### Saving Numbers in Document View
+
+Document View keeps each number's BSON type when you save. `Int32` values and non-whole `Double`
+values appear as plain numbers. Values that a plain number would change appear in Extended JSON:
+
+| Stored value            | Shown in Document View                  |
+| ----------------------- | --------------------------------------- |
+| `Int32` 7, `Double` 1.5 | `7`, `1.5`                              |
+| `Long` 5                | `{ "$numberLong": "5" }`                |
+| `Long` 9007199254740993 | `{ "$numberLong": "9007199254740993" }` |
+| whole-number `Double` 1 | `{ "$numberDouble": "1.0" }`            |
+
+Keep a wrapper to keep its type, or add one to choose a type. A plain integer you type is saved as
+an `Int32` when it fits, and otherwise as a `Long`. A non-whole number, such as `1.5`, is saved as a
+`Double`. To save `1` as a `Double`, type `{ "$numberDouble": "1.0" }`.
 
 ## Copy a Table or Tree cell
 
