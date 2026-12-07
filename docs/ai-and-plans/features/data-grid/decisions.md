@@ -24,6 +24,7 @@ implementation remains subject to the planned work items and later gates.
 | 0010 | Additive projection header hints                  | Accepted                  | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
 | 0011 | Synchronous native value Copy                     | Partly superseded by 0012 | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
 | 0012 | Native value Copy uses a host clipboard write     | Accepted                  | Placeholder only in remote sessions                   | 2026-12-07 | —     |
+| 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                  | Format choice deferred to #1182                       | 2026-12-08 | #1184 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -500,3 +501,45 @@ gate.
   placeholder cannot be committed after the value.
 - Implementation and manual gates are tracked in the
   [development plan](./iterations/11-native-copy-host-write-plan.md).
+
+## 0013 - Document View hybrid Extended JSON and exact IDs
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** #1145, contributed in #1148
+
+### Question
+
+How should the Document View render and parse a document so that a save does not change numeric
+BSON types (`Long(5)` and `Double(1)` became `Int32`) or round a `Long` above 2^53?
+
+### Decision
+
+The operator accepted the hybrid approach from #1148 ("1 is acceptable, but needs to be fixed")
+and finalized it in #1184:
+
+- Read documents with `promoteValues: false` and render relaxed Extended JSON, except that
+  `Long` values and whole-number `Double` values (including `-0`) keep their canonical wrappers,
+  `{"$numberLong": "…"}` and `{"$numberDouble": "1.0"}`. `Int32` and fractional `Double` values
+  stay plain numbers. Numbers inside `DBRef` and `Code` scopes follow the same rule, and an own
+  `__proto__` field is kept as data.
+- Parse the editor text, and every stringified `_id`, as canonical Extended JSON
+  (`relaxed: false`). The grid and the Document View both send canonical `_id` strings, so
+  `Long` and whole-number `Double` `_id`s now round-trip exactly and grid rows with such `_id`s
+  get row actions.
+
+### Rationale and alternatives
+
+- **Canonical Extended JSON everywhere:** lossless but wraps every number, which makes ordinary
+  documents hard to read and edit.
+- **Shell syntax** (`Long("…")`, `Double(1.0)`, `Int32(7)`): familiar and short, but not JSON. It
+  needs its own formatter, a parser that never runs code, and editor support. The operator moved
+  it to #1182 as one of several selectable rendering formats rather than part of this fix.
+- **Keep the original BSON and apply only edited fields:** precise, but needs a diff and merge
+  layer between the editor text and the stored document.
+- **No change:** silently changes stored types and loses precision.
+
+### Consequences
+
+- A plain integer typed outside the Int32 range, such as `3000000000`, is saved as `Long`
+  (previously `Double`). A `Double` must be written as `{"$numberDouble": "…"}`.
+- `parseDocumentId` returns BSON wrappers (`Int32`, `Long`, `Double`) for numeric `_id`s instead
+  of JavaScript numbers; the driver matches them as before.
