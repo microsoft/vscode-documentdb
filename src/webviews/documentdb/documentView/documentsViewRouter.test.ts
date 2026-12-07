@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
-import { EJSON, ObjectId } from 'bson';
+import { Double, EJSON, Long, ObjectId } from 'bson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ClustersClientModule from '../../../documentdb/ClustersClient';
 import { type ClustersClient, type ConnectionBinding } from '../../../documentdb/ClustersClient';
@@ -134,6 +134,28 @@ describe('Document View bound operations', () => {
         expect(viewPanelTitleSetter).toHaveBeenCalledWith(`database/collection/${serializedId}`);
         expect(showConfirmationAsInSettings).toHaveBeenCalledOnce();
     });
+
+    it.each([
+        [
+            'large Double',
+            1000000000000000128,
+            new Double(1000000000000000128),
+            '{"$numberDouble":"1000000000000000128.0"}',
+        ],
+        ['small Long', 5, Long.fromNumber(5), '{"$numberLong":"5"}'],
+    ])(
+        'uses the reread %s _id for the save response and panel title',
+        async (_label, promotedId, exactId, expectedId) => {
+            const rereadDocument = { _id: exactId, field: 'value' };
+            upsertDocument.mockResolvedValue({
+                documentId: promotedId,
+                document: rereadDocument,
+            } as unknown as Awaited<ReturnType<ClustersClient['upsertDocument']>>);
+
+            expect(await createCaller().saveDocument(input)).toMatchObject({ documentId: expectedId });
+            expect(viewPanelTitleSetter).toHaveBeenCalledWith(`database/collection/${expectedId}`);
+        },
+    );
 
     it('drops a save reply after a same-identity reconnect without replay or host updates', async () => {
         upsertDocument.mockImplementationOnce(async () => {

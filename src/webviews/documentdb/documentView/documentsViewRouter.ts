@@ -9,6 +9,7 @@ import { type Document } from 'mongodb';
 import { z } from 'zod';
 import { type ConnectionBinding } from '../../../documentdb/ClustersClient';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
+import { stringifyDocumentId } from '../../../documentdb/utils/parseDocumentId';
 import { recordSurveyActivity } from '../../../services/survey/SurveyService';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
 import { type BaseRouterContext } from '../../_integration/appRouter';
@@ -120,7 +121,11 @@ export const documentsViewRouter = router({
                 );
 
                 // extract the _id field from the document
-                const newDocumentId = EJSON.stringify(upsertResult.documentId, { relaxed: false });
+                const newDocumentId = stringifyDocumentId(
+                    upsertResult.document && Object.prototype.hasOwnProperty.call(upsertResult.document, '_id')
+                        ? upsertResult.document._id
+                        : upsertResult.documentId,
+                );
 
                 /**
                  * Please note, the document is a 'Document' object, which is a BSON object.
