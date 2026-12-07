@@ -66,11 +66,19 @@ Identity and action eligibility are distinct from whether a row can be browsed o
   serialized value. Only a missing `_id` uses the existing Add sentinel. The save response uses
   the exact `_id` from the unpromoted post-save read when available, rather than relying on the
   promoted write reply for Refresh.
-- Both Document View reads preserve BSON regex options. The editor refuses to render stored
-  literal objects with an own `_bsontype` or a shape reserved for Extended JSON wrappers:
+- For point reads and post-save reads, Document View decodes raw BSON with numeric promotion
+  disabled and regex options preserved. If re-encoding changes the bytes, the read fails rather
+  than offering a lossy replacement (for example a legacy Undefined field or a discarded DBRef
+  field). The bytes are not retained as an edit baseline or a row-action ID.
+  The editor refuses to render stored literal objects with an own `_bsontype` or a shape reserved for Extended JSON wrappers:
   reinterpreting one could drop fields on an unrelated edit. Before a replacement is issued,
   unsafe plain integers must be written with an explicit, quoted BSON type, and malformed or
-  overflowing numeric wrappers are rejected. Safe plain integers outside Int32 still become Long.
+  overflowing numeric wrappers are rejected. Plain numbers are checked against the original JSON
+  token before rounding can hide a change. Date, timestamp, regex, binary and DBRef wrappers must
+  have a supported representation without discarded fields. Top-level array-index field names are
+  not writable because JS moves them before the server's `_id`. Safe plain integers outside Int32
+  still become Long. Preserving unsupported BSON for editing and handling concurrent replacements are
+  follow-up work in [#1186](https://github.com/microsoft/vscode-documentdb/issues/1186).
 
 This deliberately does not introduce cross-page or cross-shard uniqueness handling. It also
 does not promise that duplicate IDs will be rejected by the database.

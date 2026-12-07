@@ -5,6 +5,7 @@
 
 import * as l10n from '@vscode/l10n';
 import { Double, EJSON, Int32, Long, type Code, type DBRef, type Document } from 'bson';
+import { isDeepStrictEqual } from 'node:util';
 
 // Discriminators consumed by the BSON EJSON reader, including its legacy forms.
 const ejsonTypeKeys = new Set([
@@ -89,7 +90,7 @@ function preserveNumericTypesForEjson(value: unknown): unknown {
             $ref: dbRef.collection,
             $id: preserveNumericTypesForEjson(dbRef.oid),
         };
-        if (dbRef.db) {
+        if (dbRef.db != null) {
             result.$db = dbRef.db;
         }
         return copyEntries(dbRef.fields, result);
@@ -146,23 +147,66 @@ export function stringifyDocumentForEditor(document: Document | null): string {
     return EJSON.stringify(preserveNumericTypesForEjson(document), undefined, 4);
 }
 
-function validateEditorValue(_key: string, value: unknown): unknown {
-    if (
-        typeof value === 'number' &&
-        (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))
-    ) {
-        throw new Error(
-            l10n.t('This number is outside the safe range for a plain JSON number. Use a quoted $numberLong, $numberDouble, or $numberDecimal value.'),
-        );
+// Compare decimal spellings without converting their significant digits to a JS number.
+function normalizedDecimal(token: string): string {
+    const [mantissa, exponent = '0'] = token.toLowerCase().split('e');
+    const [whole, fraction = ''] = mantissa.replace(/^[+-]/, '').split('.');
+    const digits = (whole + fraction).replace(/^0+/, '');
+    let end = digits.length;
+    while (end > 0 && digits[end - 1] === '0') {
+        end--;
+    }
+    const scale = Number(exponent) - fraction.length + digits.length - end;
+    return end ? `${token.startsWith('-') ? '-' : ''}${digits.slice(0, end)}e${scale}` : '0';
+}
+
+function assertWrapperRoundTrip(value: object, key: string, child: unknown): void {
+    const parsed: unknown = EJSON.deserialize(value, { relaxed: false });
+    // Both forms are produced by Document View or canonical EJSON. Do not silently drop
+    // payload fields, wrap timestamp components, or accept a DBRef-shaped literal we cannot reopen.
+    if (key !== '$ref' || isBsonType(parsed, 'DBRef')) {
+        if (
+            isDeepStrictEqual(value, EJSON.serialize(preserveNumericTypesForEjson(parsed))) ||
+            isDeepStrictEqual(value, EJSON.serialize(parsed, { relaxed: false })) ||
+            (parsed instanceof Date && Number.isFinite(parsed.getTime()) && parsed.toISOString() === child)
+        ) {
+            return;
+        }
+    }
+    throw new Error(
+        l10n.t('Document View cannot save this {0} value without changing it. Use its standard Extended JSON form.', key),
+    );
+}
+
+function validateEditorValue(_key: string, value: unknown, context?: { source?: string }): unknown {
+    if (typeof value === 'number') {
+        const source = context?.source;
+        if (
+            !Number.isFinite(value) ||
+            (Number.isInteger(value) && !Number.isSafeInteger(value)) ||
+            !source ||
+            (source !== String(value) && normalizedDecimal(source) !== normalizedDecimal(String(value)))
+        ) {
+            throw new Error(
+                l10n.t('This number cannot be saved unchanged as a plain JSON number. Use a quoted $numberLong, $numberDouble, or $numberDecimal value.'),
+            );
+        }
+        return value;
     }
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
         return value;
     }
     assertNoOwnTypeTag(value);
+    if (Object.hasOwn(value, '$ref') && Object.hasOwn(value, '$id')) {
+        assertWrapperRoundTrip(value, '$ref', undefined);
+    }
     const entries = Object.entries(value);
     for (const [key, child] of entries) {
         if (!isTypeKey(key, child)) {
             continue;
+        }
+        if (key === '$undefined' || key === '$dbPointer') {
+            throw new Error(l10n.t('Document View cannot save the legacy {0} BSON type without changing it.', key));
         }
         const companion = companionKeys.get(key);
         if (entries.some(([name]) => name !== key && name !== companion)) {
@@ -177,10 +221,14 @@ function validateEditorValue(_key: string, value: unknown): unknown {
             if (key === '$numberInt') {
                 Int32.fromString(child);
             } else if (key === '$numberDouble') {
-                Double.fromString(child);
+                if (Double.fromString(child).valueOf() === 0 && normalizedDecimal(child) !== '0') {
+                    throw new Error(l10n.t('This $numberDouble value is too small to represent without changing it to zero.'));
+                }
             } else if (!/^-?\d{1,19}$/.test(child) || BigInt.asIntN(64, BigInt(child)) !== BigInt(child)) {
                 throw new Error(l10n.t('The value of $numberLong must be a signed 64-bit integer.'));
             }
+        } else if (key === '$date' || key === '$timestamp' || key === '$regularExpression' || key === '$binary') {
+            assertWrapperRoundTrip(value, key, child);
         }
     }
     return value;
@@ -196,6 +244,10 @@ export function parseDocumentFromEditor(documentContent: string): Document {
     const document: unknown = EJSON.parse(documentContent, { relaxed: false });
     if (document === null || typeof document !== 'object' || Object.getPrototypeOf(document) !== Object.prototype) {
         throw new Error(l10n.t('The editor content must be a document, not a single BSON value or an array.'));
+    }
+    // JS enumerates array-index keys before _id, even when the server stores _id first.
+    if (Object.keys(document).some((key) => /^(0|[1-9]\d*)$/.test(key) && Number(key) < 0xffffffff)) {
+        throw new Error(l10n.t('Document View cannot safely save a document with a top-level array-index field name.'));
     }
     return document as Document;
 }

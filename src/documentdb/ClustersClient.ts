@@ -20,6 +20,7 @@ import { ParseMode, parse as parseShellBSON } from '@mongodb-js/shell-bson-parse
 import * as l10n from '@vscode/l10n';
 import { randomUUID } from 'crypto';
 import {
+    BSON,
     MongoBulkWriteError,
     MongoClient,
     MongoError,
@@ -1834,18 +1835,25 @@ export class ClustersClient {
         return deleteResult.acknowledged;
     }
 
-    async pointRead(databaseName: string, collectionName: string, documentId: string) {
-        const parsedDocumentId = parseDocumentId(documentId);
+    async pointRead(databaseName: string, collectionName: string, documentId: string): Promise<Document | null> {
+        return this.readEditableDocument(
+            this._mongoClient.db(databaseName).collection(collectionName),
+            { _id: parseDocumentId(documentId) } as Filter<Document>,
+        );
+    }
 
-        // connect and execute
-        const collection = this._mongoClient.db(databaseName).collection(collectionName);
+    private async readEditableDocument(collection: Collection, filter: Filter<Document>): Promise<Document | null> {
+        const bytes = await collection.findOne<Uint8Array>(filter, { raw: true });
+        if (bytes === null) {
+            return null;
+        }
 
-        const documentContent = await collection.findOne({ _id: parsedDocumentId } as Filter<Document>, {
-            promoteValues: false,
-            bsonRegExp: true,
-        });
-
-        return documentContent;
+        // Some BSON cannot survive even the driver's first decode (e.g. DBRef extras or duplicate keys).
+        const document = BSON.deserialize(bytes, { promoteValues: false, bsonRegExp: true });
+        if (Buffer.compare(bytes, BSON.serialize(document)) !== 0) {
+            throw new Error(l10n.t('Document View cannot safely edit this document because decoding it changes the stored BSON.'));
+        }
+        return document;
     }
 
     // TODO: add a dedicated insert function. The original idea of keeping it in upsert was to avoid code duplication,
@@ -1855,7 +1863,7 @@ export class ClustersClient {
         collectionName: string,
         documentId: string,
         document: Document,
-    ): Promise<{ documentId: unknown; document: WithId<Document> | null }> {
+    ): Promise<{ documentId: unknown; document: Document | null }> {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let parsedId: any;
 
@@ -1883,10 +1891,7 @@ export class ClustersClient {
         const newDocumentId = (replaceResult.upsertedId as any) ?? parsedId;
 
         // eslint-disable-next-line
-        const newDocument = await collection.findOne(
-            { _id: newDocumentId },
-            { promoteValues: false, bsonRegExp: true },
-        );
+        const newDocument = await this.readEditableDocument(collection, { _id: newDocumentId });
 
         return { documentId: newDocumentId, document: newDocument };
     }

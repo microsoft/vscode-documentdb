@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BSON, BSONRegExp, Code, DBRef, Decimal128, Double, EJSON, Int32, Long, ObjectId } from 'bson';
+import { BSON, BSONRegExp, Code, DBRef, Decimal128, Double, EJSON, Int32, Long, ObjectId, Timestamp } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { parseDocumentFromEditor, stringifyDocumentForEditor } from './documentEjson';
 
@@ -26,6 +26,19 @@ describe('documentEjson', () => {
     it('accepts explicit integer boundaries and a large explicit Double without changing their BSON bytes', () => {
         const doc = { min: Long.MIN_VALUE, max: Long.MAX_VALUE, int: new Int32(-2147483648), big: new Double(2 ** 63) };
         expect(BSON.serialize(parseDocumentFromEditor(stringifyDocumentForEditor(doc)))).toEqual(BSON.serialize(doc));
+    });
+
+    it('accepts equivalent decimal spellings and exact standard date and timestamp forms', () => {
+        const document = {
+            n: new Double(0.125),
+            zero: new Double(-0),
+            date: new Date(0),
+            timestamp: new Timestamp({ t: 0xffffffff, i: 1 }),
+        };
+        const text = '{"n":1.2500E-1,"zero":-0.0,"date":{"$date":"1970-01-01T00:00:00.000Z"},"timestamp":{"$timestamp":{"t":4294967295,"i":1}}}';
+        for (const input of [text, stringifyDocumentForEditor(document), EJSON.stringify(document, { relaxed: false })]) {
+            expect(BSON.serialize(parseDocumentFromEditor(input))).toEqual(BSON.serialize(document));
+        }
     });
 
     it('preserves Long, integral Double, and Int32 across read -> editor -> save round-trips', () => {
