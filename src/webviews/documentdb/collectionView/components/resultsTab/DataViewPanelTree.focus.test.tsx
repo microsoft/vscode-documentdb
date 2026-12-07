@@ -169,7 +169,12 @@ describe('DataViewPanelTree disclosure', (): void => {
             const type = gridCell(4, 3);
             await act(async () => type.focus());
             expect(copyFrom(type)).toHaveBeenCalledExactlyOnceWith('text/plain', 'Int32');
-            expect(startValueCopy).toHaveBeenCalledExactlyOnceWith({ view: 'tree', pageId, nodeIndex: 0, column: 'value' });
+            expect(startValueCopy).toHaveBeenCalledExactlyOnceWith({
+                view: 'tree',
+                pageId,
+                nodeIndex: 0,
+                column: 'value',
+            });
 
             await act(async () => focused.focus());
             const clicked = gridCell(4, 2);

@@ -1211,6 +1211,7 @@
   "DocumentDB version": "DocumentDB version",
   "DocumentDB: {0}@{1}/{2}": "DocumentDB: {0}@{1}/{2}",
   "DocumentDB: {0}/{1}": "DocumentDB: {0}/{1}",
+  "DocumentDB: value not copied yet. Copy the cell again if you see this.": "DocumentDB: value not copied yet. Copy the cell again if you see this.",
   "Documents": "Documents",
   "Documents Examined": "Documents Examined",
   "Documents Returned": "Documents Returned",

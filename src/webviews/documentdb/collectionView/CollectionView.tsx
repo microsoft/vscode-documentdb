@@ -1459,7 +1459,9 @@ export const CollectionView = (): JSX.Element => {
                                                     nodes={currentQueryResults?.treePage?.nodes ?? []}
                                                     columnResizeSessionId={configuration.sessionId}
                                                     copyPageId={currentQueryResults?.treePage?.copyPageId}
-                                                    startValueCopy={currentContext.isLoading ? undefined : startValueCopy}
+                                                    startValueCopy={
+                                                        currentContext.isLoading ? undefined : startValueCopy
+                                                    }
                                                 />
                                             ),
                                             'JSON View': (

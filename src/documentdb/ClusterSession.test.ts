@@ -282,13 +282,7 @@ describe('ClusterSession Table pages', () => {
             page.rows.map((_, rowIndex) =>
                 session.getGridCellCopyText({ view: 'table', pageId, rowIndex, columnIndex: 0 }),
             ),
-        ).toEqual([
-            `ObjectId("${hex}")`,
-            `"${hex}"`,
-            'null',
-            undefined,
-            '""',
-        ]);
+        ).toEqual([`ObjectId("${hex}")`, `"${hex}"`, 'null', undefined, '""']);
         for (const rowIndex of [0, 1, 2, 3, 4]) {
             await copyGridCell(sessionId, { view: 'table', pageId, rowIndex, columnIndex: 0 });
         }
@@ -306,9 +300,7 @@ describe('ClusterSession Table pages', () => {
                 nodeIndex: page.nodes.findIndex((node) => node.key === '[0]'),
                 column: 'value',
             }),
-        ).toBe(
-            '{"_id": "root", "a.b": [NumberInt(7), "item"], "a": {"b": "nested"}}',
-        );
+        ).toBe('{"_id": "root", "a.b": [NumberInt(7), "item"], "a": {"b": "nested"}}');
         expect(
             session.getGridCellCopyText({
                 view: 'tree',
