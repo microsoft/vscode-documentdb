@@ -13,6 +13,16 @@
   side of the delete comparison. Keep the identity guard, Collection View read options, and
   rendering unchanged. Cover scalar and composite identities and delete-page reconciliation.
 - **Operator decision:** fix all (operator instruction).
+- **Boundary follow-up (2026-12-07):** The installed BSON decoder promotes both `Long` and `Double`
+  at exactly ±2^53. The operator selected **preserve-boundary**: keep the existing canonical encoding
+  there and restore Double wrappers only for whole numbers with magnitude greater than 2^53.
+
+**Done (2026-12-07), commit `765fab197`:** Added the canonical ID helper for Collection View row
+actions and the cached side of Delete. The operator chose to keep the existing ±2^53 behavior;
+advised (`claude-opus-5.5`), 90% confidence in the revised classifier based on the BSON decoder's
+inclusive promotion bounds. The recommended model, `gpt-6.1-sol`, implemented both revisions.
+Added scalar and composite BSON-byte checks, both Long boundary cases, and a cached-row deletion
+regression. The focused identity file passed 14 tests.
 
 ## C02 - Return the ID from the post-save read
 
@@ -25,6 +35,12 @@
   `upsertResult.documentId` with the C01 serializer. Keep the client return types unchanged.
   Cover the large Double and small Long response IDs.
 - **Operator decision:** fix all (operator instruction).
+
+**Done (2026-12-07), commit `e3388e69e`:** Save and Refresh use the exact own `_id` returned by
+the post-save read, including falsy IDs; the promoted reply remains the fallback. The operator
+approved the fix; advised (`claude-opus-5.5`), 90% confidence that the change preserves the
+save contract and operation order. The recommended model, `gpt-6.1-terra`, added the large
+Double and small Long response and title cases. The focused router file passed 21 tests.
 
 ## C03 - Pin numeric promotion options in client tests
 

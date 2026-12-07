@@ -47,6 +47,9 @@ Identity and action eligibility are distinct from whether a row can be browsed o
   `_id` makes identity untrusted.
 - A safe `_id` is serialized as canonical Extended JSON and must round-trip without changing
   representation. Unsupported or unsafe values are not action identities.
+- Collection View reads still promote BSON numbers. For row actions and cached delete matching,
+  promoted whole numbers with magnitude greater than 2^53 are encoded as Doubles, including
+  inside composite IDs. At ±2^53 the promoted number is ambiguous and keeps its previous encoding.
 - An object `_id` is unsafe when it has more than one own key and any own key matches
   `/^(0|[1-9]\d*)$/`. The object check applies recursively at any depth, including objects inside
   arrays; array indexes are not treated as object keys, and integer-like strings above the
@@ -58,8 +61,9 @@ Identity and action eligibility are distinct from whether a row can be browsed o
 - All rows remain visible and selectable. Document actions resolve selected keys against the
   current `TablePage` and fail closed if a page/key is stale or any row lacks `documentId`.
 - A Document View save preserves an owned falsy `_id` (`0`, `false`, `""`, or `null`) by passing its
-  serialized value. Only a missing `_id` uses the existing Add sentinel. This does not claim
-  numeric BSON-type fidelity on Document View save.
+  serialized value. Only a missing `_id` uses the existing Add sentinel. The save response uses
+  the exact `_id` from the unpromoted post-save read when available, rather than relying on the
+  promoted write reply for Refresh.
 
 This deliberately does not introduce cross-page or cross-shard uniqueness handling. It also
 does not promise that duplicate IDs will be rejected by the database.
