@@ -24,7 +24,7 @@ released extension version or completion of the remaining handover gates.
 ## Current shape
 
 - `react-data-grid@7.0.0-beta.64` renders the Table and the application-owned document Tree.
-  The independent JSON view remains separate.
+  The independent [JSON folding controls](#json-folding) remain separate from the grids.
 - `src/utils/documentGrid/` defines grid-neutral `TablePage`, `TreePage`, and `TreeNode` shapes, BSON display
   values, and the identity helpers used by host shaping. `ClusterSession` creates those shapes;
   React components do not depend on database documents directly.
@@ -90,6 +90,13 @@ The exact VS Code support declaration is `^1.123.0` in the root `package.json` (
 exercise a live Collection View. The exact stable-version Collection View interaction check and
 screen-reader manual checks were not done. See the [execution plan](./iterations/02-rdg-execution-plan.md)
 for A9 evidence and the remaining workbench checks.
+
+## JSON folding
+
+Collection JSON View and the standalone Document Editor share the same folding controls without
+changing the underlying text. Both fold by JSON structure through a shared local scanner, including
+unindented edits. See [JSON folding in the design](./design.md#json-folding) and the worker follow-up
+[#1180](https://github.com/microsoft/vscode-documentdb/issues/1180).
 
 ## Code map
 

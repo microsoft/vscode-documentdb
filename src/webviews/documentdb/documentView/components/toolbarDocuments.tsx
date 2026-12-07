@@ -3,15 +3,19 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Toolbar, ToolbarButton, Tooltip } from '@fluentui/react-components';
+import { Toolbar, ToolbarButton, ToolbarDivider, Tooltip } from '@fluentui/react-components';
 import { ArrowClockwiseRegular, SaveRegular, TextGrammarCheckmarkRegular } from '@fluentui/react-icons';
 import * as l10n from '@vscode/l10n';
 import { type JSX, type RefObject } from 'react';
+import { JsonFoldingButtons } from '../../../components/ToolbarJsonFolding';
+import { type JsonFolding } from '../../../components/useJsonFolding';
 import { ToolbarDividerTransparent } from '../../collectionView/components/toolbar/ToolbarDividerTransparent';
 
 interface ToolbarDocumentsProps {
     disableSaveButton: boolean;
     disableRefreshButton: boolean;
+    disableFoldingButtons: boolean;
+    folding: JsonFolding;
     onValidateRequest: () => void;
     onRefreshRequest: () => void;
     onSaveRequest: () => void;
@@ -24,6 +28,8 @@ interface ToolbarDocumentsProps {
 export const ToolbarDocuments = ({
     disableSaveButton,
     disableRefreshButton,
+    disableFoldingButtons,
+    folding,
     onValidateRequest,
     onRefreshRequest,
     onSaveRequest,
@@ -31,7 +37,7 @@ export const ToolbarDocuments = ({
     reloadButtonRef,
 }: ToolbarDocumentsProps): JSX.Element => {
     return (
-        <Toolbar size="small">
+        <Toolbar aria-label={l10n.t('Document actions')} size="small">
             <Tooltip content={l10n.t('Save document to the database')} relationship="description" withArrow>
                 <ToolbarButton
                     ref={saveButtonRef}
@@ -69,6 +75,9 @@ export const ToolbarDocuments = ({
                     {l10n.t('Reload')}
                 </ToolbarButton>
             </Tooltip>
+
+            <ToolbarDivider />
+            <JsonFoldingButtons folding={folding} disabled={disableFoldingButtons} />
         </Toolbar>
     );
 };
