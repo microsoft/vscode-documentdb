@@ -308,7 +308,8 @@ unavailable on a very large results page, try reducing the page size.
 
 In the standalone **Document Editor**, the margin arrows follow JSON structure rather than
 indentation. You can collapse or expand multi-line objects and arrays while viewing or editing
-without changing the document.
+without changing the document. The same three toolbar buttons fold the whole document, fold
+only nested objects and arrays, or open every fold.
 
 To suppress hover-only row or item highlights in Collection View, enable
 `documentDB.accessibility.disableHighlightOnHover` and close and reopen the affected view. The preference

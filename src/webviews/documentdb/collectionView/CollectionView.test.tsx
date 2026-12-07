@@ -386,7 +386,7 @@ vi.mock('./components/toolbar/CollectionQueryActionBar', () => ({
 vi.mock('./components/toolbar/ToolbarDocumentManipulation', () => ({
     ToolbarDocumentManipulation: (): React.JSX.Element => <div />,
 }));
-vi.mock('./components/toolbar/ToolbarJsonFolding', () => ({
+vi.mock('../../components/ToolbarJsonFolding', () => ({
     ToolbarJsonFolding: (): React.JSX.Element => <div />,
 }));
 vi.mock('./components/toolbar/ToolbarTableNavigation', () => ({

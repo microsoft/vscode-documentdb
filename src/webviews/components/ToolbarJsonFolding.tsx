@@ -7,17 +7,17 @@ import { Toolbar, ToolbarButton, Tooltip } from '@fluentui/react-components';
 import { ArrowCollapseAllRegular, ArrowExpandAllRegular, TextCollapseRegular } from '@fluentui/react-icons';
 import * as l10n from '@vscode/l10n';
 import { type JSX } from 'react';
-import { type JsonResultsFolding } from '../resultsTab/DataViewPanelJSON';
+import { type JsonFolding } from './useJsonFolding';
 
 interface ToolbarJsonFoldingProps {
-    folding: JsonResultsFolding | null;
+    folding: JsonFolding | null;
     disabled: boolean;
 }
 
-export function ToolbarJsonFolding({ folding, disabled }: ToolbarJsonFoldingProps): JSX.Element {
+export function JsonFoldingButtons({ folding, disabled }: ToolbarJsonFoldingProps): JSX.Element {
     const isDisabled = disabled || !folding;
     return (
-        <Toolbar aria-label={l10n.t('JSON folding')} size="small">
+        <>
             <Tooltip content={l10n.t('Collapse all')} relationship="label" withArrow>
                 <ToolbarButton
                     icon={<ArrowCollapseAllRegular />}
@@ -39,6 +39,14 @@ export function ToolbarJsonFolding({ folding, disabled }: ToolbarJsonFoldingProp
                     onClick={() => folding?.apply('expanded')}
                 />
             </Tooltip>
+        </>
+    );
+}
+
+export function ToolbarJsonFolding(props: ToolbarJsonFoldingProps): JSX.Element {
+    return (
+        <Toolbar aria-label={l10n.t('JSON folding')} size="small">
+            <JsonFoldingButtons {...props} />
         </Toolbar>
     );
 }

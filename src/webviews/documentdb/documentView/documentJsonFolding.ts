@@ -3,7 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { FoldingRangeKind, getLanguageService, TextDocument } from 'vscode-json-languageservice';
+import { type FoldingRange, FoldingRangeKind, getLanguageService, TextDocument } from 'vscode-json-languageservice';
+import { type JsonCollapseMode } from '../../components/useJsonFolding';
 
 // eslint-disable-next-line import/no-internal-modules
 import type * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api';
@@ -12,6 +13,34 @@ import type * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api';
 // The trade-off is extra webview code and a full-document scan on the UI thread when
 // Monaco recomputes folds. Leave diagnostics, hover, completion, and formatting on the worker.
 const jsonLanguageService = getLanguageService({});
+
+function getFoldingRanges(model: monacoEditor.editor.ITextModel): FoldingRange[] {
+    const document = TextDocument.create(model.uri.toString(), 'json', model.getVersionId(), model.getValue());
+    return jsonLanguageService.getFoldingRanges(document);
+}
+
+export function getDocumentFoldStartLines(model: monacoEditor.editor.ITextModel, mode: JsonCollapseMode): number[] {
+    const depth = mode === 'documents' ? 0 : 1;
+    const startLines: number[] = [];
+    const enclosingEnds: number[] = [];
+    // The scanner emits ranges as they close. Visit parents before children to identify the requested depth.
+    const containers = getFoldingRanges(model)
+        .filter((range) => range.kind === 'object' || range.kind === 'array')
+        .sort((left, right) => left.startLine - right.startLine);
+
+    for (const range of containers) {
+        let end = enclosingEnds.at(-1);
+        while (end !== undefined && range.startLine > end) {
+            enclosingEnds.pop();
+            end = enclosingEnds.at(-1);
+        }
+        if (enclosingEnds.length === depth) {
+            startLines.push(range.startLine);
+        }
+        enclosingEnds.push(range.endLine);
+    }
+    return startLines;
+}
 
 export function registerDocumentJsonFolding(monaco: typeof monacoEditor): monacoEditor.IDisposable {
     const { jsonDefaults } = monaco.languages.json;
@@ -26,8 +55,7 @@ export function registerDocumentJsonFolding(monaco: typeof monacoEditor): monaco
             if (token.isCancellationRequested) {
                 return [];
             }
-            const document = TextDocument.create(model.uri.toString(), 'json', model.getVersionId(), model.getValue());
-            return jsonLanguageService.getFoldingRanges(document).map((range) => ({
+            return getFoldingRanges(model).map((range) => ({
                 start: range.startLine + 1,
                 end: range.endLine + 1,
                 kind:

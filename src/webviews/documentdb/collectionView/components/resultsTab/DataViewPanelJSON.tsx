@@ -8,19 +8,14 @@ import * as l10n from '@vscode/l10n';
 import { debounce } from 'es-toolkit';
 import * as React from 'react';
 import { MonacoEditor } from '../../../../components/MonacoEditor';
+import { useJsonFolding, type JsonCollapseMode, type JsonFolding } from '../../../../components/useJsonFolding';
 
 // eslint-disable-next-line import/no-internal-modules
 import type * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api';
 
 interface Props {
     value?: string[];
-    foldingRef: React.Ref<JsonResultsFolding | null>;
-}
-
-export type JsonResultsFoldMode = 'documents' | 'nestedFields' | 'expanded';
-
-export interface JsonResultsFolding {
-    apply: (mode: JsonResultsFoldMode) => void;
+    foldingRef: React.Ref<JsonFolding | null>;
 }
 
 const emptyResults: string[] = [];
@@ -43,7 +38,8 @@ const monacoOptions = {
     automaticLayout: false,
 } satisfies monacoEditor.editor.IStandaloneEditorConstructionOptions;
 
-function getFoldStartLines(lines: readonly string[], mode: 'documents' | 'nestedFields'): number[] {
+function getFoldStartLines(model: monacoEditor.editor.ITextModel, mode: JsonCollapseMode): number[] {
+    const lines = model.getLinesContent();
     const startLines: number[] = [];
     let fieldIndent = -1;
     for (const [index, line] of lines.entries()) {
@@ -70,50 +66,10 @@ function getFoldStartLines(lines: readonly string[], mode: 'documents' | 'nested
 export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): React.JSX.Element => {
     const editorRef = React.useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
     const [editorReady, setEditorReady] = React.useState(false);
-    const foldingRequestRef = React.useRef(0);
+    const runFolding = useJsonFolding(editorRef, getFoldStartLines);
     const { findNextFocusable } = useFocusFinders();
 
-    const applyFolding = React.useCallback(async (mode: JsonResultsFoldMode): Promise<void> => {
-        const editor = editorRef.current;
-        const model = editor?.getModel();
-        if (!editor || !model) {
-            return;
-        }
-        const request = ++foldingRequestRef.current;
-        const version = model.getVersionId();
-        const unfold = editor.getAction('editor.unfoldAll');
-        const fold = editor.getAction('editor.fold');
-        if (!unfold || (mode !== 'expanded' && !fold)) {
-            throw new Error('Monaco JSON results folding actions are unavailable.');
-        }
-
-        await unfold.run();
-        if (
-            mode === 'expanded' ||
-            !fold ||
-            request !== foldingRequestRef.current ||
-            model.isDisposed() ||
-            model.getVersionId() !== version
-        ) {
-            return;
-        }
-        const selectionLines = getFoldStartLines(model.getLinesContent(), mode);
-        if (selectionLines.length > 0) {
-            // Fold exactly these ranges, independent of where the caret happens to be.
-            await fold.run({ levels: 1, selectionLines });
-        }
-    }, []);
-
-    const runFolding = React.useCallback(
-        (mode: JsonResultsFoldMode): void => {
-            void applyFolding(mode).catch((error: unknown) => {
-                console.error('Could not change JSON results folding.', error);
-            });
-        },
-        [applyFolding],
-    );
-
-    React.useImperativeHandle<JsonResultsFolding | null, JsonResultsFolding | null>(
+    React.useImperativeHandle<JsonFolding | null, JsonFolding | null>(
         foldingRef,
         () => (editorReady ? { apply: runFolding } : null),
         [editorReady, runFolding],
@@ -147,7 +103,6 @@ export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): 
 
         // Clean up on component unmount
         return () => {
-            foldingRequestRef.current++;
             if (editorRef.current) {
                 editorRef.current.dispose();
                 editorRef.current = null;

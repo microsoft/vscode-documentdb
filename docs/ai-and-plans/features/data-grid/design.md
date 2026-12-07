@@ -39,6 +39,19 @@ path segments. The keys do not contain or depend on `_id`. The tree is applicati
 than RDG's `TreeDataGrid`, so it can represent arbitrary document nesting and the current array
 expansion bound.
 
+## JSON folding
+
+The separate Monaco results view keeps each host-serialized document as an independent JSON
+object. Folding does not wrap the results in an array or change copy output. Monaco folds by
+indentation in this view so a JSON worker startup failure cannot block folding; the host's
+four-space layout is covered by a format contract. Bulk folding acts on the current results page.
+
+The standalone Document Editor shares the toolbar actions, but edited text cannot rely on
+consistent indentation. A local JSON scanner replaces only Monaco's worker-backed folding provider.
+It scans the document on the webview thread when folding ranges are recomputed; hover, completion,
+diagnostics, and formatting still use the worker. [#1180](https://github.com/microsoft/vscode-documentdb/issues/1180)
+tracks investigating worker startup and whether structural folding can move back off the UI thread.
+
 ## Identity and action safety
 
 Identity and action eligibility are distinct from whether a row can be browsed or selected:

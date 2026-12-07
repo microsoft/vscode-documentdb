@@ -34,6 +34,8 @@ import { useTrpcClient } from '../../_integration/useTrpcClient';
 import { useViewLoadTelemetry } from '../../_integration/useViewLoadTelemetry';
 import { Announcer } from '../../components/accessibility';
 import { DisconnectedOverlay } from '../../components/DisconnectedOverlay';
+import { ToolbarJsonFolding } from '../../components/ToolbarJsonFolding';
+import { type JsonFolding } from '../../components/useJsonFolding';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
 import { setCompletionContext } from '../../query-language-support';
 import { useBoundViewRecovery } from '../useBoundViewRecovery';
@@ -48,7 +50,7 @@ import {
 } from './collectionViewContext';
 import { type CollectionViewWebviewConfigurationType } from './collectionViewController';
 import { QueryEditor } from './components/queryEditor/QueryEditor';
-import { DataViewPanelJSON, type JsonResultsFolding } from './components/resultsTab/DataViewPanelJSON';
+import { DataViewPanelJSON } from './components/resultsTab/DataViewPanelJSON';
 import { DataViewPanelTable, type DataViewPanelTableFocusRequest } from './components/resultsTab/DataViewPanelTable';
 import { DataViewPanelTree } from './components/resultsTab/DataViewPanelTree';
 import { type ValueCopyStart } from './components/resultsTab/useFocusedCellCopyFallback';
@@ -61,7 +63,6 @@ import {
 } from './components/resultsTab/useStableColumnWidths';
 import { CollectionQueryActionBar } from './components/toolbar/CollectionQueryActionBar';
 import { ToolbarDocumentManipulation } from './components/toolbar/ToolbarDocumentManipulation';
-import { ToolbarJsonFolding } from './components/toolbar/ToolbarJsonFolding';
 import { ToolbarTableNavigation } from './components/toolbar/ToolbarTableNavigation';
 import { ToolbarViewNavigation } from './components/toolbar/ToolbarViewNavigation';
 import { ViewSwitcher } from './components/toolbar/ViewSwitcher';
@@ -199,7 +200,7 @@ export const CollectionView = (): JSX.Element => {
     // that's the local view of query results
     // TODO: it's a potential data duplication in the end, consider moving it into the global context of the view
     const [currentQueryResults, setCurrentQueryResults] = useState<QueryResults>();
-    const [jsonResultsFolding, setJsonResultsFolding] = useState<JsonResultsFolding | null>(null);
+    const [jsonResultsFolding, setJsonResultsFolding] = useState<JsonFolding | null>(null);
     const [tableFocusRequest, setTableFocusRequest] = useState<DataViewPanelTableFocusRequest | undefined>();
     const [gridEntryHint, setGridEntryHint] = useState<GridEntryHint | undefined>();
     const viewPickerRef = useRef<HTMLButtonElement>(null);
