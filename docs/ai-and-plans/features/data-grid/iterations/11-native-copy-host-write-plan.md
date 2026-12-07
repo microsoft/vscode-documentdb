@@ -71,6 +71,12 @@ planning consultation.
 - **Suggested model:** `gpt-6.1-terra`.
 - **Depends on:** none.
 
+**Done (2026-12-07), commit `4d5d0ed62`:** Collection View startup config now carries the
+host-derived remote-session flag, without changing Copy yet. The operator approved the exact
+`remoteName !== undefined` check; preflight confirmed it (advisor `claude-opus-5.5`, high
+confidence). Implemented by `gpt-6.1-terra` as advised. Added controller cases for local,
+SSH remote, and a defined empty name; 49 focused tests passed.
+
 ### WI-2 — Native Copy for value cells uses the host write
 
 - **Goal:** the behavior in [Target behavior](#target-behavior).
@@ -106,6 +112,15 @@ planning consultation.
 - **Suggested model:** `gpt-6.1-sol` (cross-module change with event-ordering constraints).
 - **Depends on:** WI-1.
 
+**Done (2026-12-07), commit `b47bf6841`:** Native value Copy uses the existing host writer
+in a later task. The operator approved remote-only placeholder text, local cancellation
+without data, and moving the pinned tests to decision 0012. The advisor confirmed
+`startValueCopy` and timer scheduling rather than a synchronous call or microtask, then
+approved the diff (advised `claude-opus-5.5`, high confidence). Implemented by `gpt-6.2-sol`
+per the operator's replacement of `gpt-6.1-sol`. Added six net tests for value Copy,
+ordering and reporting, and the static no-ID scenario. Focused runs passed: 68 source and
+83 browser-scenario contract tests; the live journey and workbench gates remain pending.
+
 ### WI-3 — Remove the host-side precompute
 
 - **Goal:** pages are back to their pre-#1179 size and shaping cost.
@@ -118,6 +133,13 @@ planning consultation.
   is kept.
 - **Suggested model:** `gpt-6.1-terra`.
 - **Depends on:** WI-2.
+
+**Done (2026-12-07), commit `db9fa8dc8`:** Removed the Table and Tree literal precompute
+and the `copyText` payload field. The operator approved retaining the existing host resolver;
+the advisor confirmed the targeted removal, and the leader verified the resolver stayed
+unchanged against the diff (high confidence). Implemented by `gpt-6.1-terra` as advised.
+No new tests; the existing shell-literal assertions now exercise host resolution instead.
+All 22 focused `ClusterSession` tests passed.
 
 ### WI-4 — Correct the documentation and the skill note
 
@@ -138,6 +160,14 @@ planning consultation.
 - **Depends on:** WI-2 and WI-3 (describes their result). May run in parallel with WI-3, as it
   touches no code.
 
+**Done (2026-12-07), commit `6d4fbe6e5`:** Updated current documentation and the skill warning
+to distinguish synchronous labels, local cancellation, and the remote placeholder followed
+by the host write. The operator approved the documentation correction; the advisor identified
+the second inaccurate README paragraph and the conflicting manual passage. The leader confirmed
+both against the current behavior (high confidence). Implemented by `gpt-6.1-terra` instead of
+`gpt-6-luna` as advised for cross-document accuracy. No tests added; historical evidence and the
+decision 0011 entry are unchanged.
+
 ### WI-5 — PR description (leader)
 
 - **Goal:** PR #1179's description matches the new behavior, for release notes.
@@ -146,6 +176,13 @@ planning consultation.
   removed; the corrected clipboard claim; validation actually run; manual gates still pending.
   Say that the branch head with these commits has not been pushed yet.
 - **Depends on:** WI-1 to WI-4.
+
+**Done (2026-12-07), [draft PR #1179](https://github.com/microsoft/vscode-documentdb/pull/1179),
+description only:** The operator authorized this final external edit, with no push and no change
+to draft state. The leader (`gpt-6.2-sol`) updated the description with decision 0012, the
+verified local checks and pending workbench gates, and confirmed the description and unchanged
+draft head `4e947b933` by reading it back (high confidence). There is no code commit or new test
+for this item.
 
 ## Operator gates (manual, after all items)
 
@@ -164,6 +201,9 @@ them as pending.
 - Case 1 only (local endpoint): `npm run build` and focused Vitest runs for the files each item
   touches. Browser scenario definitions use their own config:
   `npx vitest run --config build/verification/browser/vitest.config.ts build/verification/browser/scenarios.test.ts`.
+- Case 1 passed on `6d4fbe6e5`: build (45.69 s), 107 focused source tests across 5 files
+  (9.40 s), and 83 static browser-scenario contract tests (3.42 s). The live browser journey
+  and manual workbench gates did not run.
 - WI-2 adds a localized string, so the later Case 2 handoff needs `npm run l10n`.
 
 ## Not in scope
