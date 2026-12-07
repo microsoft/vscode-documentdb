@@ -46,6 +46,7 @@ export type CollectionViewWebviewConfigurationType = {
     defaultPageSize: number;
     enableAIQueryGeneration: boolean;
     disableHighlightOnHover: boolean;
+    isRemoteSession: boolean;
     feedbackPermitted?: boolean;
     /** Pre-populated query from cross-feature navigation (e.g., Playground → Collection View). */
     initialQuery?: {
@@ -181,7 +182,11 @@ export function registerCollectionViewColumnContextMenuCommands(context: vscode.
 export function openCollectionWebview(
     initialData: Omit<
         CollectionViewWebviewConfigurationType,
-        'defaultPageSize' | 'enableAIQueryGeneration' | 'disableHighlightOnHover' | 'initialDocumentView'
+        | 'defaultPageSize'
+        | 'enableAIQueryGeneration'
+        | 'disableHighlightOnHover'
+        | 'initialDocumentView'
+        | 'isRemoteSession'
     >,
     deepLink?: DeepLinkTelemetry,
     journeyCorrelationId?: string,
@@ -202,6 +207,7 @@ export function openCollectionWebview(
         defaultPageSize,
         enableAIQueryGeneration,
         disableHighlightOnHover,
+        isRemoteSession: vscode.env.remoteName !== undefined,
     };
 
     const postUnavailable = (reason: ConnectionUnavailableReason): void => {

@@ -168,6 +168,7 @@ vi.mock('@microsoft/vscode-ext-webview/react', () => ({
         defaultPageSize: 50,
         enableAIQueryGeneration: false,
         disableHighlightOnHover: webviewConfiguration.disableHighlightOnHover,
+        isRemoteSession: false,
     }),
 }));
 vi.mock('../../_integration/useTrpcClient', () => ({ useTrpcClient: () => client.trpc }));
