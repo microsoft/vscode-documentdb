@@ -341,11 +341,16 @@ export const collectionsViewRouter = router({
         .input(z.array(z.string()))
         // procedure type
         .query(async ({ input, ctx }): Promise<TablePage | ConnectionUnavailableResponse> => {
-            const myCtx = ctx as RouterContext;
+            const myCtx = ctx as WithTelemetry<RouterContext>;
             return runCollectionViewOperation(myCtx, async () => {
                 const session = ClusterSession.getSession(myCtx.sessionId);
                 session.assertAvailable(myCtx.signal);
-                return session.getCurrentPageAsTable(input);
+                const page = session.getCurrentPageAsTable(input);
+                const { measurements } = myCtx.actionContext.telemetry;
+                measurements.rowCount = page.rows.length;
+                // Rows whose _id cannot be addressed exactly stay browsable but have no document actions.
+                measurements.rowsWithoutDocumentId = page.rows.filter((row) => row.documentId === undefined).length;
+                return page;
             });
         }),
     copyGridCell: publicProcedureWithTelemetry.input(gridCellAddressSchema).mutation(async ({ input, ctx }) => {

@@ -60,6 +60,7 @@ import { classifyConnectionFailure, type ConnectionFailure } from './connectionF
 import { computeConnectionFingerprint, type ConnectionPrincipal } from './connectionFingerprint';
 import { ConnectionUnavailableError, type ConnectionUnavailableReason } from './ConnectionUnavailableError';
 import { CredentialCache, type CachedClusterCredentials } from './CredentialCache';
+import { DocumentEditRefusedError } from './DocumentEditRefusedError';
 import { QueryError } from './errors/QueryError';
 import {
     llmEnhancedFeatureApis,
@@ -1836,10 +1837,9 @@ export class ClustersClient {
     }
 
     async pointRead(databaseName: string, collectionName: string, documentId: string): Promise<Document | null> {
-        return this.readEditableDocument(
-            this._mongoClient.db(databaseName).collection(collectionName),
-            { _id: parseDocumentId(documentId) } as Filter<Document>,
-        );
+        return this.readEditableDocument(this._mongoClient.db(databaseName).collection(collectionName), {
+            _id: parseDocumentId(documentId),
+        } as Filter<Document>);
     }
 
     private async readEditableDocument(collection: Collection, filter: Filter<Document>): Promise<Document | null> {
@@ -1851,7 +1851,10 @@ export class ClustersClient {
         // Some BSON cannot survive even the driver's first decode (e.g. DBRef extras or duplicate keys).
         const document = BSON.deserialize(bytes, { promoteValues: false, bsonRegExp: true });
         if (Buffer.compare(bytes, BSON.serialize(document)) !== 0) {
-            throw new Error(l10n.t('Document View cannot safely edit this document because decoding it changes the stored BSON.'));
+            throw new DocumentEditRefusedError(
+                'storedBsonChangesOnDecode',
+                l10n.t('Document View cannot safely edit this document because decoding it changes the stored BSON.'),
+            );
         }
         return document;
     }

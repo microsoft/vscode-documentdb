@@ -35,8 +35,13 @@ describe('documentEjson', () => {
             date: new Date(0),
             timestamp: new Timestamp({ t: 0xffffffff, i: 1 }),
         };
-        const text = '{"n":1.2500E-1,"zero":-0.0,"date":{"$date":"1970-01-01T00:00:00.000Z"},"timestamp":{"$timestamp":{"t":4294967295,"i":1}}}';
-        for (const input of [text, stringifyDocumentForEditor(document), EJSON.stringify(document, { relaxed: false })]) {
+        const text =
+            '{"n":1.2500E-1,"zero":-0.0,"date":{"$date":"1970-01-01T00:00:00.000Z"},"timestamp":{"$timestamp":{"t":4294967295,"i":1}}}';
+        for (const input of [
+            text,
+            stringifyDocumentForEditor(document),
+            EJSON.stringify(document, { relaxed: false }),
+        ]) {
             expect(BSON.serialize(parseDocumentFromEditor(input))).toEqual(BSON.serialize(document));
         }
     });

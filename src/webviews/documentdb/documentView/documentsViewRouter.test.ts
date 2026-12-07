@@ -14,6 +14,7 @@ import {
     retireConnectionBindings,
 } from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
+import { DocumentEditRefusedError } from '../../../documentdb/DocumentEditRefusedError';
 import { API } from '../../../DocumentDBExperiences';
 import { recordSurveyActivity } from '../../../services/survey/SurveyService';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
@@ -55,8 +56,8 @@ const input = { documentContent: EJSON.stringify(document) };
 
 const callDocumentView = createCallerFactory(documentsViewRouter);
 
-function createCaller(signal?: AbortSignal, capturedBinding = binding): ReturnType<typeof callDocumentView> {
-    const context: RouterContext = {
+function createCallerContext(signal?: AbortSignal, capturedBinding = binding): RouterContext {
+    return {
         dbExperience: API.DocumentDB,
         webviewName: 'documentView',
         clusterId: capturedBinding.clusterId,
@@ -71,7 +72,10 @@ function createCaller(signal?: AbortSignal, capturedBinding = binding): ReturnTy
         signal,
         viewPanelTitleSetter,
     };
-    return callDocumentView(context);
+}
+
+function createCaller(signal?: AbortSignal, capturedBinding = binding): ReturnType<typeof callDocumentView> {
+    return callDocumentView(createCallerContext(signal, capturedBinding));
 }
 
 describe('Document View bound operations', () => {
@@ -150,7 +154,7 @@ describe('Document View bound operations', () => {
             upsertDocument.mockResolvedValue({
                 documentId: promotedId,
                 document: rereadDocument,
-            } as unknown as Awaited<ReturnType<ClustersClient['upsertDocument']>>);
+            });
 
             expect(await createCaller().saveDocument(input)).toMatchObject({ documentId: expectedId });
             expect(viewPanelTitleSetter).toHaveBeenCalledWith(`database/collection/${expectedId}`);
@@ -254,6 +258,21 @@ describe('Document View bound operations', () => {
         expect(showConfirmationAsInSettings).not.toHaveBeenCalled();
     });
 
+    it('records the refusal reason in telemetry for refused reads and saves', async () => {
+        const properties: Record<string, string | undefined> = {};
+        const caller = callDocumentView({
+            ...createCallerContext(),
+            actionContext: { telemetry: { properties, measurements: {} } },
+        } as RouterContext);
+
+        await expect(caller.saveDocument({ documentContent: '{"_id":9007199254740993}' })).rejects.toThrow();
+        expect(properties.refusalReason).toBe('unsafePlainNumber');
+
+        pointRead.mockRejectedValueOnce(new DocumentEditRefusedError('storedBsonChangesOnDecode', 'refused'));
+        await expect(caller.getDocumentById(serializedId)).rejects.toThrow('refused');
+        expect(properties.refusalReason).toBe('storedBsonChangesOnDecode');
+    });
+
     it('routes save retries through the preallocated identity so one insert target is reused', async (): Promise<void> => {
         const preallocatedId = '{"$oid":"000000000000000000000099"}';
         upsertDocument.mockResolvedValue({ documentId: id, document });
@@ -286,7 +305,7 @@ describe('Document View bound operations', () => {
         upsertDocument.mockResolvedValue({
             documentId: falsyId,
             document: { _id: falsyId, field: 'value' },
-        } as unknown as Awaited<ReturnType<ClustersClient['upsertDocument']>>);
+        });
 
         const result = await createCaller().saveDocument({
             documentContent: EJSON.stringify({ _id: falsyId, field: 'value' }),

@@ -25,7 +25,7 @@ implementation remains subject to the planned work items and later gates.
 | 0011 | Synchronous native value Copy                     | Partly superseded by 0012 | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
 | 0012 | Native value Copy uses a host clipboard write     | Accepted                  | Placeholder only in remote sessions                   | 2026-12-07 | —     |
 | 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                  | Format choice deferred to #1182                       | 2026-12-08 | #1184 |
-| 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186 | 2026-12-07 | #1184 |
+| 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 

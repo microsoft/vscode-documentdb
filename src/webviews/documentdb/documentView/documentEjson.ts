@@ -6,6 +6,7 @@
 import * as l10n from '@vscode/l10n';
 import { Double, EJSON, Int32, Long, type Code, type DBRef, type Document } from 'bson';
 import { isDeepStrictEqual } from 'node:util';
+import { DocumentEditRefusedError } from '../../../documentdb/DocumentEditRefusedError';
 
 // Discriminators consumed by the BSON EJSON reader, including its legacy forms.
 const ejsonTypeKeys = new Set([
@@ -34,12 +35,18 @@ const companionKeys = new Map([
 ]);
 
 function isTypeKey(key: string, value: unknown): boolean {
-    return ejsonTypeKeys.has(key) && (key === '$undefined' ? Boolean(value) : value != null);
+    return (
+        ejsonTypeKeys.has(key) &&
+        (key === '$undefined' ? Boolean(value) : value !== null && value !== undefined)
+    );
 }
 
 function assertNoOwnTypeTag(value: object): void {
     if (Object.hasOwn(value, '_bsontype')) {
-        throw new Error(l10n.t('Document View cannot safely edit a document with a literal "_bsontype" field.'));
+        throw new DocumentEditRefusedError(
+            'literalBsonTypeField',
+            l10n.t('Document View cannot safely edit a document with a literal "_bsontype" field.'),
+        );
     }
 }
 
@@ -90,7 +97,7 @@ function preserveNumericTypesForEjson(value: unknown): unknown {
             $ref: dbRef.collection,
             $id: preserveNumericTypesForEjson(dbRef.oid),
         };
-        if (dbRef.db != null) {
+        if (dbRef.db !== null && dbRef.db !== undefined) {
             result.$db = dbRef.db;
         }
         return copyEntries(dbRef.fields, result);
@@ -115,7 +122,8 @@ function preserveNumericTypesForEjson(value: unknown): unknown {
             Object.entries(value).some(([key, child]) => isTypeKey(key, child)) ||
             (Object.hasOwn(value, '$ref') && Object.hasOwn(value, '$id'))
         ) {
-            throw new Error(
+            throw new DocumentEditRefusedError(
+                'literalExtendedJsonShape',
                 l10n.t('Document View cannot safely edit a literal document that resembles an Extended JSON type.'),
             );
         }
@@ -173,8 +181,12 @@ function assertWrapperRoundTrip(value: object, key: string, child: unknown): voi
             return;
         }
     }
-    throw new Error(
-        l10n.t('Document View cannot save this {0} value without changing it. Use its standard Extended JSON form.', key),
+    throw new DocumentEditRefusedError(
+        'wrapperNotRoundTrippable',
+        l10n.t(
+            'Document View cannot save this {0} value without changing it. Use its standard Extended JSON form.',
+            key,
+        ),
     );
 }
 
@@ -187,8 +199,11 @@ function validateEditorValue(_key: string, value: unknown, context?: { source?: 
             !source ||
             (source !== String(value) && normalizedDecimal(source) !== normalizedDecimal(String(value)))
         ) {
-            throw new Error(
-                l10n.t('This number cannot be saved unchanged as a plain JSON number. Use a quoted $numberLong, $numberDouble, or $numberDecimal value.'),
+            throw new DocumentEditRefusedError(
+                'unsafePlainNumber',
+                l10n.t(
+                    'This number cannot be saved unchanged as a plain JSON number. Use a quoted $numberLong, $numberDouble, or $numberDecimal value.',
+                ),
             );
         }
         return value;
@@ -206,26 +221,42 @@ function validateEditorValue(_key: string, value: unknown, context?: { source?: 
             continue;
         }
         if (key === '$undefined' || key === '$dbPointer') {
-            throw new Error(l10n.t('Document View cannot save the legacy {0} BSON type without changing it.', key));
+            throw new DocumentEditRefusedError(
+                'legacyBsonType',
+                l10n.t('Document View cannot save the legacy {0} BSON type without changing it.', key),
+            );
         }
         const companion = companionKeys.get(key);
         if (entries.some(([name]) => name !== key && name !== companion)) {
-            throw new Error(
-                l10n.t('The {0} wrapper contains extra fields that would be discarded. Remove them before saving.', key),
+            throw new DocumentEditRefusedError(
+                'wrapperExtraFields',
+                l10n.t(
+                    'The {0} wrapper contains extra fields that would be discarded. Remove them before saving.',
+                    key,
+                ),
             );
         }
         if (key === '$numberLong' || key === '$numberInt' || key === '$numberDouble') {
             if (typeof child !== 'string') {
-                throw new Error(l10n.t('The value of {0} must be a quoted number.', key));
+                throw new DocumentEditRefusedError(
+                    'numericWrapperNotQuoted',
+                    l10n.t('The value of {0} must be a quoted number.', key),
+                );
             }
             if (key === '$numberInt') {
                 Int32.fromString(child);
             } else if (key === '$numberDouble') {
                 if (Double.fromString(child).valueOf() === 0 && normalizedDecimal(child) !== '0') {
-                    throw new Error(l10n.t('This $numberDouble value is too small to represent without changing it to zero.'));
+                    throw new DocumentEditRefusedError(
+                        'numberDoubleUnderflow',
+                        l10n.t('This $numberDouble value is too small to represent without changing it to zero.'),
+                    );
                 }
             } else if (!/^-?\d{1,19}$/.test(child) || BigInt.asIntN(64, BigInt(child)) !== BigInt(child)) {
-                throw new Error(l10n.t('The value of $numberLong must be a signed 64-bit integer.'));
+                throw new DocumentEditRefusedError(
+                    'numberLongOutOfRange',
+                    l10n.t('The value of $numberLong must be a signed 64-bit integer.'),
+                );
             }
         } else if (key === '$date' || key === '$timestamp' || key === '$regularExpression' || key === '$binary') {
             assertWrapperRoundTrip(value, key, child);
@@ -243,11 +274,17 @@ export function parseDocumentFromEditor(documentContent: string): Document {
     JSON.parse(documentContent, validateEditorValue);
     const document: unknown = EJSON.parse(documentContent, { relaxed: false });
     if (document === null || typeof document !== 'object' || Object.getPrototypeOf(document) !== Object.prototype) {
-        throw new Error(l10n.t('The editor content must be a document, not a single BSON value or an array.'));
+        throw new DocumentEditRefusedError(
+            'notADocument',
+            l10n.t('The editor content must be a document, not a single BSON value or an array.'),
+        );
     }
     // JS enumerates array-index keys before _id, even when the server stores _id first.
     if (Object.keys(document).some((key) => /^(0|[1-9]\d*)$/.test(key) && Number(key) < 0xffffffff)) {
-        throw new Error(l10n.t('Document View cannot safely save a document with a top-level array-index field name.'));
+        throw new DocumentEditRefusedError(
+            'topLevelArrayIndexKey',
+            l10n.t('Document View cannot safely save a document with a top-level array-index field name.'),
+        );
     }
     return document as Document;
 }

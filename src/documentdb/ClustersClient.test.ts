@@ -165,10 +165,7 @@ describe('ClustersClient upsertDocument', () => {
         ) => Promise<Mongodb.UpdateResult>
     >;
     type FindOneMock = Mock<
-        (
-            filter: Mongodb.Filter<Mongodb.Document>,
-            options?: Mongodb.FindOptions,
-        ) => Promise<Uint8Array | null>
+        (filter: Mongodb.Filter<Mongodb.Document>, options?: Mongodb.FindOptions) => Promise<Uint8Array | null>
     >;
 
     function createUpsertClient(): {
@@ -207,10 +204,7 @@ describe('ClustersClient upsertDocument', () => {
 
     function createFindOneMock(): FindOneMock {
         return vi.fn(
-            async (
-                filter: Mongodb.Filter<Mongodb.Document>,
-                _options?: Mongodb.FindOptions,
-            ): Promise<Uint8Array> => {
+            async (filter: Mongodb.Filter<Mongodb.Document>, _options?: Mongodb.FindOptions): Promise<Uint8Array> => {
                 const { _id } = filter as { _id: unknown };
                 return BSON.serialize({ _id, value: 'saved' });
             },

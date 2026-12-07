@@ -9,12 +9,19 @@ import { type Document } from 'mongodb';
 import { z } from 'zod';
 import { type ConnectionBinding } from '../../../documentdb/ClustersClient';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
+import { DocumentEditRefusedError } from '../../../documentdb/DocumentEditRefusedError';
 import { stringifyDocumentId } from '../../../documentdb/utils/parseDocumentId';
 import { recordSurveyActivity } from '../../../services/survey/SurveyService';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
 import { type BaseRouterContext } from '../../_integration/appRouter';
 import { type ConnectionUnavailableResponse } from '../../_integration/connectionUnavailable';
-import { publicProcedure, publicProcedureWithTelemetry, router, type WithTelemetry } from '../../_integration/trpc';
+import {
+    publicProcedure,
+    publicProcedureWithTelemetry,
+    router,
+    type RpcEnrichment,
+    type WithTelemetry,
+} from '../../_integration/trpc';
 import { guardBoundViewOperation, runBoundViewOperation } from '../boundViewOperations';
 import { parseDocumentFromEditor, stringifyDocumentForEditor } from './documentEjson';
 
@@ -43,7 +50,7 @@ export type RouterContext = BaseRouterContext & {
 };
 
 async function runDocumentViewOperation<T>(
-    ctx: RouterContext,
+    ctx: RouterContext & Partial<RpcEnrichment>,
     operation: (binding: ConnectionBinding) => Promise<T>,
 ): Promise<T | ConnectionUnavailableResponse> {
     try {
@@ -51,6 +58,10 @@ async function runDocumentViewOperation<T>(
     } catch (error) {
         if (error instanceof ConnectionUnavailableError) {
             return ctx.describeUnavailable(error.reason);
+        }
+        if (error instanceof DocumentEditRefusedError && ctx.actionContext) {
+            // A refusal is an intentional fail-closed outcome; record why without document content.
+            ctx.actionContext.telemetry.properties.refusalReason = error.reason;
         }
         throw error;
     }
