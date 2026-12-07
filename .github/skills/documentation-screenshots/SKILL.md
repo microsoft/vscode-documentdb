@@ -188,6 +188,18 @@ To point at a group of menu items or controls without numbering them, add `"boxe
 
 To drop empty space from a capture, add `"crop": [x0, y0, x1, y1]` (source pixels, end exclusive). Badge, arrow and box coordinates stay in uncropped source pixels. Cropping does not change the text-size rule: a cropped full-width capture still uses the full-capture scale.
 
+#### Feature frames around toolbar buttons
+
+To call out a new button or a small group of icon buttons (as in `1.2.0_json_folding.png`), frame the group with extra padding, because a box drawn tight around small icons is hard to spot:
+
+1. **Capture without focus or hover** on the buttons. A focus ring or hover fill inside the frame competes with it, and usually differs between the light and dark captures. Recapture rather than framing it.
+2. **Measure the icon bounds** instead of guessing: scan a region around the group for pixels that differ from the toolbar background and take their min and max x and y. Also measure the edge of the nearest neighboring control (for example, a dropdown border).
+3. **Pad about 20 source px** beyond the icon bounds on each side, on top of the automatic 6 px grow. Keep the drawn outline at least about 10 px clear of neighboring controls and text; take padding from the crowded side first and keep the frame roughly centered on the group.
+4. If the light and dark captures share the same layout and size, **reuse the same box** in both jobs files. Otherwise, measure each.
+5. **Pilot to a scratch folder** (a temporary jobs file whose `out` points outside `images/`) and view both themes before writing the final images.
+
+For example, the folding icons spanned x 1047–1187 and y 203–225, and the next dropdown started at x 1219. The box `[1028, 180, 1202, 248]` worked for both themes.
+
 ## Colors
 
 | Role                                  | Value                           |
@@ -271,6 +283,7 @@ copy-and-paste diagrams) have no source; when one of them changes, rebuild it as
 - [ ] Text size matches full captures (no blown-up crops)
 - [ ] No job scales above 1.0 unless the operator approved it
 - [ ] Badges and arrows don't cover UI text or icons
+- [ ] Highlight frames around buttons have visible padding, stay clear of neighboring controls, and contain no focus ring or hover state
 - [ ] All images referenced with `width="800"` and descriptive alt text (plain Markdown images on documentdb.io)
 - [ ] Every image reference resolves; preview files deleted
 - [ ] Ready images with no current destination are parked and listed in `docs/parked-images/README.md`
