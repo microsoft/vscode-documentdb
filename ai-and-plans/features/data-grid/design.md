@@ -39,6 +39,26 @@ path segments. The keys do not contain or depend on `_id`. The tree is applicati
 than RDG's `TreeDataGrid`, so it can represent arbitrary document nesting and the current array
 expansion bound.
 
+## JSON folding
+
+Collection JSON results and the standalone Document Editor fold by JSON structure through one
+shared local `jsonc-parser` scanner in `src/webviews/components/jsonFolding.ts`. It replaces only
+Monaco's worker-backed folding provider in each webview, so folding no longer depends on host
+indentation and has no format contract. Collection results are not wrapped in an array, copy
+output is unchanged, and bulk folding acts on the current results page.
+
+The scanner runs on the webview thread when Monaco recomputes folds. Hover, completion,
+diagnostics, and formatting still use the worker.
+[#1180](https://github.com/microsoft/vscode-documentdb/issues/1180) tracks worker startup and
+whether folding can move back off the UI thread.
+
+Both views report user folding as the `documentDB.webview.event.<view>.jsonFolding` event.
+`action` is `collapseAll`, `collapseNestedFields` or `expandAll` with `ui: button`, or
+`collapse` or `expand` with `ui: gutter` for margin arrow clicks. Button events add `outcome`
+(`applied` or `failed`) and, for the collapse buttons, the `foldTargetCount` measurement; every
+event measures `lineCount`. Automatic expansion when results change, keyboard shortcuts and
+clicks on a folded `⋯` placeholder are not reported.
+
 ## Identity and action safety
 
 Identity and action eligibility are distinct from whether a row can be browsed or selected:
