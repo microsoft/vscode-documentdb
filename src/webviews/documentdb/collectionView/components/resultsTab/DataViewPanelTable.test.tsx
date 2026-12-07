@@ -170,7 +170,7 @@ const positionalRow: TableRow = {
 let host: HTMLDivElement;
 let root: Root;
 let columnWidthCache: ColumnWidthCache;
-const copyValue = vi.fn();
+const startValueCopy = vi.fn();
 let resizeObservers: Array<{
     readonly callback: ResizeObserverCallback;
     readonly targets: Set<Element>;
@@ -203,7 +203,7 @@ async function render(
                     columnWidthCache={columnWidthCache}
                     widthScope={widthScope}
                     focusRequest={focusRequest}
-                    copyValue={copyValue}
+                    startValueCopy={startValueCopy}
                 />
             </CollectionViewContext.Provider>,
         );
@@ -314,7 +314,7 @@ beforeEach(() => {
     document.body.appendChild(host);
     root = createRoot(host);
     rdg.setActivePosition.mockReset();
-    copyValue.mockClear();
+    startValueCopy.mockReset();
     rdg.onColumnWidthsChange = undefined;
     rdg.columnWidths = undefined;
     columnWidthCache = createColumnWidthCache();
@@ -403,43 +403,85 @@ describe('TDD: DataViewPanelTable keyboard step-in focus', (): void => {
 
 describe('DataViewPanelTable copy', (): void => {
     it.each([
-        { rows: [], name: 'empty' },
-        { rows: [firstRow], name: 'populated' },
-    ])('copies the exact header label on a $name page', async ({ rows }): Promise<void> => {
-        await render(page(rows));
-        const column = header('details');
+        { rows: [], name: 'empty', label: 'details' },
+        { rows: [firstRow], name: 'populated', label: 'details' },
+        { rows: [firstRow], name: 'populated with an empty label', label: '' },
+    ])('copies the exact header label on a $name page', async ({ rows, label }): Promise<void> => {
+        await render({ ...page(rows), columns: [idColumn, { ...detailsColumn, label }] });
+        const column = header(label);
         column.focus();
 
         for (const target of [document.body, column]) {
             const { event, setData } = copyFrom(target);
             expect(event.defaultPrevented).toBe(true);
-            expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', 'details');
+            expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', label);
         }
+        expect(startValueCopy).not.toHaveBeenCalled();
     });
 
-    it('routes native Copy and the value shortcut to the same focused address, once per event', async (): Promise<void> => {
+    it('cancels local value Copy at the body or grid without supplying data, once per event', async (): Promise<void> => {
         const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+        startValueCopy.mockReturnValue({});
         await render({ ...page([{ ...firstRow, copyRowIndex: 5 }]), copyPageId });
         const focused = gridCell('{...}');
         focused.focus();
 
         for (const target of [document.body, gridCell('first')]) {
             const { event, setData } = copyFrom(target);
-            expect(event.defaultPrevented).toBe(false);
+            expect(event.defaultPrevented).toBe(true);
             expect(setData).not.toHaveBeenCalled();
         }
-        focused.dispatchEvent(
-            new KeyboardEvent('keydown', {
-                key: 'C',
-                code: 'KeyC',
-                shiftKey: true,
-                altKey: true,
-                bubbles: true,
-                cancelable: true,
-            }),
-        );
+        const withoutClipboard = new Event('copy', { bubbles: true, cancelable: true });
+        document.body.dispatchEvent(withoutClipboard);
+        expect(withoutClipboard.defaultPrevented).toBe(true);
         const expected = { view: 'table', pageId: copyPageId, rowIndex: 5, columnIndex: 1 };
-        expect(copyValue.mock.calls).toEqual([[expected], [expected], [expected]]);
+        expect(startValueCopy.mock.calls).toEqual([[expected], [expected], [expected]]);
+    });
+
+    it('owns Copy for the focused cell when Chromium targets a previously focused query editor', async (): Promise<void> => {
+        const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+        startValueCopy.mockReturnValueOnce({}).mockReturnValueOnce(undefined);
+        await render({
+            ...page([{ ...positionalRow, copyRowIndex: 0 }]),
+            copyPageId,
+        });
+        const queryEditor = document.createElement('div');
+        queryEditor.className = 'monaco-editor';
+        const textarea = document.createElement('textarea');
+        queryEditor.append(textarea);
+        document.body.append(queryEditor);
+        // Monaco copies its current line when its own selection is empty.
+        const editorCopy = vi.fn((event: Event) => event.preventDefault());
+        textarea.addEventListener('copy', editorCopy);
+        const removeSelection = vi.spyOn(Selection.prototype, 'removeAllRanges');
+
+        try {
+            textarea.focus();
+            gridCell('{...}').focus();
+            const value = copyFrom(textarea);
+            expect(value.event.defaultPrevented).toBe(true);
+            expect(value.setData).not.toHaveBeenCalled();
+
+            const stale = copyFrom(textarea);
+            expect(stale.event.defaultPrevented).toBe(false);
+            expect(stale.setData).not.toHaveBeenCalled();
+            expect(removeSelection).toHaveBeenCalledOnce();
+
+            gridCell('').focus();
+            const missing = copyFrom(textarea);
+            expect(missing.event.defaultPrevented).toBe(false);
+            expect(missing.setData).not.toHaveBeenCalled();
+            expect(editorCopy).not.toHaveBeenCalled();
+            const expected = { view: 'table', pageId: copyPageId, rowIndex: 0, columnIndex: 1 };
+            expect(startValueCopy.mock.calls).toEqual([[expected], [expected]]);
+
+            textarea.focus();
+            copyFrom(textarea);
+            expect(editorCopy).toHaveBeenCalledOnce();
+        } finally {
+            removeSelection.mockRestore();
+            queryEditor.remove();
+        }
     });
 
     it('leaves the clipboard alone for missing fields, prevented events, and editors or focus outside the grid', async (): Promise<void> => {
@@ -465,14 +507,47 @@ describe('DataViewPanelTable copy', (): void => {
 
         const editor = document.createElement('input');
         cell.append(editor);
-        expect(copyFrom(editor).setData).not.toHaveBeenCalled();
         editor.focus();
         expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
 
         focusElsewhere();
         expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
-        expect(copyValue).not.toHaveBeenCalled();
+        expect(startValueCopy).not.toHaveBeenCalled();
     });
+
+    it.each(['input', 'textarea', '[contenteditable]', '[role="textbox"]', '.monaco-editor'])(
+        'does not claim body-targeted Copy when the focused cell is inside %s',
+        async (selector): Promise<void> => {
+            startValueCopy.mockReturnValue({});
+            await render({
+                ...page([{ ...firstRow, copyRowIndex: 0 }]),
+                copyPageId: 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a',
+            });
+            const cell = gridCell('{...}');
+            const editor = document.createElement('div');
+            if (selector === '[contenteditable]') {
+                editor.setAttribute('contenteditable', 'true');
+            } else if (selector === '[role="textbox"]') {
+                editor.setAttribute('role', 'textbox');
+            } else if (selector === '.monaco-editor') {
+                editor.className = 'monaco-editor';
+            }
+            if (selector === 'input' || selector === 'textarea') {
+                const input = document.createElement(selector);
+                cell.append(input);
+                input.focus();
+            } else {
+                cell.parentElement?.insertBefore(editor, cell);
+                editor.append(cell);
+                cell.focus();
+            }
+
+            const { event, setData } = copyFrom(document.body);
+            expect(event.defaultPrevented).toBe(false);
+            expect(setData).not.toHaveBeenCalled();
+            expect(startValueCopy).not.toHaveBeenCalled();
+        },
+    );
 });
 
 describe('DataViewPanelTable column widths', (): void => {

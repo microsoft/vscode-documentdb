@@ -20,6 +20,8 @@ import {
 import { CollectionView } from './CollectionView';
 import { Views } from './collectionViewContext';
 import type * as DataViewPanelTableModule from './components/resultsTab/DataViewPanelTable';
+import { type DataViewPanelTree } from './components/resultsTab/DataViewPanelTree';
+import { type ValueCopyStart } from './components/resultsTab/useFocusedCellCopyFallback';
 import { type ColumnWidthCache, type ColumnWidthScope } from './components/resultsTab/useStableColumnWidths';
 import { type QueryInsightsStage1Response } from './types/queryInsights';
 
@@ -39,7 +41,7 @@ interface TableHostProps {
     readonly onStepIn: (rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer') => void;
     readonly columnWidthCache: ColumnWidthCache;
     readonly widthScope?: ColumnWidthScope;
-    readonly copyValue?: (address: GridCellAddress) => void;
+    readonly startValueCopy?: (address: GridCellAddress) => ValueCopyStart | undefined;
 }
 
 const rootPage: TablePage = {
@@ -77,6 +79,7 @@ const nestedPage: TablePage = {
 const boundaries = vi.hoisted(() => ({
     useRealTable: false,
     latestTableProps: undefined as TableHostProps | undefined,
+    latestTreeProps: undefined as Parameters<typeof DataViewPanelTree>[0] | undefined,
     announcerMounts: [] as {
         readonly message: string;
         readonly politeness: 'polite' | 'assertive' | undefined;
@@ -86,6 +89,8 @@ const boundaries = vi.hoisted(() => ({
 
 const webviewConfiguration = vi.hoisted(() => ({
     disableHighlightOnHover: false,
+    initialDocumentView: undefined as Views | undefined,
+    isRemoteSession: false,
 }));
 
 const client = vi.hoisted(() => {
@@ -164,10 +169,11 @@ vi.mock('@microsoft/vscode-ext-webview/react', () => ({
         viewId: 'view',
         databaseName: 'database',
         collectionName: 'collection',
-        initialDocumentView: Views.TABLE,
+        initialDocumentView: webviewConfiguration.initialDocumentView ?? Views.TABLE,
         defaultPageSize: 50,
         enableAIQueryGeneration: false,
         disableHighlightOnHover: webviewConfiguration.disableHighlightOnHover,
+        isRemoteSession: webviewConfiguration.isRemoteSession,
     }),
 }));
 vi.mock('../../_integration/useTrpcClient', () => ({ useTrpcClient: () => client.trpc }));
@@ -323,13 +329,16 @@ vi.mock('./components/resultsTab/DataViewPanelTable', async (importOriginal) => 
     };
 });
 vi.mock('./components/resultsTab/DataViewPanelTree', () => ({
-    DataViewPanelTree: (): React.JSX.Element => (
-        <div role="treegrid">
-            <button type="button" role="gridcell">
-                Tree cell
-            </button>
-        </div>
-    ),
+    DataViewPanelTree: (props: Parameters<typeof DataViewPanelTree>[0]): React.JSX.Element => {
+        boundaries.latestTreeProps = props;
+        return (
+            <div role="treegrid">
+                <button type="button" role="gridcell">
+                    Tree cell
+                </button>
+            </div>
+        );
+    },
 }));
 vi.mock('./components/resultsTab/DataViewPanelJSON', async () => {
     const { useContext } = await import('react');
@@ -480,8 +489,11 @@ beforeEach(() => {
     client.tableRequests.length = 0;
     boundaries.useRealTable = false;
     boundaries.latestTableProps = undefined;
+    boundaries.latestTreeProps = undefined;
     boundaries.announcerMounts.length = 0;
     webviewConfiguration.disableHighlightOnHover = false;
+    webviewConfiguration.initialDocumentView = undefined;
+    webviewConfiguration.isRemoteSession = false;
     document.body.classList.remove('vscode-reduce-motion');
     vi.clearAllMocks();
 });
@@ -869,23 +881,108 @@ describe('CollectionView mouse Back step-up', (): void => {
     });
 });
 
-it('wires full-value copy to the displayed Table and rejects its address after navigation', async (): Promise<void> => {
+describe('CollectionView native value Copy', (): void => {
     const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
-    await render({ ...rootPage, copyPageId });
-    const copyValue = boundaries.latestTableProps?.copyValue;
-    if (!copyValue) {
-        throw new Error('Missing Table cell copy handler');
-    }
+    const tablePage: TablePage = {
+        ...rootPage,
+        copyPageId,
+        rows: rootPage.rows.map((row, copyRowIndex) => ({ ...row, copyRowIndex })),
+    };
     const address = { view: 'table', pageId: copyPageId, rowIndex: 0, columnIndex: 1 } as const;
-    await act(async () => copyValue(address));
-    await flush();
-    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledExactlyOnceWith(address);
+    const copyGridCell = client.trpc.mongoClusters.collectionView.copyGridCell.mutate;
 
-    await keyboardStepIn();
-    expect(boundaries.latestTableProps?.copyValue).toBeUndefined();
-    await act(async () => copyValue(address));
-    await flush();
-    expect(client.trpc.mongoClusters.collectionView.copyGridCell.mutate).toHaveBeenCalledOnce();
+    beforeEach((): void => {
+        vi.useFakeTimers();
+    });
+
+    afterEach((): void => {
+        vi.useRealTimers();
+    });
+
+    it.each([
+        { isRemoteSession: false, expected: {} },
+        {
+            isRemoteSession: true,
+            expected: { placeholder: 'DocumentDB: value not copied yet. Copy the cell again if you see this.' },
+        },
+    ])(
+        'defers the addressed Table copy with isRemoteSession=$isRemoteSession',
+        async ({ isRemoteSession, expected }): Promise<void> => {
+            webviewConfiguration.isRemoteSession = isRemoteSession;
+            await render(tablePage);
+
+            expect(boundaries.latestTableProps?.startValueCopy?.(address)).toEqual(expected);
+            expect(copyGridCell).not.toHaveBeenCalled();
+            await Promise.resolve();
+            expect(copyGridCell).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(copyGridCell).toHaveBeenCalledExactlyOnceWith(address);
+        },
+    );
+
+    it('does not copy missing or stale Table values, including during keyboard step-in', async (): Promise<void> => {
+        await render(tablePage);
+        const startValueCopy = boundaries.latestTableProps?.startValueCopy;
+        if (!startValueCopy) {
+            throw new Error('Missing Table cell copy handler');
+        }
+        expect(startValueCopy({ ...address, pageId: 'stale' })).toBeUndefined();
+        expect(startValueCopy({ ...address, columnIndex: 0 })).toBeUndefined();
+        expect(startValueCopy({ ...address, columnIndex: 2 })).toBeUndefined();
+        expect(startValueCopy({ ...address, rowIndex: 1 })).toBeUndefined();
+
+        await keyboardStepIn();
+        expect(boundaries.latestTableProps?.startValueCopy).toBeUndefined();
+        expect(startValueCopy(address)).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(copyGridCell).not.toHaveBeenCalled();
+    });
+
+    it('copies an existing Tree value with empty display text but not a label, absent node, or stale page', async (): Promise<void> => {
+        const treePageId = 'tree-page';
+        webviewConfiguration.initialDocumentView = Views.TREE;
+        client.trpc.mongoClusters.collectionView.getCurrentPageAsTree.query.mockResolvedValueOnce({
+            copyPageId: treePageId,
+            nodes: [
+                {
+                    key: '[0]',
+                    parentKey: null,
+                    depth: 0,
+                    field: 'empty',
+                    value: { display: '', type: 'string' },
+                    expandable: false,
+                },
+            ],
+        });
+        await render();
+        const startValueCopy = boundaries.latestTreeProps?.startValueCopy;
+        if (!startValueCopy) {
+            throw new Error('Missing Tree cell copy handler');
+        }
+        const treeAddress = { view: 'tree', pageId: treePageId, nodeIndex: 0, column: 'value' } as const;
+        expect(startValueCopy({ ...treeAddress, column: 'field' })).toBeUndefined();
+        expect(startValueCopy({ ...treeAddress, nodeIndex: 1 })).toBeUndefined();
+        expect(startValueCopy({ ...treeAddress, pageId: 'stale' })).toBeUndefined();
+        expect(startValueCopy(treeAddress)).toEqual({});
+        expect(copyGridCell).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(copyGridCell).toHaveBeenCalledExactlyOnceWith(treeAddress);
+    });
+
+    it('reports a rejected copy mutation as an unexpected error', async (): Promise<void> => {
+        copyGridCell.mockRejectedValueOnce(new Error('transport failed'));
+        await render(tablePage);
+
+        expect(boundaries.latestTableProps?.startValueCopy?.(address)).toEqual({});
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(copyGridCell).toHaveBeenCalledExactlyOnceWith(address);
+        expect(client.trpc.common.displayErrorMessage.mutate).toHaveBeenCalledExactlyOnceWith({
+            message: 'An unexpected error occurred',
+            modal: false,
+            cause: '',
+        });
+    });
 });
 
 describe('CollectionView column width cache', (): void => {
