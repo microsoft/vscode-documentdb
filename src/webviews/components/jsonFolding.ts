@@ -30,7 +30,9 @@ export function getJsonFoldingRanges(text: string): JsonFoldingRange[] {
     const ranges: JsonFoldingRange[] = [];
     const stack: OpenJsonContainer[] = [];
     const scanner = createScanner(text, false);
-    let previousStartLine = -1;
+    // Monaco keeps one folding region per start line. Keep the innermost range, which closes first
+    // and is the one VS Code's JSON folding keeps, so bulk-fold targets always match the margin.
+    const emittedStartLines = new Set<number>();
     let token = scanner.scan();
 
     while (token !== SyntaxKind.EOF) {
@@ -52,13 +54,13 @@ export function getJsonFoldingRanges(text: string): JsonFoldingRange[] {
 
                 stack.pop();
                 const closeLine = scanner.getTokenStartLine();
-                if (closeLine > range.startLine + 1 && previousStartLine !== range.startLine) {
+                if (closeLine > range.startLine + 1 && !emittedStartLines.has(range.startLine)) {
                     ranges.push({
                         startLine: range.startLine,
                         endLine: closeLine - 1,
                         depth: stack.length,
                     });
-                    previousStartLine = range.startLine;
+                    emittedStartLines.add(range.startLine);
                 }
                 break;
             }

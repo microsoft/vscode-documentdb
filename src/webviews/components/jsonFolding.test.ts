@@ -73,4 +73,18 @@ describe('JSON folding', () => {
         const adjacentLines = ['{', '"nested": {', '}', '}'].join('\n');
         expect(getJsonFoldingRanges(adjacentLines)).toEqual([{ startLine: 0, endLine: 2, depth: 0 }]);
     });
+
+    it('keeps one range per start line when the root and a nested object open together', () => {
+        const withoutSibling = ['{"a": {', '"x": 1', '}', '}'].join('\n');
+        expect(getJsonFoldingRanges(withoutSibling)).toEqual([{ startLine: 0, endLine: 1, depth: 1 }]);
+        expect(getJsonFoldStartLines(withoutSibling, 'nestedFields')).toEqual([0]);
+
+        const withSibling = ['{"a": {', '"x": 1', '},', '"b": {', '"y": 2', '}', '}'].join('\n');
+        expect(getJsonFoldingRanges(withSibling)).toEqual([
+            { startLine: 0, endLine: 1, depth: 1 },
+            { startLine: 3, endLine: 4, depth: 1 },
+        ]);
+        expect(getJsonFoldStartLines(withSibling, 'nestedFields')).toEqual([0, 3]);
+        expect(getJsonFoldStartLines(withSibling, 'documents')).toEqual([]);
+    });
 });
