@@ -386,6 +386,9 @@ vi.mock('./components/toolbar/CollectionQueryActionBar', () => ({
 vi.mock('./components/toolbar/ToolbarDocumentManipulation', () => ({
     ToolbarDocumentManipulation: (): React.JSX.Element => <div />,
 }));
+vi.mock('./components/toolbar/ToolbarJsonFolding', () => ({
+    ToolbarJsonFolding: (): React.JSX.Element => <div />,
+}));
 vi.mock('./components/toolbar/ToolbarTableNavigation', () => ({
     ToolbarTableNavigation: ({ onLevelUp }: { readonly onLevelUp: () => void }): React.JSX.Element => (
         <button type="button" onClick={onLevelUp}>

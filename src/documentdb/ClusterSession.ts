@@ -441,6 +441,8 @@ export class ClusterSession {
 
     public getCurrentPageAsJson(): string[] {
         this._currentGridPage = undefined;
+        // Collection JSON View uses this layout for indentation folding and its bulk fold buttons.
+        // Recheck both before changing the indentation or how each document is laid out.
         return this._currentRawDocuments.map((doc) => JSON.stringify(doc, null, 4));
     }
 

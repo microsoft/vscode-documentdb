@@ -191,6 +191,16 @@ $tab-focus-inset: calc(2 * var(--strokeWidthThick));
         justify-content: space-between;
         gap: var(--spacingHorizontalMNudge); // 10px
         padding-inline: var(--spacingHorizontalMNudge); // 10px content gutter
+
+        &.resultsActionBar--json {
+            flex-wrap: wrap;
+        }
+    }
+
+    .resultsViewControls {
+        display: flex;
+        align-items: center;
+        gap: var(--spacingHorizontalMNudge);
     }
 
     // ---- Query editor ------------------------------------------------------
