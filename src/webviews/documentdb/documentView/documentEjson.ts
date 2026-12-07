@@ -35,10 +35,7 @@ const companionKeys = new Map([
 ]);
 
 function isTypeKey(key: string, value: unknown): boolean {
-    return (
-        ejsonTypeKeys.has(key) &&
-        (key === '$undefined' ? Boolean(value) : value !== null && value !== undefined)
-    );
+    return ejsonTypeKeys.has(key) && (key === '$undefined' ? Boolean(value) : value !== null && value !== undefined);
 }
 
 function assertNoOwnTypeTag(value: object): void {
