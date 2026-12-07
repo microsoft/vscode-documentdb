@@ -19,14 +19,19 @@ import { ExpandCollapseButton } from '../../../../components/ExpandCollapseButto
 import './dataGridTheme.scss';
 import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
 import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
-import { gridCellCopyContext, useFocusedCellCopy } from './useFocusedCellCopyFallback';
+import {
+    gridCellCopyContext,
+    useFocusedCellCopy,
+    type FocusedCellCopy,
+    type ValueCopyStart,
+} from './useFocusedCellCopyFallback';
 import { useTreeRows } from './useTreeRows';
 
 interface DataViewPanelTreeProps {
     readonly nodes: readonly TreeNode[];
     readonly columnResizeSessionId: string;
     readonly copyPageId?: string;
-    readonly copyValue?: (address: GridCellAddress) => void;
+    readonly startValueCopy?: (address: GridCellAddress) => ValueCopyStart | undefined;
 }
 
 interface TreeFocusRecord {
@@ -43,7 +48,7 @@ export const DataViewPanelTree = ({
     nodes,
     columnResizeSessionId,
     copyPageId,
-    copyValue,
+    startValueCopy,
 }: DataViewPanelTreeProps): React.JSX.Element => {
     const gridRef = React.useRef<DataGridHandle>(null);
     useColumnResizeKeyboardGuard(gridRef);
@@ -141,28 +146,25 @@ export const DataViewPanelTree = ({
             ? { view: 'tree', pageId: copyPageId, nodeIndex, column }
             : undefined;
     }
-    useFocusedCellCopy(
-        gridRef,
-        (rowIdx, columnIdx) => {
-            const header = headerActions[columnIdx];
-            if (!header) {
-                return undefined;
-            }
-            if (rowIdx === -1) {
-                return { label: header.label };
-            }
-            const row = rows[rowIdx];
-            if (!row) {
-                return undefined;
-            }
-            if (header.key === 'field' || header.key === 'type') {
-                return { label: header.key === 'field' ? row.field : treeTypeText(row) };
-            }
-            const address = copyValue && treeCellAddress(row, header.key);
-            return address && { address };
-        },
-        copyValue,
-    );
+    useFocusedCellCopy(gridRef, (rowIdx, columnIdx): FocusedCellCopy | undefined => {
+        const header = headerActions[columnIdx];
+        if (!header) {
+            return undefined;
+        }
+        if (rowIdx === -1) {
+            return { kind: 'label', text: header.label };
+        }
+        const row = rows[rowIdx];
+        if (!row) {
+            return undefined;
+        }
+        if (header.key === 'field' || header.key === 'type') {
+            return { kind: 'label', text: header.key === 'field' ? row.field : treeTypeText(row) };
+        }
+        const address = treeCellAddress(row, header.key);
+        const started = address ? startValueCopy?.(address) : undefined;
+        return started ? { kind: 'value', ...started } : undefined;
+    });
 
     React.useLayoutEffect(() => {
         if (previousNodesRef.current === nodes) {
@@ -262,13 +264,13 @@ export const DataViewPanelTree = ({
                 // Name the Field cell from its value, not its nested expander's action label.
                 renderCell: (key, props): React.ReactNode => {
                     const column = headerActions[props.column.idx]?.key;
-                    const address = column && (column !== 'value' || copyValue) && treeCellAddress(props.row, column);
+                    const address =
+                        column && (column !== 'value' || startValueCopy) && treeCellAddress(props.row, column);
                     return (
                         <Cell
                             key={key}
                             {...props}
                             aria-label={props.column.key === 'field' ? props.row.field : undefined}
-                            aria-keyshortcuts={address?.column === 'value' ? 'Alt+Shift+C' : undefined}
                             data-vscode-context={address && gridCellCopyContext(columnResizeSessionId, address)}
                             onFocusCapture={(event): void => {
                                 props.onFocusCapture?.(event);

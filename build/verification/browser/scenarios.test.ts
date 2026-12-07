@@ -112,6 +112,25 @@ describe('TDD: Collection View grid contracts', (): void => {
         }
     });
 
+    it('pins the native Copy host call for a no-ID object cell', (): void => {
+        expect(collectionViewFixtures['no-id'].rpc['mongoClusters.collectionView.copyGridCell']).toEqual({
+            type: 'mutation',
+            results: [null],
+        });
+        expect(collectionViewContracts['no-id']).toContainEqual({
+            kind: 'calls',
+            name: 'Native Copy targets the focused object cell without a document ID',
+            requiresGrid: 'grid',
+            path: 'mongoClusters.collectionView.copyGridCell',
+            input: { view: 'table', pageId: '4bf66698-74a7-4547-ad4c-607bc11a0f73', rowIndex: 0, columnIndex: 2 },
+            count: 1,
+            steps: [
+                { action: 'focus', role: 'gridcell', name: '{...}' },
+                { action: 'press', key: 'Control+C' },
+            ],
+        });
+    });
+
     it('pins decorative glyph and Tab-stop contracts for mixed typed cells', (): void => {
         expect(collectionViewContracts['mixed-types']).toContainEqual({
             kind: 'attribute',

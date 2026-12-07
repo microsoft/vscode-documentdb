@@ -228,6 +228,29 @@ it('defaults the hover highlight opt-out to false when the setting is unset', ()
     );
 });
 
+it.each([
+    [undefined, false],
+    ['ssh-remote', true],
+    ['', true],
+] as const)('sets isRemoteSession for remote name %s', (remoteName, isRemoteSession): void => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(vscode.env, 'remoteName');
+    try {
+        Object.defineProperty(vscode.env, 'remoteName', { value: remoteName, configurable: true, writable: true });
+
+        openPanel();
+
+        expect(vi.mocked(openAppWebview).mock.calls[0]?.[0].config).toEqual(
+            expect.objectContaining({ isRemoteSession }),
+        );
+    } finally {
+        if (originalDescriptor) {
+            Object.defineProperty(vscode.env, 'remoteName', originalDescriptor);
+        } else {
+            Reflect.deleteProperty(vscode.env, 'remoteName');
+        }
+    }
+});
+
 describe('Collection View column header commands', () => {
     it('prompts on the host with the rendered width and posts an exact explicit width', async () => {
         const handlers = new Map<string, (context: unknown) => Promise<void>>();

@@ -138,16 +138,17 @@ describe('DataViewPanelTree disclosure', (): void => {
             }
         });
 
-        it('copies focused Field and Type labels, but addresses Value copy and right clicks by node, not visible row', async (): Promise<void> => {
+        it('copies labels and supplies the remote placeholder for an addressed value before cancelling', async (): Promise<void> => {
             const pageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
-            const copyValue = vi.fn();
+            const placeholder = 'DocumentDB: value not copied yet. Copy the cell again if you see this.';
+            const startValueCopy = vi.fn().mockReturnValue({ placeholder });
             await act(async () =>
                 root.render(
                     <DataViewPanelTree
                         nodes={nodes}
                         columnResizeSessionId="session-tree"
                         copyPageId={pageId}
-                        copyValue={copyValue}
+                        startValueCopy={startValueCopy}
                     />,
                 ),
             );
@@ -156,13 +157,24 @@ describe('DataViewPanelTree disclosure', (): void => {
             await act(async () => rootField.focus());
             expect(copyFrom(document.body)).toHaveBeenCalledExactlyOnceWith('text/plain', '"zulu"');
             await act(async () => focused.focus());
-            expect(copyFrom(document.body)).not.toHaveBeenCalled();
-            expect(copyValue).toHaveBeenCalledExactlyOnceWith({ view: 'tree', pageId, nodeIndex: 0, column: 'value' });
+            const event = new Event('copy', { bubbles: true, cancelable: true });
+            const setData = vi.fn((): boolean => event.defaultPrevented);
+            Object.defineProperty(event, 'clipboardData', { value: { setData } });
+            document.body.dispatchEvent(event);
+            expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', placeholder);
+            expect(setData).toHaveReturnedWith(false);
+            expect(event.defaultPrevented).toBe(true);
 
             await act(async () => rootField.click());
             const type = gridCell(4, 3);
             await act(async () => type.focus());
             expect(copyFrom(type)).toHaveBeenCalledExactlyOnceWith('text/plain', 'Int32');
+            expect(startValueCopy).toHaveBeenCalledExactlyOnceWith({
+                view: 'tree',
+                pageId,
+                nodeIndex: 0,
+                column: 'value',
+            });
 
             await act(async () => focused.focus());
             const clicked = gridCell(4, 2);
@@ -199,7 +211,7 @@ describe('DataViewPanelTree disclosure', (): void => {
                         nodes={nodes}
                         columnResizeSessionId="session-tree"
                         copyPageId="c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a"
-                        copyValue={vi.fn()}
+                        startValueCopy={vi.fn()}
                     />,
                 ),
             );

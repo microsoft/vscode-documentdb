@@ -205,6 +205,12 @@ describe('ClusterSession Table pages', () => {
         expect(session.getGridCellCopyText({ ...address, rowIndex: 1 }, 'canonical')).toBe(
             JSON.stringify([longText, { $numberLong: '9007199254740993' }]),
         );
+        expect(session.getGridCellCopyText(address)).toBe(
+            `{"first": "${longText}", "second": false, "third": BSONRegExp("a.b", "s")}`,
+        );
+        expect(session.getGridCellCopyText({ ...address, rowIndex: 1 })).toBe(
+            `["${longText}", NumberLong("9007199254740993")]`,
+        );
         expect(session.getGridCellCopyText({ ...address, columnIndex: 1 })).toBeUndefined();
         expect(session.getGridCellCopyText({ ...address, rowIndex: 1, columnIndex: 1 })).toBe('null');
         expect(session.getGridCellCopyText({ ...address, pageId: root.copyPageId })).toBeUndefined();
@@ -270,7 +276,13 @@ describe('ClusterSession Table pages', () => {
             { item: '' },
         ]);
         await session.runFindQueryWithCache('db', 'copy', { project: '{ item: 1, _id: 0 }' }, 1, 50);
-        const { copyPageId: pageId } = session.getCurrentPageAsTable([]);
+        const page = session.getCurrentPageAsTable([]);
+        const { copyPageId: pageId } = page;
+        expect(
+            page.rows.map((_, rowIndex) =>
+                session.getGridCellCopyText({ view: 'table', pageId, rowIndex, columnIndex: 0 }),
+            ),
+        ).toEqual([`ObjectId("${hex}")`, `"${hex}"`, 'null', undefined, '""']);
         for (const rowIndex of [0, 1, 2, 3, 4]) {
             await copyGridCell(sessionId, { view: 'table', pageId, rowIndex, columnIndex: 0 });
         }
@@ -281,6 +293,22 @@ describe('ClusterSession Table pages', () => {
         runFindQuery.mockResolvedValueOnce([{ _id: 'root', 'a.b': [new Int32(7), 'item'], a: { b: 'nested' } }]);
         await session.runFindQueryWithCache('db', 'copy', { project: '{ a: 1 }' }, 1, 50);
         const page = session.getCurrentPageAsTree();
+        expect(
+            session.getGridCellCopyText({
+                view: 'tree',
+                pageId: page.copyPageId,
+                nodeIndex: page.nodes.findIndex((node) => node.key === '[0]'),
+                column: 'value',
+            }),
+        ).toBe('{"_id": "root", "a.b": [NumberInt(7), "item"], "a": {"b": "nested"}}');
+        expect(
+            session.getGridCellCopyText({
+                view: 'tree',
+                pageId: page.copyPageId,
+                nodeIndex: page.nodes.findIndex((node) => node.key === '[0,"a.b"]'),
+                column: 'value',
+            }),
+        ).toBe('[NumberInt(7), "item"]');
         const run = registerCopyMenu();
         const address = (key: string, column: TreeColumnKey): object => ({
             view: 'tree',

@@ -70,6 +70,7 @@ const collectionConfig: CollectionViewWebviewConfigurationType = {
     defaultPageSize: 50,
     enableAIQueryGeneration: false,
     disableHighlightOnHover: false,
+    isRemoteSession: false,
 };
 const documentConfig: DocumentsViewWebviewConfigurationType = {
     id: 'stage0-document',

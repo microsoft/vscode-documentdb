@@ -288,6 +288,9 @@ Table object cells preview their first two fields, with placeholders for nested 
 arrays. Tree containers show their direct field or element count; arrays with more than ten
 elements show the count without expanding.
 
+See [Copy a Table or Tree cell](#copy-a-table-or-tree-cell) for Copy and Copy As behavior.
+Cells do not support selecting a substring.
+
 In either grid, use the arrow keys to move through visible cells and **Tab** or **Shift+Tab** to
 move forward or backward through the grid. In Table View, if rows are selected, press plain
 **Escape** once to clear the selection while keeping focus on the current cell or header. Press
@@ -328,13 +331,13 @@ supplied. Leave `_id` out when creating a document if you want an ID generated f
 
 ## Copy a Table or Tree cell
 
-Press **Ctrl+C** (**Cmd+C** on macOS) to copy the focused cell, not a row or a range. To open its
+Use native **Copy**, **Ctrl+C** (**Cmd+C** on macOS), or a platform alternative such as **Ctrl+Insert** to copy the focused cell, not a row or a range. To open its
 menu, press **Shift+F10** or the **Context Menu** key. Right-clicking instead targets the clicked
 cell, regardless of focus or row selection.
 
 - A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
 - Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.
-- Table cells and Tree **Value** cells copy the full returned value by default. Choose **Copy Cell Value**, or press **Alt+Shift+C** (**Option+Shift+C** on macOS) on the focused value. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` or new query is required.
+- Table cells and Tree **Value** cells copy the full returned value by default. The cell menu's **Copy Cell Value** does the same. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` or new query is required.
 
 Value cells also offer **Copy As**:
 

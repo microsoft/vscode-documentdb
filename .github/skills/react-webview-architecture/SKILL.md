@@ -1,6 +1,6 @@
 ---
 name: react-webview-architecture
-description: Architecture patterns for React-based webviews in the vscode-documentdb extension. Use when creating new webview components, modifying existing views (CollectionView, DocumentView), working with state management (Context API), integrating Fluent UI components or React Data Grid, handling Monaco, or debugging webview rendering issues. Does NOT cover tRPC messaging (see webview-trpc-messaging skill) or accessibility/ARIA (see accessibility-aria-expert skill).
+description: Architecture patterns for React-based webviews in the vscode-documentdb extension. Use when creating new webview components, modifying existing views (CollectionView, DocumentView), working with state management (Context API), integrating Fluent UI components or React Data Grid, handling Monaco, handling copy/cut/paste or clipboard events, or debugging webview rendering or focus issues. Does NOT cover tRPC messaging (see webview-trpc-messaging skill) or accessibility/ARIA (see accessibility-aria-expert skill).
 ---
 
 # React Webview Architecture
@@ -133,6 +133,27 @@ keyboard contracts, and accessibility verification.
 Row keys identify rendered rows; they do not by themselves authorize document actions. Resolve
 selected keys against the current Table page and require its safe `documentId` before exposing or
 running document actions. Position-keyed rows remain browsable and selectable.
+
+### ⚠️ Clipboard events follow the text selection, not focus
+
+Grid cells are `user-select: none` (RDG's root plus `dataGridTheme.scss`). Focusing such a cell
+moves `document.activeElement` but **not** the document selection. Chromium dispatches `copy`,
+`cut`, and `paste` (including VS Code's `execCommand('copy')` for Ctrl+C) at the element holding
+the last selection. After the query editor had focus, Ctrl+C on a focused cell therefore targets
+Monaco's hidden textarea, and Monaco copies its current line instead of the cell.
+
+- Decide clipboard ownership from `document.activeElement`, never from `event.target`.
+- Listen on `document` in the capture phase, and `stopPropagation()` when the grid owns the event,
+  so a stale target such as Monaco never sees it. Clipboard data can only be supplied with
+  `clipboardData.setData()` synchronously during Copy dispatch. In Chromium, cancelling without
+  data leaves the clipboard unchanged; an asynchronous value needs a separate clipboard write
+  posted after the event.
+- Ignore the event when focus is in Monaco, an input, an editable element, or outside the grid.
+- Expect the same trap for any new non-selectable focusable surface next to a text editor.
+  Reproduce it by focusing the editor, then the surface, then pressing Ctrl+C.
+
+See `useFocusedCellCopyFallback.ts` and
+[data-grid decision 0012](../../../docs/ai-and-plans/features/data-grid/decisions.md#0012---native-value-copy-uses-a-host-clipboard-write).
 
 ## Monaco Editor
 
