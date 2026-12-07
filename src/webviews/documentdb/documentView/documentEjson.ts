@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type Code, type DBRef, Double, EJSON, Long, type Document } from 'bson';
+import { Double, EJSON, Long, type Code, type DBRef, type Document } from 'bson';
 
 function isBsonLong(value: unknown): value is Long {
     return (
@@ -45,7 +45,10 @@ function preserveNumericTypesForEjson(value: unknown): unknown {
     if (isBsonType(value, 'DBRef')) {
         const dbRef = value as DBRef;
         // Rewritten in its EJSON shape so numerics in $id and extra fields keep their types.
-        const result: Record<string, unknown> = { $ref: dbRef.collection, $id: preserveNumericTypesForEjson(dbRef.oid) };
+        const result: Record<string, unknown> = {
+            $ref: dbRef.collection,
+            $id: preserveNumericTypesForEjson(dbRef.oid),
+        };
         if (dbRef.db) {
             result.$db = dbRef.db;
         }
