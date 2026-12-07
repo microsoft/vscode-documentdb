@@ -170,7 +170,7 @@ const positionalRow: TableRow = {
 let host: HTMLDivElement;
 let root: Root;
 let columnWidthCache: ColumnWidthCache;
-const getCopyText = vi.fn();
+const startValueCopy = vi.fn();
 let resizeObservers: Array<{
     readonly callback: ResizeObserverCallback;
     readonly targets: Set<Element>;
@@ -203,7 +203,7 @@ async function render(
                     columnWidthCache={columnWidthCache}
                     widthScope={widthScope}
                     focusRequest={focusRequest}
-                    getCopyText={getCopyText}
+                    startValueCopy={startValueCopy}
                 />
             </CollectionViewContext.Provider>,
         );
@@ -314,7 +314,7 @@ beforeEach(() => {
     document.body.appendChild(host);
     root = createRoot(host);
     rdg.setActivePosition.mockReset();
-    getCopyText.mockReset();
+    startValueCopy.mockReset();
     rdg.onColumnWidthsChange = undefined;
     rdg.columnWidths = undefined;
     columnWidthCache = createColumnWidthCache();
@@ -403,23 +403,25 @@ describe('TDD: DataViewPanelTable keyboard step-in focus', (): void => {
 
 describe('DataViewPanelTable copy', (): void => {
     it.each([
-        { rows: [], name: 'empty' },
-        { rows: [firstRow], name: 'populated' },
-    ])('copies the exact header label on a $name page', async ({ rows }): Promise<void> => {
-        await render(page(rows));
-        const column = header('details');
+        { rows: [], name: 'empty', label: 'details' },
+        { rows: [firstRow], name: 'populated', label: 'details' },
+        { rows: [firstRow], name: 'populated with an empty label', label: '' },
+    ])('copies the exact header label on a $name page', async ({ rows, label }): Promise<void> => {
+        await render({ ...page(rows), columns: [idColumn, { ...detailsColumn, label }] });
+        const column = header(label);
         column.focus();
 
         for (const target of [document.body, column]) {
             const { event, setData } = copyFrom(target);
             expect(event.defaultPrevented).toBe(true);
-            expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', 'details');
+            expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', label);
         }
+        expect(startValueCopy).not.toHaveBeenCalled();
     });
 
-    it('supplies full value data synchronously for native Copy at the body or grid, once per event', async (): Promise<void> => {
+    it('cancels local value Copy at the body or grid without supplying data, once per event', async (): Promise<void> => {
         const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
-        getCopyText.mockReturnValue('{"nested": [1, "full value"]}');
+        startValueCopy.mockReturnValue({});
         await render({ ...page([{ ...firstRow, copyRowIndex: 5 }]), copyPageId });
         const focused = gridCell('{...}');
         focused.focus();
@@ -427,17 +429,21 @@ describe('DataViewPanelTable copy', (): void => {
         for (const target of [document.body, gridCell('first')]) {
             const { event, setData } = copyFrom(target);
             expect(event.defaultPrevented).toBe(true);
-            expect(setData).toHaveBeenCalledExactlyOnceWith('text/plain', '{"nested": [1, "full value"]}');
+            expect(setData).not.toHaveBeenCalled();
         }
+        const withoutClipboard = new Event('copy', { bubbles: true, cancelable: true });
+        document.body.dispatchEvent(withoutClipboard);
+        expect(withoutClipboard.defaultPrevented).toBe(true);
         const expected = { view: 'table', pageId: copyPageId, rowIndex: 5, columnIndex: 1 };
-        expect(getCopyText.mock.calls).toEqual([[expected], [expected]]);
+        expect(startValueCopy.mock.calls).toEqual([[expected], [expected], [expected]]);
     });
 
     it('owns Copy for the focused cell when Chromium targets a previously focused query editor', async (): Promise<void> => {
-        getCopyText.mockReturnValueOnce('"cell value"').mockReturnValueOnce(undefined);
+        const copyPageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+        startValueCopy.mockReturnValueOnce({}).mockReturnValueOnce(undefined);
         await render({
             ...page([{ ...positionalRow, copyRowIndex: 0 }]),
-            copyPageId: 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a',
+            copyPageId,
         });
         const queryEditor = document.createElement('div');
         queryEditor.className = 'monaco-editor';
@@ -447,24 +453,33 @@ describe('DataViewPanelTable copy', (): void => {
         // Monaco copies its current line when its own selection is empty.
         const editorCopy = vi.fn((event: Event) => event.preventDefault());
         textarea.addEventListener('copy', editorCopy);
+        const removeSelection = vi.spyOn(Selection.prototype, 'removeAllRanges');
 
         try {
             textarea.focus();
             gridCell('{...}').focus();
             const value = copyFrom(textarea);
             expect(value.event.defaultPrevented).toBe(true);
-            expect(value.setData).toHaveBeenCalledExactlyOnceWith('text/plain', '"cell value"');
+            expect(value.setData).not.toHaveBeenCalled();
+
+            const stale = copyFrom(textarea);
+            expect(stale.event.defaultPrevented).toBe(false);
+            expect(stale.setData).not.toHaveBeenCalled();
+            expect(removeSelection).toHaveBeenCalledOnce();
 
             gridCell('').focus();
             const missing = copyFrom(textarea);
             expect(missing.event.defaultPrevented).toBe(false);
             expect(missing.setData).not.toHaveBeenCalled();
             expect(editorCopy).not.toHaveBeenCalled();
+            const expected = { view: 'table', pageId: copyPageId, rowIndex: 0, columnIndex: 1 };
+            expect(startValueCopy.mock.calls).toEqual([[expected], [expected]]);
 
             textarea.focus();
             copyFrom(textarea);
             expect(editorCopy).toHaveBeenCalledOnce();
         } finally {
+            removeSelection.mockRestore();
             queryEditor.remove();
         }
     });
@@ -497,13 +512,13 @@ describe('DataViewPanelTable copy', (): void => {
 
         focusElsewhere();
         expect(copyFrom(document.body).setData).not.toHaveBeenCalled();
-        expect(getCopyText).not.toHaveBeenCalled();
+        expect(startValueCopy).not.toHaveBeenCalled();
     });
 
     it.each(['input', 'textarea', '[contenteditable]', '[role="textbox"]', '.monaco-editor'])(
         'does not claim body-targeted Copy when the focused cell is inside %s',
         async (selector): Promise<void> => {
-            getCopyText.mockReturnValue('"must not copy"');
+            startValueCopy.mockReturnValue({});
             await render({
                 ...page([{ ...firstRow, copyRowIndex: 0 }]),
                 copyPageId: 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a',
@@ -530,7 +545,7 @@ describe('DataViewPanelTable copy', (): void => {
             const { event, setData } = copyFrom(document.body);
             expect(event.defaultPrevented).toBe(false);
             expect(setData).not.toHaveBeenCalled();
-            expect(getCopyText).not.toHaveBeenCalled();
+            expect(startValueCopy).not.toHaveBeenCalled();
         },
     );
 });

@@ -51,6 +51,7 @@ import { QueryEditor } from './components/queryEditor/QueryEditor';
 import { DataViewPanelJSON } from './components/resultsTab/DataViewPanelJSON';
 import { DataViewPanelTable, type DataViewPanelTableFocusRequest } from './components/resultsTab/DataViewPanelTable';
 import { DataViewPanelTree } from './components/resultsTab/DataViewPanelTree';
+import { type ValueCopyStart } from './components/resultsTab/useFocusedCellCopyFallback';
 import {
     columnWidthQueryKey,
     columnWidthScope,
@@ -978,7 +979,19 @@ export const CollectionView = (): JSX.Element => {
         }
     }
 
-    function getCopyText(address: GridCellAddress): string | undefined {
+    async function copyCellValue(address: GridCellAddress): Promise<void> {
+        try {
+            await trpcClient.mongoClusters.collectionView.copyGridCell.mutate(address);
+        } catch {
+            void trpcClient.common.displayErrorMessage.mutate({
+                message: l10n.t('An unexpected error occurred'),
+                modal: false,
+                cause: '',
+            });
+        }
+    }
+
+    function startValueCopy(address: GridCellAddress): ValueCopyStart | undefined {
         const context = currentContextRef.current;
         const results = currentQueryResultsRef.current;
         const isCurrent =
@@ -992,12 +1005,23 @@ export const CollectionView = (): JSX.Element => {
             return;
         }
         if (address.view === 'tree') {
-            return results?.treePage?.nodes[address.nodeIndex]?.value.copyText;
+            if (address.column !== 'value' || results?.treePage?.nodes[address.nodeIndex] === undefined) {
+                return undefined;
+            }
+        } else {
+            const page = results?.tablePage;
+            const row = page?.rows.find((candidate) => candidate.copyRowIndex === address.rowIndex);
+            const column = page?.columns[address.columnIndex];
+            if (!row || !column || getCell(row, column.key) === undefined) {
+                return undefined;
+            }
         }
-        const page = results?.tablePage;
-        const row = page?.rows.find((candidate) => candidate.copyRowIndex === address.rowIndex);
-        const column = page?.columns[address.columnIndex];
-        return row && column ? getCell(row, column.key)?.copyText : undefined;
+
+        // Post the tRPC message after native Copy has committed any placeholder.
+        setTimeout(() => void copyCellValue(address), 0);
+        return configuration.isRemoteSession
+            ? { placeholder: l10n.t('DocumentDB: value not copied yet. Copy the cell again if you see this.') }
+            : {};
     }
 
     function handleStepInRequest(rowKey: string, columnKey: ColumnKey, gesture: 'keyboard' | 'pointer'): void {
@@ -1417,7 +1441,7 @@ export const CollectionView = (): JSX.Element => {
                                                     columnWidthCache={columnWidthCacheRef.current}
                                                     widthScope={currentQueryResults?.tableWidthScope}
                                                     focusRequest={tableFocusRequest}
-                                                    getCopyText={
+                                                    startValueCopy={
                                                         !currentContext.isLoading &&
                                                         currentQueryResults?.tablePageQuery ===
                                                             currentContext.activeQuery &&
@@ -1425,7 +1449,7 @@ export const CollectionView = (): JSX.Element => {
                                                             JSON.stringify(
                                                                 currentContext.currentViewState?.currentPath ?? [],
                                                             )
-                                                            ? getCopyText
+                                                            ? startValueCopy
                                                             : undefined
                                                     }
                                                 />
@@ -1435,11 +1459,7 @@ export const CollectionView = (): JSX.Element => {
                                                     nodes={currentQueryResults?.treePage?.nodes ?? []}
                                                     columnResizeSessionId={configuration.sessionId}
                                                     copyPageId={currentQueryResults?.treePage?.copyPageId}
-                                                    getCopyText={
-                                                        currentContext.isLoading
-                                                            ? undefined
-                                                            : getCopyText
-                                                    }
+                                                    startValueCopy={currentContext.isLoading ? undefined : startValueCopy}
                                                 />
                                             ),
                                             'JSON View': (

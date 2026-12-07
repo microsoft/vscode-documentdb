@@ -23,7 +23,12 @@ import { LoadingAnimationTable } from './LoadingAnimationTable';
 import { TypedValueCell } from './TypedValueCell';
 import { useCollectionViewColumnHeaderActions } from './useCollectionViewColumnHeaderActions';
 import { useColumnResizeKeyboardGuard } from './useColumnResizeKeyboardGuard';
-import { gridCellCopyContext, useFocusedCellCopy } from './useFocusedCellCopyFallback';
+import {
+    gridCellCopyContext,
+    useFocusedCellCopy,
+    type FocusedCellCopy,
+    type ValueCopyStart,
+} from './useFocusedCellCopyFallback';
 import { useStableColumnWidths, type ColumnWidthCache, type ColumnWidthScope } from './useStableColumnWidths';
 
 interface DataViewPanelTableProps {
@@ -36,7 +41,7 @@ interface DataViewPanelTableProps {
     /** Decided when the page was accepted; without it, widths are neither restored nor remembered. */
     readonly widthScope?: ColumnWidthScope;
     readonly focusRequest?: DataViewPanelTableFocusRequest;
-    readonly getCopyText?: (address: GridCellAddress) => string | undefined;
+    readonly startValueCopy?: (address: GridCellAddress) => ValueCopyStart | undefined;
 }
 
 export interface DataViewPanelTableFocusRequest {
@@ -69,7 +74,7 @@ export function DataViewPanelTable({
     columnWidthCache,
     widthScope,
     focusRequest,
-    getCopyText,
+    startValueCopy,
 }: DataViewPanelTableProps): React.JSX.Element {
     const [currentContext] = React.useContext(CollectionViewContext);
     const gridRef = React.useRef<DataGridHandle>(null);
@@ -241,18 +246,16 @@ export function DataViewPanelTable({
             ),
         [page?.columns, overrideFor],
     );
-    useFocusedCellCopy(
-        gridRef,
-        (rowIdx, columnIdx) => {
-            if (rowIdx === -1) {
-                const column = page?.columns[columnIdx];
-                return column?.label;
-            }
-            const row = page?.rows[rowIdx];
-            const address = row && tableCellAddress(page, row, columnIdx);
-            return address ? getCopyText?.(address) : undefined;
-        },
-    );
+    useFocusedCellCopy(gridRef, (rowIdx, columnIdx): FocusedCellCopy | undefined => {
+        if (rowIdx === -1) {
+            const column = page?.columns[columnIdx];
+            return column ? { kind: 'label', text: column.label } : undefined;
+        }
+        const row = page?.rows[rowIdx];
+        const address = row && tableCellAddress(page, row, columnIdx);
+        const started = address ? startValueCopy?.(address) : undefined;
+        return started ? { kind: 'value', ...started } : undefined;
+    });
 
     if (currentContext.isFirstTimeLoad) {
         return <LoadingAnimationTable />;
@@ -292,7 +295,7 @@ export function DataViewPanelTable({
             }}
             renderers={{
                 renderCell: (key, props): React.JSX.Element => {
-                    const address = getCopyText && tableCellAddress(page, props.row, props.column.idx);
+                    const address = startValueCopy && tableCellAddress(page, props.row, props.column.idx);
                     return (
                         <Cell
                             key={key}

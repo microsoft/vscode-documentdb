@@ -12,6 +12,14 @@ interface FocusedPosition {
     readonly columnIdx: number;
 }
 
+export interface ValueCopyStart {
+    readonly placeholder?: string;
+}
+
+export type FocusedCellCopy =
+    | { readonly kind: 'label'; readonly text: string }
+    | { readonly kind: 'value'; readonly placeholder?: string };
+
 export function gridCellCopyContext(sessionId: string, address: GridCellAddress): string {
     return JSON.stringify({
         preventDefaultContextMenuItems: true,
@@ -23,7 +31,7 @@ export function gridCellCopyContext(sessionId: string, address: GridCellAddress)
 
 export function useFocusedCellCopy(
     gridRef: React.RefObject<DataGridHandle | null>,
-    copyText: (rowIdx: number, columnIdx: number) => string | undefined,
+    resolveCopy: (rowIdx: number, columnIdx: number) => FocusedCellCopy | undefined,
 ): void {
     React.useLayoutEffect(() => {
         function focusedPosition(): FocusedPosition | undefined {
@@ -67,13 +75,20 @@ export function useFocusedCellCopy(
             }
             // Keep a stale-selection target (e.g. Monaco, which copies its current line) from handling it.
             event.stopPropagation();
-            const text = copyText(position.rowIdx, position.columnIdx);
-            if (text !== undefined && event.clipboardData) {
-                event.clipboardData.setData('text/plain', text);
-                event.preventDefault();
-            } else if (text === undefined) {
+            const copy = resolveCopy(position.rowIdx, position.columnIdx);
+            if (copy === undefined) {
                 // Leave native Copy a no-op, not an empty or unrelated selection write.
                 gridRef.current?.element?.ownerDocument.getSelection()?.removeAllRanges();
+                return;
+            }
+            if (copy.kind === 'value') {
+                if (copy.placeholder !== undefined) {
+                    event.clipboardData?.setData('text/plain', copy.placeholder);
+                }
+                event.preventDefault();
+            } else if (event.clipboardData) {
+                event.clipboardData.setData('text/plain', copy.text);
+                event.preventDefault();
             }
         }
 
@@ -82,5 +97,5 @@ export function useFocusedCellCopy(
         return (): void => {
             document.removeEventListener('copy', handleCopy, true);
         };
-    }, [gridRef, copyText]);
+    }, [gridRef, resolveCopy]);
 }
