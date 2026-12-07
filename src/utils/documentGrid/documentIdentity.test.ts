@@ -6,10 +6,11 @@
 import { EJSON, UUID } from 'bson';
 import { BSONRegExp, DBRef, Decimal128, Double, Int32, Long, ObjectId, type Document } from 'mongodb';
 import { describe, expect, it } from 'vitest';
+import { parseDocumentId } from '../../documentdb/utils/parseDocumentId';
 import { assignRowIdentities, isIdentityTrustedForProjection, toDocumentId } from './documentIdentity';
 
 describe('documentIdentity', () => {
-    it('round-trips falsy, BSON and composite IDs through the existing default action parser', () => {
+    it('round-trips falsy, BSON and composite IDs through the action parser', () => {
         const ids: unknown[] = [
             0,
             false,
@@ -27,18 +28,20 @@ describe('documentIdentity', () => {
         for (const id of ids) {
             const canonical = EJSON.stringify(id, { relaxed: false });
             expect(toDocumentId({ _id: id })).toBe(canonical);
-            expect(EJSON.stringify(EJSON.parse(canonical), { relaxed: false })).toBe(canonical);
+            expect(EJSON.stringify(parseDocumentId(canonical), { relaxed: false })).toBe(canonical);
         }
     });
 
-    it('withholds numeric subtype IDs that the default parser changes', () => {
+    it('keeps numeric subtype IDs exact through the canonical action parser', () => {
         for (const id of [
             new Double(7),
             Long.fromNumber(7),
             Long.fromString('9007199254740993'),
             { n: Long.fromNumber(7) },
         ]) {
-            expect(toDocumentId({ _id: id })).toBeUndefined();
+            const canonical = EJSON.stringify(id, { relaxed: false });
+            expect(toDocumentId({ _id: id })).toBe(canonical);
+            expect(EJSON.stringify(parseDocumentId(canonical), { relaxed: false })).toBe(canonical);
         }
     });
 

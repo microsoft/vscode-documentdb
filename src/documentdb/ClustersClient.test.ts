@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { EJSON, ObjectId } from 'bson';
+import { EJSON, Int32, ObjectId } from 'bson';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { UserCancelledError, type IActionContext, type ITelemetryContext } from '@microsoft/vscode-azext-utils';
@@ -212,7 +212,7 @@ describe('ClustersClient upsertDocument', () => {
     }
 
     it.each([
-        ['zero', 0],
+        ['zero', new Int32(0)],
         ['false', false],
         ['empty string', ''],
         ['null', null],
@@ -220,7 +220,7 @@ describe('ClustersClient upsertDocument', () => {
     ])('uses the original %s _id for both database filters', async (_label, id) => {
         const { client, replaceOne, findOne } = createUpsertClient();
 
-        const result = await client.upsertDocument('database', 'collection', EJSON.stringify(id), {
+        const result = await client.upsertDocument('database', 'collection', EJSON.stringify(id, { relaxed: false }), {
             _id: id,
             value: 'saved',
         });

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BSON, Decimal128, Double, Int32, Long, ObjectId } from 'bson';
+import { BSON, Code, DBRef, Decimal128, Double, EJSON, Int32, Long, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { parseDocumentFromEditor, stringifyDocumentForEditor } from './documentEjson';
 
@@ -80,6 +80,51 @@ describe('documentEjson', () => {
         expect((nestedArr[2] as Double).valueOf()).toBe(2.5);
         expect(nestedArr[3]).toBeInstanceOf(Int32);
         expect((nestedArr[3] as Int32).valueOf()).toBe(3);
+    });
+
+    it('keeps an own __proto__ field as data instead of dropping it', () => {
+        const readFromDb = BSON.deserialize(
+            BSON.serialize(EJSON.parse('{"a":1,"__proto__":{"n":{"$numberLong":"5"}}}', { relaxed: false })),
+            { promoteValues: false },
+        );
+
+        const editorText = stringifyDocumentForEditor(readFromDb);
+        expect(editorText).toContain('"__proto__"');
+
+        const saved = BSON.deserialize(BSON.serialize(parseDocumentFromEditor(editorText)), {
+            promoteValues: false,
+        });
+        expect(Object.keys(saved)).toEqual(['a', '__proto__']);
+        expect(Object.getPrototypeOf(saved)).toBe(Object.prototype);
+        const protoField = Object.getOwnPropertyDescriptor(saved, '__proto__')?.value as { n: unknown };
+        expect(protoField.n).toBeInstanceOf(Long);
+    });
+
+    it('preserves numeric types inside DBRef and Code with scope', () => {
+        const original = {
+            ref: new DBRef('items', Long.fromString('9007199254740993') as unknown as ObjectId, 'shop', {
+                weight: new Double(1),
+            }),
+            fn: new Code('function () { return n; }', { n: new Double(2), m: Long.fromNumber(3) }),
+        };
+        const readFromDb = BSON.deserialize(BSON.serialize(original), { promoteValues: false });
+
+        const saved = BSON.deserialize(
+            BSON.serialize(parseDocumentFromEditor(stringifyDocumentForEditor(readFromDb))),
+            { promoteValues: false },
+        );
+
+        const ref = saved.ref as DBRef;
+        expect(ref).toBeInstanceOf(DBRef);
+        expect(ref.collection).toBe('items');
+        expect(ref.db).toBe('shop');
+        expect((ref.oid as unknown as Long).toString()).toBe('9007199254740993');
+        expect(ref.fields.weight).toBeInstanceOf(Double);
+
+        const fn = saved.fn as Code;
+        expect(fn).toBeInstanceOf(Code);
+        expect(fn.scope?.n).toBeInstanceOf(Double);
+        expect(fn.scope?.m).toBeInstanceOf(Long);
     });
 
     it('handles null documents and non-finite doubles', () => {

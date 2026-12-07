@@ -55,7 +55,7 @@ export function toDocumentId(document: Document): string | undefined {
         if (typeof canonical !== 'string' || !isSafeIdentityValue(id)) {
             return undefined;
         }
-        return EJSON.stringify(EJSON.parse(canonical), { relaxed: false }) === canonical ? canonical : undefined;
+        return EJSON.stringify(EJSON.parse(canonical, { relaxed: false }), { relaxed: false }) === canonical ? canonical : undefined;
     } catch {
         // Serialization and the existing action parser must both preserve the ID exactly.
         return undefined;

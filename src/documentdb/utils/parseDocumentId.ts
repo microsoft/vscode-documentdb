@@ -36,7 +36,8 @@ const MAX_LOGGED_ID_LENGTH = 256;
  */
 export function parseDocumentId(id: string): unknown {
     try {
-        return EJSON.parse(id);
+        // Canonical mode keeps {"$numberLong":"…"} as Long; relaxed mode would round it to a JS number.
+        return EJSON.parse(id, { relaxed: false });
     } catch {
         // Not Extended JSON — fall through to fail loudly below rather than guessing.
     }

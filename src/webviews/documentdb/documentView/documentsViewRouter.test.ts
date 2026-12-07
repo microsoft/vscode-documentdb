@@ -246,8 +246,8 @@ describe('Document View bound operations', () => {
         });
 
         expect(upsertDocument).toHaveBeenCalledOnce();
-        expect(upsertDocument.mock.calls[0][2]).toBe(EJSON.stringify(falsyId));
-        expect(result).toMatchObject({ documentId: EJSON.stringify(falsyId) });
+        expect(upsertDocument.mock.calls[0][2]).toBe(EJSON.stringify(falsyId, { relaxed: false }));
+        expect(result).toMatchObject({ documentId: EJSON.stringify(falsyId, { relaxed: false }) });
     });
 
     it('does not turn a nonterminal write failure into unavailability', async () => {

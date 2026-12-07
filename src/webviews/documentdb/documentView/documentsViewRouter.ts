@@ -111,7 +111,7 @@ export const documentsViewRouter = router({
                             myCtx.databaseName,
                             myCtx.collectionName,
                             Object.prototype.hasOwnProperty.call(documentBson, '_id')
-                                ? EJSON.stringify(documentBson._id)
+                                ? EJSON.stringify(documentBson._id, { relaxed: false })
                                 : (input.documentId ?? ''),
                             documentBson,
                         );
@@ -120,7 +120,7 @@ export const documentsViewRouter = router({
                 );
 
                 // extract the _id field from the document
-                const newDocumentId = EJSON.stringify(upsertResult.documentId);
+                const newDocumentId = EJSON.stringify(upsertResult.documentId, { relaxed: false });
 
                 /**
                  * Please note, the document is a 'Document' object, which is a BSON object.

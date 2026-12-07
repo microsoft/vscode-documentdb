@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Double, EJSON, Long, type Document } from 'bson';
+import { type Code, type DBRef, Double, EJSON, Long, type Document } from 'bson';
 
 function isBsonLong(value: unknown): value is Long {
     return (
@@ -17,6 +17,10 @@ function isBsonDouble(value: unknown): value is Double {
         value instanceof Double ||
         (typeof value === 'object' && value !== null && '_bsontype' in value && value._bsontype === 'Double')
     );
+}
+
+function isBsonType(value: unknown, bsonType: string): boolean {
+    return typeof value === 'object' && value !== null && '_bsontype' in value && value._bsontype === bsonType;
 }
 
 function preserveNumericTypesForEjson(value: unknown): unknown {
@@ -38,6 +42,24 @@ function preserveNumericTypesForEjson(value: unknown): unknown {
         return value.map(preserveNumericTypesForEjson);
     }
 
+    if (isBsonType(value, 'DBRef')) {
+        const dbRef = value as DBRef;
+        // Rewritten in its EJSON shape so numerics in $id and extra fields keep their types.
+        const result: Record<string, unknown> = { $ref: dbRef.collection, $id: preserveNumericTypesForEjson(dbRef.oid) };
+        if (dbRef.db) {
+            result.$db = dbRef.db;
+        }
+        return copyEntries(dbRef.fields, result);
+    }
+
+    if (isBsonType(value, 'Code')) {
+        const code = value as Code;
+        if (code.scope === null || code.scope === undefined) {
+            return value;
+        }
+        return { $code: code.code, $scope: preserveNumericTypesForEjson(code.scope) };
+    }
+
     if (
         value !== null &&
         typeof value === 'object' &&
@@ -45,14 +67,23 @@ function preserveNumericTypesForEjson(value: unknown): unknown {
         !(value instanceof Date) &&
         !(value instanceof RegExp)
     ) {
-        const result: Record<string, unknown> = {};
-        for (const [key, entryValue] of Object.entries(value)) {
-            result[key] = preserveNumericTypesForEjson(entryValue);
-        }
-        return result;
+        return copyEntries(value, {});
     }
 
     return value;
+}
+
+function copyEntries(source: object, target: Record<string, unknown>): Record<string, unknown> {
+    for (const [key, entryValue] of Object.entries(source)) {
+        // defineProperty keeps an own "__proto__" field as data instead of replacing the prototype.
+        Object.defineProperty(target, key, {
+            value: preserveNumericTypesForEjson(entryValue),
+            enumerable: true,
+            writable: true,
+            configurable: true,
+        });
+    }
+    return target;
 }
 
 /**
