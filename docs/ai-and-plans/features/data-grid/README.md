@@ -115,6 +115,12 @@ for A9 evidence and the remaining workbench checks.
   the plan distinguishes source/test evidence from remaining browser and workbench checks.
 - [Post-migration accessibility backlog](./iterations/01-rdg-migration-plan.md#next-remaining-accessibility-issues):
   **Resize by Content** and **Resize…** (exact width in pixels) from a column header, without dragging.
+- [Native Copy value source](./iterations/10-native-copy-value-source.md): rated comparison of a
+  host clipboard write on Copy against webview formatting from raw BSON, with the verified
+  Chromium clipboard behavior that corrects decision 0011's clipboard-clearing claim.
+- [Native Copy development plan](./iterations/11-native-copy-host-write-plan.md): accepted work
+  items for [decision 0012](./decisions.md#0012---native-value-copy-uses-a-host-clipboard-write),
+  with the manual workbench gates.
 
 WI-G3-1 through WI-G3-5 are now implemented; the plan records their earned source evidence.
 

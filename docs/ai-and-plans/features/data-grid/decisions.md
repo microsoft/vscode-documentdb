@@ -10,19 +10,20 @@ created: 2026-11-26
 G1 was released by the operator on 2026-11-26. These entries record the accepted decisions;
 implementation remains subject to the planned work items and later gates.
 
-| #    | Decision                                          | Status   | Changed from the proposal?                            | Date       | PR    |
-| ---- | ------------------------------------------------- | -------- | ----------------------------------------------------- | ---------- | ----- |
-| 0001 | React Data Grid, beta candidate and document tree | Accepted | Exact pin and VS Code support floor finalized         | 2026-11-26 | —     |
-| 0002 | Migration workflow and menus                      | Accepted | Playwright checks are on demand, not in CI            | 2026-11-26 | —     |
-| 0003 | Confirmed migration scope                         | Accepted | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
-| 0004 | RDG migration review outcomes                     | Accepted | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
-| 0005 | Object `_id` values with integer-like keys        | Accepted | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
-| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
-| 0007 | Column-width hold release and width scope         | Accepted | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
-| 0008 | Position-based Tree node keys                     | Accepted | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
-| 0009 | Header-menu column sizing without dragging        | Accepted | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
-| 0010 | Additive projection header hints                  | Accepted | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
-| 0011 | Synchronous native value Copy                     | Accepted | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
+| #    | Decision                                          | Status                    | Changed from the proposal?                            | Date       | PR    |
+| ---- | ------------------------------------------------- | ------------------------- | ----------------------------------------------------- | ---------- | ----- |
+| 0001 | React Data Grid, beta candidate and document tree | Accepted                  | Exact pin and VS Code support floor finalized         | 2026-11-26 | —     |
+| 0002 | Migration workflow and menus                      | Accepted                  | Playwright checks are on demand, not in CI            | 2026-11-26 | —     |
+| 0003 | Confirmed migration scope                         | Accepted                  | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
+| 0004 | RDG migration review outcomes                     | Accepted                  | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
+| 0005 | Object `_id` values with integer-like keys        | Accepted                  | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
+| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted                  | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
+| 0007 | Column-width hold release and width scope         | Accepted                  | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
+| 0008 | Position-based Tree node keys                     | Accepted                  | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
+| 0009 | Header-menu column sizing without dragging        | Accepted                  | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
+| 0010 | Additive projection header hints                  | Accepted                  | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
+| 0011 | Synchronous native value Copy                     | Partly superseded by 0012 | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
+| 0012 | Native value Copy uses a host clipboard write     | Accepted                  | Placeholder only in remote sessions                   | 2026-12-07 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -412,7 +413,7 @@ inference.
 
 ## 0011 - Synchronous native value Copy
 
-**Status:** Accepted · **Date:** 2026-12-04
+**Status:** Partly superseded by [0012](#0012---native-value-copy-uses-a-host-clipboard-write) · **Date:** 2026-12-04
 
 ### Decision and rationale
 
@@ -436,3 +437,66 @@ transaction. The former asynchronous host write left the native clipboard transa
 it did not supply the value to that transaction. A keydown-only route would miss native Copy
 and platform alternatives; cancelling without supplying data can clear the clipboard. Neither
 is an acceptable substitute.
+
+## 0012 - Native value Copy uses a host clipboard write
+
+**Status:** Accepted · **Date:** 2026-12-07 · **Raised by:** operator review of #1179's payload cost
+
+### Question
+
+How should native Copy supply a focused Table or Tree value without precomputing every value's
+shell literal into each rendered page?
+
+### Decision
+
+The operator selected variant 1b of the
+[native Copy value source report](./iterations/10-native-copy-value-source.md): "I will adopt
+1b, and I agree with the vscode.env.remoteName check suggestion and the updated wording that
+suggests to copy again."
+
+- Rendered pages no longer carry `copyText`. For a focused value cell on the current page, the
+  capture-phase Copy listener cancels native Copy and, in the next task, asks the host to format
+  the value and write it with `vscode.env.clipboard.writeText` (the existing `copyGridCell`
+  path, which context-menu Copy already uses).
+- In remote sessions (`vscode.env.remoteName` is set), the listener first supplies this
+  placeholder with `setData`: "DocumentDB: value not copied yet. Copy the cell again if you see
+  this." Locally, it cancels without supplying data.
+- Unchanged from 0011: focus-based ownership in the capture phase, synchronous labels for headers
+  and Tree Field/Type cells, no separate full-value shortcut, context-menu Copy and Copy As.
+
+### Rationale
+
+The operator questioned the cost of #1179's precompute: "changes in this file on that PR worry
+me. explain the memory and computational cost here". The report measured Tree payload growing
+with document size × depth (for 50 documents nested 200 levels deep, 147 → 220 MB and
+265 ms → 5.7 s), with literals re-sent on every view switch and Table step-in.
+
+This also corrects 0011. Cancelling native Copy without supplying data leaves the clipboard
+unchanged in Chromium: a headless experiment showed it for both the keyboard and the
+`execCommand('copy')` paths, and Chromium's `ScopedClipboardWriter` writes nothing when it holds
+no data. 0011's statement that it "can clear the clipboard" was the reason an asynchronous design
+was rejected; no evidence for it was recorded. Confirmation in desktop VS Code remains a manual
+gate.
+
+### Alternatives compared in the report
+
+- Webview formatting from raw driver BSON (scored 74/100): synchronous, but adds `bson` to the
+  webview bundle, a raw-BSON path through several layers, about one extra page of payload, and
+  UI-thread decoding for large copies. It remains the fallback if an explicit placeholder proves
+  unacceptable. Any Extended JSON wire format is disqualified because it changes values, for
+  example by silently rounding large `NumberLong` values.
+- #1179's precomputed literals (72/100): cost grows with document size × depth.
+- A placeholder in every session: adds a clipboard-history entry per copy where the window is
+  expected to be milliseconds.
+- "Fetching data…" as the placeholder: misleading once it persists after a failure.
+
+### Consequences
+
+- An early paste gets the previous clipboard content locally, for one host round trip, and the
+  placeholder in remote sessions.
+- If the host fails or the page changes first, the clipboard is unchanged locally; in remote
+  sessions the placeholder remains, and its wording covers that state.
+- The host call must be posted after the Copy event, never inside the listener, so the
+  placeholder cannot be committed after the value.
+- Implementation and manual gates are tracked in the
+  [development plan](./iterations/11-native-copy-host-write-plan.md).
