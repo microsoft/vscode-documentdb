@@ -7,7 +7,7 @@
 - **Connection Recovery**: Renews Microsoft Entra ID sign-in silently for the same account and tenant, including in Shell and Playground, and keeps open views usable after idle drops. Offers Retry sign-in or Sign in again when repair is needed; failed writes, commands, and scripts are never replayed. [#990](https://github.com/microsoft/vscode-documentdb/issues/990), [#1102](https://github.com/microsoft/vscode-documentdb/issues/1102), [#1136](https://github.com/microsoft/vscode-documentdb/pull/1136)
 - **Disconnect and Reconnect**: Adds Disconnect with a Close all or Keep open choice; kept tabs become read-only snapshots that Reconnect does not revive. Delete Connection and credential or connection-string edits use the same flow, and active copy, import, or export blocks it. [#1059](https://github.com/microsoft/vscode-documentdb/issues/1059), [#1136](https://github.com/microsoft/vscode-documentdb/pull/1136)
 - **Table and Tree Refresh**: Rebuilds Collection View's Table and Tree on React Data Grid, with nested-object step-in, breadcrumbs, Tree child counts, and keyboard column resizing. View, Edit, and Delete are withheld when a row's `_id` cannot safely identify the document. [#1101](https://github.com/microsoft/vscode-documentdb/issues/1101), [#1142](https://github.com/microsoft/vscode-documentdb/pull/1142)
-- **Full-Value Cell Copy**: Copies the focused Table or Tree value in full as a Shell Literal, with Copy As Display Text or Extended JSON (Canonical). Headers, field names, and type names copy as labels; copy targets one cell. [#1103](https://github.com/microsoft/vscode-documentdb/issues/1103), [#1160](https://github.com/microsoft/vscode-documentdb/issues/1160), [#1171](https://github.com/microsoft/vscode-documentdb/pull/1171)
+- **Full-Value Cell Copy**: Copies the focused Table or Tree value in full as a Shell Literal, with Copy As Display Text or Extended JSON (Canonical). Headers, field names, and type names copy as labels; copy targets one cell. [#1103](https://github.com/microsoft/vscode-documentdb/issues/1103), [#1160](https://github.com/microsoft/vscode-documentdb/issues/1160), [#1171](https://github.com/microsoft/vscode-documentdb/pull/1171), [#1179](https://github.com/microsoft/vscode-documentdb/pull/1179)
 - **Keyboard Playground Actions**: Adds Playground connect, run, and open-block actions to the Command Palette and editor menus, plus Focus Result, Focus Playground, and the `documentDB.playground.afterRun` setting. [#773](https://github.com/microsoft/vscode-documentdb/issues/773), [#774](https://github.com/microsoft/vscode-documentdb/issues/774), [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147)
 
 ### Improvements
@@ -35,7 +35,7 @@
 
 ### Security
 
-- **Build and Packaging Dependencies**: Updates VSCE to 4.1.1, jsdom to 30.1.3, glob to 14.0.6, and typescript-eslint to 8.74.0. Pins `minimatch` 11.0.9 for VSCE and API Extractor (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) and `cross-spawn` 7.1.2. These are build-time tools and are not shipped in the extension. [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
+- **Build and Packaging Dependencies**: Updates VSCE to 4.1.1, jsdom to 30.1.3, glob to 14.0.6, and typescript-eslint to 8.74.0. Pins `minimatch` 11.0.9 for VSCE and API Extractor (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) and `cross-spawn` 7.1.2. These are build-time tools and are not shipped in the extension. [#1173](https://github.com/microsoft/vscode-documentdb/pull/1173), [#1177](https://github.com/microsoft/vscode-documentdb/pull/1177)
 
 ## 1.1.0
 
