@@ -69,13 +69,17 @@ released extension version or completion of the remaining handover gates.
 - Embedded Table objects preview their first two fields without expanding nested values;
   Table arrays retain `array[N]`. Tree containers show direct field/element counts.
 - Native platform Copy copies the focused header, Tree Field, or Tree Type label, or a full Table
-  or Tree value as a shell literal. The native context menu targets the clicked cell and offers
-  **Copy As** on values. Value copy resolves the rendered page's cache without an ID or refetch.
-  Complete host-formatted shell literals travel with the page so the shared native Copy listener
-  supplies clipboard data synchronously. It decides ownership from focus, so Copy events targeted
-  at the body or at a previously focused query editor still copy the focused cell, as does
-  immediate focus-then-copy. There is no separate full-value shortcut; see
-  [decision 0011](./decisions.md#0011---synchronous-native-value-copy).
+  or Tree value as a shell literal. The capture-phase listener decides ownership from
+  `document.activeElement`, not the event target, and supplies labels synchronously. For a
+  populated value on the current page, local Copy cancels without data, leaving the clipboard
+  unchanged until the host write; remote Copy first supplies the placeholder
+  `DocumentDB: value not copied yet. Copy the cell again if you see this.` and cancels. The existing
+  host write is requested in the next task, after Copy dispatch, and replaces the placeholder on success.
+  Missing and stale values remain a no-op, with no placeholder or host call. Rendered pages no
+  longer carry complete literals; the host formats values on request from its cache, without an
+  ID or refetch. Context-menu Copy and **Copy As** remain unchanged and target the clicked cell.
+  There is no separate full-value shortcut; see
+  [decision 0012](./decisions.md#0012---native-value-copy-uses-a-host-clipboard-write).
 - The hover opt-out setting or effective reduced motion suppresses hover-only row/item feedback
   in the owned grid, Indexes, dashboard, status-list and Local Quick Start setup-table surfaces,
   retaining keyboard feedback and Results selection. A polite Escape hint is frozen once per
@@ -162,11 +166,13 @@ The focused-cell document fallback in `e62dfff69` resolved this: the operator pa
 all listed Table/Tree Copy, then-current header-exclusion and JSON Copy checks. The correction's
 Case 1 build and 51 focused tests passed; temporary tracing was removed before commit.
 
-The 2026-12-04 full-value correction supplies host-formatted shell literals synchronously to
-native Copy rather than starting an asynchronous host clipboard write. Case 1 build and 114
-affected source tests passed, as did 82 browser-scenario contract tests (not browser journeys).
-Actual desktop clipboard verification remains blocked: development-host automation attempts
-lost focus or reported input interruptions, so they establish no clipboard-content result.
+The 2026-12-04 full-value correction formerly supplied host-formatted shell literals synchronously
+to native Copy. Its Case 1 build and 114 affected source tests passed, as did 82 browser-scenario
+contract tests (not browser journeys). Actual desktop clipboard verification was blocked:
+development-host automation attempts lost focus or reported input interruptions, so they
+established no clipboard-content result. That synchronous value path was superseded by
+[decision 0012](./decisions.md#0012---native-value-copy-uses-a-host-clipboard-write); the
+manual G1, G2, G3 and G5 gates for the host-write path remain pending.
 
 R3's packaged checks are now earned from
 `vscode-documentdb-1.1.1-alpha.0.vsix` at `3429b30f` (SHA-256

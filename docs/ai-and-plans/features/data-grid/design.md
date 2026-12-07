@@ -120,12 +120,17 @@ resolves the actual focused header or cell, stops propagation so a stale target 
 cannot copy its current line, and never copies while Monaco, JSON View, an input, or anything
 outside the grid has focus. It uses model text rather than
 DOM text with decorations. The ARIA index mapping assumes one header row and no summary rows.
-The host includes complete shell literals in the rendered page's populated cell values, using
-the same cached-page resolver and formatter as context-menu Copy. The listener supplies
-`text/plain` synchronously and then cancels native Copy for both labels and values. It never
-races an asynchronous host clipboard write against the native clipboard transaction, and no
-focus-time request is needed. A layout effect installs the listener with the committed page.
-Collection View checks current query, page ID, view and request before exposing cached value text.
+The listener supplies labels synchronously. For a populated value on the current page, it cancels
+native Copy without data locally, leaving the clipboard unchanged until the host write. In a remote
+session, it first supplies the placeholder
+`DocumentDB: value not copied yet. Copy the cell again if you see this.` and cancels. In the next
+task, after Copy dispatch, Collection View posts the existing `copyGridCell` call; the host resolves
+and formats the cached value and writes it to the clipboard, replacing the placeholder on success.
+Missing or stale values take the existing no-op path: no placeholder or host call. Rendered pages
+do not carry complete shell literals.
+A layout effect installs the listener with the committed page; Collection View checks current
+query, page ID, view and request before starting value Copy. See
+[decision 0012](./decisions.md#0012---native-value-copy-uses-a-host-clipboard-write).
 
 The native context menu targets the clicked cell independently of grid focus or row selection.
 Shift+F10 and the Context Menu key use the native menu bridge. For body cells the grid explicitly

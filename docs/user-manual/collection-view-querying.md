@@ -277,10 +277,8 @@ Table object cells preview their first two fields, with placeholders for nested 
 arrays. Tree containers show their direct field or element count; arrays with more than ten
 elements show the count without expanding.
 
-To copy a value, focus its cell and use **Ctrl+C** (**Cmd+C** on macOS) or the platform's
-Copy command. This copies the display text, including an object preview, without the type
-indicator. A missing field copies empty text. Cells do not support selecting a substring;
-display-text copy is not a typed BSON or EJSON export.
+See [Copy a Table or Tree cell](#copy-a-table-or-tree-cell) for Copy and Copy As behavior.
+Cells do not support selecting a substring.
 
 In either grid, use the arrow keys to move through visible cells and **Tab** or **Shift+Tab** to
 move forward or backward through the grid. In Table View, if rows are selected, press plain

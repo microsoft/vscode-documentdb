@@ -144,13 +144,16 @@ Monaco's hidden textarea, and Monaco copies its current line instead of the cell
 
 - Decide clipboard ownership from `document.activeElement`, never from `event.target`.
 - Listen on `document` in the capture phase, and `stopPropagation()` when the grid owns the event,
-  so a stale target such as Monaco never sees it. Supply data with `clipboardData.setData()` and
-  then `preventDefault()`. Do not cancel without supplying data, which can clear the clipboard.
+  so a stale target such as Monaco never sees it. Clipboard data can only be supplied with
+  `clipboardData.setData()` synchronously during Copy dispatch. In Chromium, cancelling without
+  data leaves the clipboard unchanged; an asynchronous value needs a separate clipboard write
+  posted after the event.
 - Ignore the event when focus is in Monaco, an input, an editable element, or outside the grid.
 - Expect the same trap for any new non-selectable focusable surface next to a text editor.
   Reproduce it by focusing the editor, then the surface, then pressing Ctrl+C.
 
-See `useFocusedCellCopyFallback.ts` and data-grid decision 0011.
+See `useFocusedCellCopyFallback.ts` and
+[data-grid decision 0012](../../../docs/ai-and-plans/features/data-grid/decisions.md#0012---native-value-copy-uses-a-host-clipboard-write).
 
 ## Monaco Editor
 
