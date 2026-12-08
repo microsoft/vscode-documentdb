@@ -125,13 +125,13 @@ export function useCollectionViewColumnHeaderActions({
                 event.isComposing ||
                 !(cell instanceof HTMLElement) ||
                 grid.ownerDocument.activeElement !== cell ||
-                !cell.matches('[role="gridcell"][data-vscode-context]')
+                !cell.matches('[role="gridcell"][data-vscode-context], [role="columnheader"]')
             ) {
                 return;
             }
 
-            // Desktop VS Code does not reliably emit contextmenu for body cells. Dispatch one
-            // at the focused cell for its native menu bridge, and suppress the default to avoid duplicates.
+            // Desktop VS Code does not reliably emit contextmenu for focused grid targets. Dispatch one
+            // at the focused target for its native menu bridge, and suppress the default to avoid duplicates.
             event.preventDefault();
             if (!event.repeat) {
                 const { left, bottom } = cell.getBoundingClientRect();
