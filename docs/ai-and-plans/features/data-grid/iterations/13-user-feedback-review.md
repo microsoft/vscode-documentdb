@@ -53,7 +53,7 @@ Recorded 2026-12-08 in [decisions.md](../decisions.md):
   use the Document Editor's hybrid Extended JSON (decision 0013) for the Collection View for now.
   Letting users choose the rendering format stays future work in
   [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182).
-- **Type badges** ([0021](../decisions.md#0021---type-badges-use-two-letter-abbreviations-with-a-hover-tooltip)): abbreviations of up to three characters (amended from two), and a visual-only hover tooltip with
+- **Type badges** ([0021](../decisions.md#0021---type-badges-use-two-letter-abbreviations-with-a-hover-tooltip)): abbreviations of up to three characters (amended from two; set in [0024](../decisions.md#0024---type-badge-set)), and a visual-only hover tooltip with
   the full type name in Table cells, restoring what 0004 R5 removed.
 - **F2 + F3, F4, F9, F11, F12, F13, F14, F15:** option A; **F7:** option B ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
 - **F8** ([0023](../decisions.md#0023---tree-view-orders-fields-like-the-table), superseding 0018): the Tree orders like the Table. Documents in query
@@ -262,27 +262,9 @@ operator first asked for two letters, then allowed three), and Table cells get a
 with the full type name. The tooltip uses Fluent `relationship="inaccessible"`: screen readers
 already hear the visually hidden type name (0004 R5), so nothing is read twice.
 
-Draft set, to be confirmed in the fix PR. Lowercase stems throughout; the integer badges name
-their width (`i32`, `i64`) so Int32 and Long read as a pair, and `{}`, `[]` and `/./` stay as
-symbols because they are already short and widely recognized.
-
-| Type       | Today  | Draft | Type          | Today | Draft |
-| ---------- | ------ | ----- | ------------- | ----- | ----- |
-| String     | `Ab`   | `str` | Binary        | `01`  | `bin` |
-| Int32      | `i32`  | `i32` | UUID          | `U`   | `uu`  |
-| Long       | `L`    | `i64` | UUID (legacy) | `U~`  | `uu~` |
-| Double     | `.12`  | `dbl` | ObjectId      | `ID`  | `oid` |
-| Decimal128 | `d128` | `dec` | DBRef         | `DB`  | `ref` |
-| Number     | `12`   | `num` | Symbol        | `Σ`   | `sym` |
-| Boolean    | `tf`   | `T/F` | Code          | `</>` | `js`  |
-| Date       | `DT`   | `dt`  | CodeWithScope | `</>` | `js+` |
-| Timestamp  | `TS`   | `ts`  | RegExp        | `/./` | `/./` |
-| Null       | `Ø`    | `nul` | MinKey        | `Min` | `min` |
-| Undefined  | `?`    | `und` | MaxKey        | `Max` | `max` |
-| Object     | `{ }`  | `{}`  | Map           | `map` | `map` |
-| Array      | `[ ]`  | `[]`  | Unknown       | `??`  | `??`  |
-
-Open choices for the operator: `i64` versus `lng` for Long, and `T/F` versus `bol` for Boolean.
+The badge set is decided in [0024](../decisions.md#0024---type-badge-set): `Abc` String, `i32` Int32, `i64` Long, `dbl` Double,
+`dec` Decimal128, `t/f` Boolean, `ID` ObjectId, `dt` Date, `{ }` Object and `[ ]` Array, among
+others. The entry lists every type and the rejected drafts.
 
 ### F6 - Collapse nested fields at page size 500
 

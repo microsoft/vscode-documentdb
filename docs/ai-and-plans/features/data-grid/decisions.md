@@ -35,6 +35,7 @@ implementation remains subject to the planned work items and later gates.
 | 0021 | Type badges: short abbreviations, tooltip         | Accepted                     | Tooltip restored (0004 R5); amended to up to 3 characters | 2026-12-08 | —     |
 | 0022 | JSON folding limit 20,000 with target guard       | Accepted                     | 20,000 instead of the 65,000 maximum                      | 2026-12-08 | —     |
 | 0023 | Tree View orders fields like the Table            | Accepted                     | Replaces database order for fields (0018)                 | 2026-12-08 | —     |
+| 0024 | Type badge set                                    | Accepted                     | `Abc` and spaced `{ }` / `[ ]` chosen by the operator     | 2026-12-08 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -933,3 +934,58 @@ Table disagree.
 - Tree and Table list fields in the same order; the JSON view and the Document Editor show stored
   order.
 - `design.md` ("sorts siblings by field name") is updated with the fix.
+
+## 0024 - Type badge set
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** 0021 (badges of up to three
+characters, set to be chosen)
+
+### Question
+
+Which badge should each BSON type show, within three characters?
+
+### Decision
+
+| Type       | Badge | Type            | Badge         |
+| ---------- | ----- | --------------- | ------------- |
+| String     | `Abc` | Binary          | `bin`         |
+| Int32      | `i32` | UUID            | `uid`         |
+| Long       | `i64` | UUID (legacy)   | `ui~`         |
+| Double     | `dbl` | DBRef           | `ref`         |
+| Decimal128 | `dec` | Symbol          | `sym`         |
+| Number     | `num` | Code            | `js`          |
+| Boolean    | `t/f` | CodeWithScope   | `js+`         |
+| ObjectId   | `ID`  | RegExp          | `/./`         |
+| Date       | `dt`  | MinKey / MaxKey | `min` / `max` |
+| Timestamp  | `ts`  | Map             | `map`         |
+| Null       | `Ø`   | Unknown         | `??`          |
+| Undefined  | `und` | Object / Array  | `{ }` / `[ ]` |
+
+Casing: short words are lowercase; symbols keep their form (`{ }`, `[ ]`, `/./`, `Ø`, `t/f`);
+`Abc` and `ID` keep their familiar form. The hover tooltip (0021) shows the full type name.
+
+### Rationale and alternatives
+
+The operator: "for the common ones still go with terms that users may better understand", with
+`ID` over `oid` and `t/f` over `T/F`. The operator then accepted the review's recommendations, with
+`Abc` for String and a space inside the object and array brackets "for better rendering". The
+criteria:
+
+- Common types favor instant recognition: `Abc` is the text-column icon in Excel, Power BI and
+  Tableau; `ID` and `t/f` are familiar.
+- Numeric badges exist to tell storage types apart (0019), so they name the type: `i32`, `i64`,
+  `dbl`, `dec`. Rejected `.12` for Double: at the badge's smaller, dimmed size the dot disappears
+  and it reads as an integer, and it suggests a fraction on whole-number Doubles such as `5`.
+  Rejected `str` for String: programmer shorthand that blends into the numeric stems.
+- No misleading glyphs: `Σ` (sum) became `sym`, `DB` (database) became `ref`.
+- Distinct badges for distinct types: Code and CodeWithScope (both `</>` before) became `js` and
+  `js+`; Undefined (`?`) no longer resembles Unknown (`??`).
+- Other rejected drafts: `lng` for Long (does not pair with `i32`), `01` for Binary (can pass for a
+  value), `uu` for UUID (meaningless), `nul` for Null (looks like a typo; the cell already shows
+  `null`).
+
+### Consequences
+
+- Every badge changes except `i32`, `/./`, `map` and `??`; users of the current glyphs see new
+  badges.
+- `num` is practically unreachable in Collection View once reads stop promoting values (0019).
