@@ -28,6 +28,9 @@ implementation remains subject to the planned work items and later gates.
 | 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
 | 0015 | Confirm before an edited `_id` replaces another   | Accepted                  | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
 | 0016 | JSON folding follows structure in both editors    | Accepted                  | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
+| 0017 | Schema analyzer field names are own properties    | Accepted                  | Fixed in our package; schema format unchanged         | 2026-12-08 | —     |
+| 0018 | Tree View shows database order                    | Accepted                  | Replaces WI-9 sibling sorting                         | 2026-12-08 | —     |
+| 0019 | Collection View hybrid Extended JSON              | Accepted                  | Format choice deferred to #1182                       | 2026-12-08 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -652,3 +655,118 @@ supplemented. Otherwise a worker that fails to start still leaves folding pendin
   startup and whether folding can move back off the UI thread.
 - The provider stays registered for the life of the webview's Monaco instance, so any other `json`
   editor in the same webview folds the same way.
+
+## 0017 - Schema analyzer treats document field names as own properties
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** user feedback review
+([F1](./iterations/13-user-feedback-review.md#f1---__proto__-and-reserved-field-names-in-the-schema-analyzer))
+
+### Question
+
+How should the schema analyzer store statistics for document fields whose names collide with
+JavaScript object internals, such as `__proto__`, `constructor`, `toString` and `valueOf`?
+
+### Decision
+
+The operator chose to fix this inside `documentdb-js-schema-analyzer`, without changing the schema
+format. Field names are document data and are only ever treated as own properties:
+
+- Look up a field's schema entry only when `Object.hasOwn(properties, name)` is true, including
+  in `getSchemaAtPath`.
+- Create new entries with `Object.defineProperty` (enumerable, configurable, writable), so a
+  `__proto__` key becomes an ordinary own property instead of changing a prototype.
+- One helper serves the root and nested traversal loops.
+
+### Rationale and alternatives
+
+The root loop's inherited lookup let a `__proto__` field write `x-occurrence` onto
+`Object.prototype` in the shared extension host, which broke Zod's lazy schema setup and with it
+every cell copy until reload. Reserved names like `constructor` failed the whole query. The
+operator chose the own-property approach and asked for it to be adapted in our package. Alternatives
+from the review:
+
+- **Null-prototype `properties` maps:** `clone()` uses `structuredClone`, which restores the normal
+  prototype, and every place that creates `{}` would need to change.
+- **`Map` for `properties`:** changes the exported `JSONSchema` type and its serialization for
+  every consumer.
+- **Prefixing keys:** breaks every consumer.
+
+### Consequences
+
+- The schema shape, `SchemaStore` and all consumers are unchanged; there is no memory cost, and
+  `defineProperty` runs once per distinct field, not per document.
+- Any future code that creates schema keys from document data must use the helper.
+- The same defect ships in v1.1.0, so the fix is a backport candidate.
+
+## 0018 - Tree View shows database order
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** user feedback review
+([F8](./iterations/13-user-feedback-review.md#f8---tree-view-ignores-the-query-sort))
+
+### Question
+
+In which order should the Collection View Tree show documents, fields and array elements?
+
+### Decision
+
+The operator asked whether the Tree could show the data "as it comes from the database", and chose
+that. The Tree keeps page order for documents (so the query sort applies), stored field order for
+object fields, and index order for array elements. `useTreeRows` no longer sorts siblings.
+
+### Rationale and alternatives
+
+WI-9 sorted every sibling list by its label. Because a document's label is its `_id` as text, the
+Tree ignored the query sort (with `{age: -1}`: 10, 11 … 5, 50 … 9) and reordered arrays
+(`arr[10]` before `arr[2]`). v1.1.0 did not sort. Alternatives from the review:
+
+- **Sort only object fields by name:** matches the Table's alphabetical columns, but differs from
+  the JSON view, the Document Editor and the stored document.
+- **Numeric-aware sort (`localeCompare` with `numeric: true`):** hides the symptom for numeric ids
+  and arrays but still ignores the query sort.
+
+### Consequences
+
+- Tree field order differs from Table column order, which stays alphabetical with `_id` first.
+- "Database order" is the order js-bson produces: JavaScript objects list integer-like keys first
+  in ascending order. The JSON view and Document Editor share this limit (see 0005).
+- `design.md` ("sorts siblings by field name") is updated with the fix.
+
+## 0019 - Collection View uses hybrid Extended JSON and unpromoted values
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** user feedback review
+([F5 + F10](./iterations/13-user-feedback-review.md#f5--f10---bson-types-in-the-collection-view))
+
+### Question
+
+How should the Collection View show numeric and special BSON types, given that the JSON view printed
+Long as `{high,low,unsigned}`, MinKey/MaxKey as `{}`, Infinity and invalid dates as `null`, and the
+Table and Tree badged Int32 and small Long values as Double?
+
+### Decision
+
+The operator chose the Document View's hybrid approach (0013) "for now", with letting users choose
+the format left to [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182):
+
+- Collection View reads use `promoteValues: false`, so cells, badges, copy and the schema store see
+  the stored types.
+- The JSON view renders each document with the same hybrid Extended JSON serializer as the Document
+  Editor.
+- Shell-syntax copy follows the same rule: plain numbers for Int32 and fractional Double, explicit
+  `Double(…)` for whole-number Double and `NumberLong("…")` for Long.
+- #1182 is extended to cover the Collection View JSON view and copy formats.
+
+### Rationale and alternatives
+
+The two surfaces should show the same text for the same document, and 0013 already chose the
+format and its trade-offs. Alternatives from the review:
+
+- **Fix only the lossy cases in a plain-JSON view:** keeps today's look but adds a third format.
+- **Canonical Extended JSON or shell syntax:** already weighed in 0013 and deferred to #1182.
+
+### Consequences
+
+- The largest of the feedback fixes: Table, Tree, JSON view, copy and the schema store all receive
+  `Int32`/`Double`/`Long` wrappers, and their numeric handling must be re-tested.
+- Schema store entries built before the change keep their `Double` classification until reload.
+- Out-of-range BSON dates are already lost when js-bson decodes them; they are handled separately
+  (F14 in the review).

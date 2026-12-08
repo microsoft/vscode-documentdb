@@ -44,7 +44,9 @@ solution options with their trade-offs, and a recommendation.
 
 ## Operator decisions
 
-Recorded 2026-12-08.
+Recorded 2026-12-08 as [0017](../decisions.md#0017---schema-analyzer-treats-document-field-names-as-own-properties),
+[0018](../decisions.md#0018---tree-view-shows-database-order) and
+[0019](../decisions.md#0019---collection-view-uses-hybrid-extended-json-and-unpromoted-values).
 
 - **F1:** fix in our schema analyzer package by treating document field names as own properties
   only (own-property checks on read, `Object.defineProperty` on create).
@@ -419,6 +421,6 @@ is visible in the editor.
 
 ## Follow-ups
 
-- Extend [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182) to cover the
-  Collection View JSON view and copy formats (F5 + F10 decision).
+- Done: [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182#issuecomment-7510772890)
+  now covers the Collection View JSON view and copy formats (F5 + F10 decision).
 - Ask the tester to check the Cmd+Option+[ / ] fold shortcuts on macOS.
