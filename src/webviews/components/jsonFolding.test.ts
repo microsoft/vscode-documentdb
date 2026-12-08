@@ -33,6 +33,7 @@ describe('JSON folding', () => {
             startLine: 0,
             endLine: 7,
             depth: 0,
+            minDepth: 0,
         });
     });
 
@@ -62,8 +63,8 @@ describe('JSON folding', () => {
         const text = ['{', '"literal": "{[ ]}",', '"nested": {', '"value": "}]}"', '}', '}'].join('\n');
 
         expect(getJsonFoldingRanges(text)).toEqual([
-            { startLine: 2, endLine: 3, depth: 1 },
-            { startLine: 0, endLine: 4, depth: 0 },
+            { startLine: 2, endLine: 3, depth: 1, minDepth: 1 },
+            { startLine: 0, endLine: 4, depth: 0, minDepth: 0 },
         ]);
     });
 
@@ -71,20 +72,25 @@ describe('JSON folding', () => {
         expect(getJsonFoldingRanges('{"same": {"array": []}}')).toEqual([]);
 
         const adjacentLines = ['{', '"nested": {', '}', '}'].join('\n');
-        expect(getJsonFoldingRanges(adjacentLines)).toEqual([{ startLine: 0, endLine: 2, depth: 0 }]);
+        expect(getJsonFoldingRanges(adjacentLines)).toEqual([
+            { startLine: 0, endLine: 2, depth: 0, minDepth: 0 },
+        ]);
     });
 
-    it('keeps one range per start line when the root and a nested object open together', () => {
+    it('keeps the innermost range while targeting every depth on a shared start line', () => {
         const withoutSibling = ['{"a": {', '"x": 1', '}', '}'].join('\n');
-        expect(getJsonFoldingRanges(withoutSibling)).toEqual([{ startLine: 0, endLine: 1, depth: 1 }]);
+        expect(getJsonFoldingRanges(withoutSibling)).toEqual([
+            { startLine: 0, endLine: 1, depth: 1, minDepth: 0 },
+        ]);
+        expect(getJsonFoldStartLines(withoutSibling, 'documents')).toEqual([0]);
         expect(getJsonFoldStartLines(withoutSibling, 'nestedFields')).toEqual([0]);
 
         const withSibling = ['{"a": {', '"x": 1', '},', '"b": {', '"y": 2', '}', '}'].join('\n');
         expect(getJsonFoldingRanges(withSibling)).toEqual([
-            { startLine: 0, endLine: 1, depth: 1 },
-            { startLine: 3, endLine: 4, depth: 1 },
+            { startLine: 0, endLine: 1, depth: 1, minDepth: 0 },
+            { startLine: 3, endLine: 4, depth: 1, minDepth: 1 },
         ]);
         expect(getJsonFoldStartLines(withSibling, 'nestedFields')).toEqual([0, 3]);
-        expect(getJsonFoldStartLines(withSibling, 'documents')).toEqual([]);
+        expect(getJsonFoldStartLines(withSibling, 'documents')).toEqual([0]);
     });
 });

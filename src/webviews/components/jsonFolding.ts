@@ -15,6 +15,7 @@ export interface JsonFoldingRange {
     readonly startLine: number;
     readonly endLine: number;
     readonly depth: number;
+    readonly minDepth: number;
 }
 
 type JsonContainerKind = 'object' | 'array';
@@ -32,7 +33,7 @@ export function getJsonFoldingRanges(text: string): JsonFoldingRange[] {
     const scanner = createScanner(text, false);
     // Monaco keeps one folding region per start line. Keep the innermost range, which closes first
     // and is the one VS Code's JSON folding keeps, so bulk-fold targets always match the margin.
-    const emittedStartLines = new Set<number>();
+    const emittedStartLineRanges = new Map<number, number>();
     let token = scanner.scan();
 
     while (token !== SyntaxKind.EOF) {
@@ -54,13 +55,22 @@ export function getJsonFoldingRanges(text: string): JsonFoldingRange[] {
 
                 stack.pop();
                 const closeLine = scanner.getTokenStartLine();
-                if (closeLine > range.startLine + 1 && !emittedStartLines.has(range.startLine)) {
-                    ranges.push({
-                        startLine: range.startLine,
-                        endLine: closeLine - 1,
-                        depth: stack.length,
-                    });
-                    emittedStartLines.add(range.startLine);
+                if (closeLine > range.startLine + 1) {
+                    const emittedRangeIndex = emittedStartLineRanges.get(range.startLine);
+                    if (emittedRangeIndex === undefined) {
+                        emittedStartLineRanges.set(range.startLine, ranges.length);
+                        ranges.push({
+                            startLine: range.startLine,
+                            endLine: closeLine - 1,
+                            depth: stack.length,
+                            minDepth: stack.length,
+                        });
+                    } else if (stack.length < ranges[emittedRangeIndex].minDepth) {
+                        ranges[emittedRangeIndex] = {
+                            ...ranges[emittedRangeIndex],
+                            minDepth: stack.length,
+                        };
+                    }
                 }
                 break;
             }
@@ -74,7 +84,7 @@ export function getJsonFoldingRanges(text: string): JsonFoldingRange[] {
 export function getJsonFoldStartLines(text: string, mode: JsonCollapseMode): number[] {
     const depth = mode === 'documents' ? 0 : 1;
     return getJsonFoldingRanges(text)
-        .filter((range) => range.depth === depth)
+        .filter((range) => range.minDepth <= depth && depth <= range.depth)
         .map((range) => range.startLine)
         .sort((left, right) => left - right);
 }
