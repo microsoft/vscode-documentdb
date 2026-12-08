@@ -70,21 +70,21 @@ These are design decisions, not implemented fixes. For the other findings, see t
 
 ## Work items
 
-| ID | Mapping / short title | Status | Coding model |
-| --- | --- | --- | --- |
-| WI-1 | F1/0017 own schema fields | Done — 2026-12-08, commit `134dcca5e` | mai-code-2 |
-| WI-2 | F4/0020 object schema traversal | Done — 2026-12-08, commit `8c34267da` | mai-code-2 |
-| WI-3 | F2 + F3/0020 Find execution and failure state | Done — 2026-12-08, commit `b8c5dc26e` | gpt-6.2-sol |
-| WI-4 | F8/0023 Tree ordering | Done — 2026-12-08, commit `14d996752` | mai-code-2 |
-| WI-5 | F9/0020 header keyboard menu | Done — 2026-12-08, commit `408ca5133` | mai-code-2 |
-| WI-6 | F12/0020 Tree double click | Done — 2026-12-08, commit `3e5869526` | mai-code-2 |
-| WI-7 | F14/0020 invalid date display and copy | Done — 2026-12-08, commit `ca332890d` | mai-code-2 |
-| WI-8 | F15/0020 Document Editor ID titles | Done — 2026-12-08, commit `bcedd6a3d` | mai-code-2 |
-| WI-9 | badges/0021+0024 type labels and visual hover | Done — 2026-12-08, commit `3a654ed85` | mai-code-2 |
-| WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
-| WI-11 | F6/0025 capped shared JSON range selection | Done — 2026-12-08, commit `9449d3abd`; real-workbench large-page test not done, remaining gap accepted | gpt-6.2-sol |
-| WI-12 | F13/0028 fixed Table breadcrumbs | Done — 2026-12-08, commit `140998539`; real-workbench tested, no failure reported | mai-code-2 |
-| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Code complete and real fallback retest passed — 2026-12-08, commit `a15ad8528` | mai-code-2 |
+| ID    | Mapping / short title                                  | Status                                                                                                 | Coding model |
+| ----- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------ |
+| WI-1  | F1/0017 own schema fields                              | Done — 2026-12-08, commit `134dcca5e`                                                                  | mai-code-2   |
+| WI-2  | F4/0020 object schema traversal                        | Done — 2026-12-08, commit `8c34267da`                                                                  | mai-code-2   |
+| WI-3  | F2 + F3/0020 Find execution and failure state          | Done — 2026-12-08, commit `b8c5dc26e`                                                                  | gpt-6.2-sol  |
+| WI-4  | F8/0023 Tree ordering                                  | Done — 2026-12-08, commit `14d996752`                                                                  | mai-code-2   |
+| WI-5  | F9/0020 header keyboard menu                           | Done — 2026-12-08, commit `408ca5133`                                                                  | mai-code-2   |
+| WI-6  | F12/0020 Tree double click                             | Done — 2026-12-08, commit `3e5869526`                                                                  | mai-code-2   |
+| WI-7  | F14/0020 invalid date display and copy                 | Done — 2026-12-08, commit `ca332890d`                                                                  | mai-code-2   |
+| WI-8  | F15/0020 Document Editor ID titles                     | Done — 2026-12-08, commit `bcedd6a3d`                                                                  | mai-code-2   |
+| WI-9  | badges/0021+0024 type labels and visual hover          | Done — 2026-12-08, commit `3a654ed85`                                                                  | mai-code-2   |
+| WI-10 | F11/0026 shared start line                             | Done — 2026-12-08, commit `9212c1ab1`                                                                  | mai-code-2   |
+| WI-11 | F6/0025 capped shared JSON range selection             | Done — 2026-12-08, commit `9449d3abd`; real-workbench large-page test not done, remaining gap accepted | gpt-6.2-sol  |
+| WI-12 | F13/0028 fixed Table breadcrumbs                       | Done — 2026-12-08, commit `140998539`; real-workbench tested, no failure reported                      | mai-code-2   |
+| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Code complete and real fallback retest passed — 2026-12-08, commit `a15ad8528`                         | mai-code-2   |
 
 The coding-model assignments above are approved and confirmed by the advisor; no assignments changed.
 
@@ -291,23 +291,23 @@ rejected, and the subsequent real fallback retest passed.
 
 ## Summary
 
-| #   | Finding                                                                  | Severity | Origin                   | Direction                                  |
-| --- | ------------------------------------------------------------------------ | -------- | ------------------------ | ------------------------------------------ |
-| F1  | `__proto__` field pollutes `Object.prototype`; reserved names fail query | High     | Pre-existing (v1.1.0)    | Done — commit `134dcca5e`                 |
-| F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Done — commit `b8c5dc26e`                  |
-| F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Done — commit `b8c5dc26e`                  |
-| F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Done — commit `8c34267da`                  |
-| F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation  |
-| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Done — commit `9449d3abd`                  |
+| #   | Finding                                                                  | Severity | Origin                   | Direction                                       |
+| --- | ------------------------------------------------------------------------ | -------- | ------------------------ | ----------------------------------------------- |
+| F1  | `__proto__` field pollutes `Object.prototype`; reserved names fail query | High     | Pre-existing (v1.1.0)    | Done — commit `134dcca5e`                       |
+| F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Done — commit `b8c5dc26e`                       |
+| F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Done — commit `b8c5dc26e`                       |
+| F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Done — commit `8c34267da`                       |
+| F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation       |
+| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Done — commit `9449d3abd`                       |
 | F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Done — `a15ad8528`; real fallback retest passed |
-| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Done — commit `14d996752`                  |
-| F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Done — commit `408ca5133`                  |
-| F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
-| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Done — commit `9212c1ab1`                  |
-| F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Done — commit `3e5869526`                  |
-| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Done — commit `140998539`                  |
-| F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Done — 2026-12-08, commit `ca332890d`     |
-| F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Done — commit `bcedd6a3d`                  |
+| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Done — commit `14d996752`                       |
+| F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Done — commit `408ca5133`                       |
+| F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation       |
+| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Done — commit `9212c1ab1`                       |
+| F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Done — commit `3e5869526`                       |
+| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Done — commit `140998539`                       |
+| F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Done — 2026-12-08, commit `ca332890d`           |
+| F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Done — commit `bcedd6a3d`                       |
 
 **Badge summary status (0021/0024): Done — 2026-12-08, commits `3a654ed85` and follow-up
 `be2a72f41`; visual-only hover is implemented, with manual live hover verification pending.**

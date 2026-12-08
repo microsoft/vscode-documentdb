@@ -240,10 +240,13 @@ export const CollectionView = (): JSX.Element => {
     const cachedQueryRef = useRef<CollectionViewContextType['activeQuery'] | undefined>(undefined);
     const explicitFindQueryRef = useRef<CollectionViewContextType['activeQuery'] | undefined>(undefined);
     // An acknowledged Find's Root reset survives page-load errors so a view switch can retry it.
-    const pendingFindRootRef = useRef<{
-        query: CollectionViewContextType['activeQuery'];
-        lifecycleRevision: number;
-    } | undefined>(undefined);
+    const pendingFindRootRef = useRef<
+        | {
+              query: CollectionViewContextType['activeQuery'];
+              lifecycleRevision: number;
+          }
+        | undefined
+    >(undefined);
     const gridPageRequestRef = useRef<number | undefined>(undefined);
     currentQueryResultsRef.current = currentQueryResults;
     currentContextRef.current = currentContext;

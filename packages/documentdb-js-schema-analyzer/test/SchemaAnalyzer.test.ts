@@ -3,8 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { describe, expect, it } from 'vitest';
 import { DBRef, ObjectId, type Document, type WithId } from 'mongodb';
+import { describe, expect, it } from 'vitest';
 
 import { type JSONSchema, type JSONSchemaMap, type JSONSchemaRef } from '../src/JSONSchema.js';
 import { getPropertyNamesAtLevel, SchemaAnalyzer } from '../src/SchemaAnalyzer.js';
@@ -76,15 +76,10 @@ describe('DocumentDB Schema Analyzer', () => {
                 nested: {
                     ordinaryNested: useSecondValues ? 'second' : 'first',
                     ...Object.fromEntries(
-                        reservedFieldNames.map((name, index) => [
-                            name,
-                            useSecondValues ? `${name}-${index}` : index,
-                        ]),
+                        reservedFieldNames.map((name, index) => [name, useSecondValues ? `${name}-${index}` : index]),
                     ),
                 },
-                ...Object.fromEntries(
-                    reservedFieldNames.map((name) => [name, { ordinaryNested: `${name}-child` }]),
-                ),
+                ...Object.fromEntries(reservedFieldNames.map((name) => [name, { ordinaryNested: `${name}-child` }])),
             };
         }
 
@@ -120,14 +115,8 @@ describe('DocumentDB Schema Analyzer', () => {
                 expect((properties[name] as JSONSchema)['x-occurrence']).toBe(2);
                 const nestedProperty = nestedProperties[name] as JSONSchema;
                 expect(nestedProperty['x-occurrence']).toBe(2);
-                expect(nestedProperty.anyOf?.map((entry) => (entry as JSONSchema).type)).toEqual([
-                    'number',
-                    'string',
-                ]);
-                expect(nestedProperty.anyOf?.map((entry) => (entry as JSONSchema)['x-typeOccurrence'])).toEqual([
-                    1,
-                    1,
-                ]);
+                expect(nestedProperty.anyOf?.map((entry) => (entry as JSONSchema).type)).toEqual(['number', 'string']);
+                expect(nestedProperty.anyOf?.map((entry) => (entry as JSONSchema)['x-typeOccurrence'])).toEqual([1, 1]);
             }
 
             expect((nestedProperties['ordinaryNested'] as JSONSchema)['x-occurrence']).toBe(2);

@@ -29,8 +29,7 @@ export interface FieldEntry {
 
 export function findEmbeddedObjectEntry(node: JSONSchema): JSONSchema | undefined {
     return node.anyOf?.find(
-        (entry): entry is JSONSchema =>
-            typeof entry === 'object' && entry !== null && entry['x-bsonType'] === 'object',
+        (entry): entry is JSONSchema => typeof entry === 'object' && entry !== null && entry['x-bsonType'] === 'object',
     );
 }
 
@@ -97,8 +96,7 @@ export function getKnownFields(schema: JSONSchema): FieldEntry[] {
                     (mostCommonTypeEntry === schemaNode ? mostCommonTypeEntry : undefined);
 
                 if (embeddedObjectEntry?.properties) {
-                    const objectDocumentsInspected =
-                        (embeddedObjectEntry['x-documentsInspected'] as number) ?? 0;
+                    const objectDocumentsInspected = (embeddedObjectEntry['x-documentsInspected'] as number) ?? 0;
                     for (const childName of Object.keys(embeddedObjectEntry.properties)) {
                         const childSchema = embeddedObjectEntry.properties[childName] as JSONSchema;
                         // TODO: Dot-delimited path concatenation is ambiguous when a field name

@@ -37,11 +37,7 @@ const monacoOptions = {
     automaticLayout: false,
 } satisfies monacoEditor.editor.IStandaloneEditorConstructionOptions;
 
-export const DataViewPanelJSON = ({
-    value = emptyResults,
-    foldingRef,
-    onEscapeEditor,
-}: Props): React.JSX.Element => {
+export const DataViewPanelJSON = ({ value = emptyResults, foldingRef, onEscapeEditor }: Props): React.JSX.Element => {
     const editorRef = React.useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
     const [editorReady, setEditorReady] = React.useState(false);
     const trpcClient = useTrpcClient();

@@ -143,9 +143,7 @@ describe('Document View bound operations', () => {
         });
         expect(mocks.resolveBoundClient).toHaveBeenNthCalledWith(2, binding, { trigger: 'documentView' });
         expect(upsertDocument).toHaveBeenCalledExactlyOnceWith('database', 'collection', serializedId, document);
-        expect(viewPanelTitleSetter).toHaveBeenCalledWith(
-            'database/collection/000000000000000000000001',
-        );
+        expect(viewPanelTitleSetter).toHaveBeenCalledWith('database/collection/000000000000000000000001');
         expect(showConfirmationAsInSettings).toHaveBeenCalledOnce();
     });
 

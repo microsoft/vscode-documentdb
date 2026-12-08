@@ -40,12 +40,10 @@ export const ToolbarTableNavigation = ({
 
     const items: { depth: number; label: string }[] = [
         { depth: 0, label: l10n.t('Root Level') },
-        ...(currentContext.currentViewState?.currentPath.map(
-            (label, index): { depth: number; label: string } => ({
-                depth: index + 1,
-                label,
-            }),
-        ) || []),
+        ...(currentContext.currentViewState?.currentPath.map((label, index): { depth: number; label: string } => ({
+            depth: index + 1,
+            label,
+        })) || []),
     ];
     const useOverflow = items.length > 6;
     const { startDisplayedItems, overflowItems, endDisplayedItems } = partitionBreadcrumbItems({
@@ -53,10 +51,7 @@ export const ToolbarTableNavigation = ({
         ...(useOverflow ? { maxDisplayedItems: 2, overflowIndex: 1 } : {}),
     });
 
-    const renderBreadcrumbButton = (item: {
-        readonly depth: number;
-        readonly label: string;
-    }): React.JSX.Element => {
+    const renderBreadcrumbButton = (item: { readonly depth: number; readonly label: string }): React.JSX.Element => {
         const isLast = item.depth === items.length - 1;
 
         return (
@@ -91,11 +86,7 @@ export const ToolbarTableNavigation = ({
 
             <ToolbarDivider className="tableNavigationFixedControl" />
 
-            <Breadcrumb
-                className="tableNavigationBreadcrumb"
-                aria-label={l10n.t('Document field path')}
-                size="small"
-            >
+            <Breadcrumb className="tableNavigationBreadcrumb" aria-label={l10n.t('Document field path')} size="small">
                 {startDisplayedItems.map((item, index) => (
                     <Fragment key={item.depth}>
                         {renderBreadcrumbButton(item)}

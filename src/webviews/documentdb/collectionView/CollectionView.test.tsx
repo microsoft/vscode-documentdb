@@ -343,11 +343,7 @@ vi.mock('./components/resultsTab/DataViewPanelJSON', async () => {
     const { useContext } = await import('react');
     const { CollectionViewContext: ActualContext } = await import('./collectionViewContext');
     return {
-        DataViewPanelJSON: ({
-            onEscapeEditor,
-        }: {
-            readonly onEscapeEditor: () => void;
-        }): React.JSX.Element => {
+        DataViewPanelJSON: ({ onEscapeEditor }: { readonly onEscapeEditor: () => void }): React.JSX.Element => {
             const [, setContext] = useContext(ActualContext);
             return (
                 <div>

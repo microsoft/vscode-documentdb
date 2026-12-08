@@ -118,7 +118,11 @@ it.each([
     ['an ObjectId', '{"$oid":"000000000000000000000001"}', '000000000000000000000001'],
     ['a string', '"39"', '"39"'],
     ['an exact Long', '{"$numberLong":"9007199254740993"}', '9007199254740993'],
-    ['a composite id', '{"name":"a very long document identifier","part":7}', '{"name":"a very long document identifie…'],
+    [
+        'a composite id',
+        '{"name":"a very long document identifier","part":7}',
+        '{"name":"a very long document identifie…',
+    ],
 ])('uses a readable title label for %s', (_label, documentId, expected): void => {
     openPanel(originalBinding, 'view', documentId);
 

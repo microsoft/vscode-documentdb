@@ -93,16 +93,12 @@ describe('JSON folding', () => {
         expect(getJsonFoldingRanges('{"same": {"array": []}}')).toEqual([]);
 
         const adjacentLines = ['{', '"nested": {', '}', '}'].join('\n');
-        expect(getJsonFoldingRanges(adjacentLines)).toEqual([
-            { startLine: 0, endLine: 2, depth: 0, minDepth: 0 },
-        ]);
+        expect(getJsonFoldingRanges(adjacentLines)).toEqual([{ startLine: 0, endLine: 2, depth: 0, minDepth: 0 }]);
     });
 
     it('keeps the innermost range while targeting every depth on a shared start line', () => {
         const withoutSibling = ['{"a": {', '"x": 1', '}', '}'].join('\n');
-        expect(getJsonFoldingRanges(withoutSibling)).toEqual([
-            { startLine: 0, endLine: 1, depth: 1, minDepth: 0 },
-        ]);
+        expect(getJsonFoldingRanges(withoutSibling)).toEqual([{ startLine: 0, endLine: 1, depth: 1, minDepth: 0 }]);
         expect(getJsonFoldTargets(withoutSibling, 'documents').lines).toEqual([0]);
         expect(getJsonFoldTargets(withoutSibling, 'nestedFields').lines).toEqual([0]);
 
@@ -151,8 +147,10 @@ describe('JSON folding', () => {
         const omittedLines = new Set([penultimateStart + 1 + 78 * 3, penultimateStart + 1 + 79 * 3]);
         const allRanges = getJsonFoldingRanges(text);
         expect(allRanges).toHaveLength(20_002);
-        const byStart = (left: monacoEditor.languages.FoldingRange, right: monacoEditor.languages.FoldingRange): number =>
-            left.start - right.start;
+        const byStart = (
+            left: monacoEditor.languages.FoldingRange,
+            right: monacoEditor.languages.FoldingRange,
+        ): number => left.start - right.start;
         const providerRanges = provide(text).sort(byStart);
         expect(providerRanges).toHaveLength(20_000);
         expect(providerRanges).toEqual(

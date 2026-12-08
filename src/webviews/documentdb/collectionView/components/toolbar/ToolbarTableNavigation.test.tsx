@@ -115,13 +115,7 @@ describe('ToolbarTableNavigation', () => {
 
         await click(buttons[1]);
         const menuItems = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-        expect(menuItems.map((item) => item.textContent)).toEqual([
-            'first',
-            'repeated',
-            'repeated',
-            'fourth',
-            'fifth',
-        ]);
+        expect(menuItems.map((item) => item.textContent)).toEqual(['first', 'repeated', 'repeated', 'fourth', 'fifth']);
 
         await click(menuItems[2]);
         expect(navigate).toHaveBeenCalledWith(3);

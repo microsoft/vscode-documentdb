@@ -231,8 +231,9 @@ describe('ClusterSession Table pages', () => {
         expect(session.getGridCellCopyText(address)).toBe('"previous value"');
 
         runFindQuery.mockRejectedValueOnce(new Error('invalid filter'));
-        await expect(session.runFindQueryWithCache('db', 'copy', { filter: '{ invalid: true }' }, 1, 50, 'initial'))
-            .rejects.toThrow('invalid filter');
+        await expect(
+            session.runFindQueryWithCache('db', 'copy', { filter: '{ invalid: true }' }, 1, 50, 'initial'),
+        ).rejects.toThrow('invalid filter');
         expect(session.getGridCellCopyText(address)).toBeUndefined();
     });
 
