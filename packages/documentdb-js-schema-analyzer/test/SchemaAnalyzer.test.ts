@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { describe, expect, it } from 'vitest';
-import { ObjectId, type Document, type WithId } from 'mongodb';
+import { DBRef, ObjectId, type Document, type WithId } from 'mongodb';
 
 import { type JSONSchema, type JSONSchemaMap, type JSONSchemaRef } from '../src/JSONSchema.js';
 import { getPropertyNamesAtLevel, SchemaAnalyzer } from '../src/SchemaAnalyzer.js';
@@ -368,6 +368,16 @@ describe('DocumentDB Schema Analyzer', () => {
 
             propertiesAtRoot = getPropertyNamesAtLevel(schema, ['history']);
             expect(propertiesAtRoot).toHaveLength(6);
+        });
+
+        it('with a dominant DBRef and later embedded object', () => {
+            const analyzer = SchemaAnalyzer.fromDocuments([
+                { _id: new ObjectId(), reference: new DBRef('items', new ObjectId()) },
+                { _id: new ObjectId(), reference: new DBRef('items', new ObjectId()) },
+                { _id: new ObjectId(), reference: { name: 'example' } },
+            ]);
+
+            expect(getPropertyNamesAtLevel(analyzer.getSchema(), ['reference'])).toEqual(['name']);
         });
     });
 

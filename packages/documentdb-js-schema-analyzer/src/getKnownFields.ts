@@ -27,6 +27,13 @@ export interface FieldEntry {
     arrayItemBsonType?: string;
 }
 
+export function findEmbeddedObjectEntry(node: JSONSchema): JSONSchema | undefined {
+    return node.anyOf?.find(
+        (entry): entry is JSONSchema =>
+            typeof entry === 'object' && entry !== null && entry['x-bsonType'] === 'object',
+    );
+}
+
 /**
  * This function traverses our JSON Schema object and collects all leaf property paths
  * along with their most common data types.
@@ -84,59 +91,69 @@ export function getKnownFields(schema: JSONSchema): FieldEntry[] {
         const mostCommonTypeEntry = getMostCommonTypeEntry(schemaNode);
 
         if (mostCommonTypeEntry) {
-            if (mostCommonTypeEntry.type === 'object' && mostCommonTypeEntry.properties) {
-                // Not a leaf node, enqueue its properties
-                const objectDocumentsInspected = (mostCommonTypeEntry['x-documentsInspected'] as number) ?? 0;
-                for (const childName of Object.keys(mostCommonTypeEntry.properties)) {
-                    const childSchema = mostCommonTypeEntry.properties[childName] as JSONSchema;
-                    // TODO: Dot-delimited path concatenation is ambiguous when a field name
-                    // itself contains a literal dot. For example, a root-level field named
-                    // "a.b" produces path "a.b", indistinguishable from a nested field
-                    // { a: { b: ... } }. Fields with literal dots in their names were
-                    // prohibited before MongoDB API 3.6 and remain rare in practice.
-                    //
-                    // Future improvement: change `path` from `string` to `string[]`
-                    // (segment array) to preserve the distinction between nesting and
-                    // literal dots, pushing escaping/formatting decisions to consumers
-                    // (TS definitions, completion items, aggregation references, etc.).
-                    queue.push({
-                        path: `${path}.${childName}`,
-                        schemaNode: childSchema,
-                        parentDocumentsInspected: objectDocumentsInspected,
-                    });
-                }
-            } else {
-                // Leaf node, build the FieldEntry
-                const bsonType = (mostCommonTypeEntry['x-bsonType'] as string) ?? (mostCommonTypeEntry.type as string);
+            if (mostCommonTypeEntry.type === 'object') {
+                const embeddedObjectEntry =
+                    findEmbeddedObjectEntry(schemaNode) ??
+                    (mostCommonTypeEntry === schemaNode ? mostCommonTypeEntry : undefined);
 
-                const entry: FieldEntry = {
-                    path,
-                    type: mostCommonTypeEntry.type as string,
-                    bsonType,
-                };
+                if (embeddedObjectEntry?.properties) {
+                    const objectDocumentsInspected =
+                        (embeddedObjectEntry['x-documentsInspected'] as number) ?? 0;
+                    for (const childName of Object.keys(embeddedObjectEntry.properties)) {
+                        const childSchema = embeddedObjectEntry.properties[childName] as JSONSchema;
+                        // TODO: Dot-delimited path concatenation is ambiguous when a field name
+                        // itself contains a literal dot. For example, a root-level field named
+                        // "a.b" produces path "a.b", indistinguishable from a nested field
+                        // { a: { b: ... } }. Fields with literal dots in their names were
+                        // prohibited before MongoDB API 3.6 and remain rare in practice.
+                        //
+                        // Future improvement: change `path` from `string` to `string[]`
+                        // (segment array) to preserve the distinction between nesting and
+                        // literal dots, pushing escaping/formatting decisions to consumers
+                        // (TS definitions, completion items, aggregation references, etc.).
+                        queue.push({
+                            path: `${path}.${childName}`,
+                            schemaNode: childSchema,
+                            parentDocumentsInspected: objectDocumentsInspected,
+                        });
+                    }
 
-                // bsonTypes: collect all distinct x-bsonType values from anyOf entries
-                const allBsonTypes = collectBsonTypes(schemaNode);
-                if (allBsonTypes.length >= 2) {
-                    entry.bsonTypes = allBsonTypes;
-                }
-
-                // isSparse: field was not observed in every document
-                const occurrence = (schemaNode['x-occurrence'] as number) ?? 0;
-                if (parentDocumentsInspected > 0 && occurrence < parentDocumentsInspected) {
-                    entry.isSparse = true;
-                }
-
-                // arrayItemBsonType: for array fields, find the dominant element type
-                if (mostCommonTypeEntry.type === 'array') {
-                    const itemBsonType = getDominantArrayItemBsonType(mostCommonTypeEntry);
-                    if (itemBsonType) {
-                        entry.arrayItemBsonType = itemBsonType;
+                    if (embeddedObjectEntry === mostCommonTypeEntry) {
+                        continue;
                     }
                 }
-
-                result.push(entry);
             }
+
+            // Leaf node, build the FieldEntry
+            const bsonType = (mostCommonTypeEntry['x-bsonType'] as string) ?? (mostCommonTypeEntry.type as string);
+
+            const entry: FieldEntry = {
+                path,
+                type: mostCommonTypeEntry.type as string,
+                bsonType,
+            };
+
+            // bsonTypes: collect all distinct x-bsonType values from anyOf entries
+            const allBsonTypes = collectBsonTypes(schemaNode);
+            if (allBsonTypes.length >= 2) {
+                entry.bsonTypes = allBsonTypes;
+            }
+
+            // isSparse: field was not observed in every document
+            const occurrence = (schemaNode['x-occurrence'] as number) ?? 0;
+            if (parentDocumentsInspected > 0 && occurrence < parentDocumentsInspected) {
+                entry.isSparse = true;
+            }
+
+            // arrayItemBsonType: for array fields, find the dominant element type
+            if (mostCommonTypeEntry.type === 'array') {
+                const itemBsonType = getDominantArrayItemBsonType(mostCommonTypeEntry);
+                if (itemBsonType) {
+                    entry.arrayItemBsonType = itemBsonType;
+                }
+            }
+
+            result.push(entry);
         }
     }
 

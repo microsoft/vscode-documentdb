@@ -5,6 +5,7 @@
 ### Fixed
 
 - Reserved schema field names are stored and traversed as ordinary own fields.
+- BSON wrappers no longer hide later embedded-object fields during step-in or autocomplete.
 
 ## 2.0.0
 

@@ -7,8 +7,12 @@ import Denque from 'denque';
 import { type Document, type WithId } from 'mongodb';
 import assert from 'node:assert/strict';
 import { BSONTypes } from './BSONTypes.js';
-import { type JSONSchema, type JSONSchemaMap, type JSONSchemaRef } from './JSONSchema.js';
-import { type FieldEntry, getKnownFields as getKnownFieldsFromSchema } from './getKnownFields.js';
+import { type JSONSchema, type JSONSchemaMap } from './JSONSchema.js';
+import {
+    type FieldEntry,
+    findEmbeddedObjectEntry,
+    getKnownFields as getKnownFieldsFromSchema,
+} from './getKnownFields.js';
 
 /**
  * Incremental schema analyzer for documents from the MongoDB API / DocumentDB API.
@@ -551,9 +555,7 @@ function getSchemaAtPath(schema: JSONSchema, path: string[]): JSONSchema | undef
              * We're looking at the "Object"-one, because these have the properties we're interested in.
              */
             if (nextNode.anyOf && nextNode.anyOf.length > 0) {
-                currentNode = nextNode.anyOf.find(
-                    (entry: JSONSchemaRef): entry is JSONSchema => typeof entry === 'object' && entry.type === 'object',
-                );
+                currentNode = findEmbeddedObjectEntry(nextNode);
             } else {
                 // we can't continue, as we're missing the next node, we abort at the last node we managed to extract
                 return currentNode;
