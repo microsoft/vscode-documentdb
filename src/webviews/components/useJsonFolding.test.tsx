@@ -23,9 +23,14 @@ const reportEvent = vi.fn<(input: ReportInput) => Promise<unknown>>();
 const unfoldRun = vi.fn<() => Promise<void>>();
 const foldRun = vi.fn<(args: unknown) => Promise<void>>();
 let mouseDown: MouseDownListener | undefined;
+let modelText: string;
 
 const editor = {
-    getModel: () => ({ getVersionId: () => 1, getLineCount: () => 5, getValue: () => text }),
+    getModel: () => ({
+        getVersionId: () => 1,
+        getLineCount: () => modelText.split('\n').length,
+        getValue: () => modelText,
+    }),
     getAction: (id: string) => ({ run: id === 'editor.unfoldAll' ? unfoldRun : foldRun }),
     onMouseDown: (listener: MouseDownListener) => {
         mouseDown = listener;
@@ -52,6 +57,7 @@ beforeEach(async (): Promise<void> => {
     unfoldRun.mockResolvedValue(undefined);
     foldRun.mockResolvedValue(undefined);
     mouseDown = undefined;
+    modelText = text;
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
@@ -70,7 +76,7 @@ it('reports toolbar folding but not automatic resets', async (): Promise<void> =
         expect(reportEvent).toHaveBeenCalledExactlyOnceWith({
             eventName: 'jsonFolding',
             properties: { action: 'collapseNestedFields', ui: 'button', outcome: 'applied' },
-            measurements: { lineCount: 5, foldTargetCount: 1 },
+            measurements: { lineCount: 5, foldTargetCount: 1, omittedFoldTargetCount: 0 },
         });
     });
     expect(foldRun).toHaveBeenCalledWith({ levels: 1, selectionLines: [1] });
@@ -81,6 +87,25 @@ it('reports toolbar folding but not automatic resets', async (): Promise<void> =
     await vi.waitFor((): void => expect(unfoldRun).toHaveBeenCalledTimes(2));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(reportEvent).not.toHaveBeenCalled();
+});
+
+it('reports real omissions and never asks Monaco to fold an omitted child', async (): Promise<void> => {
+    const children = Array.from({ length: 20_000 }, () => '  [\n    1\n  ]').join(',\n');
+    modelText = `[\n${children}\n]`;
+
+    folding.apply('nestedFields');
+
+    await vi.waitFor((): void => {
+        expect(reportEvent).toHaveBeenCalledExactlyOnceWith({
+            eventName: 'jsonFolding',
+            properties: { action: 'collapseNestedFields', ui: 'button', outcome: 'applied' },
+            measurements: { lineCount: 60_002, foldTargetCount: 19_999, omittedFoldTargetCount: 1 },
+        });
+    });
+    expect(foldRun).toHaveBeenCalledExactlyOnceWith({
+        levels: 1,
+        selectionLines: Array.from({ length: 19_999 }, (_, index) => index * 3 + 1),
+    });
 });
 
 it('reports margin arrow clicks by the state the arrow showed', (): void => {

@@ -8,7 +8,7 @@ import * as l10n from '@vscode/l10n';
 import { debounce } from 'es-toolkit';
 import * as React from 'react';
 import { useTrpcClient } from '../../../../_integration/useTrpcClient';
-import { registerJsonFolding } from '../../../../components/jsonFolding';
+import { JSON_FOLDING_MAXIMUM_REGIONS, registerJsonFolding } from '../../../../components/jsonFolding';
 import { MonacoEditor } from '../../../../components/MonacoEditor';
 import { useJsonFolding, type JsonFolding } from '../../../../components/useJsonFolding';
 
@@ -29,6 +29,7 @@ const monacoOptions = {
     },
     scrollBeyondLastLine: false,
     showFoldingControls: 'always',
+    foldingMaximumRegions: JSON_FOLDING_MAXIMUM_REGIONS,
     guides: {
         bracketPairs: 'active',
     },

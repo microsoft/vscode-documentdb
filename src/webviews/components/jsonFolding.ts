@@ -8,6 +8,8 @@ import { createScanner, SyntaxKind } from 'jsonc-parser';
 // eslint-disable-next-line import/no-internal-modules
 import type * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api';
 
+export const JSON_FOLDING_MAXIMUM_REGIONS = 20_000;
+
 export type JsonFoldMode = 'documents' | 'nestedFields' | 'expanded';
 export type JsonCollapseMode = Exclude<JsonFoldMode, 'expanded'>;
 
@@ -81,12 +83,30 @@ export function getJsonFoldingRanges(text: string): JsonFoldingRange[] {
     return ranges;
 }
 
-export function getJsonFoldStartLines(text: string, mode: JsonCollapseMode): number[] {
+function selectJsonFoldingRanges(ranges: JsonFoldingRange[]): JsonFoldingRange[] {
+    if (ranges.length <= JSON_FOLDING_MAXIMUM_REGIONS) {
+        return ranges;
+    }
+
+    return [...ranges]
+        .sort((left, right) => left.minDepth - right.minDepth || left.startLine - right.startLine)
+        .slice(0, JSON_FOLDING_MAXIMUM_REGIONS);
+}
+
+export function getJsonFoldTargets(
+    text: string,
+    mode: JsonCollapseMode,
+): { lines: number[]; omittedTargetCount: number } {
+    const ranges = getJsonFoldingRanges(text);
+    const selectedRanges = selectJsonFoldingRanges(ranges);
     const depth = mode === 'documents' ? 0 : 1;
-    return getJsonFoldingRanges(text)
-        .filter((range) => range.minDepth <= depth && depth <= range.depth)
+    const isTarget = (range: JsonFoldingRange): boolean => range.minDepth <= depth && depth <= range.depth;
+    const lines = selectedRanges
+        .filter(isTarget)
         .map((range) => range.startLine)
         .sort((left, right) => left - right);
+    const omittedTargetCount = selectedRanges === ranges ? 0 : ranges.filter(isTarget).length - lines.length;
+    return { lines, omittedTargetCount };
 }
 
 export function registerJsonFolding(monaco: typeof monacoEditor): void {
@@ -105,7 +125,7 @@ export function registerJsonFolding(monaco: typeof monacoEditor): void {
             if (token.isCancellationRequested) {
                 return [];
             }
-            return getJsonFoldingRanges(model.getValue()).map(({ startLine, endLine }) => ({
+            return selectJsonFoldingRanges(getJsonFoldingRanges(model.getValue())).map(({ startLine, endLine }) => ({
                 start: startLine + 1,
                 end: endLine + 1,
             }));
