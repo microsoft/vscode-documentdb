@@ -132,6 +132,13 @@ values before changing the nested path.
 
 Level Up returns one level. The ancestor breadcrumb jumps to that level, and Root Level returns to
 the document root. The localized help beside the navigation controls explains these actions.
+Find from the button or keyboard shortcut uses explicit Find identity. A successful Table page
+commits Root together with that page; ordinary pagination keeps the current path, and only a
+compatible page-number or page-size change may carry a pending acknowledged Find Root reset.
+If Find itself fails, the prior nested path and page remain visible but stale; value copy,
+document actions and nested navigation are disabled until Find runs again. Header, field and
+type label copy remains available. If Find succeeds but the initial Root page load fails,
+switching views and returning to Table retries the pending Root page without rerunning Find.
 The [accepted overflow design](./decisions.md#0028---fixed-count-table-breadcrumbs), not yet
 implemented, keeps Root and the current level visible on deep paths and puts the intervening
 levels in a menu using a fixed item count, not a resize observer.

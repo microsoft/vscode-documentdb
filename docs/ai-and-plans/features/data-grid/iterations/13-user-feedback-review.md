@@ -74,7 +74,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | --- | --- | --- | --- |
 | WI-1 | F1/0017 own schema fields | Done — 2026-12-08, commit `134dcca5e` | mai-code-2 |
 | WI-2 | F4/0020 object schema traversal | Done — 2026-12-08, commit `8c34267da` | mai-code-2 |
-| WI-3 | F2 + F3/0020 Find execution and failure state (subject to stop condition) | Accepted — queued | gpt-6.2-sol |
+| WI-3 | F2 + F3/0020 Find execution and failure state | Done — 2026-12-08, commit `b8c5dc26e` | gpt-6.2-sol |
 | WI-4 | F8/0023 Tree ordering | Deferred — escalated; operator unavailable for first 60 min | mai-code-2 |
 | WI-5 | F9/0020 header keyboard menu | Done — 2026-12-08, commit `408ca5133` | mai-code-2 |
 | WI-6 | F12/0020 Tree double click | Done — 2026-12-08, commit `3e5869526` | mai-code-2 |
@@ -112,6 +112,24 @@ parent keeps its dominant type; schema and API are unchanged. Checks: package bu
 the package and root suites, with two focused regressions added. No localization strings changed.
 
 ### WI-3 — F2 + F3/0020 — Find execution and failure state
+
+**Done (2026-12-08), commit `b8c5dc26e`:** Operator approved 0020 and the implementation scope.
+Implementation model gpt-6.2-sol. Advisor claude-opus-5.5 approved the final retry revision at 92%
+confidence: Find has explicit request identity rather than inherited intent; Table commits Root
+together with the successful page. A compatible pagination request can carry a pending acknowledged
+Find Root reset, but ordinary pagination keeps the current path. After a failed Find or page fetch,
+if Find itself fails, the visible prior nested path and page are stale and value copy, document
+actions and nested navigation are disabled until Find is run again. Header, field and type label
+copy remains available. If Find succeeds but the initial root page load fails, switching views and
+returning to Table retries that pending Root page without rerunning Find. Existing host cache
+invalidation is proven; no redesign was
+needed for the retain-last-usable-page follow-up, which remains out of scope.
+
+Checks: 69 focused tests passed across `CollectionView.test.tsx`,
+`CollectionQueryActionBar.test.ts`, and `ClusterSession.test.ts`, with coverage added for both
+Find triggers, deferred page/reset behavior, query failures and host rejection, view switches,
+pagination and retry. A separate L2 late-query dark run passed 5 assertions. No localization keys
+were added or removed. Manual failed-Find/copy/step-out verification remains pending.
 
 ### WI-4 — F8/0023 — Tree ordering
 
@@ -213,8 +231,8 @@ The real-workbench manual check is pending.
 | #   | Finding                                                                  | Severity | Origin                   | Direction                                  |
 | --- | ------------------------------------------------------------------------ | -------- | ------------------------ | ------------------------------------------ |
 | F1  | `__proto__` field pollutes `Object.prototype`; reserved names fail query | High     | Pre-existing (v1.1.0)    | Done — commit `134dcca5e`                 |
-| F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Decided: reset path only on success        |
-| F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Decided: one execute path (with F2)        |
+| F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Done — commit `b8c5dc26e`                  |
+| F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Done — commit `b8c5dc26e`                  |
 | F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Done — commit `8c34267da`                  |
 | F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Done — commit `9449d3abd`                  |
@@ -303,6 +321,8 @@ Rejected alternatives:
 Backport candidate.
 
 ### F2 + F3 - Find Query path reset and failed queries
+
+**Status: Done (2026-12-08), commit `b8c5dc26e`; both F2 and F3 ship under the approved 0020 scope.**
 
 **Report.** F2: a failed query while stepped into a nested field resets the breadcrumb to Root,
 but the grid keeps the nested columns; copy, Enter and Backspace do nothing until the next query.

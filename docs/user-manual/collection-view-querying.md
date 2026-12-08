@@ -268,6 +268,12 @@ with the arrow keys or press **Space** to select that row. To return one level, 
 or to another cell in the grid. From a column header, focus stays in the header row. Activate an
 ancestor breadcrumb to jump back to it, or choose **Root Level** to return to the document root.
 The help beside the navigation controls describes the breadcrumb and Level Up actions.
+Running Find with the button or **Ctrl/Cmd+Enter** returns the Table to Root when the Find and
+its page load successfully. If Find itself fails, the previous nested path and page stay visible
+but are stale; value copy, document actions and nested navigation are disabled. Run Find again to
+retry. Header, Field and Type label copy remains available. If Find succeeds but the initial Root
+page load fails, switch views and return to Table to retry that pending Root page without rerunning
+Find.
 
 In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
 The chevron button beside the field also toggles expansion. New results start collapsed. If a
