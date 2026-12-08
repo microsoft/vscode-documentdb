@@ -78,7 +78,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-5 | F9/0020 header keyboard menu | Accepted — queued | mai-code-2 |
 | WI-6 | F12/0020 Tree double click | Accepted — queued | mai-code-2 |
 | WI-7 | F14/0020 invalid date display and copy | Accepted — queued | mai-code-2 |
-| WI-8 | F15/0020 Document Editor ID titles | Accepted — queued | mai-code-2 |
+| WI-8 | F15/0020 Document Editor ID titles | Done — 2026-12-08, commit `bcedd6a3d` | mai-code-2 |
 | WI-9 | badges/0021+0024 type labels and visual hover | Accepted — queued | mai-code-2 |
 | WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
 | WI-11 | F6/0025 capped shared JSON range selection | Accepted — queued | gpt-6.2-sol |
@@ -128,6 +128,17 @@ comparator to avoid ordering drift. No implementation of either option is approv
 
 ### WI-8 — F15/0020 — Document Editor ID titles
 
+**Done (2026-12-08), commit `bcedd6a3d`:** Operator accepted 0020 for F15; leader chose the same
+app-internal helper on serialized canonical input for both open and save title expressions (high
+confidence: call sites unchanged except title expressions, with open/save regressions). Implementation
+model mai-code-2. ObjectIds show as hex, strings are quoted, labels are compact and capped, and
+Long values remain exact without numeric conversion. Canonical lookup and returned document IDs are
+unchanged. Checks: 5 cases were added in `documentsViewController.test.ts`, and existing explicit
+title pins were updated in `documentsViewRouter.test.ts` while canonical RPC ID assertions remain
+preserved; focused Vitest for both suites passed 57 tests. `npx tsc --noEmit -p .` was run early
+contrary to the work schedule and passed; this is not a full Case 2 verification. No localization
+strings changed. Manual title verification is pending.
+
 ### WI-9 — badges/0021+0024 — Type labels and visual hover
 
 ### WI-10 — F11/0026 — Shared start line
@@ -165,7 +176,7 @@ no new test case was added and no `vscode.l10n.t` strings changed.
 | F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Decided: ignore repeated clicks            |
 | F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: fixed-count Fluent overflow menu  |
 | F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Decided: fail closed, show "Invalid Date"  |
-| F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Decided: separate display label            |
+| F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Done — commit `bcedd6a3d`                  |
 
 ## Findings
 
@@ -592,6 +603,8 @@ invalid because js-bson decodes a stored value outside the JavaScript date range
 | C. Recover the stored int64 by re-reading raw BSON for the affected document                                                      | Exact                                                                                       | Needs raw reads and a second decoder for one rare case; far more code than the problem warrants |
 
 ### F15 - Document Editor tab title shows canonical EJSON
+
+**Status: Done (2026-12-08), commit `bcedd6a3d`; manual title check pending.**
 
 **Report.** The title reads `qa/people/{"$numberInt":"39"}`.
 
