@@ -10,31 +10,31 @@ created: 2026-11-26
 G1 was released by the operator on 2026-11-26. These entries record the accepted decisions;
 implementation remains subject to the planned work items and later gates.
 
-| #    | Decision                                          | Status                       | Changed from the proposal?                            | Date       | PR    |
-| ---- | ------------------------------------------------- | ---------------------------- | ----------------------------------------------------- | ---------- | ----- |
-| 0001 | React Data Grid, beta candidate and document tree | Accepted                     | Exact pin and VS Code support floor finalized         | 2026-11-26 | —     |
-| 0002 | Migration workflow and menus                      | Accepted                     | Playwright checks are on demand, not in CI            | 2026-11-26 | —     |
-| 0003 | Confirmed migration scope                         | Accepted                     | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
-| 0004 | RDG migration review outcomes                     | R5 partly superseded by 0021 | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
-| 0005 | Object `_id` values with integer-like keys        | Accepted                     | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
-| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted                     | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
-| 0007 | Column-width hold release and width scope         | Accepted                     | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
-| 0008 | Position-based Tree node keys                     | Accepted                     | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
-| 0009 | Header-menu column sizing without dragging        | Accepted                     | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
-| 0010 | Additive projection header hints                  | Accepted                     | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
-| 0011 | Synchronous native value Copy                     | Partly superseded by 0012    | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
-| 0012 | Native value Copy uses a host clipboard write     | Accepted                     | Placeholder only in remote sessions                   | 2026-12-07 | —     |
-| 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                     | Format choice deferred to #1182                       | 2026-12-08 | #1184 |
-| 0014 | Fail closed on lossy document actions             | Accepted                     | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
-| 0015 | Confirm before an edited `_id` replaces another   | Accepted                     | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
-| 0016 | JSON folding follows structure in both editors    | Accepted                     | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
-| 0017 | Schema analyzer field names are own properties    | Accepted                     | Fixed in our package; schema format unchanged         | 2026-12-08 | —     |
-| 0018 | Tree View shows database order                    | Superseded by 0023           | Replaces WI-9 sibling sorting                         | 2026-12-08 | —     |
-| 0019 | Collection View hybrid Extended JSON              | Accepted                     | Format choice deferred to #1182                       | 2026-12-08 | —     |
-| 0020 | User feedback review outcomes                     | Accepted                     | F7 takes the broader option B                         | 2026-12-08 | —     |
-| 0021 | Type badges: two-letter abbreviations, tooltip    | Accepted                     | Restores the hover tooltip removed by 0004 R5         | 2026-12-08 | —     |
-| 0022 | JSON folding limit 20,000 with target guard       | Accepted                     | 20,000 instead of the 65,000 maximum                  | 2026-12-08 | —     |
-| 0023 | Tree View orders fields like the Table            | Accepted                     | Replaces database order for fields (0018)             | 2026-12-08 | —     |
+| #    | Decision                                          | Status                       | Changed from the proposal?                                | Date       | PR    |
+| ---- | ------------------------------------------------- | ---------------------------- | --------------------------------------------------------- | ---------- | ----- |
+| 0001 | React Data Grid, beta candidate and document tree | Accepted                     | Exact pin and VS Code support floor finalized             | 2026-11-26 | —     |
+| 0002 | Migration workflow and menus                      | Accepted                     | Playwright checks are on demand, not in CI                | 2026-11-26 | —     |
+| 0003 | Confirmed migration scope                         | Accepted                     | M/K retained; D rows use RDG defaults; G1 choices set     | 2026-11-26 | —     |
+| 0004 | RDG migration review outcomes                     | R5 partly superseded by 0021 | R5 drops the tooltip instead of describing it             | 2026-11-27 | #1142 |
+| 0005 | Object `_id` values with integer-like keys        | Accepted                     | The user-facing explanation moved to #1144                | 2026-11-27 | #1142 |
+| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted                     | Sizing accepted; native platform Copy clarified           | 2026-11-30 | #1142 |
+| 0007 | Column-width hold release and width scope         | Accepted                     | Remount by scope rejected; frozen widths deferred         | 2026-12-01 | #1142 |
+| 0008 | Position-based Tree node keys                     | Accepted                     | Replaces document-identity-based Tree keys                | 2026-12-01 | #1142 |
+| 0009 | Header-menu column sizing without dragging        | Accepted                     | Fit uses RDG's double-click; Tree keeps auto sizing       | 2026-12-02 | #1147 |
+| 0010 | Additive projection header hints                  | Accepted                     | Selected headers remain on empty projected pages          | 2026-12-03 | #1171 |
+| 0011 | Synchronous native value Copy                     | Partly superseded by 0012    | Page carries shell literals; custom shortcut removed      | 2026-12-04 | —     |
+| 0012 | Native value Copy uses a host clipboard write     | Accepted                     | Placeholder only in remote sessions                       | 2026-12-07 | —     |
+| 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                     | Format choice deferred to #1182                           | 2026-12-08 | #1184 |
+| 0014 | Fail closed on lossy document actions             | Accepted                     | Original BSON identity and editing deferred to #1186      | 2026-12-07 | #1184 |
+| 0015 | Confirm before an edited `_id` replaces another   | Accepted                     | Check-then-write race window accepted                     | 2026-12-07 | #1184 |
+| 0016 | JSON folding follows structure in both editors    | Accepted                     | Collection View also drops indentation folding            | 2026-12-07 | #1181 |
+| 0017 | Schema analyzer field names are own properties    | Accepted                     | Fixed in our package; schema format unchanged             | 2026-12-08 | —     |
+| 0018 | Tree View shows database order                    | Superseded by 0023           | Replaces WI-9 sibling sorting                             | 2026-12-08 | —     |
+| 0019 | Collection View hybrid Extended JSON              | Accepted                     | Format choice deferred to #1182                           | 2026-12-08 | —     |
+| 0020 | User feedback review outcomes                     | Accepted                     | F7 takes the broader option B                             | 2026-12-08 | —     |
+| 0021 | Type badges: short abbreviations, tooltip         | Accepted                     | Tooltip restored (0004 R5); amended to up to 3 characters | 2026-12-08 | —     |
+| 0022 | JSON folding limit 20,000 with target guard       | Accepted                     | 20,000 instead of the 65,000 maximum                      | 2026-12-08 | —     |
+| 0023 | Tree View orders fields like the Table            | Accepted                     | Replaces database order for fields (0018)                 | 2026-12-08 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -860,6 +860,8 @@ that holds, so the tooltip comes back for sighted mouse users only.
 - 0004 R5's "drop the tooltip" part is superseded; its screen-reader text stays.
 - The tooltip is hover-only. Keyboard users rely on the announced type name, as today.
 - Tree type cells already show the full type name in their own column and are unchanged.
+- 2026-12-08: the operator amended the length: badges may use up to three characters ("I'll allow
+  up to 3 characters"), which leaves room for readable stems such as `i32` and `oid`.
 
 ## 0022 - JSON folding limit of 20,000 regions with kept-region fold targets
 
