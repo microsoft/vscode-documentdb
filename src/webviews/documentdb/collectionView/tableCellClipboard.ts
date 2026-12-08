@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import { z } from 'zod';
 import { ClusterSession } from '../../../documentdb/ClusterSession';
+import { GridValueNotCopyableError } from '../../../utils/documentGrid/formatGridValue';
 import { type GridCellAddress, type GridValueCopyFormat } from '../../../utils/documentGrid/types';
 
 const pageAddressSchema = z.object({
@@ -45,9 +46,13 @@ async function writeCopyText(resolveText: () => string | undefined): Promise<voi
         if (text !== undefined) {
             await vscode.env.clipboard.writeText(text);
         }
-    } catch {
+    } catch (error) {
         // A serialization or clipboard error must not expose document contents.
-        void vscode.window.showErrorMessage(vscode.l10n.t('An unexpected error occurred'));
+        const message =
+            error instanceof GridValueNotCopyableError
+                ? vscode.l10n.t('Cannot copy a value that contains an invalid date.')
+                : vscode.l10n.t('An unexpected error occurred');
+        void vscode.window.showErrorMessage(message);
     }
 }
 

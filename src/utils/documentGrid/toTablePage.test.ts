@@ -260,16 +260,25 @@ describe('toTablePage', () => {
         expect(getCell(page.rows[0], fieldColumnKey('value'))).toEqual({ display: 'kept', type: 'string' });
     });
 
-    it('leaves formatter failures blank without failing the page or logging the user value', () => {
+    it('displays invalid dates without logging the user value', () => {
         const page = toTablePage(
             [{ _id: 'root', invalidDate: new Date(NaN), explicitUndefined: undefined }],
             [],
             [],
             true,
         );
-        expect(getCell(page.rows[0], fieldColumnKey('invalidDate'))).toEqual({ display: '', type: 'date' });
+        expect(getCell(page.rows[0], fieldColumnKey('invalidDate'))).toEqual({
+            display: 'Invalid Date',
+            type: 'date',
+        });
         expect(getCell(page.rows[0], fieldColumnKey('explicitUndefined'))).toEqual({ display: '', type: 'undefined' });
-        expect(ext.outputChannel.warn).toHaveBeenCalledWith('[DocumentGrid] Failed to format a cell value');
+        expect(ext.outputChannel.warn).not.toHaveBeenCalled();
+        expect(toGridCellValue(new Date(NaN))).toEqual({ display: 'Invalid Date', type: 'date' });
+        expect(toGridCellValue({ value: new Date(NaN) })).toEqual({
+            display: '{ value: Invalid Date }',
+            type: 'object',
+        });
+        expect(toGridCellValue(new Date(0))).toEqual({ display: '1970-01-01T00:00:00.000Z', type: 'date' });
         expect(toGridCellValue(null)).toEqual({ display: 'null', type: 'null' });
     });
 
