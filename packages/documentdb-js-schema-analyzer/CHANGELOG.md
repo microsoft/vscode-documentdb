@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Reserved schema field names are stored and traversed as ordinary own fields.
+
 ## 2.0.0
 
 The package is now ESM-only. No API signatures changed.
