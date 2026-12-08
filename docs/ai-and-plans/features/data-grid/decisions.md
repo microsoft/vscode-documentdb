@@ -28,6 +28,7 @@ implementation remains subject to the planned work items and later gates.
 | 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
 | 0015 | Confirm before an edited `_id` replaces another   | Accepted                  | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
 | 0016 | JSON folding follows structure in both editors    | Accepted                  | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
+| 0017 | Stable starting widths for wide tables            | Accepted                  | Cutoff lowered from 32 to 16; first six fit once      | 2026-12-08 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -644,6 +645,25 @@ supplemented. Otherwise a worker that fails to start still leaves folding pendin
   needs the format contract.
 - `vscode-json-languageservice` for structural folding: about 136 KB minified in the webview for one
   function that the JSON worker already ships, against about 7 KB for the `jsonc-parser` scanner.
+
+## 0017 - Stable starting widths for wide tables
+
+**Status:** Accepted · **Date:** 2026-12-08
+
+React Data Grid measures automatic widths as columns enter the viewport. On a 256-column
+Table View, that changed the scroll range during the drag and the native thumb fell behind
+the pointer. Keep the native scrollbar and virtualization; give wide tables numeric widths
+before user input instead.
+
+The operator chose 16 columns rather than the proposed 32. With the first six fitted and the
+remaining ten at 180 px, a 16-column result is already substantially wider than a typical
+pane. The leading columns still get sampled content-fit sizing (at most 320 px) to preserve
+useful widths for the fields users see first. Below the cutoff, keep the existing sizing
+policy. Manual resizing and Size Column to Fit stay available in both modes.
+
+Do not expose the cutoff or default width as settings in this change. The cutoff addresses
+scroll stability, while the width is a density preference worth revisiting if users ask
+for it. Avoid measuring the entire grid up front or replacing its native scrollbar.
 
 ### Consequences
 

@@ -379,6 +379,14 @@ settled, row 4 checking, rows 5–8 pending, the run still open and no card), `d
 `compressor-unavailable`, `network-refused` and `auth-rejected-native`.
 Every state has dark, light and high-contrast routes. The shared core's `TypedRpcFixtures` checks
 procedure paths **and outputs**, including subscription items; escaping actions are only recorded.
+
+Compare `/collectionView/table-15-columns/dark`, `/collectionView/table-16-columns/dark`, and
+`/collectionView/table-50-columns/dark` to see the Table View sizing cutoff. The 15-column
+table keeps automatic sizing. The 16- and 50-column tables fit the first six once and start
+the rest at 180 px. For the native scrollbar check, use `/collectionView/wide-table/dark`
+(256 columns): grab the center of the thumb and drag to the right. The thumb should track the
+pointer until it reaches the end, and the last column should be visible after one drag.
+
 Docker install assertions check exactly one `common.openUrl` call and its platform-specific URL.
 Every connection diagnosis scenario asserts the eight row labels in order (`order`: the elements matching
 a selector contain the given texts one to one); that the eight rows share one height within 1 px, so
