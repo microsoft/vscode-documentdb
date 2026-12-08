@@ -72,7 +72,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | ID | Mapping / short title | Status | Coding model |
 | --- | --- | --- | --- |
 | WI-1 | F1/0017 own schema fields | Done — 2026-12-08, commit `134dcca5e` | mai-code-2 |
-| WI-2 | F4/0020 object schema traversal | Accepted — queued | mai-code-2 |
+| WI-2 | F4/0020 object schema traversal | Done — 2026-12-08, commit `8c34267da` | mai-code-2 |
 | WI-3 | F2 + F3/0020 Find execution and failure state (subject to stop condition) | Accepted — queued | gpt-6.2-sol |
 | WI-4 | F8/0023 Tree ordering | Deferred — escalated; operator unavailable for first 60 min | mai-code-2 |
 | WI-5 | F9/0020 header keyboard menu | Accepted — queued | mai-code-2 |
@@ -101,6 +101,14 @@ strings. Checks: package build and 47 tests passed across three focused files, i
 reserved-field/path tests.
 
 ### WI-2 — F4/0020 — Object schema traversal
+
+**Done (2026-12-08), commit `8c34267da`:** Operator approved 0020 for F4; advisor claude-opus-5.5
+recommended preserving scalar-dominant behavior and using one package-internal discriminator (high
+confidence: package and autocomplete regression with DBRef first and a dominant type). Implementation
+model mai-code-2. Step-in and child autocomplete now use the actual object schema, while the DBRef
+parent keeps its dominant type; schema and API are unchanged. Checks: package build
+`npm run build -w @documentdb-js/schema-analyzer` passed; 49 root focused Vitest tests passed across
+the package and root suites, with two focused regressions added. No localization strings changed.
 
 ### WI-3 — F2 + F3/0020 — Find execution and failure state
 
@@ -146,7 +154,7 @@ no new test case was added and no `vscode.l10n.t` strings changed.
 | F1  | `__proto__` field pollutes `Object.prototype`; reserved names fail query | High     | Pre-existing (v1.1.0)    | Done — commit `134dcca5e`                 |
 | F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Decided: reset path only on success        |
 | F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Decided: one execute path (with F2)        |
-| F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Decided: match on `x-bsonType`             |
+| F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Done — commit `8c34267da`                  |
 | F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Decided: cap provider and toolbar together |
 | F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Test unhandled Escape; B is the fallback   |
@@ -263,6 +271,8 @@ path reset on re-query.
 | C. Both reset eagerly; clear the page when the query fails                                            | Smallest change to the button                                                                                                             | A typo in the filter wipes the visible results. Still needs the failure path to clear the page, which none of the handlers do now |
 
 ### F4 - DBRef in an earlier document hides object fields on step-in
+
+**Status: Done (2026-12-08), commit `8c34267da`.**
 
 **Cause.** `BSONTypes.toJSONType(DBRef)` is `'object'`. `getSchemaAtPath` picks the first `anyOf`
 entry whose JSON `type` is `'object'`
