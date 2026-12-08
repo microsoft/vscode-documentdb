@@ -44,38 +44,42 @@ solution options with their trade-offs, and a recommendation.
 
 ## Operator decisions
 
-Recorded 2026-12-08 as [0017](../decisions.md#0017---schema-analyzer-treats-document-field-names-as-own-properties),
-[0018](../decisions.md#0018---tree-view-shows-database-order) and
-[0019](../decisions.md#0019---collection-view-uses-hybrid-extended-json-and-unpromoted-values).
+Recorded 2026-12-08 in [decisions.md](../decisions.md):
 
-- **F1:** fix in our schema analyzer package by treating document field names as own properties
-  only (own-property checks on read, `Object.defineProperty` on create).
-- **F8:** the Tree View shows documents, fields and array elements in the order they come from
-  the database.
-- **F5 + F10:** use the Document Editor's hybrid Extended JSON (decision 0013) for the Collection
-  View for now. Letting users choose the rendering format stays future work in
-  [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182), which should be extended
-  to cover the Collection View JSON view.
+- **F1** ([0017](../decisions.md#0017---schema-analyzer-treats-document-field-names-as-own-properties)):
+  fix in our schema analyzer package by treating document field names as own properties only
+  (own-property checks on read, `Object.defineProperty` on create).
+- **F5 + F10** ([0019](../decisions.md#0019---collection-view-uses-hybrid-extended-json-and-unpromoted-values)):
+  use the Document Editor's hybrid Extended JSON (decision 0013) for the Collection View for now.
+  Letting users choose the rendering format stays future work in
+  [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182).
+- **Type badges** ([0021](../decisions.md#0021---type-badges-use-two-letter-abbreviations-with-a-hover-tooltip)): two-letter abbreviations, and a visual-only hover tooltip with
+  the full type name in Table cells, restoring what 0004 R5 removed.
+- **F2 + F3, F4, F9, F11, F12, F13, F14, F15:** option A; **F7:** option B ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+- **F8** ([0018](../decisions.md#0018---tree-view-shows-database-order)): **reopened**. The
+  operator continues the discussion, comparing with how the Table orders rows and columns.
+- **F6:** open. The operator asked for performance data on raising the folding limit first; see
+  the measurements in F6.
 
 ## Summary
 
 | #   | Finding                                                                  | Severity | Origin                   | Direction                                  |
 | --- | ------------------------------------------------------------------------ | -------- | ------------------------ | ------------------------------------------ |
 | F1  | `__proto__` field pollutes `Object.prototype`; reserved names fail query | High     | Pre-existing (v1.1.0)    | Decided: own-property schema maps          |
-| F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Proposed: reset path only on success       |
-| F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Proposed: one execute path (with F2)       |
-| F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Proposed: match on `x-bsonType`            |
-| F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Decided: hybrid Extended JSON              |
-| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Proposed: raise limit, guard targets       |
-| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Proposed: `!findWidgetVisible`             |
-| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Decided: database order                    |
-| F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Proposed: keyboard bridge for headers      |
+| F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Decided: reset path only on success        |
+| F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Decided: one execute path (with F2)        |
+| F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Decided: match on `x-bsonType`             |
+| F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Decided: hybrid Extended JSON; badges 0021 |
+| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Open: performance data in F6               |
+| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Decided: yield to all Escape widgets (B)   |
+| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Reopened: compare with the Table           |
+| F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Decided: keyboard bridge for headers       |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Decided: `promoteValues: false`            |
-| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Proposed: smallest depth per start line    |
-| F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Proposed: ignore repeated clicks           |
-| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Proposed: Fluent overflow menu             |
-| F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Proposed: fail closed, show "Invalid Date" |
-| F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Proposed: separate display label           |
+| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Decided: smallest depth per start line     |
+| F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Decided: ignore repeated clicks            |
+| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: Fluent overflow menu              |
+| F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Decided: fail closed, show "Invalid Date"  |
+| F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Decided: separate display label            |
 
 ## Findings
 
@@ -168,6 +172,8 @@ so the old nested page stays under a Root breadcrumb:
 Cmd/Ctrl+Enter never desyncs, because it never changes the path. No recorded decision covers
 path reset on re-query.
 
+**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+
 **Options.**
 
 | Option                                                                                                | Pros                                                                                                                                      | Cons                                                                                                                              |
@@ -187,6 +193,8 @@ accumulates per collection, so the DBRef can come from an earlier query.
 [getKnownFields.ts:87](../../../../../packages/documentdb-js-schema-analyzer/src/getKnownFields.ts)
 has the same blind spot when a DBRef entry is the most common type, which hides the object's
 fields from autocomplete.
+
+**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
 
 **Options.**
 
@@ -247,6 +255,30 @@ js-bson, so the stored value is already lost; the hybrid serializer prints
 `{"$date": {"$numberLong": "NaN"}}`, which cannot be parsed back. See F14 for a shared
 representation.
 
+**Type badges ([0021](../decisions.md#0021---type-badges-use-two-letter-abbreviations-with-a-hover-tooltip)).** With stored types visible, the badges must tell Int32, Long and
+Double apart at a glance. Every badge becomes a two-letter abbreviation, and Table cells get a
+hover tooltip with the full type name. The tooltip uses Fluent `relationship="inaccessible"`:
+screen readers already hear the visually hidden type name (0004 R5), so nothing is read twice.
+
+Draft set, to be confirmed in the fix PR. `{}` and `[]` stay as symbols because they are already
+two characters and universally read as object and array.
+
+| Type       | Today  | Draft | Type          | Today | Draft |
+| ---------- | ------ | ----- | ------------- | ----- | ----- |
+| String     | `Ab`   | `St`  | Binary        | `01`  | `Bn`  |
+| Int32      | `i32`  | `In`  | UUID          | `U`   | `Uu`  |
+| Long       | `L`    | `Lg`  | UUID (legacy) | `U~`  | `Ul`  |
+| Double     | `.12`  | `Db`  | ObjectId      | `ID`  | `Id`  |
+| Decimal128 | `d128` | `Dc`  | DBRef         | `DB`  | `Rf`  |
+| Number     | `12`   | `Nm`  | Symbol        | `Σ`   | `Sy`  |
+| Boolean    | `tf`   | `Bo`  | Code          | `</>` | `Cd`  |
+| Date       | `DT`   | `Dt`  | CodeWithScope | `</>` | `Cs`  |
+| Timestamp  | `TS`   | `Ts`  | RegExp        | `/./` | `Rx`  |
+| Null       | `Ø`    | `Nl`  | MinKey        | `Min` | `Mn`  |
+| Undefined  | `?`    | `Un`  | MaxKey        | `Max` | `Mx`  |
+| Object     | `{ }`  | `{}`  | Map           | `map` | `Mp`  |
+| Array      | `[ ]`  | `[]`  | Unknown       | `??`  | `??`  |
+
 ### F6 - Collapse nested fields at page size 500
 
 **Report.** Later documents fold whole instead of folding their nested fields.
@@ -258,11 +290,40 @@ representation.
 `editor.fold({ selectionLines })`. For a dropped depth-1 line, `getRegionAtLine` returns the
 enclosing region, which is the whole document.
 
+**Status: open.** The operator asked for performance evidence before raising the limit.
+
+**What is known.** No published benchmark exists. The 65000 maximum is a storage limit, not a
+measured threshold: Monaco keeps parent indexes in 16 bits (`MAX_FOLDING_REGIONS = 0xFFFF` in
+`foldingRanges.js`; microsoft/vscode#147526). The 5000 default predates the setting
+(microsoft/vscode#72994), and its description only says more regions "may" make the editor less
+responsive. Each kept region costs Monaco one model decoration (`foldingModel.js`), replaced in
+one batch whenever ranges are recomputed; rendering touches only visible lines.
+
+**Measured (Node, 2026-12-08).** Synthetic page of 500 documents, each with 129 nested objects:
+4.7 MB, 324,500 lines, 65,000 ranges. Monaco's own `sanitizeRanges` and `IntervalTree` (the
+decoration store), run outside the browser:
+
+| Limit | Regions kept | Monaco range sanitizing | Decoration inserts | 1000 viewport lookups |
+| ----- | ------------ | ----------------------- | ------------------ | --------------------- |
+| 5000  | 5,000        | 11-23 ms                | 4.4 ms             | ~2 ms                 |
+| 20000 | 20,000       | 14-19 ms                | 6.5 ms             | ~1 ms                 |
+| 65000 | 65,000       | 8-19 ms                 | 11-21 ms           | ~2 ms                 |
+
+Our `getJsonFoldingRanges` scan returns every range whatever the limit: 11 ms at 5,000 ranges
+(0.3 MB page), 39 ms at 20,000 (1.4 MB) and 122 ms at 65,000 (4.7 MB). It is the largest cost
+and raising the limit does not change it. The JSON view is read-only, so ranges are recomputed
+when a page loads, not on every keystroke.
+
+Not measured: the browser-side work of applying many folds at once (hidden areas and the view
+model when "Collapse nested fields" folds tens of thousands of regions), decoration memory, and
+the cost inside the webview rather than Node. An L2 scenario with a large page would settle
+those.
+
 **Options.**
 
 | Option                                                                                                                                                                                            | Pros                                                                           | Cons                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| A. Raise `foldingMaximumRegions` to Monaco's maximum (65000) for the JSON editors                                                                                                                 | One option. Covers realistic pages (130 regions per document at 500 documents) | Still a cap. Monaco warns that more regions can make the editor less responsive       |
+| A. Raise `foldingMaximumRegions` (to 65000, or to a measured middle value such as 20000) for the JSON editors                                                                                     | One option. Covers realistic pages (130 regions per document at 500 documents) | Still a cap. Monaco warns that more regions can make the editor less responsive       |
 | B. Skip fold targets Monaco did not keep: when our range count exceeds the limit, apply Monaco's own rule (keep shallower levels, then the first ranges at the cut-off level) and fold only those | Never folds a whole document by mistake                                        | About 20 lines that mirror Monaco internals, which can change between Monaco versions |
 | **A + B** (recommended)                                                                                                                                                                           | Large pages work; pathological pages degrade to "some fields stay expanded"    | Both costs, though B stays small                                                      |
 
@@ -277,6 +338,8 @@ guarded only by `!suggestWidgetVisible && !inSnippetMode`
 panel sets that callback
 ([DataViewPanelJSON.tsx:91-96](../../../../../src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelJSON.tsx)),
 so the command takes Escape before the find widget.
+
+**Decided: option B** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
 
 **Options.**
 
@@ -298,7 +361,31 @@ including the top-level documents, whose label is the `_id` as text
 (`arr[0]`, `arr[1]`, `arr[10]`, `arr[2]`…) are reordered too. This is a regression from WI-9
 (`59281cdbf`); v1.1.0 did not sort the tree.
 
-**Decision: show everything in database order.** `toTreeNodes` already emits each parent's
+**Status: reopened.** Decision 0018 (database order) is reopened while the operator compares it
+with the Table.
+
+**How the Table orders data today**
+([toTablePage.ts:134-189](../../../../../src/utils/documentGrid/toTablePage.ts)):
+
+- **Rows:** one per document, in the order the query returns them, so the query sort is honored.
+  This is the behavior the Tree lost.
+- **Columns, normal query:** from the collection's accumulated schema, alphabetical with `_id`
+  first (`getPropertyNamesAtLevel`, SchemaAnalyzer.ts:566-581).
+- **Columns, projected query:** projection header hints first, then fields in the order they first
+  appear in the returned documents, with `_id` first.
+
+So the Table follows database order for documents, and sorts field names. The Tree today sorts
+both.
+
+| Option                                                                                                                     | Pros                                                                                     | Cons                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A. Database order for everything (decision 0018 as recorded)                                                               | Matches the JSON view, the Document Editor and v1.1.0; smallest change (remove the sort) | Tree field order differs from Table column order                                                                                     |
+| B. Same as the Table: documents in query order, array elements in index order, object fields alphabetical with `_id` first | Table and Tree show fields in the same order; the query sort is honored either way       | Tree and JSON view differ on field order; a field order the user designed (for example, key fields first) is not visible in the Tree |
+
+Both fix the reported bug (document order) and the array reordering. They differ only in how
+fields inside one document are ordered.
+
+**Proposal recorded in 0018: show everything in database order.** `toTreeNodes` already emits each parent's
 children in order (page order for documents, `Object.entries` order for fields, index order for
 array elements), and `buildTreeIndex` groups them without reordering. The fix is to remove the
 sort, update [design.md](../design.md) ("sorts siblings by field name"), and add a test with a
@@ -325,6 +412,8 @@ Headers rely on the browser turning Shift+F10 into a `contextmenu` event, which 
 Windows and Linux but not on macOS. Headers also get `data-vscode-context` only inside the
 `contextmenu` handler (lines 101-107), so without that event nothing opens.
 
+**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+
 **Options.**
 
 | Option                                                                                                                                                                     | Pros                                                                                                                                                                                  | Cons                                                                                                                          |
@@ -340,6 +429,8 @@ closes first and claims line 0 at depth 1; the root range is then skipped. Colla
 depth-0 ranges only, finds none, and does nothing. The editor's own text always puts the root `{`
 on its own line, so this only happens after a user types or pastes such text.
 
+**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+
 **Options.**
 
 | Option                                                                  | Pros                                                                                         | Cons                                                                                                                         |
@@ -354,6 +445,8 @@ on its own line, so this only happens after a user types or pastes such text.
 ([DataViewPanelTree.tsx:254-262](../../../../../src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelTree.tsx)).
 A double-click delivers two clicks, so the row ends where it started.
 
+**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+
 **Options.**
 
 | Option                                                                           | Pros                                                            | Cons                                                                                       |
@@ -365,6 +458,8 @@ A double-click delivers two clicks, so the row ends where it started.
 
 **Cause.** [ToolbarTableNavigation.tsx](../../../../../src/webviews/documentdb/collectionView/components/toolbar/ToolbarTableNavigation.tsx)
 renders every segment with no overflow, truncation or wrapping.
+
+**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
 
 **Options.**
 
@@ -380,6 +475,8 @@ renders every segment with no overflow, truncation or wrapping.
 ([formatGridValue.ts:61-62](../../../../../src/utils/documentGrid/formatGridValue.ts)). The date is
 invalid because js-bson decodes a stored value outside the JavaScript date range (±8.64e15 ms) to
 `Invalid Date`; the original int64 is lost before any of our code runs.
+
+**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
 
 **Options.**
 
@@ -399,6 +496,8 @@ invalid because js-bson decodes a stored value outside the JavaScript date range
 That key is canonical EJSON, as it was in v1.1.0 (`toSlickGridTable.ts:51`); an ObjectId has
 always shown as `{"$oid":"…"}`. The key is correct for lookups; only the title is affected.
 
+**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+
 **Options.**
 
 | Option                                                                                                                                                                                       | Pros                                                                 | Cons                                                                           |
@@ -413,7 +512,8 @@ is visible in the editor.
 
 1. **F1**: it reaches v1.1.0, breaks copy for the rest of the window, and affects other extensions
    in the same host. Backport candidate.
-2. **F2 + F3**, **F4**, **F8**: small, contained fixes for wrong or stuck results.
+2. **F2 + F3**, **F4**, **F8**: small, contained fixes for wrong or stuck results. F8's document
+   and array order can ship before the field-order question is settled.
 3. **F10 + F5**: the Collection View follow-up to PR #1184. Largest change; plan it as one piece
    of work, together with the #1182 scope update.
 4. **F9**, **F7**, **F6**, **F11**, **F12**: keyboard, accessibility and folding fixes.

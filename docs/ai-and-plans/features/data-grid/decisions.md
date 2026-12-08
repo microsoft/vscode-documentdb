@@ -10,27 +10,29 @@ created: 2026-11-26
 G1 was released by the operator on 2026-11-26. These entries record the accepted decisions;
 implementation remains subject to the planned work items and later gates.
 
-| #    | Decision                                          | Status                    | Changed from the proposal?                            | Date       | PR    |
-| ---- | ------------------------------------------------- | ------------------------- | ----------------------------------------------------- | ---------- | ----- |
-| 0001 | React Data Grid, beta candidate and document tree | Accepted                  | Exact pin and VS Code support floor finalized         | 2026-11-26 | —     |
-| 0002 | Migration workflow and menus                      | Accepted                  | Playwright checks are on demand, not in CI            | 2026-11-26 | —     |
-| 0003 | Confirmed migration scope                         | Accepted                  | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
-| 0004 | RDG migration review outcomes                     | Accepted                  | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
-| 0005 | Object `_id` values with integer-like keys        | Accepted                  | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
-| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted                  | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
-| 0007 | Column-width hold release and width scope         | Accepted                  | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
-| 0008 | Position-based Tree node keys                     | Accepted                  | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
-| 0009 | Header-menu column sizing without dragging        | Accepted                  | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
-| 0010 | Additive projection header hints                  | Accepted                  | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
-| 0011 | Synchronous native value Copy                     | Partly superseded by 0012 | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
-| 0012 | Native value Copy uses a host clipboard write     | Accepted                  | Placeholder only in remote sessions                   | 2026-12-07 | —     |
-| 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                  | Format choice deferred to #1182                       | 2026-12-08 | #1184 |
-| 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
-| 0015 | Confirm before an edited `_id` replaces another   | Accepted                  | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
-| 0016 | JSON folding follows structure in both editors    | Accepted                  | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
-| 0017 | Schema analyzer field names are own properties    | Accepted                  | Fixed in our package; schema format unchanged         | 2026-12-08 | —     |
-| 0018 | Tree View shows database order                    | Accepted                  | Replaces WI-9 sibling sorting                         | 2026-12-08 | —     |
-| 0019 | Collection View hybrid Extended JSON              | Accepted                  | Format choice deferred to #1182                       | 2026-12-08 | —     |
+| #    | Decision                                          | Status                       | Changed from the proposal?                            | Date       | PR    |
+| ---- | ------------------------------------------------- | ---------------------------- | ----------------------------------------------------- | ---------- | ----- |
+| 0001 | React Data Grid, beta candidate and document tree | Accepted                     | Exact pin and VS Code support floor finalized         | 2026-11-26 | —     |
+| 0002 | Migration workflow and menus                      | Accepted                     | Playwright checks are on demand, not in CI            | 2026-11-26 | —     |
+| 0003 | Confirmed migration scope                         | Accepted                     | M/K retained; D rows use RDG defaults; G1 choices set | 2026-11-26 | —     |
+| 0004 | RDG migration review outcomes                     | R5 partly superseded by 0021 | R5 drops the tooltip instead of describing it         | 2026-11-27 | #1142 |
+| 0005 | Object `_id` values with integer-like keys        | Accepted                     | The user-facing explanation moved to #1144            | 2026-11-27 | #1142 |
+| 0006 | UX review: sizing gate, previews, copy and hover  | Accepted                     | Sizing accepted; native platform Copy clarified       | 2026-11-30 | #1142 |
+| 0007 | Column-width hold release and width scope         | Accepted                     | Remount by scope rejected; frozen widths deferred     | 2026-12-01 | #1142 |
+| 0008 | Position-based Tree node keys                     | Accepted                     | Replaces document-identity-based Tree keys            | 2026-12-01 | #1142 |
+| 0009 | Header-menu column sizing without dragging        | Accepted                     | Fit uses RDG's double-click; Tree keeps auto sizing   | 2026-12-02 | #1147 |
+| 0010 | Additive projection header hints                  | Accepted                     | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
+| 0011 | Synchronous native value Copy                     | Partly superseded by 0012    | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
+| 0012 | Native value Copy uses a host clipboard write     | Accepted                     | Placeholder only in remote sessions                   | 2026-12-07 | —     |
+| 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                     | Format choice deferred to #1182                       | 2026-12-08 | #1184 |
+| 0014 | Fail closed on lossy document actions             | Accepted                     | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
+| 0015 | Confirm before an edited `_id` replaces another   | Accepted                     | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
+| 0016 | JSON folding follows structure in both editors    | Accepted                     | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
+| 0017 | Schema analyzer field names are own properties    | Accepted                     | Fixed in our package; schema format unchanged         | 2026-12-08 | —     |
+| 0018 | Tree View shows database order                    | Reopened                     | Replaces WI-9 sibling sorting                         | 2026-12-08 | —     |
+| 0019 | Collection View hybrid Extended JSON              | Accepted                     | Format choice deferred to #1182                       | 2026-12-08 | —     |
+| 0020 | User feedback review outcomes                     | Accepted                     | F7 takes the broader option B                         | 2026-12-08 | —     |
+| 0021 | Type badges: two-letter abbreviations, tooltip    | Accepted                     | Restores the hover tooltip removed by 0004 R5         | 2026-12-08 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -140,7 +142,7 @@ For O1–O5:
 
 ## 0004 - RDG migration review outcomes
 
-**Status:** Accepted · **Date:** 2026-11-27
+**Status:** Accepted; the R5 tooltip removal is superseded by [0021](#0021---type-badges-use-two-letter-abbreviations-with-a-hover-tooltip) · **Date:** 2026-11-27
 
 ### Question
 
@@ -700,7 +702,8 @@ from the review:
 
 ## 0018 - Tree View shows database order
 
-**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** user feedback review
+**Status:** Reopened 2026-12-08: the operator continues the discussion, comparing with the Table
+· **Date:** 2026-12-08 · **Raised by:** user feedback review
 ([F8](./iterations/13-user-feedback-review.md#f8---tree-view-ignores-the-query-sort))
 
 ### Question
@@ -770,3 +773,89 @@ format and its trade-offs. Alternatives from the review:
 - Schema store entries built before the change keep their `Double` classification until reload.
 - Out-of-range BSON dates are already lost when js-bson decodes them; they are handled separately
   (F14 in the review).
+
+## 0020 - User feedback review outcomes
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:**
+[user feedback review](./iterations/13-user-feedback-review.md)
+
+### Question
+
+Which fix should each remaining finding of the user feedback review get? The review lists the
+options and their trade-offs; this entry records the operator's choice for each.
+
+### Decision
+
+- **F2 + F3 (option A):** Find Query and Cmd/Ctrl+Enter share one execute path. Both return to
+  the root level, and only after the query succeeds. A failed query keeps the current path, the
+  previous page and the error.
+- **F4 (option A):** stepping into a field and autocomplete (`getKnownFields`) select the schema
+  entry whose `x-bsonType` is `object`, not the first entry whose JSON type is `object`, so a DBRef
+  seen earlier no longer hides an object's fields.
+- **F7 (option B):** the shared Monaco wrapper's Escape command yields to every Monaco widget that
+  closes on Escape (`findWidgetVisible`, `renameInputVisible`, `parameterHintsVisible`,
+  `editorHoverVisible` and similar keys), not only to suggestions and snippets.
+- **F9 (option A):** the keyboard menu bridge also handles a focused column header and dispatches
+  the `contextmenu` event there, so Shift+F10 and the Context Menu key open the header menu on
+  every OS.
+- **F11 (option A):** the folding scanner records the smallest depth seen for each start line, so
+  Collapse all folds the region on a shared first line instead of doing nothing.
+- **F12 (option A):** Tree expansion ignores clicks with `event.detail > 1`, so a double-click
+  toggles once.
+- **F13 (option A):** the Table breadcrumb uses Fluent's `partitionBreadcrumbItems` and moves the
+  middle segments into an overflow menu, keeping Root and the current level visible.
+- **F14 (option A):** a date that js-bson could not decode (`Invalid Date`) shows as "Invalid
+  Date" in cells, the Tree and the JSON view, and value copy refuses it with a short message.
+- **F15 (option A):** one helper formats the Document Editor title id: ObjectId as hex, strings
+  quoted, numbers plain, other types as compact relaxed Extended JSON, truncated to about 40
+  characters.
+
+### Rationale and alternatives
+
+The operator chose the review's recommended option for each item except F7, where the broader
+option B was chosen over adding only `findWidgetVisible`. The rejected alternatives and their
+trade-offs are in the review.
+
+### Consequences
+
+- F2 + F3: after a failed query the previous results stay visible, labelled by the error message.
+- F12: a deliberate second click on the same row within the double-click interval is ignored.
+- F14: the value of an out-of-range date cannot be copied; this follows 0014 (fail closed on lossy
+  actions).
+- F15: `Int32(39)` and `Long(39)` look the same in a tab title.
+
+## 0021 - Type badges use two-letter abbreviations with a hover tooltip
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** user feedback review
+([F5 + F10](./iterations/13-user-feedback-review.md#f5--f10---bson-types-in-the-collection-view))
+· **Partly supersedes:** 0004 R5
+
+### Question
+
+Once Collection View cells show their stored BSON types (0019), how should the type badge be
+written, and should it explain itself on hover?
+
+### Decision
+
+- Every type badge is a two-letter abbreviation chosen to be recognizable, replacing today's mix
+  of one- to four-character glyphs (`L`, `i32`, `d128`, `</>`, `Min`). The set is fixed in the fix
+  PR; the review has a draft.
+- Table cells get a hover tooltip on the badge with the full type name, restoring what 0004 R5
+  removed.
+- The tooltip is visual only (Fluent `relationship="inaccessible"`). Screen readers keep the
+  visually hidden full type name from 0004 R5, so a focused cell still reads, for example,
+  "Int32 7", and nothing is announced twice.
+
+### Rationale and alternatives
+
+The operator: the badges "need some smart two-letter acronyms", and the tooltips "were dropped,
+but we need to add them back"; "accessibility is solved, we announce types already". Once Int32,
+Long and Double are told apart, short glyphs such as `L` and `.12` are too cryptic to read
+without help. 0004 R5 removed the tooltip because the screen-reader text made the type available;
+that holds, so the tooltip comes back for sighted mouse users only.
+
+### Consequences
+
+- 0004 R5's "drop the tooltip" part is superseded; its screen-reader text stays.
+- The tooltip is hover-only. Keyboard users rely on the announced type name, as today.
+- Tree type cells already show the full type name in their own column and are unchanged.
