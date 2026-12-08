@@ -80,7 +80,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-7 | F14/0020 invalid date display and copy | Accepted — queued | mai-code-2 |
 | WI-8 | F15/0020 Document Editor ID titles | Accepted — queued | mai-code-2 |
 | WI-9 | badges/0021+0024 type labels and visual hover | Accepted — queued | mai-code-2 |
-| WI-10 | F11/0026 shared start line | Accepted — queued | mai-code-2 |
+| WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
 | WI-11 | F6/0025 capped shared JSON range selection | Accepted — queued | gpt-6.2-sol |
 | WI-12 | F13/0028 fixed Table breadcrumbs | Accepted — queued | mai-code-2 |
 | WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Accepted — queued | mai-code-2 |
@@ -124,6 +124,15 @@ comparator to avoid ordering drift. No implementation of either option is approv
 
 ### WI-10 — F11/0026 — Shared start line
 
+**Done (2026-12-08), commit `9212c1ab1`:** Operator accepted 0026; advisor claude-opus-5.5 checked
+Monaco compatibility and recommended internal `minDepth` (high confidence: verified API behavior
+and unchanged physical extents in tests); implementation model mai-code-2. The scanner retains the
+same one innermost physical gutter range, records the shallowest eligible depth on its line without
+overwriting the actual range depth, and makes that range available to both collapse commands.
+Checks: `npx vitest run src/webviews/components/jsonFolding.test.ts` passed 6 tests. The existing
+0026 shared-line case was enhanced to cover both target sets, the sibling, and one physical range;
+no new test case was added and no `vscode.l10n.t` strings changed.
+
 ### WI-11 — F6/0025 — Capped shared JSON range selection
 
 ### WI-12 — F13/0028 — Fixed Table breadcrumbs
@@ -144,7 +153,7 @@ comparator to avoid ordering drift. No implementation of either option is approv
 | F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Deferred — escalated; package API gate     |
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Decided: keyboard bridge for headers       |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
-| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Decided: one range, both commands          |
+| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Done — commit `9212c1ab1`                  |
 | F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Decided: ignore repeated clicks            |
 | F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: fixed-count Fluent overflow menu  |
 | F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Decided: fail closed, show "Invalid Date"  |
@@ -498,6 +507,8 @@ Windows and Linux but not on macOS. Headers also get `data-vscode-context` only 
 | B. Add header actions (sort, resize) as toolbar or keyboard commands instead of a menu                                                                                     | Works without context menus                                                                                                                                                           | Duplicates the menu; a larger UX change than the bug calls for                                                                |
 
 ### F11 - Document Editor Collapse all with `{"a": {` on line 1
+
+**Status: Done (2026-12-08), commit `9212c1ab1`.**
 
 **Cause.** [jsonFolding.ts](../../../../../src/webviews/components/jsonFolding.ts) keeps one range
 per start line, the innermost, because Monaco keeps one region per start line. The inner object
