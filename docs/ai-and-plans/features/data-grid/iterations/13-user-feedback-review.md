@@ -56,10 +56,11 @@ Recorded 2026-12-08 in [decisions.md](../decisions.md):
 - **Type badges** ([0021](../decisions.md#0021---type-badges-use-two-letter-abbreviations-with-a-hover-tooltip)): two-letter abbreviations, and a visual-only hover tooltip with
   the full type name in Table cells, restoring what 0004 R5 removed.
 - **F2 + F3, F4, F9, F11, F12, F13, F14, F15:** option A; **F7:** option B ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
-- **F8** ([0018](../decisions.md#0018---tree-view-shows-database-order)): **reopened**. The
-  operator continues the discussion, comparing with how the Table orders rows and columns.
-- **F6:** open. The operator asked for performance data on raising the folding limit first; see
-  the measurements in F6.
+- **F8** ([0023](../decisions.md#0023---tree-view-orders-fields-like-the-table), superseding 0018): the Tree orders like the Table. Documents in query
+  order, array elements in index order, object fields alphabetical with `_id` first. The JSON view
+  is the "raw view" with stored field order.
+- **F6** ([0022](../decisions.md#0022---json-folding-limit-of-20000-regions-with-kept-region-fold-targets)): folding limit of 20,000 regions, and bulk folding targets only regions
+  Monaco kept (options A at 20,000 + B), after reviewing the measurements below.
 
 ## Summary
 
@@ -70,9 +71,9 @@ Recorded 2026-12-08 in [decisions.md](../decisions.md):
 | F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Decided: one execute path (with F2)        |
 | F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Decided: match on `x-bsonType`             |
 | F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Decided: hybrid Extended JSON; badges 0021 |
-| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Open: performance data in F6               |
+| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Decided: 20,000 limit + target guard       |
 | F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Decided: yield to all Escape widgets (B)   |
-| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Reopened: compare with the Table           |
+| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Decided: same order as the Table           |
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Decided: keyboard bridge for headers       |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Decided: `promoteValues: false`            |
 | F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Decided: smallest depth per start line     |
@@ -290,7 +291,8 @@ two characters and universally read as object and array.
 `editor.fold({ selectionLines })`. For a dropped depth-1 line, `getRegionAtLine` returns the
 enclosing region, which is the whole document.
 
-**Status: open.** The operator asked for performance evidence before raising the limit.
+**Decided ([0022](../decisions.md#0022---json-folding-limit-of-20000-regions-with-kept-region-fold-targets)):** `foldingMaximumRegions` 20,000 plus option B, chosen after the
+operator asked for the performance evidence below.
 
 **What is known.** No published benchmark exists. The 65000 maximum is a storage limit, not a
 measured threshold: Monaco keeps parent indexes in 16 bits (`MAX_FOLDING_REGIONS = 0xFFFF` in
@@ -361,8 +363,11 @@ including the top-level documents, whose label is the `_id` as text
 (`arr[0]`, `arr[1]`, `arr[10]`, `arr[2]`…) are reordered too. This is a regression from WI-9
 (`59281cdbf`); v1.1.0 did not sort the tree.
 
-**Status: reopened.** Decision 0018 (database order) is reopened while the operator compares it
-with the Table.
+**Decided ([0023](../decisions.md#0023---tree-view-orders-fields-like-the-table)): option B, same order as the Table.** The operator: B "sounds more user
+friendly", and "json view can be seen as the 'raw view' anyway". Implementation: `useTreeRows` stops
+sorting; `toTreeNodes` orders only object fields, with the comparator the Table uses in
+`getPropertyNamesAtLevel` (`_id` first, then `localeCompare`). Add a test with a descending sort, an
+array of more than ten elements and unsorted object fields.
 
 **How the Table orders data today**
 ([toTablePage.ts:134-189](../../../../../src/utils/documentGrid/toTablePage.ts)):
@@ -385,7 +390,7 @@ both.
 Both fix the reported bug (document order) and the array reordering. They differ only in how
 fields inside one document are ordered.
 
-**Proposal recorded in 0018: show everything in database order.** `toTreeNodes` already emits each parent's
+**Superseded proposal (0018): show everything in database order.** `toTreeNodes` already emits each parent's
 children in order (page order for documents, `Object.entries` order for fields, index order for
 array elements), and `buildTreeIndex` groups them without reordering. The fix is to remove the
 sort, update [design.md](../design.md) ("sorts siblings by field name"), and add a test with a

@@ -29,10 +29,12 @@ implementation remains subject to the planned work items and later gates.
 | 0015 | Confirm before an edited `_id` replaces another   | Accepted                     | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
 | 0016 | JSON folding follows structure in both editors    | Accepted                     | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
 | 0017 | Schema analyzer field names are own properties    | Accepted                     | Fixed in our package; schema format unchanged         | 2026-12-08 | —     |
-| 0018 | Tree View shows database order                    | Reopened                     | Replaces WI-9 sibling sorting                         | 2026-12-08 | —     |
+| 0018 | Tree View shows database order                    | Superseded by 0023           | Replaces WI-9 sibling sorting                         | 2026-12-08 | —     |
 | 0019 | Collection View hybrid Extended JSON              | Accepted                     | Format choice deferred to #1182                       | 2026-12-08 | —     |
 | 0020 | User feedback review outcomes                     | Accepted                     | F7 takes the broader option B                         | 2026-12-08 | —     |
 | 0021 | Type badges: two-letter abbreviations, tooltip    | Accepted                     | Restores the hover tooltip removed by 0004 R5         | 2026-12-08 | —     |
+| 0022 | JSON folding limit 20,000 with target guard       | Accepted                     | 20,000 instead of the 65,000 maximum                  | 2026-12-08 | —     |
+| 0023 | Tree View orders fields like the Table            | Accepted                     | Replaces database order for fields (0018)             | 2026-12-08 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -702,8 +704,7 @@ from the review:
 
 ## 0018 - Tree View shows database order
 
-**Status:** Reopened 2026-12-08: the operator continues the discussion, comparing with the Table
-· **Date:** 2026-12-08 · **Raised by:** user feedback review
+**Status:** Superseded by [0023](#0023---tree-view-orders-fields-like-the-table) · **Date:** 2026-12-08 · **Raised by:** user feedback review
 ([F8](./iterations/13-user-feedback-review.md#f8---tree-view-ignores-the-query-sort))
 
 ### Question
@@ -859,3 +860,74 @@ that holds, so the tooltip comes back for sighted mouse users only.
 - 0004 R5's "drop the tooltip" part is superseded; its screen-reader text stays.
 - The tooltip is hover-only. Keyboard users rely on the announced type name, as today.
 - Tree type cells already show the full type name in their own column and are unchanged.
+
+## 0022 - JSON folding limit of 20,000 regions with kept-region fold targets
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** user feedback review
+([F6](./iterations/13-user-feedback-review.md#f6---collapse-nested-fields-at-page-size-500))
+
+### Question
+
+"Collapse nested fields" folds later documents whole once a page has more than Monaco's default
+5,000 folding regions. How far should the limit go, given the performance risk?
+
+### Decision
+
+- The JSON editors set `foldingMaximumRegions` to 20,000.
+- Bulk folding only targets regions Monaco kept. When the scanner finds more ranges than the
+  limit, it applies Monaco's rule (keep every shallower level, then the first ranges at the
+  cut-off level) and folds only those start lines, so a document is never folded whole by mistake.
+
+### Rationale and alternatives
+
+The operator asked for performance evidence before raising the limit, then chose 20,000 with the
+target guard. Measured in Node on a 500-document page, Monaco's decoration inserts cost 4.4 ms at
+5,000 regions, 6.5 ms at 20,000 and 11-21 ms at 65,000; our scan (11, 39 and 122 ms at 5k, 20k and
+65k ranges) runs regardless of the limit. Alternatives:
+
+- **65,000 (Monaco's maximum):** covers more pages but is a storage limit, not a measured safe
+  value, and the browser cost of folding that many regions at once was not measured.
+- **Guard only, default limit:** no performance risk, but nested fields stay expanded on more
+  pages.
+
+### Consequences
+
+- Pages with more than 20,000 folding ranges keep some nested fields expanded after "Collapse
+  nested fields"; they never fold a whole document.
+- The guard mirrors Monaco's truncation rule and must be re-checked when Monaco is upgraded.
+- `jsonFolding` telemetry should report when the limit cuts targets, so the value can be tuned.
+
+## 0023 - Tree View orders fields like the Table
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** user feedback review
+([F8](./iterations/13-user-feedback-review.md#f8---tree-view-ignores-the-query-sort))
+· **Supersedes:** [0018](#0018---tree-view-shows-database-order)
+
+### Question
+
+After reopening 0018: should the Tree show fields in stored order, or in the Table's order?
+
+### Decision
+
+The Tree follows the Table:
+
+- Documents in the order the query returns them, so the query sort is honored.
+- Array elements in index order.
+- Object fields alphabetical with `_id` first, at every level, using the same comparator as the
+  Table's `getPropertyNamesAtLevel`.
+
+### Rationale and alternatives
+
+The operator compared the Tree with the Table, which honors the query's document order and sorts
+its columns: option B "sounds more user friendly", and "json view can be seen as the 'raw view'
+anyway". Stored field order therefore stays available in the JSON view and the Document Editor.
+Rejected: database order for fields as well (0018), which matched the JSON view but made Tree and
+Table disagree.
+
+### Consequences
+
+- `useTreeRows` stops sorting siblings; `toTreeNodes` orders only object fields. Root documents
+  and array elements keep their order.
+- Tree and Table list fields in the same order; the JSON view and the Document Editor show stored
+  order.
+- `design.md` ("sorts siblings by field name") is updated with the fix.
