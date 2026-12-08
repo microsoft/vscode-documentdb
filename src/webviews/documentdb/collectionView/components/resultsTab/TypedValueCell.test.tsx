@@ -62,6 +62,26 @@ describe('TypedValueCell', () => {
         expect(glyph?.getAttribute('aria-label')).toBeNull();
     });
 
+    it('hides the visible type tooltip from the accessibility tree without changing cell semantics', async () => {
+        const host = await render(<TypedValueCell value={{ display: '12.50', type: 'decimal128' }} />);
+        const cell = host.firstElementChild;
+        const typeName = cell?.firstElementChild;
+        const glyph = cell?.lastElementChild;
+
+        await act(async () => {
+            glyph?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, relatedTarget: document.body }));
+            await new Promise((resolve) => window.setTimeout(resolve, 300));
+        });
+
+        const tooltip = document.body.querySelector('[role="tooltip"]');
+        expect(tooltip?.textContent).toBe('Decimal128');
+        expect(tooltip?.getAttribute('aria-hidden')).toBe('true');
+        expect(typeName?.textContent).toBe('Decimal128');
+        expect(glyph?.hasAttribute('tabindex')).toBe(false);
+        expect(glyph?.getAttribute('aria-describedby')).toBeNull();
+        expect(glyph?.getAttribute('aria-label')).toBeNull();
+    });
+
     it('keeps missing and explicit null as distinct accessible cell states', async () => {
         const missingHost = await render(<TypedValueCell value={undefined} />);
         const missing = missingHost.firstElementChild;
