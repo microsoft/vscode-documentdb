@@ -80,6 +80,9 @@ released extension version or completion of the remaining handover gates.
 - Deep Table breadcrumb paths use a fixed overflow pattern: Root, an ellipsis menu for
   intermediate levels, and the current level stay visible. Repeated field names in the menu
   navigate to their exact depth, and no resize observer is used.
+- Tables with at least 16 columns use stable starting widths so the native scroll thumb
+  does not drift. The first six fit a sample once; later columns start at 180 px. Manual
+  resizing and Size Column to Fit still override the starting widths.
 - Table and Tree headers resize with Ctrl/Cmd+Left/Right Arrow only. Adding Shift, Alt,
   or both Ctrl and Cmd does not resize a column.
 - Embedded Table objects preview their first two fields without expanding nested values;

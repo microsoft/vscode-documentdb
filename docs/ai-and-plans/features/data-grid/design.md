@@ -231,8 +231,8 @@ Body-cell navigation and plain header arrows are unchanged.
 
 ### Table column sizing - G-F5 accepted
 
-The Table controls RDG's width map and distinguishes automatic measurements from manual
-resizes. Content-fit measurements use a 320 px cap; spare pane space is then shared
+The Table controls RDG's width map and distinguishes automatic defaults from manual resizes.
+Below 16 displayed columns, content-fit measurements use a 320 px cap; spare pane space is then shared
 equally as extra width among automatic columns. Their final allocated width may exceed that
 cap. Manual widths are never stretched. During a resize gesture, numeric neighbor widths
 and matching minimum/maximum bounds hold the layout still, including at release. The hold
@@ -242,6 +242,13 @@ this relies on RDG not stopping their propagation (see #1151). A real pane
 inline-size change clears automatic measurements and fill while preserving manual widths.
 An intentional narrowing can leave a gap until the next pane-width change; an all-manual
 layout may also leave unused space.
+
+At 16 displayed columns or more (including `_id` when present), every starting width is
+numeric before scrolling. The first six columns fit their headers and up to 20 rows of
+display values, bounded from 50 px to 320 px. The rest start at 180 px. Revealing a column
+or resizing the pane does not change those defaults; a replacement page can compute new
+ones. Row and column virtualization remain enabled. Manual widths, including Size Column
+to Fit, override the starting widths in both modes.
 
 Collection View owns an in-memory cache of manual widths per executed query and visited path.
 Returning to a path restores its manual widths, including after Tree/JSON view switches.

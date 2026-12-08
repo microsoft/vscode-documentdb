@@ -72,14 +72,16 @@ function Harness({
     queryKey = 'query-a',
     pathKey = '[]',
     attached = true,
+    numericDefaults,
 }: {
     readonly keys?: readonly string[];
     readonly widthCache?: ColumnWidthCache;
     readonly queryKey?: string;
     readonly pathKey?: string;
     readonly attached?: boolean;
+    readonly numericDefaults?: ReadonlyMap<string, number>;
 }): null {
-    const result = useStableColumnWidths(gridRef, keys, widthCache, queryKey, pathKey, attached);
+    const result = useStableColumnWidths(gridRef, keys, widthCache, queryKey, pathKey, attached, numericDefaults);
     useLayoutEffect(() => {
         latest = result;
     });
@@ -170,6 +172,38 @@ afterEach(async () => {
 });
 
 describe('useStableColumnWidths', () => {
+    it('uses numeric defaults without carrying over auto-fit widths or replacing manual widths', async () => {
+        await render();
+        addMeasuringCell('first');
+        report(new Map([['first', { type: 'measured', width: 90 }]]));
+        act(() => latest.resizeColumn('middle', 420));
+
+        const numericDefaults = new Map([
+            ['first', 120],
+            ['middle', 180],
+            ['last', 180],
+        ]);
+        await render({ numericDefaults });
+        report(new Map([['first', { type: 'measured', width: 250 }]]));
+
+        expect(latest.overrideFor('first').width).toBe(120);
+        expect(latest.columnWidths.has('first')).toBe(false);
+        expect(latest.columnWidths.get('middle')).toEqual({ type: 'resized', width: 420 });
+        expect(latest.overrideFor('middle').maxWidth).toBeUndefined();
+
+        addHeader('first', 120);
+        const handle = resizeHandle('first');
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        });
+        expect(latest.overrideFor('last')).toMatchObject({ width: 180, minWidth: 180 });
+        endPointerResize(handle);
+
+        await render();
+        expect(latest.overrideFor('first').width).toBeUndefined();
+        expect(latest.columnWidths.get('first')).toEqual({ type: 'measured', width: 90 });
+    });
+
     it('holds rendered neighbors with numeric widths until the pointer resize ends', async () => {
         await render();
         addHeader('first', 90);

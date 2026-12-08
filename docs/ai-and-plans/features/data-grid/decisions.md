@@ -40,6 +40,7 @@ implementation remains subject to the planned work items and later gates.
 | 0026 | One fold range can serve both collapse commands   | Accepted                         | Keep both targets instead of replacing the inner depth    | 2026-12-08 | —     |
 | 0027 | Test Escape before changing widget precedence     | Accepted; fallback retest passed | Real 0020 option B fallback passed on `a15ad8528`         | 2026-12-08 | —     |
 | 0028 | Fixed-count Table breadcrumbs                     | Accepted                         | No width measurement or new resize observer               | 2026-12-08 | —     |
+| 0029 | Stable starting widths for wide tables            | Accepted                         | Cutoff lowered from 32 to 16; first six fit once          | 2026-12-08 | #1189 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -1057,3 +1058,22 @@ label to ellipsize without losing its full accessible name.
 The operator prefers fewer resize observers for stability. An ancestor may sit in the menu even
 when a wide pane could fit it; that trade-off is preferable to measuring widths and recomputing
 the partition on resize. Check both a deep path and a narrow pane with a single long field name.
+
+## 0029 - Stable starting widths for wide tables
+
+**Status:** Accepted · **Date:** 2026-12-08 · **PR:** #1189
+
+React Data Grid measures automatic widths as columns enter the viewport. On a 256-column
+Table View, that changed the scroll range during the drag and the native thumb fell behind
+the pointer. Keep the native scrollbar and virtualization; give wide tables numeric widths
+before user input instead.
+
+The operator chose 16 columns rather than the proposed 32. With the first six fitted and the
+remaining ten at 180 px, a 16-column result is already substantially wider than a typical
+pane. The leading columns still get sampled content-fit sizing (at most 320 px) to preserve
+useful widths for the fields users see first. Below the cutoff, keep the existing sizing
+policy. Manual resizing and Size Column to Fit stay available in both modes.
+
+Do not expose the cutoff or default width as settings in this change. The cutoff addresses
+scroll stability, while the width is a density preference worth revisiting if users ask
+for it. Avoid measuring the entire grid up front or replacing its native scrollbar.

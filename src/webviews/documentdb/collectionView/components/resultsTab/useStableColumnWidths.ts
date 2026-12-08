@@ -140,6 +140,7 @@ export function useStableColumnWidths(
     queryKey: string,
     pathKey: string,
     attached: boolean,
+    numericDefaults?: ReadonlyMap<string, number>,
 ): StableColumnWidths {
     const [state, setState] = React.useState(() => initialWidthState(cache, queryKey, pathKey));
     if (state.queryKey !== queryKey || state.pathKey !== pathKey) {
@@ -151,7 +152,14 @@ export function useStableColumnWidths(
     const gridElementRef = React.useRef<HTMLDivElement | undefined>(undefined);
     const pendingFillRef = React.useRef(false);
     const columnKeySet = React.useMemo(() => new Set(columnKeys), [columnKeys]);
-    const stateWidths = state.widths;
+    const usesNumericDefaults = numericDefaults !== undefined;
+    const stateWidths = React.useMemo(
+        () =>
+            usesNumericDefaults
+                ? new Map([...state.widths].filter(([, width]) => width.type === 'resized'))
+                : state.widths,
+        [state.widths, usesNumericDefaults],
+    );
     const columnWidths = React.useMemo<ColumnWidths>(() => {
         const active = hold;
         const activeEntry = active === undefined ? undefined : stateWidths.get(active.columnKey);
@@ -210,7 +218,7 @@ export function useStableColumnWidths(
                     const measuringCellPresent = measuringCellKeys === undefined || measuringCellKeys.has(key);
                     if (
                         (width.type === 'resized' && gestureColumnKey !== key) ||
-                        (width.type === 'measured' && previous?.type === 'resized')
+                        (width.type === 'measured' && (usesNumericDefaults || previous?.type === 'resized'))
                     ) {
                         continue;
                     }
@@ -239,17 +247,19 @@ export function useStableColumnWidths(
                 return { ...current, widths: nextWidths, fill: nextFill };
             });
         },
-        [columnKeySet, columnKeys, gridRef],
+        [columnKeySet, columnKeys, gridRef, usesNumericDefaults],
     );
 
     const overrideFor = React.useCallback(
         (columnKey: string): { readonly width?: number; readonly minWidth?: number; readonly maxWidth?: number } => {
             const activeResizer = hold?.columnKey === columnKey;
-            const fillWidth = fill.get(columnKey);
+            const fillWidth = usesNumericDefaults ? undefined : fill.get(columnKey);
+            const defaultWidth = numericDefaults?.get(columnKey);
             let heldWidth: number | undefined;
             if (hold && !activeResizer) {
                 heldWidth =
-                    hold.widths.get(columnKey) ?? Math.max(columnWidths.get(columnKey)?.width ?? 50, fillWidth ?? 0);
+                    hold.widths.get(columnKey) ??
+                    Math.max(columnWidths.get(columnKey)?.width ?? defaultWidth ?? 50, fillWidth ?? 0);
             }
             const width = columnWidths.get(columnKey);
             let minWidth: number | undefined;
@@ -259,7 +269,7 @@ export function useStableColumnWidths(
                 minWidth = fillWidth;
             }
             return {
-                width: heldWidth,
+                width: heldWidth ?? defaultWidth,
                 minWidth,
                 // A fill minimum above 320 intentionally makes RDG ignore the lower content-fit max.
                 maxWidth:
@@ -268,7 +278,7 @@ export function useStableColumnWidths(
                         : (heldWidth ?? AUTO_COLUMN_MAX_WIDTH),
             };
         },
-        [columnWidths, fill, hold],
+        [columnWidths, fill, hold, numericDefaults, usesNumericDefaults],
     );
 
     const resizeColumn = React.useCallback(
