@@ -10,30 +10,30 @@ import { type GridCellValue } from '../../../../../utils/documentGrid/types';
 import { bsonStringToDisplayString } from '../../../../../utils/documentGrid/typeToDisplayString';
 
 const typeGlyphs: Readonly<Record<string, string>> = {
-    string: 'Ab',
-    number: '12',
+    string: 'Abc',
+    number: 'num',
     int32: 'i32',
-    double: '.12',
-    decimal128: 'd128',
-    long: 'L',
-    boolean: 'tf',
+    double: 'dbl',
+    decimal128: 'dec',
+    long: 'i64',
+    boolean: 't/f',
     object: '{ }',
     array: '[ ]',
     null: 'Ø',
-    undefined: '?',
-    date: 'DT',
+    undefined: 'und',
+    date: 'dt',
     regexp: '/./',
-    binary: '01',
+    binary: 'bin',
     objectid: 'ID',
-    symbol: 'Σ',
-    timestamp: 'TS',
-    minkey: 'Min',
-    maxkey: 'Max',
-    dbref: 'DB',
-    uuid: 'U',
-    'uuid-legacy': 'U~',
-    code: '</>',
-    codewithscope: '</>',
+    symbol: 'sym',
+    timestamp: 'ts',
+    minkey: 'min',
+    maxkey: 'max',
+    dbref: 'ref',
+    uuid: 'uid',
+    'uuid-legacy': 'ui~',
+    code: 'js',
+    codewithscope: 'js+',
     map: 'map',
     _unknown_: '??',
     unknown: '??',
@@ -97,9 +97,11 @@ export function TypedValueCell({ value }: TypedValueCellProps): JSX.Element {
     return (
         <span className={styles.root}>
             <span className={styles.srOnly}>{typeName}</span> <span className={styles.value}>{value.display}</span>
-            <span className={styles.type} aria-hidden="true">
-                {glyph}
-            </span>
+            <Tooltip content={typeName} relationship="inaccessible">
+                <span className={styles.type} aria-hidden="true">
+                    {glyph}
+                </span>
+            </Tooltip>
         </span>
     );
 }

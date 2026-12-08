@@ -47,7 +47,7 @@ describe('TypedValueCell', () => {
         const value = typeName?.nextElementSibling;
         const glyph = cell?.lastElementChild;
 
-        expect(host.textContent).toBe('Decimal128 12.50d128');
+        expect(host.textContent).toBe('Decimal128 12.50dec');
         expect(cell?.hasAttribute('tabindex')).toBe(false);
         expect(cell?.getAttribute('aria-describedby')).toBeNull();
         expect(cell?.getAttribute('aria-label')).toBeNull();
@@ -55,8 +55,11 @@ describe('TypedValueCell', () => {
         expect(typeName?.nextSibling?.textContent).toBe(' ');
         expect(typeName?.nextElementSibling).toBe(value);
         expect(value?.textContent).toBe('12.50');
-        expect(glyph?.textContent).toBe('d128');
+        expect(glyph?.textContent).toBe('dec');
         expect(glyph?.getAttribute('aria-hidden')).toBe('true');
+        expect(glyph?.hasAttribute('tabindex')).toBe(false);
+        expect(glyph?.getAttribute('aria-describedby')).toBeNull();
+        expect(glyph?.getAttribute('aria-label')).toBeNull();
     });
 
     it('keeps missing and explicit null as distinct accessible cell states', async () => {
@@ -72,14 +75,14 @@ describe('TypedValueCell', () => {
         expect(missing?.getAttribute('aria-label')).toBe('This field is not set');
         expect(nullHost.textContent).toBe('Null nullØ');
         expect(explicitNull?.getAttribute('aria-describedby')).toBeNull();
-        expect(emptyHost.textContent).toBe('String Ab');
+        expect(emptyHost.textContent).toBe('String Abc');
     });
 
     it('renders untrusted display strings only as React text', async () => {
         const value = '<strong>display-only text</strong> <img src=x onerror=alert(1)>';
         const host = await render(<TypedValueCell value={{ display: value, type: 'string' }} />);
 
-        expect(host.textContent).toBe(`String ${value}Ab`);
+        expect(host.textContent).toBe(`String ${value}Abc`);
         expect(host.querySelector('strong, img, script')).toBeNull();
     });
 });
