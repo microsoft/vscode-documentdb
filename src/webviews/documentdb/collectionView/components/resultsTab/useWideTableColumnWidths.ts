@@ -12,6 +12,7 @@ const WIDE_TABLE_MIN_COLUMNS = 16;
 const WIDE_TABLE_DEFAULT_WIDTH = 180;
 const FIT_COLUMN_COUNT = 6;
 const FIT_SAMPLE_ROWS = 20;
+const FIT_SAMPLE_TEXT_LENGTH = 256;
 const MIN_COLUMN_WIDTH = 50;
 const CELL_PADDING = 16;
 const MAX_TYPE_GLYPH = ' d128';
@@ -33,12 +34,18 @@ function fitLeadingColumns(page: TablePage, grid: HTMLElement): ReadonlyMap<stri
     return new Map(
         page.columns.slice(0, FIT_COLUMN_COUNT).map(({ key, label }) => {
             context.font = headerFont;
-            let width = context.measureText(label).width;
+            let width = context.measureText(label.slice(0, FIT_SAMPLE_TEXT_LENGTH)).width;
             context.font = bodyFont;
             for (const row of sample) {
+                if (width + CELL_PADDING >= AUTO_COLUMN_MAX_WIDTH) {
+                    break;
+                }
                 const value = getCell(row, key);
                 if (value) {
-                    width = Math.max(width, context.measureText(value.display).width + typeWidth);
+                    width = Math.max(
+                        width,
+                        context.measureText(value.display.slice(0, FIT_SAMPLE_TEXT_LENGTH)).width + typeWidth,
+                    );
                 }
             }
             return [key, Math.min(AUTO_COLUMN_MAX_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.ceil(width + CELL_PADDING)))];

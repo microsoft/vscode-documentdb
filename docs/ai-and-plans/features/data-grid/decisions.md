@@ -28,7 +28,7 @@ implementation remains subject to the planned work items and later gates.
 | 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
 | 0015 | Confirm before an edited `_id` replaces another   | Accepted                  | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
 | 0016 | JSON folding follows structure in both editors    | Accepted                  | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
-| 0017 | Stable starting widths for wide tables            | Accepted                  | Cutoff lowered from 32 to 16; first six fit once      | 2026-12-08 | —     |
+| 0017 | Stable starting widths for wide tables            | Accepted                  | Cutoff lowered from 32 to 16; first six fit once      | 2026-12-08 | #1189 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -648,7 +648,7 @@ supplemented. Otherwise a worker that fails to start still leaves folding pendin
 
 ## 0017 - Stable starting widths for wide tables
 
-**Status:** Accepted · **Date:** 2026-12-08
+**Status:** Accepted · **Date:** 2026-12-08 · **PR:** #1189
 
 React Data Grid measures automatic widths as columns enter the viewport. On a 256-column
 Table View, that changed the scroll range during the drag and the native thumb fell behind

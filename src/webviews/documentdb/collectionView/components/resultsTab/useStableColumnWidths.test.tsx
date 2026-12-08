@@ -193,7 +193,9 @@ describe('useStableColumnWidths', () => {
 
         addHeader('first', 120);
         const handle = resizeHandle('first');
-        act(() => handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 })));
+        act(() => {
+            handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        });
         expect(latest.overrideFor('last')).toMatchObject({ width: 180, minWidth: 180 });
         endPointerResize(handle);
 
