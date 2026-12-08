@@ -158,7 +158,9 @@ One existing Field-cell pointer guard ignores repeat clicks with `event.detail >
 keyboard activation retain their detail-0 behavior. Checks: one component regression in
 `DataViewPanelTree.test.tsx` passed in the focused run of 9 tests:
 `npx vitest run src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelTree.test.tsx`.
-No localization strings changed. Manual real-Tree row double-click verification is pending.
+No localization strings changed. L2 verification on deep nesting and in the dark theme passed:
+the first Tree Field cell double-click expanded once. Manual real-Tree row double-click verification
+remains pending.
 
 ### WI-7 — F14/0020 — Invalid date display and copy
 
@@ -200,6 +202,14 @@ duplicated type. The hidden full type name remains in the accessible name. Exist
 component Vitest passed 3 tests; static browser Vitest passed 83 tests. L2/live hover verification
 is pending. No localization strings were added.
 
+**Browser follow-up (2026-12-08), commit `be2a72f41`:** After L2 revealed that
+`relationship="inaccessible"` left the Fluent popup in the accessibility tree, implementation model
+mai-code-2 corrected the follow-up behavior. Operator requirement remains unchanged; leader has high
+confidence from actual before/after browser results. Four focused tests pass. The visible full-type
+hover remains, the popup is absent from the Playwright accessible-tooltip query, and the named cell
+keeps one tab stop with no extra screen-reader name text. L2 normal routes also passed 41
+mixed-type assertions. Manual live hover verification remains pending.
+
 ### WI-10 — F11/0026 — Shared start line
 
 **Done (2026-12-08), commit `9212c1ab1`:** Operator accepted 0026; advisor claude-opus-5.5 checked
@@ -220,7 +230,10 @@ existing `foldTargetCount` event measurement. Implementation model gpt-6.2-sol. 
 work is manual responsiveness at large pages. Focused `jsonFolding.test.ts` and
 `useJsonFolding.test.tsx` passed 10 tests, including 2 new tests for exact/over-threshold provider
 selection and toolbar omissions with telemetry. No localization or user-facing strings changed.
-The real-workbench manual check is pending.
+L2 synthetic verification with 20,001 candidates hid an earlier retained child and showed the
+omitted marker in the open root; one Chromium run measured approximately 453 ms. These are structural
+L2 assertions and one timing observation, not a benchmark. Six structural folding assertions passed
+in the normal routes. The real-workbench manual check remains pending.
 
 ### WI-12 — F13/0028 — Fixed Table breadcrumbs
 
@@ -246,8 +259,8 @@ The real-workbench manual check is pending.
 | F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Done — 2026-12-08, commit `ca332890d`     |
 | F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Done — commit `bcedd6a3d`                  |
 
-**Badge summary status (0021/0024): Done — 2026-12-08, commit `3a654ed85`; visual-only hover is
-implemented, with live/L2 hover verification pending.**
+**Badge summary status (0021/0024): Done — 2026-12-08, commits `3a654ed85` and follow-up
+`be2a72f41`; visual-only hover is implemented, with manual live hover verification pending.**
 
 ## Findings
 
