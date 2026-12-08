@@ -580,11 +580,14 @@ export function getPropertyNamesAtLevel(jsonSchema: JSONSchema, path: string[]):
         });
     }
 
-    return Array.from(headers).sort((a, b) => {
-        if (a === '_id') return -1; // _id should come before b
-        if (b === '_id') return 1; // _id should come after a
-        return a.localeCompare(b); // regular sorting
-    });
+    return Array.from(headers).sort(compareFieldNames);
+}
+
+export function compareFieldNames(left: string, right: string): number {
+    if (left === right) return 0;
+    if (left === '_id') return -1;
+    if (right === '_id') return 1;
+    return left.localeCompare(right);
 }
 
 export function buildFullPaths(path: string[], propertyNames: string[]): string[] {

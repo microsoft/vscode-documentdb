@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Exported `compareFieldNames()` for clients that need the Table's `_id`-first field ordering.
+
 ### Fixed
 
 - Reserved schema field names are stored and traversed as ordinary own fields.
