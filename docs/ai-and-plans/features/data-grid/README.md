@@ -98,7 +98,9 @@ for A9 evidence and the remaining workbench checks.
 
 Collection JSON View and the standalone Document Editor share the same folding controls without
 changing the underlying text. Both fold by JSON structure through a shared local scanner, including
-unindented edits. See [JSON folding in the design](./design.md#json-folding) and the worker follow-up
+unindented edits. The provider keeps at most 20,000 ranges, and gutter and toolbar actions use the
+same bounded selection; a shared gutter line can be dual-targeted by the two collapse modes. See
+[JSON folding in the design](./design.md#json-folding) and the worker follow-up
 [#1180](https://github.com/microsoft/vscode-documentdb/issues/1180).
 
 ## Code map

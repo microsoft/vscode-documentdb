@@ -81,7 +81,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-8 | F15/0020 Document Editor ID titles | Done — 2026-12-08, commit `bcedd6a3d` | mai-code-2 |
 | WI-9 | badges/0021+0024 type labels and visual hover | Accepted — queued | mai-code-2 |
 | WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
-| WI-11 | F6/0025 capped shared JSON range selection | Accepted — queued | gpt-6.2-sol |
+| WI-11 | F6/0025 capped shared JSON range selection | Done — 2026-12-08, commit `9449d3abd` | gpt-6.2-sol |
 | WI-12 | F13/0028 fixed Table breadcrumbs | Accepted — queued | mai-code-2 |
 | WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Accepted — queued | mai-code-2 |
 
@@ -154,6 +154,15 @@ no new test case was added and no `vscode.l10n.t` strings changed.
 
 ### WI-11 — F6/0025 — Capped shared JSON range selection
 
+**Done (2026-12-08), commit `9449d3abd`:** Operator accepted 0025; advisor claude-opus-5.5 review
+approved at 88% confidence: the gutter and toolbar retain the exact same bounded selection, WI-10
+shared `minDepth` is prioritized at the cutoff, and the omitted-range mode count remains the
+existing `foldTargetCount` event measurement. Implementation model gpt-6.2-sol. Remaining workbench
+work is manual responsiveness at large pages. Focused `jsonFolding.test.ts` and
+`useJsonFolding.test.tsx` passed 10 tests, including 2 new tests for exact/over-threshold provider
+selection and toolbar omissions with telemetry. No localization or user-facing strings changed.
+The real-workbench manual check is pending.
+
 ### WI-12 — F13/0028 — Fixed Table breadcrumbs
 
 ### WI-13 — F7/0027 — Unhandled Escape experiment, real-webview gate
@@ -167,7 +176,7 @@ no new test case was added and no `vscode.l10n.t` strings changed.
 | F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Decided: one execute path (with F2)        |
 | F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Done — commit `8c34267da`                  |
 | F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation  |
-| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Decided: cap provider and toolbar together |
+| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Done — commit `9449d3abd`                  |
 | F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Test unhandled Escape; B is the fallback   |
 | F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Deferred — escalated; package API gate     |
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Decided: keyboard bridge for headers       |
@@ -371,6 +380,8 @@ The badge set is decided in [0024](../decisions.md#0024---type-badge-set): `Abc`
 others. The entry lists every type and the rejected drafts.
 
 ### F6 - Collapse nested fields at page size 500
+
+**Status: Done (2026-12-08), commit `9449d3abd`; real-workbench responsiveness check pending.**
 
 **Report.** Later documents fold whole instead of folding their nested fields.
 

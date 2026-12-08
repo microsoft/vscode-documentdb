@@ -47,12 +47,12 @@ Monaco's worker-backed folding provider in each webview, so folding no longer de
 indentation and has no format contract. Collection results are not wrapped in an array, copy
 output is unchanged, and bulk folding acts on the current results page.
 
-**Accepted follow-up, not implemented:** [0025](./decisions.md#0025---bound-json-fold-ranges-in-the-provider)
+**Implemented follow-up:** [0025](./decisions.md#0025---bound-json-fold-ranges-in-the-provider)
 limits the provider to 20,000 regions, shallowest first and then earliest at the cutoff. The gutter
-and buttons use the same bounded selection. Under [0026](./decisions.md#0026---one-fold-range-can-serve-both-collapse-commands),
+and buttons use the exact same bounded selection. Under [0026](./decisions.md#0026---one-fold-range-can-serve-both-collapse-commands),
 a single gutter range whose line opens both a root and a child can be targeted by either button.
-[0027](./decisions.md#0027---test-escape-before-changing-widget-precedence) requires a real
-webview test before relying on unhandled Escape to leave the editor.
+Real-workbench responsiveness on large pages remains a manual check. [0027](./decisions.md#0027---test-escape-before-changing-widget-precedence)
+still requires a real webview test before relying on unhandled Escape to leave the editor.
 
 The scanner runs on the webview thread when Monaco recomputes folds. Hover, completion,
 diagnostics, and formatting still use the worker.
