@@ -17,6 +17,12 @@
         flex-grow: 0;
         flex-shrink: 1;
         flex-basis: auto;
+
+        > .fui-Toolbar {
+            flex-wrap: wrap;
+            gap: var(--spacingHorizontalXS);
+            padding-inline: 0;
+        }
     }
 
     .monacoContainer {

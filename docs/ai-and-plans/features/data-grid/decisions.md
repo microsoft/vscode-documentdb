@@ -27,6 +27,7 @@ implementation remains subject to the planned work items and later gates.
 | 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                  | Format choice deferred to #1182                       | 2026-12-08 | #1184 |
 | 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
 | 0015 | Confirm before an edited `_id` replaces another   | Accepted                  | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
+| 0016 | JSON folding follows structure in both editors    | Accepted                  | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -605,3 +606,48 @@ The server compares the IDs, so an `_id` opened from the promoted grid (`Long(5)
   replacement in general remains with [#1186](https://github.com/microsoft/vscode-documentdb/issues/1186).
 - Telemetry on the save event records `idChanged`, and `overwriteConfirmed` when the modal
   was shown; a declined overwrite is reported as `Canceled`.
+## 0016 - JSON folding follows structure in both editors
+
+**Status:** Accepted · **Date:** 2026-12-07 · **PR:** #1181 · **Raised by:** operator review of #1181
+
+### Question
+
+How should Collection JSON View and the Document Editor find folding ranges and bulk-fold targets
+without waiting on Monaco's JSON worker?
+
+### Decision
+
+Both editors fold by JSON structure through one local `jsonc-parser` scanner in
+`src/webviews/components/jsonFolding.ts`. In each webview it replaces only Monaco's worker-backed
+folding provider for `json`. The same ranges drive the margin arrows and the Collapse all and
+Collapse nested fields buttons. Host formatting is no longer part of the contract, so the
+four-space format contract test in `ClusterSession.test.ts` is removed. Hover, completion,
+diagnostics and formatting stay on the worker.
+
+### Rationale
+
+The operator chose the shared scanner after reviewing the first version of #1181: "this would help
+with stability in the collection view and allow me to get rid of that tdd test. this will remove
+the risky moving parts". That version used indentation folding and a line-text heuristic in
+Collection View, which tied a webview detail to the layout of `ClusterSession.getCurrentPageAsJson`
+and needed a `TDD:` contract test. The Document Editor had a second, structural path through
+`vscode-json-languageservice`. One scanner gives both editors one algorithm, and the gutter and the
+toolbar read the same ranges.
+
+Monaco waits for every folding provider, so the worker's provider is disabled rather than
+supplemented. Otherwise a worker that fails to start still leaves folding pending.
+
+### Alternatives
+
+- Indentation folding with the line-text heuristic in Collection View: depends on host layout and
+  needs the format contract.
+- `vscode-json-languageservice` for structural folding: about 136 KB minified in the webview for one
+  function that the JSON worker already ships, against about 7 KB for the `jsonc-parser` scanner.
+
+### Consequences
+
+- The scan runs on the webview thread whenever Monaco recomputes folds, for each results page and
+  on edits. [#1180](https://github.com/microsoft/vscode-documentdb/issues/1180) tracks worker
+  startup and whether folding can move back off the UI thread.
+- The provider stays registered for the life of the webview's Monaco instance, so any other `json`
+  editor in the same webview folds the same way.

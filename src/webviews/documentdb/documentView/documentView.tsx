@@ -18,7 +18,9 @@ import { useTrpcClient } from '../../_integration/useTrpcClient';
 import { useViewLoadTelemetry } from '../../_integration/useViewLoadTelemetry';
 import { focusWithVisibleIndicator } from '../../components/accessibility';
 import { DisconnectedOverlay } from '../../components/DisconnectedOverlay';
+import { registerJsonFolding } from '../../components/jsonFolding';
 import { MonacoEditor } from '../../components/MonacoEditor';
+import { useJsonFolding } from '../../components/useJsonFolding';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
 import { explainRecoveryFailure, useBoundViewRecovery } from '../useBoundViewRecovery';
 import { ToolbarDocuments } from './components/toolbarDocuments';
@@ -40,12 +42,14 @@ const monacoOptions = {
         enabled: true,
     },
     scrollBeyondLastLine: false,
+    showFoldingControls: 'always',
+    guides: { bracketPairs: 'active' },
 
     readOnly: false,
     automaticLayout: false,
     // Accessibility: aria-label for screen readers
     ariaLabel: l10n.t('Document Editor: Edit the document in JSON format'),
-};
+} satisfies monacoEditor.editor.IStandaloneEditorConstructionOptions;
 
 function createObjectId(): string {
     const bytes = crypto.getRandomValues(new Uint8Array(12));
@@ -79,6 +83,7 @@ export const DocumentView = (): JSX.Element => {
     const initialFocusAppliedRef = useRef(false);
 
     const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
+    const folding = useJsonFolding(editorRef, trpcClient.common.reportEvent);
     // Monaco can mount after the initial document fetch resolves (e.g. fast local emulator
     // responses beat Monaco's async module load), so we stash the value here and flush it
     // in handleMonacoEditorMount instead of silently dropping it.
@@ -223,6 +228,7 @@ export const DocumentView = (): JSX.Element => {
     ) => {
         // Store the editor instance in ref
         editorRef.current = editor;
+        folding.trackGutterFolding(editor);
 
         // Flush any content that arrived before the editor finished mounting
         if (pendingContentRef.current !== null) {
@@ -260,6 +266,7 @@ export const DocumentView = (): JSX.Element => {
         return () => {
             if (editorRef.current) {
                 editorRef.current.dispose();
+                editorRef.current = null;
             }
             window.removeEventListener('resize', debouncedResizeHandler);
         };
@@ -469,6 +476,8 @@ export const DocumentView = (): JSX.Element => {
                             unavailableRef.current !== undefined
                         }
                         disableRefreshButton={isLoading || unavailableRef.current !== undefined}
+                        disableFoldingButtons={!editorMounted || !documentLoaded || isLoading}
+                        folding={folding}
                         onSaveRequest={handleOnSaveRequest}
                         onValidateRequest={handleOnValidateRequest}
                         onRefreshRequest={handleOnRefreshRequest}
@@ -486,6 +495,7 @@ export const DocumentView = (): JSX.Element => {
                             readOnly: configuration.mode === 'view' || unavailableRef.current !== undefined,
                         }}
                         value={editorContent}
+                        beforeMount={registerJsonFolding}
                         onMount={handleMonacoEditorMount}
                         onEscapeEditor={handleEscapeEditor}
                         onChange={() => {

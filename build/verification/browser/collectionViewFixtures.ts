@@ -530,12 +530,16 @@ const arrayTablePage: TablePageOutput = {
     ],
 };
 const arrayJsonDocuments: CollectionOutputs['getCurrentPageAsJson'] = [
-    JSON.stringify({
-        _id: 'arrays-root',
-        empty: [],
-        ten: Array.from({ length: 10 }, (_, index): number => index),
-        eleven: Array.from({ length: 11 }, (_, index): number => index),
-    }),
+    JSON.stringify(
+        {
+            _id: 'arrays-root',
+            empty: [],
+            ten: Array.from({ length: 10 }, (_, index): number => index),
+            eleven: Array.from({ length: 11 }, (_, index): number => index),
+        },
+        null,
+        4,
+    ),
 ];
 const heterogeneousTreeNodes: TreeNodesOutput = heterogeneousPage.rows.flatMap(
     (row): TreeNodesOutput => [

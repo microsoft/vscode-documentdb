@@ -80,6 +80,7 @@ vi.mock('../../components/MonacoEditor', () => ({
             setValue(value: string): void;
             layout(): void;
             dispose(): void;
+            onMouseDown(listener: () => void): { dispose(): void };
         }) => void;
     }) => {
         const [text, setText] = useState(value);
@@ -96,6 +97,7 @@ vi.mock('../../components/MonacoEditor', () => ({
                 },
                 layout: vi.fn(),
                 dispose: vi.fn(),
+                onMouseDown: () => ({ dispose: vi.fn() }),
             });
         }, []);
         return (

@@ -34,6 +34,8 @@ import { useTrpcClient } from '../../_integration/useTrpcClient';
 import { useViewLoadTelemetry } from '../../_integration/useViewLoadTelemetry';
 import { Announcer } from '../../components/accessibility';
 import { DisconnectedOverlay } from '../../components/DisconnectedOverlay';
+import { ToolbarJsonFolding } from '../../components/ToolbarJsonFolding';
+import { type JsonFolding } from '../../components/useJsonFolding';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
 import { setCompletionContext } from '../../query-language-support';
 import { useBoundViewRecovery } from '../useBoundViewRecovery';
@@ -198,6 +200,7 @@ export const CollectionView = (): JSX.Element => {
     // that's the local view of query results
     // TODO: it's a potential data duplication in the end, consider moving it into the global context of the view
     const [currentQueryResults, setCurrentQueryResults] = useState<QueryResults>();
+    const [jsonResultsFolding, setJsonResultsFolding] = useState<JsonFolding | null>(null);
     const [tableFocusRequest, setTableFocusRequest] = useState<DataViewPanelTableFocusRequest | undefined>();
     const [gridEntryHint, setGridEntryHint] = useState<GridEntryHint | undefined>();
     const viewPickerRef = useRef<HTMLButtonElement>(null);
@@ -1397,7 +1400,13 @@ export const CollectionView = (): JSX.Element => {
 
                         {selectedTab === 'tab_result' && (
                             <>
-                                <div className="resultsActionBar">
+                                <div
+                                    className={
+                                        currentContext.currentView === Views.JSON
+                                            ? 'resultsActionBar resultsActionBar--json'
+                                            : 'resultsActionBar'
+                                    }
+                                >
                                     <ToolbarViewNavigation />
                                     <ToolbarDocumentManipulation
                                         onDeleteClick={handleDeleteDocumentRequest}
@@ -1405,7 +1414,21 @@ export const CollectionView = (): JSX.Element => {
                                         onViewClick={handleViewDocumentRequest}
                                         onAddClick={handleAddDocumentRequest}
                                     />
-                                    <ViewSwitcher onViewChanged={handleViewChanged} focusTargetRef={viewPickerRef} />
+                                    <div className="resultsViewControls">
+                                        {currentContext.currentView === Views.JSON && (
+                                            <ToolbarJsonFolding
+                                                folding={jsonResultsFolding}
+                                                disabled={
+                                                    currentContext.isLoading ||
+                                                    !currentQueryResults?.jsonDocuments?.length
+                                                }
+                                            />
+                                        )}
+                                        <ViewSwitcher
+                                            onViewChanged={handleViewChanged}
+                                            focusTargetRef={viewPickerRef}
+                                        />
+                                    </div>
                                 </div>
 
                                 {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Delegates grid Escape and nested Table mouse Back; the wrapper is not independently interactive. */}
@@ -1465,7 +1488,10 @@ export const CollectionView = (): JSX.Element => {
                                                 />
                                             ),
                                             'JSON View': (
-                                                <DataViewPanelJSON value={currentQueryResults?.jsonDocuments ?? []} />
+                                                <DataViewPanelJSON
+                                                    value={currentQueryResults?.jsonDocuments}
+                                                    foldingRef={setJsonResultsFolding}
+                                                />
                                             ),
                                             default: <div>error &apos;{currentContext.currentView}&apos;</div>,
                                         }[currentContext.currentView] // switch-statement
