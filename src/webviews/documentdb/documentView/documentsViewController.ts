@@ -13,6 +13,7 @@ import { type ConnectionUnavailableMessage } from '../../_integration/connection
 import { describeUnavailableConnection } from '../../_integration/describeUnavailableConnection';
 import { type AppWebviewController, openAppWebview } from '../../_integration/openAppWebview';
 import { type RouterContext } from './documentsViewRouter';
+import { formatDocumentIdForTitle } from './formatDocumentIdForTitle';
 
 export type DocumentsViewWebviewConfigurationType = {
     id: string; // move to base type
@@ -39,7 +40,9 @@ export function openDocumentWebview(
     switch (initialData.mode) {
         case 'view':
         case 'edit': {
-            title = `${initialData.databaseName}/${initialData.collectionName}/${initialData.documentId}`;
+            title = `${initialData.databaseName}/${initialData.collectionName}/${formatDocumentIdForTitle(
+                initialData.documentId,
+            )}`;
             break;
         }
     }

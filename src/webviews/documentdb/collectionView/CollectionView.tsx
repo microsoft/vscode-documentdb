@@ -202,6 +202,7 @@ export const CollectionView = (): JSX.Element => {
     const [currentQueryResults, setCurrentQueryResults] = useState<QueryResults>();
     const [jsonResultsFolding, setJsonResultsFolding] = useState<JsonFolding | null>(null);
     const [tableFocusRequest, setTableFocusRequest] = useState<DataViewPanelTableFocusRequest | undefined>();
+    const [navigationDisabled, setNavigationDisabled] = useState(false);
     const [gridEntryHint, setGridEntryHint] = useState<GridEntryHint | undefined>();
     const viewPickerRef = useRef<HTMLButtonElement>(null);
     const resultsDisplayAreaRef = useRef<HTMLDivElement>(null);
@@ -237,6 +238,15 @@ export const CollectionView = (): JSX.Element => {
     const currentContextRef = useRef(currentContext);
     const dataRequestRef = useRef(0);
     const cachedQueryRef = useRef<CollectionViewContextType['activeQuery'] | undefined>(undefined);
+    const explicitFindQueryRef = useRef<CollectionViewContextType['activeQuery'] | undefined>(undefined);
+    // An acknowledged Find's Root reset survives page-load errors so a view switch can retry it.
+    const pendingFindRootRef = useRef<
+        | {
+              query: CollectionViewContextType['activeQuery'];
+              lifecycleRevision: number;
+          }
+        | undefined
+    >(undefined);
     const gridPageRequestRef = useRef<number | undefined>(undefined);
     currentQueryResultsRef.current = currentQueryResults;
     currentContextRef.current = currentContext;
@@ -244,6 +254,7 @@ export const CollectionView = (): JSX.Element => {
     const indexPollPausedRef = useRef(false);
 
     const onShowUnavailable = useCallback((): void => {
+        pendingFindRootRef.current = undefined;
         setCurrentContext((prev) => ({
             ...prev,
             isLoading: false,
@@ -310,13 +321,14 @@ export const CollectionView = (): JSX.Element => {
     );
 
     const isCurrentTablePage = useCallback((context: CollectionViewContextType): boolean => {
-        const page = currentQueryResultsRef.current?.tablePage;
+        const results = currentQueryResultsRef.current;
         return (
             !context.isLoading &&
             context.currentView === Views.TABLE &&
-            page !== undefined &&
+            results?.tablePage !== undefined &&
+            results.tablePageQuery === context.activeQuery &&
             gridPageRequestRef.current === dataRequestRef.current &&
-            JSON.stringify(page.path) === JSON.stringify(context.currentViewState?.currentPath ?? [])
+            JSON.stringify(results.tablePage.path) === JSON.stringify(context.currentViewState?.currentPath ?? [])
         );
     }, []);
 
@@ -480,18 +492,31 @@ export const CollectionView = (): JSX.Element => {
         viewLoad.reportFirstData(outcome, performance.now() - startedAt);
     }
 
+    function resetTablePath(): void {
+        setCurrentContext((prev) =>
+            prev.currentViewState?.currentPath.length
+                ? { ...prev, currentViewState: { ...prev.currentViewState, currentPath: [] } }
+                : prev,
+        );
+    }
+
     function getDataForView(selectedView: Views): void {
         const lifecycleRevision = beginOperation();
         if (lifecycleRevision === undefined) {
             settleFirstLoad('failed');
             return;
         }
-        if (cachedQueryRef.current !== currentContextRef.current.activeQuery) {
+        const requestQuery = currentContextRef.current.activeQuery;
+        if (cachedQueryRef.current !== requestQuery) {
             return;
         }
+        const resetToRoot =
+            selectedView === Views.TABLE &&
+            pendingFindRootRef.current?.query === requestQuery &&
+            pendingFindRootRef.current.lifecycleRevision === lifecycleRevision;
         const request = ++dataRequestRef.current;
         handleSelectedRowKeysChange([]);
-        const path = [...(currentContextRef.current.currentViewState?.currentPath ?? [])];
+        const path = resetToRoot ? [] : [...(currentContextRef.current.currentViewState?.currentPath ?? [])];
         const pendingFocusIntent = pendingTableFocusIntentRef.current;
         if (pendingFocusIntent !== undefined) {
             const claimFocusRequest =
@@ -507,10 +532,12 @@ export const CollectionView = (): JSX.Element => {
             }
         }
         const isCurrentRequest = (): boolean =>
-            request === dataRequestRef.current && isOperationCurrent(lifecycleRevision);
+            request === dataRequestRef.current &&
+            requestQuery === currentContextRef.current.activeQuery &&
+            selectedView === currentContextRef.current.currentView &&
+            isOperationCurrent(lifecycleRevision);
         switch (selectedView) {
             case Views.TABLE: {
-                const requestQuery = currentContextRef.current.activeQuery;
                 trpcClient.mongoClusters.collectionView.getCurrentPageAsTable
                     .query(path)
                     .then((result) => {
@@ -554,6 +581,11 @@ export const CollectionView = (): JSX.Element => {
                             tablePageQuery: requestQuery,
                             tableWidthScope,
                         }));
+                        if (resetToRoot) {
+                            pendingFindRootRef.current = undefined;
+                            resetTablePath();
+                        }
+                        setNavigationDisabled(false);
                         if (completesFocusRequest && claimedFocusIntent !== undefined) {
                             setTableFocusRequest({ page: result, ...claimedFocusIntent.target });
                         }
@@ -682,11 +714,22 @@ export const CollectionView = (): JSX.Element => {
         if (lifecycleRevision === undefined) {
             return;
         }
+        const activeQuery = currentContext.activeQuery;
+        const isExplicitFind = explicitFindQueryRef.current === activeQuery;
+        const pendingRoot = pendingFindRootRef.current;
+        // After Find is acknowledged, only pagination can update the query without starting another Find or Refresh.
+        // This includes a retry of the same page, such as Go to start on page one.
+        const carriesRootReset =
+            !isExplicitFind &&
+            pendingRoot?.lifecycleRevision === lifecycleRevision &&
+            activeQuery.executionIntent !== 'refresh';
+        pendingFindRootRef.current = carriesRootReset ? { query: activeQuery, lifecycleRevision } : undefined;
+
         const requestRevision = ++queryRequestRef.current;
         let cancelled = false;
         const isCurrent = (): boolean =>
             !cancelled &&
-            currentContext.activeQuery === currentContextRef.current.activeQuery &&
+            activeQuery === currentContextRef.current.activeQuery &&
             requestRevision === queryRequestRef.current &&
             isOperationCurrent(lifecycleRevision);
         cancelPendingTableFocusIntent();
@@ -713,14 +756,14 @@ export const CollectionView = (): JSX.Element => {
         //    Next we need to load the ones we need.
         trpcClient.mongoClusters.collectionView.runFindQuery
             .query({
-                filter: currentContext.activeQuery.filter,
-                project: currentContext.activeQuery.project,
-                sort: currentContext.activeQuery.sort,
-                skip: currentContext.activeQuery.skip,
-                limit: currentContext.activeQuery.limit,
-                pageNumber: currentContext.activeQuery.pageNumber,
-                pageSize: currentContext.activeQuery.pageSize,
-                executionIntent: currentContext.activeQuery.executionIntent ?? 'pagination',
+                filter: activeQuery.filter,
+                project: activeQuery.project,
+                sort: activeQuery.sort,
+                skip: activeQuery.skip,
+                limit: activeQuery.limit,
+                pageNumber: activeQuery.pageNumber,
+                pageSize: activeQuery.pageSize,
+                executionIntent: activeQuery.executionIntent ?? 'pagination',
             })
             .then((response) => {
                 if (!isCurrent()) {
@@ -730,10 +773,10 @@ export const CollectionView = (): JSX.Element => {
                     showUnavailable(response.unavailable);
                     return;
                 }
-                cachedQueryRef.current = currentContext.activeQuery;
+                cachedQueryRef.current = activeQuery;
                 firstLoadDocumentCountRef.current = response.documentCount;
                 // Store document count for screen reader announcements (skip pagination)
-                if (currentContext.activeQuery.executionIntent !== 'pagination') {
+                if (activeQuery.executionIntent !== 'pagination') {
                     setCurrentQueryResults((prev) => ({ ...prev, documentCount: response.documentCount }));
                 }
 
@@ -742,7 +785,16 @@ export const CollectionView = (): JSX.Element => {
                 updateAutoCompletionData(requestRevision);
 
                 // 3. Load the data for the current view
-                getDataForView(currentContextRef.current.currentView);
+                const selectedView = currentContextRef.current.currentView;
+                if (isExplicitFind) {
+                    if (selectedView === Views.TABLE) {
+                        // Only a current Table response can commit Root with its page.
+                        pendingFindRootRef.current = { query: activeQuery, lifecycleRevision };
+                    } else {
+                        resetTablePath();
+                    }
+                }
+                getDataForView(selectedView);
 
                 // 4. Non-blocking Stage 1 prefetch to populate cache. Only on a
                 //    fresh query (initial/refresh): pagination keeps the same
@@ -750,7 +802,7 @@ export const CollectionView = (): JSX.Element => {
                 //    Stage 1+ data) stays valid and must not be reset. This
                 //    mirrors the reset effect's own intent gate, so the prefetch
                 //    fires exactly when the pipeline is being reset to `idle`.
-                const prefetchIntent = currentContext.activeQuery.executionIntent;
+                const prefetchIntent = activeQuery.executionIntent;
                 if (prefetchIntent === 'initial' || prefetchIntent === 'refresh') {
                     prefetchQueryInsights();
                 }
@@ -761,6 +813,8 @@ export const CollectionView = (): JSX.Element => {
                 if (!isCurrent()) {
                     return;
                 }
+                pendingFindRootRef.current = undefined;
+                setNavigationDisabled(true);
                 settleFirstLoad('failed');
                 const cause = error instanceof Error ? error.message : String(error);
                 const explained = await trpcClient.common.explainOperationFailure.query({ message: cause });
@@ -785,10 +839,49 @@ export const CollectionView = (): JSX.Element => {
     }, [currentContext.activeQuery]);
 
     useEffect(() => {
-        if (currentContext.currentView === Views.TABLE && currentContext.currentViewState?.currentPath) {
+        if (
+            currentContext.currentView === Views.TABLE &&
+            currentContext.currentViewState?.currentPath &&
+            !isCurrentTablePage(currentContext)
+        ) {
             getDataForView(currentContext.currentView);
         }
     }, [currentContext.currentViewState?.currentPath]);
+
+    function executeFindQuery(ui: 'button' | 'shortcut'): void {
+        if (beginOperation() === undefined) {
+            return;
+        }
+        const context = currentContextRef.current;
+        const query = context.queryEditor?.getCurrentQuery() ?? {
+            filter: '{  }',
+            project: '{  }',
+            sort: '{  }',
+            skip: 0,
+            limit: 0,
+        };
+
+        const activeQuery: CollectionViewContextType['activeQuery'] = {
+            ...context.activeQuery,
+            ...query,
+            queryText: query.filter, // deprecated: kept in sync with filter
+            pageNumber: 1,
+            executionIntent: 'initial',
+        };
+        explicitFindQueryRef.current = activeQuery;
+        setNavigationDisabled(true);
+        setCurrentContext((prev) => ({ ...prev, activeQuery }));
+
+        trpcClient.common.reportEvent
+            .mutate({
+                eventName: 'executeQuery',
+                properties: { ui },
+                measurements: { queryLength: query.filter.length },
+            })
+            .catch((error) => {
+                console.debug('Failed to report an event:', error);
+            });
+    }
 
     const handleViewChanged = (selection: Views): void => {
         if (beginOperation() === undefined) {
@@ -1078,17 +1171,26 @@ export const CollectionView = (): JSX.Element => {
         source: 'step-out-button' | 'mouse-back-button' | 'keyboard-backspace',
         origin?: HTMLElement,
     ): void {
+        const depth = (currentContextRef.current.currentViewState?.currentPath.length ?? 0) - 1;
+        navigateToDepth(depth, source, origin);
+    }
+
+    function navigateToDepth(
+        depth: number,
+        source: 'breadcrumb' | 'step-out-button' | 'mouse-back-button' | 'keyboard-backspace',
+        origin?: HTMLElement,
+    ): void {
         const context = currentContextRef.current;
         const path = context.currentViewState?.currentPath ?? [];
-        const field = path.at(-1);
+        const field = path[depth];
         if (context.currentView !== Views.TABLE || field === undefined) {
             return;
         }
-        if (beginOperation() === undefined) {
+        if (beginOperation() === undefined || navigationDisabled) {
             return;
         }
 
-        const newPath = path.slice(0, -1);
+        const newPath = path.slice(0, depth);
         if (origin) {
             // RDG has one header row; its first data row has aria-rowindex 2.
             const rowIdx = Number(origin.parentElement?.getAttribute('aria-rowindex')) - 2;
@@ -1347,55 +1449,13 @@ export const CollectionView = (): JSX.Element => {
                             <div className="primaryActionBar collectionQueryActionBar">
                                 <CollectionQueryActionBar
                                     variant={selectedTab === 'tab_result' ? 'documents' : 'queryInsights'}
+                                    onExecuteQuery={() => executeFindQuery('button')}
                                 />
                             </div>
                         )}
 
                         {selectedTab !== 'tab_indexes' && (
-                            <QueryEditor
-                                onExecuteRequest={() => {
-                                    if (beginOperation() === undefined) {
-                                        return;
-                                    }
-                                    // Get all query values from the editor at once
-                                    const query = currentContext.queryEditor?.getCurrentQuery() ?? {
-                                        filter: '{  }',
-                                        project: '{  }',
-                                        sort: '{  }',
-                                        skip: 0,
-                                        limit: 0,
-                                    };
-
-                                    setCurrentContext((prev) => ({
-                                        ...prev,
-                                        activeQuery: {
-                                            ...prev.activeQuery,
-                                            queryText: query.filter, // deprecated: kept in sync with filter
-                                            filter: query.filter,
-                                            project: query.project,
-                                            sort: query.sort,
-                                            skip: query.skip,
-                                            limit: query.limit,
-                                            pageNumber: 1,
-                                            executionIntent: 'initial',
-                                        },
-                                    }));
-
-                                    trpcClient.common.reportEvent
-                                        .mutate({
-                                            eventName: 'executeQuery',
-                                            properties: {
-                                                ui: 'shortcut',
-                                            },
-                                            measurements: {
-                                                queryLenth: query.filter.length,
-                                            },
-                                        })
-                                        .catch((error) => {
-                                            console.debug('Failed to report an event:', error);
-                                        });
-                                }}
-                            />
+                            <QueryEditor onExecuteRequest={() => executeFindQuery('shortcut')} />
                         )}
 
                         {selectedTab === 'tab_result' && (
@@ -1491,6 +1551,12 @@ export const CollectionView = (): JSX.Element => {
                                                 <DataViewPanelJSON
                                                     value={currentQueryResults?.jsonDocuments}
                                                     foldingRef={setJsonResultsFolding}
+                                                    onEscapeEditor={() => {
+                                                        const picker = viewPickerRef.current;
+                                                        if (picker && !picker.disabled) {
+                                                            picker.focus();
+                                                        }
+                                                    }}
                                                 />
                                             ),
                                             default: <div>error &apos;{currentContext.currentView}&apos;</div>,
@@ -1502,6 +1568,8 @@ export const CollectionView = (): JSX.Element => {
                                     <div className="toolbarTableNavigation">
                                         <ToolbarTableNavigation
                                             onLevelUp={(): void => handleStepUpRequest('step-out-button')}
+                                            onNavigateToDepth={(depth): void => navigateToDepth(depth, 'breadcrumb')}
+                                            navigationDisabled={navigationDisabled}
                                         />
                                     </div>
                                 )}

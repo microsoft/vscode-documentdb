@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
-import { getJsonFoldStartLines, type JsonFoldMode } from './jsonFolding';
+import { getJsonFoldTargets, type JsonFoldMode } from './jsonFolding';
 
 // eslint-disable-next-line import/no-internal-modules
 import type * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api';
@@ -51,10 +51,10 @@ export function useJsonFolding(
         });
     }, []);
 
-    // Resolves to the number of fold targets, or undefined when a newer request, an unmount, or an edit
-    // superseded this one.
+    // Resolves to the folding measurements, or undefined when the editor is unavailable or the
+    // collapse was superseded.
     const applyFolding = useCallback(
-        async (mode: JsonFoldMode): Promise<number | undefined> => {
+        async (mode: JsonFoldMode): Promise<Record<string, number> | undefined> => {
             const editor = editorRef.current;
             const model = editor?.getModel();
             if (!editor || !model) {
@@ -69,7 +69,7 @@ export function useJsonFolding(
 
             await unfold.run();
             if (mode === 'expanded') {
-                return 0;
+                return {};
             }
             if (request !== requestRef.current || editorRef.current !== editor || model.getVersionId() !== version) {
                 return undefined;
@@ -78,12 +78,12 @@ export function useJsonFolding(
             if (!fold) {
                 throw new Error('Monaco fold action is unavailable.');
             }
-            const selectionLines = getJsonFoldStartLines(model.getValue(), mode);
+            const { lines: selectionLines, omittedTargetCount } = getJsonFoldTargets(model.getValue(), mode);
             if (selectionLines.length > 0) {
                 // Fold exactly these ranges, independent of where the caret happens to be.
                 await fold.run({ levels: 1, selectionLines });
             }
-            return selectionLines.length;
+            return { foldTargetCount: selectionLines.length, omittedFoldTargetCount: omittedTargetCount };
         },
         [editorRef],
     );
@@ -93,12 +93,9 @@ export function useJsonFolding(
             const lineCount = editorRef.current?.getModel()?.getLineCount() ?? 0;
             const properties = { action: buttonActions[mode], ui: 'button' };
             void applyFolding(mode).then(
-                (foldTargetCount) => {
-                    if (reported && foldTargetCount !== undefined) {
-                        report(
-                            { ...properties, outcome: 'applied' },
-                            mode === 'expanded' ? { lineCount } : { lineCount, foldTargetCount },
-                        );
+                (measurements) => {
+                    if (reported && measurements !== undefined) {
+                        report({ ...properties, outcome: 'applied' }, { lineCount, ...measurements });
                     }
                 },
                 (error: unknown) => {

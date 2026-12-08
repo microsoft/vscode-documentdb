@@ -85,6 +85,29 @@ describe('toTreeNodes', () => {
         expect(tree.find((node) => node.value.type === 'null')?.value.display).toBe('null');
     });
 
+    it('preserves descending document order while sorting root and nested object fields with _id first', () => {
+        const tree = toTreeNodes([
+            {
+                zulu: true,
+                nested: { zulu: 1, _id: 'nested', alpha: 2 },
+                alpha: true,
+                _id: 20,
+            },
+            { _id: 10, value: true },
+        ]);
+        const roots = tree.filter((node) => node.parentKey === null);
+        expect(roots.map((node) => node.field)).toEqual(['20', '10']);
+
+        const rootChildren = tree.filter((node) => node.parentKey === roots[0].key);
+        expect(rootChildren.map((node) => node.field)).toEqual(['_id', 'alpha', 'nested', 'zulu']);
+        const nested = rootChildren.find((node) => node.field === 'nested');
+        expect(tree.filter((node) => node.parentKey === nested?.key).map((node) => node.field)).toEqual([
+            '_id',
+            'alpha',
+            'zulu',
+        ]);
+    });
+
     it('emits unambiguous positional path keys in preorder', () => {
         const document = { _id: 'stable', 'a.b': { '': null }, a: { b: false }, values: [{ x: 0 }] };
         const tree = toTreeNodes([document]);
@@ -131,6 +154,9 @@ describe('toTreeNodes', () => {
         expect(tree.filter((node) => node.parentKey === ten?.key)).toHaveLength(10);
         expect(tree.find((node) => node.field === 'ten[0]')?.key).toBe(JSON.stringify([0, 'ten', 0]));
         expect(tree.filter((node) => node.parentKey === eleven?.key)).toHaveLength(0);
+        expect(tree.filter((node) => node.parentKey === ten?.key).map((node) => node.field)).toEqual(
+            Array.from({ length: 10 }, (_, index) => `ten[${index}]`),
+        );
     });
 
     it('shows localized direct field and element counts for zero, one and many', () => {

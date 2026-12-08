@@ -6,5 +6,5 @@
 export { BSONTypes } from './BSONTypes.js';
 export { getKnownFields, type FieldEntry } from './getKnownFields.js';
 export { type JSONSchema, type JSONSchemaMap, type JSONSchemaRef } from './JSONSchema.js';
-export { SchemaAnalyzer, buildFullPaths, getPropertyNamesAtLevel } from './SchemaAnalyzer.js';
+export { SchemaAnalyzer, buildFullPaths, compareFieldNames, getPropertyNamesAtLevel } from './SchemaAnalyzer.js';
 export { valueToDisplayString } from './ValueFormatters.js';

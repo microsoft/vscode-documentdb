@@ -18,7 +18,7 @@ import { useTrpcClient } from '../../_integration/useTrpcClient';
 import { useViewLoadTelemetry } from '../../_integration/useViewLoadTelemetry';
 import { focusWithVisibleIndicator } from '../../components/accessibility';
 import { DisconnectedOverlay } from '../../components/DisconnectedOverlay';
-import { registerJsonFolding } from '../../components/jsonFolding';
+import { JSON_FOLDING_MAXIMUM_REGIONS, registerJsonFolding } from '../../components/jsonFolding';
 import { MonacoEditor } from '../../components/MonacoEditor';
 import { useJsonFolding } from '../../components/useJsonFolding';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
@@ -43,6 +43,7 @@ const monacoOptions = {
     },
     scrollBeyondLastLine: false,
     showFoldingControls: 'always',
+    foldingMaximumRegions: JSON_FOLDING_MAXIMUM_REGIONS,
     guides: { bracketPairs: 'active' },
 
     readOnly: false,

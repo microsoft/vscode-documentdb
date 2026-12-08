@@ -316,12 +316,22 @@ vi.mock('./components/resultsTab/DataViewPanelTable', async (importOriginal) => 
                                 activeQuery: {
                                     ...previous.activeQuery,
                                     pageNumber: previous.activeQuery.pageNumber + 1,
-                                    executionIntent: 'pagination',
                                 },
                             }))
                         }
                     >
                         Next page
+                    </button>
+                    <button
+                        type="button"
+                        onClick={(): void =>
+                            setContext((previous) => ({
+                                ...previous,
+                                activeQuery: { ...previous.activeQuery, pageNumber: 1 },
+                            }))
+                        }
+                    >
+                        Go to start
                     </button>
                 </div>
             );
@@ -344,10 +354,13 @@ vi.mock('./components/resultsTab/DataViewPanelJSON', async () => {
     const { useContext } = await import('react');
     const { CollectionViewContext: ActualContext } = await import('./collectionViewContext');
     return {
-        DataViewPanelJSON: (): React.JSX.Element => {
+        DataViewPanelJSON: ({ onEscapeEditor }: { readonly onEscapeEditor: () => void }): React.JSX.Element => {
             const [, setContext] = useContext(ActualContext);
             return (
                 <div>
+                    <button type="button" onClick={onEscapeEditor}>
+                        Escape JSON editor
+                    </button>
                     <button
                         type="button"
                         onClick={(): void =>
@@ -381,7 +394,11 @@ vi.mock('./components/resultsTab/DataViewPanelJSON', async () => {
     };
 });
 vi.mock('./components/toolbar/CollectionQueryActionBar', () => ({
-    CollectionQueryActionBar: (): React.JSX.Element => <div />,
+    CollectionQueryActionBar: ({ onExecuteQuery }: { readonly onExecuteQuery: () => void }): React.JSX.Element => (
+        <button type="button" onClick={onExecuteQuery}>
+            Find Query
+        </button>
+    ),
 }));
 vi.mock('./components/toolbar/ToolbarDocumentManipulation', () => ({
     ToolbarDocumentManipulation: (): React.JSX.Element => <div />,
@@ -389,21 +406,56 @@ vi.mock('./components/toolbar/ToolbarDocumentManipulation', () => ({
 vi.mock('../../components/ToolbarJsonFolding', () => ({
     ToolbarJsonFolding: (): React.JSX.Element => <div />,
 }));
-vi.mock('./components/toolbar/ToolbarTableNavigation', () => ({
-    ToolbarTableNavigation: ({ onLevelUp }: { readonly onLevelUp: () => void }): React.JSX.Element => (
-        <button type="button" onClick={onLevelUp}>
-            Level up
-        </button>
-    ),
-}));
+vi.mock('./components/toolbar/ToolbarTableNavigation', async () => {
+    const { useContext } = await import('react');
+    const { CollectionViewContext } = await import('./collectionViewContext');
+    return {
+        ToolbarTableNavigation: ({
+            onLevelUp,
+            onNavigateToDepth,
+            navigationDisabled,
+        }: {
+            readonly onLevelUp: () => void;
+            readonly onNavigateToDepth: (depth: number) => void;
+            readonly navigationDisabled: boolean;
+        }): React.JSX.Element => {
+            const [context] = useContext(CollectionViewContext);
+            return (
+                <>
+                    <output data-table-path>{JSON.stringify(context.currentViewState?.currentPath ?? [])}</output>
+                    <button type="button" disabled={navigationDisabled} onClick={onLevelUp}>
+                        Level up
+                    </button>
+                    <button type="button" disabled={navigationDisabled} onClick={() => onNavigateToDepth(0)}>
+                        Root Level
+                    </button>
+                </>
+            );
+        },
+    };
+});
 vi.mock('./components/toolbar/ToolbarViewNavigation', () => ({
     ToolbarViewNavigation: (): React.JSX.Element => <div />,
 }));
 vi.mock('./components/toolbar/ViewSwitcher', () => ({
-    ViewSwitcher: ({ focusTargetRef }: { readonly focusTargetRef?: Ref<HTMLButtonElement> }): React.JSX.Element => (
-        <button ref={focusTargetRef} type="button" aria-label="Select view type">
-            Table View
-        </button>
+    ViewSwitcher: ({
+        focusTargetRef,
+        onViewChanged,
+    }: {
+        readonly focusTargetRef?: Ref<HTMLButtonElement>;
+        readonly onViewChanged: (view: Views) => void;
+    }): React.JSX.Element => (
+        <>
+            <button ref={focusTargetRef} type="button" aria-label="Select view type">
+                Table View
+            </button>
+            <button type="button" onClick={() => onViewChanged(Views.TREE)}>
+                Switch to Tree
+            </button>
+            <button type="button" onClick={() => onViewChanged(Views.TABLE)}>
+                Switch to Table
+            </button>
+        </>
     ),
 }));
 vi.mock('./indexesTab/IndexesTab', () => ({ IndexesTab: (): React.JSX.Element => <div /> }));
@@ -941,6 +993,58 @@ describe('CollectionView native value Copy', (): void => {
         expect(copyGridCell).not.toHaveBeenCalled();
     });
 
+    it('keeps the nested page visible but blocks stale copy and up navigation after a failed Find', async (): Promise<void> => {
+        await render();
+        const displayed = {
+            ...nestedPage,
+            copyPageId,
+            rows: nestedPage.rows.map((row, copyRowIndex) => ({ ...row, copyRowIndex })),
+        };
+        const stepIn = await keyboardStepIn();
+        await act(async () => stepIn.resolve(displayed));
+        const startValueCopy = boundaries.latestTableProps?.startValueCopy;
+        expect(startValueCopy?.(address)).toEqual({});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(copyGridCell).toHaveBeenCalledExactlyOnceWith(address);
+        copyGridCell.mockClear();
+
+        const rpc = client.trpc.mongoClusters.collectionView;
+        rpc.getCurrentPageAsTable.query.mockClear();
+        rpc.runFindQuery.query.mockRejectedValueOnce(new Error('invalid filter'));
+        await click(button('Find Query'));
+
+        expect(client.trpc.common.displayErrorMessage.mutate).toHaveBeenCalledExactlyOnceWith({
+            message: 'Error while running the query',
+            modal: true,
+            cause: 'invalid filter',
+        });
+        expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+        expect(boundaries.latestTableProps?.page).toBe(displayed);
+        expect(boundaries.latestTableProps?.startValueCopy).toBeUndefined();
+        expect(startValueCopy?.(address)).toBeUndefined();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(copyGridCell).not.toHaveBeenCalled();
+
+        expect(button('Level up').disabled).toBe(true);
+        expect(button('Root Level').disabled).toBe(true);
+        await click(button('Level up'));
+        await click(button('Root Level'));
+        const cell = button('{...}');
+        await act(async () => {
+            cell.focus();
+            cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
+            cell.dispatchEvent(new MouseEvent('mousedown', { button: 3, bubbles: true, cancelable: true }));
+        });
+        expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+        expect(rpc.getCurrentPageAsTable.query).not.toHaveBeenCalled();
+
+        client.tableResults.push(rootPage);
+        await click(button('Execute query'));
+        expect(rpc.getCurrentPageAsTable.query).toHaveBeenCalledExactlyOnceWith([]);
+        expect(host.querySelector('[data-table-path]')?.textContent).toBe('[]');
+        expect(boundaries.latestTableProps?.page).toBe(rootPage);
+    });
+
     it('copies an existing Tree value with empty display text but not a label, absent node, or stale page', async (): Promise<void> => {
         const treePageId = 'tree-page';
         webviewConfiguration.initialDocumentView = Views.TREE;
@@ -970,6 +1074,166 @@ describe('CollectionView native value Copy', (): void => {
         expect(copyGridCell).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(0);
         expect(copyGridCell).toHaveBeenCalledExactlyOnceWith(treeAddress);
+    });
+
+    describe('CollectionView Find path reset', (): void => {
+        it.each([
+            ['Find Query', 'button'],
+            ['Execute query', 'shortcut'],
+        ])('commits Root once the new Table page arrives via %s', async (trigger, ui): Promise<void> => {
+            await render();
+            const stepIn = await keyboardStepIn();
+            await act(async () => stepIn.resolve(nestedPage));
+            const rpc = client.trpc.mongoClusters.collectionView;
+            rpc.getCurrentPageAsTable.query.mockClear();
+
+            client.tableResults.push(nestedPage);
+            await click(button('Next page'));
+            expect(rpc.getCurrentPageAsTable.query).toHaveBeenCalledExactlyOnceWith(['details']);
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+            rpc.getCurrentPageAsTable.query.mockClear();
+            rpc.runFindQuery.query.mockClear();
+
+            await click(button(trigger));
+            expect(rpc.runFindQuery.query).toHaveBeenCalledExactlyOnceWith({
+                filter: '{  }',
+                project: '{  }',
+                sort: '{  }',
+                skip: 0,
+                limit: 0,
+                pageNumber: 1,
+                pageSize: 50,
+                executionIntent: 'initial',
+            });
+            expect(client.trpc.common.reportEvent.mutate).toHaveBeenCalledWith({
+                eventName: 'executeQuery',
+                properties: { ui },
+                measurements: { queryLength: 4 },
+            });
+            expect(rpc.getCurrentPageAsTable.query).toHaveBeenCalledExactlyOnceWith([]);
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+            expect(boundaries.latestTableProps?.page).toBe(nestedPage);
+
+            await act(async () => client.tableRequests[0].resolve(rootPage));
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('[]');
+            expect(boundaries.latestTableProps?.page).toBe(rootPage);
+            expect(rpc.getCurrentPageAsTable.query).toHaveBeenCalledExactlyOnceWith([]);
+        });
+
+        it('carries a pending Find reset across pagination, but keeps the path on regular pagination', async (): Promise<void> => {
+            await render();
+            const stepIn = await keyboardStepIn();
+            await act(async () => stepIn.resolve(nestedPage));
+            await click(button('Find Query'));
+            const obsolete = client.tableRequests[0];
+            expect(obsolete?.path).toEqual([]);
+
+            const rpc = client.trpc.mongoClusters.collectionView;
+            await click(button('Next page'));
+            const current = client.tableRequests[1];
+            expect(current?.path).toEqual([]);
+            expect(rpc.runFindQuery.query).toHaveBeenLastCalledWith(
+                expect.objectContaining({ pageNumber: 2, executionIntent: 'initial' }),
+            );
+            await act(async () => obsolete.resolve({ ...rootPage, copyPageId: 'obsolete' }));
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+            expect(boundaries.latestTableProps?.page).toBe(nestedPage);
+
+            await act(async () => current.resolve(rootPage));
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('[]');
+            expect(boundaries.latestTableProps?.page).toBe(rootPage);
+            expect(client.tableRequests.map(({ path }) => path)).toEqual([[], []]);
+            client.tableRequests.length = 0;
+
+            const stepIntoFindResults = await keyboardStepIn();
+            await act(async () => stepIntoFindResults.resolve(nestedPage));
+            rpc.getCurrentPageAsTable.query.mockClear();
+            client.tableResults.push(nestedPage);
+            await click(button('Next page'));
+            expect(rpc.getCurrentPageAsTable.query).toHaveBeenCalledExactlyOnceWith(['details']);
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+            expect(boundaries.latestTableProps?.page).toBe(nestedPage);
+        });
+
+        it('commits Root on a same-query view-switch retry after the first Root page fails', async (): Promise<void> => {
+            await render();
+            const stepIn = await keyboardStepIn();
+            await act(async () => stepIn.resolve(nestedPage));
+            const runFind = client.trpc.mongoClusters.collectionView.runFindQuery.query;
+            runFind.mockClear();
+
+            await click(button('Find Query'));
+            const first = client.tableRequests[0];
+            expect(first?.path).toEqual([]);
+            await act(async () => first.reject(new Error('root page failed')));
+            expect(client.trpc.common.displayErrorMessage.mutate).toHaveBeenCalledExactlyOnceWith({
+                message: 'Error while loading the data',
+                modal: false,
+                cause: 'root page failed',
+            });
+            expect(button('Level up').disabled).toBe(true);
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+            expect(boundaries.latestTableProps?.page).toBe(nestedPage);
+
+            await click(button('Switch to Tree'));
+            await click(button('Switch to Table'));
+            const retry = client.tableRequests[1];
+            expect(retry?.path).toEqual([]);
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+            await act(async () => retry.resolve(rootPage));
+
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('[]');
+            expect(boundaries.latestTableProps?.page).toBe(rootPage);
+            expect(client.tableRequests.map(({ path }) => path)).toEqual([[], []]);
+            expect(runFind).toHaveBeenCalledTimes(1);
+        });
+
+        it('commits Root when Go to start retries a failed Root page on page one', async (): Promise<void> => {
+            await render();
+            const stepIn = await keyboardStepIn();
+            await act(async () => stepIn.resolve(nestedPage));
+            const runFind = client.trpc.mongoClusters.collectionView.runFindQuery.query;
+            runFind.mockClear();
+
+            await click(button('Find Query'));
+            const first = client.tableRequests[0];
+            expect(first.path).toEqual([]);
+            await act(async () => first.reject(new Error('root page failed')));
+
+            await click(button('Go to start'));
+            expect(runFind).toHaveBeenCalledTimes(2);
+            expect(runFind).toHaveBeenLastCalledWith(expect.objectContaining({ pageNumber: 1 }));
+            const retry = client.tableRequests[1];
+            expect(retry.path).toEqual([]);
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+            expect(boundaries.latestTableProps?.page).toBe(nestedPage);
+
+            await act(async () => retry.resolve(rootPage));
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('[]');
+            expect(boundaries.latestTableProps?.page).toBe(rootPage);
+        });
+
+        it('applies only the current Root page when switching views during a Find page load', async (): Promise<void> => {
+            await render();
+            const stepIn = await keyboardStepIn();
+            await act(async () => stepIn.resolve(nestedPage));
+            await click(button('Find Query'));
+            const obsolete = client.tableRequests[0];
+            expect(obsolete?.path).toEqual([]);
+
+            await click(button('Switch to Tree'));
+            await click(button('Switch to Table'));
+            const current = client.tableRequests[1];
+            expect(current?.path).toEqual([]);
+            await act(async () => obsolete.resolve({ ...rootPage, copyPageId: 'obsolete' }));
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+            expect(boundaries.latestTableProps?.page).toBe(nestedPage);
+
+            await act(async () => current.resolve(rootPage));
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('[]');
+            expect(boundaries.latestTableProps?.page).toBe(rootPage);
+            expect(client.tableRequests.map(({ path }) => path)).toEqual([[], []]);
+        });
     });
 
     it('reports a rejected copy mutation as an unexpected error', async (): Promise<void> => {
@@ -1116,6 +1380,16 @@ describe('CollectionView grid entry hint', (): void => {
         await pressEscape(treeCell, false);
         expect(document.activeElement).toBe(picker);
     });
+
+    it('returns focus to the view picker after escaping the JSON editor', async (): Promise<void> => {
+        await render();
+        await click(button('JSON view'));
+        const picker = button('Table View');
+
+        await click(button('Escape JSON editor'));
+
+        expect(document.activeElement).toBe(picker);
+    });
 });
 
 describe('TDD: CollectionView keyboard step-in focus intent', (): void => {
@@ -1142,11 +1416,12 @@ describe('TDD: CollectionView keyboard step-in focus intent', (): void => {
         await act(async () => failed.reject(new Error('table failed')));
         await flush();
 
-        await click(button('Execute query'));
+        await click(button('Next page'));
         const retry = client.tableRequests.shift();
         if (!retry) {
             throw new Error('Missing retry request');
         }
+        expect(retry.path).toEqual(failed.path);
         await act(async () => retry.resolve(nestedPage));
         await flush();
 
@@ -1156,7 +1431,7 @@ describe('TDD: CollectionView keyboard step-in focus intent', (): void => {
     it('cancels an old intent when a newer query claims the same destination path', async (): Promise<void> => {
         await render();
         const old = await keyboardStepIn();
-        await click(button('Execute query'));
+        await click(button('Next page'));
         const newer = client.tableRequests.shift();
         if (!newer) {
             throw new Error('Missing newer same-path request');

@@ -143,7 +143,7 @@ describe('Document View bound operations', () => {
         });
         expect(mocks.resolveBoundClient).toHaveBeenNthCalledWith(2, binding, { trigger: 'documentView' });
         expect(upsertDocument).toHaveBeenCalledExactlyOnceWith('database', 'collection', serializedId, document);
-        expect(viewPanelTitleSetter).toHaveBeenCalledWith(`database/collection/${serializedId}`);
+        expect(viewPanelTitleSetter).toHaveBeenCalledWith('database/collection/000000000000000000000001');
         expect(showConfirmationAsInSettings).toHaveBeenCalledOnce();
     });
 
@@ -165,7 +165,8 @@ describe('Document View bound operations', () => {
             });
 
             expect(await createCaller().saveDocument(input)).toMatchObject({ documentId: expectedId });
-            expect(viewPanelTitleSetter).toHaveBeenCalledWith(`database/collection/${expectedId}`);
+            const expectedTitleId = exactId instanceof Long ? exactId.toString() : String(exactId.value);
+            expect(viewPanelTitleSetter).toHaveBeenCalledWith(`database/collection/${expectedTitleId}`);
         },
     );
 

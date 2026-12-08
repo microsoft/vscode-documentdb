@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type FieldEntry, getKnownFields, SchemaAnalyzer } from '@documentdb-js/schema-analyzer';
-import { ObjectId } from 'bson';
+import { DBRef, ObjectId } from 'bson';
 
 describe('getKnownFields', () => {
     it('returns bsonType for primitive fields', () => {
@@ -126,5 +126,44 @@ describe('getKnownFields', () => {
 
         const ageField = fields.find((f: FieldEntry) => f.path === 'user.age');
         expect(ageField?.isSparse).toBe(true); // missing in doc2's user object
+    });
+
+    it('keeps a dominant DBRef leaf and traverses a later embedded object', () => {
+        const analyzer = SchemaAnalyzer.fromDocuments([
+            {
+                _id: new ObjectId(),
+                reference: new DBRef('items', new ObjectId()),
+                status: 'first',
+                wrapperOnly: new DBRef('items', new ObjectId()),
+            },
+            {
+                _id: new ObjectId(),
+                reference: new DBRef('items', new ObjectId()),
+                status: 'second',
+                wrapperOnly: new DBRef('items', new ObjectId()),
+            },
+            {
+                _id: new ObjectId(),
+                reference: { child: 'value' },
+                status: 'third',
+                wrapperOnly: new DBRef('items', new ObjectId()),
+            },
+        ]);
+
+        const fields = getKnownFields(analyzer.getSchema());
+
+        expect(fields.find((field) => field.path === 'reference')).toMatchObject({
+            type: 'object',
+            bsonType: 'dbref',
+            bsonTypes: ['dbref', 'object'],
+        });
+        expect(fields.find((field) => field.path === 'reference.child')).toMatchObject({
+            type: 'string',
+            bsonType: 'string',
+        });
+        expect(fields.find((field) => field.path === 'reference.child')?.isSparse).toBeUndefined();
+        expect(fields.find((field) => field.path === 'status')?.bsonType).toBe('string');
+        expect(fields.find((field) => field.path === 'wrapperOnly')?.bsonType).toBe('dbref');
+        expect(fields.some((field) => field.path.startsWith('wrapperOnly.'))).toBe(false);
     });
 });

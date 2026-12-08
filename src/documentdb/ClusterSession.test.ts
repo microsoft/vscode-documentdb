@@ -223,6 +223,20 @@ describe('ClusterSession Table pages', () => {
         expect(session.getGridCellCopyText({ ...address, pageId: replacement.copyPageId })).toBe('"replacement"');
     });
 
+    it('invalidates the nested copy page when the database rejects a Find', async () => {
+        runFindQuery.mockResolvedValueOnce([{ nested: { field: 'previous value' } }]);
+        await session.runFindQueryWithCache('db', 'copy', { project: '{ nested: 1, _id: 0 }' }, 1, 50);
+        const page = session.getCurrentPageAsTable(['nested']);
+        const address = { view: 'table', pageId: page.copyPageId, rowIndex: 0, columnIndex: 0 } as const;
+        expect(session.getGridCellCopyText(address)).toBe('"previous value"');
+
+        runFindQuery.mockRejectedValueOnce(new Error('invalid filter'));
+        await expect(
+            session.runFindQueryWithCache('db', 'copy', { filter: '{ invalid: true }' }, 1, 50, 'initial'),
+        ).rejects.toThrow('invalid filter');
+        expect(session.getGridCellCopyText(address)).toBeUndefined();
+    });
+
     function registerCopyMenu(): (command: string, context: object) => Promise<void> {
         const registerCommand = vi.spyOn(vscode.commands, 'registerCommand');
         registerGridClipboardCommands({ subscriptions: [] } as unknown as vscode.ExtensionContext);

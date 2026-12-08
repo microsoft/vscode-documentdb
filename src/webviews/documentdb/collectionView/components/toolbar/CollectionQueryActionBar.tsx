@@ -44,18 +44,19 @@ import { type CollectionViewWebviewConfigurationType } from '../../collectionVie
 
 export interface CollectionQueryActionBarProps {
     variant: 'documents' | 'queryInsights';
+    onExecuteQuery: () => void;
 }
 
-export const CollectionQueryActionBar = ({ variant }: CollectionQueryActionBarProps): JSX.Element => {
+export const CollectionQueryActionBar = ({ variant, onExecuteQuery }: CollectionQueryActionBarProps): JSX.Element => {
     return (
         <>
-            <QueryExecutionToolbar variant={variant} />
+            <QueryExecutionToolbar variant={variant} onExecuteQuery={onExecuteQuery} />
             <QuerySecondaryActions variant={variant} />
         </>
     );
 };
 
-const QueryExecutionToolbar = ({ variant }: CollectionQueryActionBarProps): JSX.Element => {
+const QueryExecutionToolbar = ({ variant, onExecuteQuery }: CollectionQueryActionBarProps): JSX.Element => {
     /**
      * Use the `useTrpcClient` hook to get the tRPC client
      */
@@ -63,58 +64,6 @@ const QueryExecutionToolbar = ({ variant }: CollectionQueryActionBarProps): JSX.
     const configuration = useConfiguration<CollectionViewWebviewConfigurationType>();
 
     const [currentContext, setCurrentContext] = useContext(CollectionViewContext);
-    const handleExecuteQuery = () => {
-        if (currentContext.lifecycle.beginOperation() === undefined) {
-            return;
-        }
-        // return to the root level
-        setCurrentContext((prev) => ({
-            ...prev,
-            currentViewState: {
-                ...prev.currentViewState,
-                currentPath: [],
-            },
-        }));
-
-        // execute the query - get all values from the query editor at once
-        const query = currentContext.queryEditor?.getCurrentQuery() ?? {
-            filter: '{  }',
-            project: '{  }',
-            sort: '{  }',
-            skip: 0,
-            limit: 0,
-        };
-
-        setCurrentContext((prev) => ({
-            ...prev,
-            activeQuery: {
-                ...prev.activeQuery,
-                queryText: query.filter, // deprecated: kept in sync with filter for backward compatibility
-                filter: query.filter,
-                project: query.project,
-                sort: query.sort,
-                skip: query.skip,
-                limit: query.limit,
-                pageNumber: 1,
-                executionIntent: 'initial',
-            },
-        }));
-
-        trpcClient.common.reportEvent
-            .mutate({
-                eventName: 'executeQuery',
-                properties: {
-                    ui: 'button',
-                },
-                measurements: {
-                    queryLength: query.filter.length,
-                },
-            })
-            .catch((error) => {
-                console.debug('Failed to report an event:', error);
-            });
-    };
-
     const handleRefreshResults = () => {
         if (currentContext.lifecycle.beginOperation() === undefined) {
             return;
@@ -179,7 +128,7 @@ const QueryExecutionToolbar = ({ variant }: CollectionQueryActionBarProps): JSX.
                 aria-label={l10n.t('Find Query: execute the current editor values')}
                 disabled={currentContext.isLoading}
                 icon={<PlayRegular />}
-                onClick={handleExecuteQuery}
+                onClick={onExecuteQuery}
                 appearance="primary"
             >
                 {l10n.t('Find Query')}
@@ -215,7 +164,7 @@ const QueryExecutionToolbar = ({ variant }: CollectionQueryActionBarProps): JSX.
  * wrapped in an Overflow container with two groups separated by a divider.
  * Items collapse into a "..." overflow menu when the toolbar is too narrow.
  */
-const QuerySecondaryActions = ({ variant }: CollectionQueryActionBarProps): JSX.Element => {
+const QuerySecondaryActions = ({ variant }: Pick<CollectionQueryActionBarProps, 'variant'>): JSX.Element => {
     const [currentContext, setCurrentContext] = useContext(CollectionViewContext);
     const trpcClient = useTrpcClient();
     const { beginOperation, isOperationCurrent, showUnavailable } = currentContext.lifecycle;
@@ -545,7 +494,9 @@ const CollectionMoreActionsMenu = ({
     handlePasteQuery,
     handleOpenQueryInPlayground,
     handleOpenQueryInShell,
-}: CollectionQueryActionBarProps & DocumentTransferActionsProps & QueryUtilityActionsProps): JSX.Element | null => {
+}: Pick<CollectionQueryActionBarProps, 'variant'> &
+    DocumentTransferActionsProps &
+    QueryUtilityActionsProps): JSX.Element | null => {
     const { ref, overflowCount, isOverflowing } = useOverflowMenu<HTMLButtonElement>();
     const dataGroupVisible = useIsOverflowGroupVisible('data');
 
