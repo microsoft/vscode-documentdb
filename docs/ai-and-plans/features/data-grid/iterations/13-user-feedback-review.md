@@ -27,8 +27,8 @@ Two rounds of manual testing feedback, received on 2026-12-08, assessed against 
 its tree matches the reviewed PR head `66b21c357` exactly). Every finding was traced in code.
 Finding F1 was also reproduced in Node with the real schema analyzer, js-bson and Zod.
 
-Nothing here is fixed yet. Line references are to `36ee81e16`. Each finding lists the cause, the
-solution options with their trade-offs, and a recommendation.
+At the time of this baseline review, nothing was fixed yet. Line references are to `36ee81e16`.
+Each finding lists the cause, the solution options with their trade-offs, and a recommendation.
 
 ### What testers confirmed working
 
@@ -67,6 +67,53 @@ Recorded 2026-12-08 in [decisions.md](../decisions.md):
 These are design decisions, not implemented fixes. For the other findings, see the
 [implementation scope and proposed follow-up](#implementation-scope-and-proposed-follow-up).
 
+## Work items
+
+| ID | Mapping / short title | Initial status |
+| --- | --- | --- |
+| WI-1 | F1/0017 own schema fields | Accepted — queued |
+| WI-2 | F4/0020 object schema traversal | Accepted — queued |
+| WI-3 | F2 + F3/0020 Find execution and failure state (subject to stop condition) | Accepted — queued |
+| WI-4 | F8/0023 Tree ordering | Accepted — queued |
+| WI-5 | F9/0020 header keyboard menu | Accepted — queued |
+| WI-6 | F12/0020 Tree double click | Accepted — queued |
+| WI-7 | F14/0020 invalid date display and copy | Accepted — queued |
+| WI-8 | F15/0020 Document Editor ID titles | Accepted — queued |
+| WI-9 | badges/0021+0024 type labels and visual hover | Accepted — queued |
+| WI-10 | F11/0026 shared start line | Accepted — queued |
+| WI-11 | F6/0025 capped shared JSON range selection | Accepted — queued |
+| WI-12 | F13/0028 fixed Table breadcrumbs | Accepted — queued |
+| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Accepted — queued |
+
+F5 + F10, the retain-last-usable-page follow-up, #1182, #1186, and backport/release work are out
+of scope for these work items.
+
+### WI-1 — F1/0017 — Own schema fields
+
+### WI-2 — F4/0020 — Object schema traversal
+
+### WI-3 — F2 + F3/0020 — Find execution and failure state
+
+### WI-4 — F8/0023 — Tree ordering
+
+### WI-5 — F9/0020 — Header keyboard menu
+
+### WI-6 — F12/0020 — Tree double click
+
+### WI-7 — F14/0020 — Invalid date display and copy
+
+### WI-8 — F15/0020 — Document Editor ID titles
+
+### WI-9 — badges/0021+0024 — Type labels and visual hover
+
+### WI-10 — F11/0026 — Shared start line
+
+### WI-11 — F6/0025 — Capped shared JSON range selection
+
+### WI-12 — F13/0028 — Fixed Table breadcrumbs
+
+### WI-13 — F7/0027 — Unhandled Escape experiment, real-webview gate
+
 ## Summary
 
 | #   | Finding                                                                  | Severity | Origin                   | Direction                                  |
@@ -75,12 +122,12 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Decided: reset path only on success        |
 | F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Decided: one execute path (with F2)        |
 | F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Decided: match on `x-bsonType`             |
-| F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Decided: hybrid Extended JSON; badges 0021 |
+| F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Decided: cap provider and toolbar together |
 | F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Test unhandled Escape; B is the fallback   |
 | F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Decided: same order as the Table           |
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Decided: keyboard bridge for headers       |
-| F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Decided: `promoteValues: false`            |
+| F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Decided: one range, both commands          |
 | F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Decided: ignore repeated clicks            |
 | F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: fixed-count Fluent overflow menu  |
