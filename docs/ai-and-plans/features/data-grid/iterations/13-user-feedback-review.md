@@ -141,7 +141,8 @@ the leader verified exact ordering with high confidence from tests. The schema a
 first. The Tree index no longer sorts sibling lists, so document and array order is kept; the
 ten-element expansion cap and projection behavior are unchanged. Two tests were added and the prior
 sorting test was updated for the approved behavior while retaining parent associations. Package
-build and 32 focused tests passed.
+build and 32 focused tests passed. Follow-up commit `f2cb8e013` passed 21 focused tests and
+preserved keyboard, copy and focus behavior.
 
 ### WI-5 — F9/0020 — Header keyboard menu
 
@@ -164,7 +165,8 @@ keyboard activation retain their detail-0 behavior. Checks: one component regres
 `npx vitest run src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelTree.test.tsx`.
 No localization strings changed. L2 verification on deep nesting and in the dark theme passed:
 the first Tree Field cell double-click expanded once. Manual real-Tree row double-click verification
-remains pending.
+remains pending. Follow-up commit `1923b9954` passed 9 focused tests; the change is documented as
+pointer-only and the mock comment was updated.
 
 ### WI-7 — F14/0020 — Invalid date display and copy
 
@@ -181,7 +183,8 @@ the host refuses, but the invalid value is never written.
 Checks: 29 focused tests across `formatGridValue.test.ts`, `toTablePage.test.ts`, and
 `toTreeNodes.test.ts` passed, with seven added formatter cases and focused display assertions.
 The localization keys `Invalid Date` and
-`Cannot copy a value that contains an invalid date.` remain pending in l10n. No issues were filed.
+`Cannot copy a value that contains an invalid date.` were added to the localization bundle in
+commit `fe04a2295`. No issues were filed.
 
 ### WI-8 — F15/0020 — Document Editor ID titles
 
@@ -255,7 +258,7 @@ of a seven-level path at 366 px showed three visible breadcrumb buttons, ellipsi
 against a 1336 px control and preserved its full name, opened an ordered menu with Enter, and
 navigated depth 3 from the second repeated label. The operator tested this in the real workbench
 on 2026-12-08; no failure was reported.
-One new l10n string, `Show parent levels`, is deferred to Case 2.
+One new l10n string, `Show parent levels`, is covered by generated commit `fe04a2295`.
 
 ### WI-13 — F7/0027 — Unhandled Escape experiment, real-webview gate
 
@@ -872,6 +875,12 @@ belongs in one dedicated issue, not in this feedback patch.
 
 - Done: [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182#issuecomment-7510772890)
   now covers the Collection View JSON view and copy formats (F5 + F10 decision).
+- Draft/no AI pre-review. Case 2 evidence: ordered `l10n` PASS, `prettier-fix` PASS,
+  `l10n:check` PASS, `lint` initially FAIL then PASS, `build` PASS,
+  `typecheck:tests` PASS, Vitest initially reported 4 stale Tree ordering failures then
+  PASS 493/493 files with 11,395 passed and 1 skipped, and `package` PASS. Only the lint
+  rerun and full Vitest rerun ran on `f2cb8e013`. Generated commits:
+  `fe04a2295`, `3680a6ff7`.
 - Consolidated manual test status:
   - Start **Local F5 Default: Launch Extension (Vite)**.
   - WI-13: code complete at `a15ad8528`; operator real fallback retest passed. Its first Escape
