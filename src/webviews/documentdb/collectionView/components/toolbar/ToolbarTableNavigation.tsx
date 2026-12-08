@@ -17,46 +17,20 @@ import {
 import { ArrowUp16Filled } from '@fluentui/react-icons';
 import * as l10n from '@vscode/l10n';
 import { Fragment, useContext } from 'react';
-import { useTrpcClient } from '../../../../_integration/useTrpcClient';
 import { CollectionViewContext, Views } from '../../collectionViewContext';
 
 interface ToolbarTableNavigationProps {
     readonly onLevelUp: () => void;
+    readonly onNavigateToDepth: (depth: number) => void;
+    readonly navigationDisabled: boolean;
 }
 
-export const ToolbarTableNavigation = ({ onLevelUp }: ToolbarTableNavigationProps): React.JSX.Element => {
-    /**
-     * Use the `useTrpcClient` hook to get the tRPC client
-     */
-    const trpcClient = useTrpcClient();
-
-    const [currentContext, setCurrentContext] = useContext(CollectionViewContext);
-
-    function jumpToLevel(level: number) {
-        const newPath = currentContext.currentViewState?.currentPath.slice(0, level) ?? [];
-
-        setCurrentContext({
-            ...currentContext,
-            currentViewState: {
-                ...currentContext.currentViewState,
-                currentPath: newPath,
-            },
-        });
-
-        trpcClient.common.reportEvent
-            .mutate({
-                eventName: 'stepIn',
-                properties: {
-                    source: 'breadcrumb',
-                },
-                measurements: {
-                    depth: newPath.length ?? 0,
-                },
-            })
-            .catch((error) => {
-                console.debug('Failed to report an event:', error);
-            });
-    }
+export const ToolbarTableNavigation = ({
+    onLevelUp,
+    onNavigateToDepth,
+    navigationDisabled,
+}: ToolbarTableNavigationProps): React.JSX.Element => {
+    const [currentContext] = useContext(CollectionViewContext);
 
     type Item = {
         key: number;
@@ -80,6 +54,7 @@ export const ToolbarTableNavigation = ({ onLevelUp }: ToolbarTableNavigationProp
                     onClick={onLevelUp}
                     icon={<ArrowUp16Filled />}
                     disabled={
+                        navigationDisabled ||
                         currentContext.currentView !== Views.TABLE ||
                         currentContext.currentViewState?.currentPath === undefined ||
                         currentContext.currentViewState?.currentPath.length === 0
@@ -97,7 +72,8 @@ export const ToolbarTableNavigation = ({ onLevelUp }: ToolbarTableNavigationProp
                             <BreadcrumbItem>
                                 <BreadcrumbButton
                                     current={isLast}
-                                    onClick={isLast ? undefined : () => jumpToLevel(index)}
+                                    disabled={navigationDisabled && !isLast}
+                                    onClick={isLast ? undefined : () => onNavigateToDepth(index)}
                                 >
                                     {item.item}
                                 </BreadcrumbButton>
