@@ -14,7 +14,6 @@
 > - 🐞 **Found a bug or missing a feature?** [Open an issue](https://github.com/microsoft/vscode-documentdb/issues/new)
 > - 💡 **Want to help?** Pick an [open issue](https://github.com/microsoft/vscode-documentdb/issues), read the [contributing guide](./CONTRIBUTING.md) and send a pull request
 > - ⭐ **Like it?** Star the repository, it helps others find the project
-> - 📰 **What's new:** [release notes](https://microsoft.github.io/vscode-documentdb/release-notes/1.0)
 
 <!-- endregion exclude-from-marketplace -->
 
