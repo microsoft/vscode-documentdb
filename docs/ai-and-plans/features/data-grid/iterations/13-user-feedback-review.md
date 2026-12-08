@@ -69,32 +69,48 @@ These are design decisions, not implemented fixes. For the other findings, see t
 
 ## Work items
 
-| ID | Mapping / short title | Initial status |
-| --- | --- | --- |
-| WI-1 | F1/0017 own schema fields | Accepted — queued |
-| WI-2 | F4/0020 object schema traversal | Accepted — queued |
-| WI-3 | F2 + F3/0020 Find execution and failure state (subject to stop condition) | Accepted — queued |
-| WI-4 | F8/0023 Tree ordering | Accepted — queued |
-| WI-5 | F9/0020 header keyboard menu | Accepted — queued |
-| WI-6 | F12/0020 Tree double click | Accepted — queued |
-| WI-7 | F14/0020 invalid date display and copy | Accepted — queued |
-| WI-8 | F15/0020 Document Editor ID titles | Accepted — queued |
-| WI-9 | badges/0021+0024 type labels and visual hover | Accepted — queued |
-| WI-10 | F11/0026 shared start line | Accepted — queued |
-| WI-11 | F6/0025 capped shared JSON range selection | Accepted — queued |
-| WI-12 | F13/0028 fixed Table breadcrumbs | Accepted — queued |
-| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Accepted — queued |
+| ID | Mapping / short title | Status | Coding model |
+| --- | --- | --- | --- |
+| WI-1 | F1/0017 own schema fields | Done — 2026-12-08, commit `134dcca5e` | mai-code-2 |
+| WI-2 | F4/0020 object schema traversal | Accepted — queued | mai-code-2 |
+| WI-3 | F2 + F3/0020 Find execution and failure state (subject to stop condition) | Accepted — queued | gpt-6.2-sol |
+| WI-4 | F8/0023 Tree ordering | Deferred — escalated; operator unavailable for first 60 min | mai-code-2 |
+| WI-5 | F9/0020 header keyboard menu | Accepted — queued | mai-code-2 |
+| WI-6 | F12/0020 Tree double click | Accepted — queued | mai-code-2 |
+| WI-7 | F14/0020 invalid date display and copy | Accepted — queued | mai-code-2 |
+| WI-8 | F15/0020 Document Editor ID titles | Accepted — queued | mai-code-2 |
+| WI-9 | badges/0021+0024 type labels and visual hover | Accepted — queued | mai-code-2 |
+| WI-10 | F11/0026 shared start line | Accepted — queued | mai-code-2 |
+| WI-11 | F6/0025 capped shared JSON range selection | Accepted — queued | gpt-6.2-sol |
+| WI-12 | F13/0028 fixed Table breadcrumbs | Accepted — queued | mai-code-2 |
+| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Accepted — queued | mai-code-2 |
+
+The coding-model assignments above are approved and confirmed by the advisor; no assignments changed.
 
 F5 + F10, the retain-last-usable-page follow-up, #1182, #1186, and backport/release work are out
 of scope for these work items.
 
 ### WI-1 — F1/0017 — Own schema fields
 
+**Done (2026-12-08), commit `134dcca5e`:** Operator approval for 0017 and leader preservation of
+missing false paths (high confidence: existing behavior and passing regression); model
+mai-code-2. Added one shared own lookup/creation helper with enumerable, configurable and writable
+properties for root and nested paths; `getSchemaAtPath` ignores inherited keys and preserves own
+false branches. Scope was limited to this schema fix: no schema shape/API change and no new l10n
+strings. Checks: package build and 47 tests passed across three focused files, including two
+reserved-field/path tests.
+
 ### WI-2 — F4/0020 — Object schema traversal
 
 ### WI-3 — F2 + F3/0020 — Find execution and failure state
 
 ### WI-4 — F8/0023 — Tree ordering
+
+**Deferred, escalated:** WI-4 is parked because reusing the exact existing Table comparator from
+the published `@documentdb-js/schema-analyzer` package requires approving an additive export.
+The options are to export the shared comparator or keep the package API unchanged and use a private
+Tree comparator with identical behavior. The advisor and leader recommend exporting the shared
+comparator to avoid ordering drift. No implementation of either option is approved or made.
 
 ### WI-5 — F9/0020 — Header keyboard menu
 
@@ -118,14 +134,14 @@ of scope for these work items.
 
 | #   | Finding                                                                  | Severity | Origin                   | Direction                                  |
 | --- | ------------------------------------------------------------------------ | -------- | ------------------------ | ------------------------------------------ |
-| F1  | `__proto__` field pollutes `Object.prototype`; reserved names fail query | High     | Pre-existing (v1.1.0)    | Decided: own-property schema maps          |
+| F1  | `__proto__` field pollutes `Object.prototype`; reserved names fail query | High     | Pre-existing (v1.1.0)    | Done — commit `134dcca5e`                 |
 | F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Decided: reset path only on success        |
 | F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Decided: one execute path (with F2)        |
 | F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Decided: match on `x-bsonType`             |
 | F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Decided: cap provider and toolbar together |
 | F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Test unhandled Escape; B is the fallback   |
-| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Decided: same order as the Table           |
+| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Deferred — escalated; package API gate     |
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Decided: keyboard bridge for headers       |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Decided: one range, both commands          |
@@ -137,6 +153,8 @@ of scope for these work items.
 ## Findings
 
 ### F1 - `__proto__` and reserved field names in the schema analyzer
+
+**Status: Done (2026-12-08), commit `134dcca5e`.**
 
 **Report.** A document with a top-level `__proto__` field pollutes `Object.prototype` in the
 extension host. If such a query runs before the first copy in the window, every cell copy fails
@@ -403,6 +421,8 @@ passes; otherwise use [0020](../decisions.md#0020---user-feedback-review-outcome
 Escape pressed again after the widget closes still leaves the editor, as today.
 
 ### F8 - Tree View ignores the query sort
+
+**Status: Deferred — escalated, awaiting the package API gate.**
 
 **Report.** With sort `{age: -1}`, Table shows 39, 38, 37… while Tree shows 10, 11 … 5, 50 … 9.
 
