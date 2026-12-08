@@ -132,6 +132,12 @@ pagination and retry. A separate L2 late-query dark run passed 5 assertions. No 
 were added or removed. The real-workbench failed-Find test kept position and breadcrumbs. Value
 copy, step-out and retry in the failed-Find state were not reported.
 
+**Follow-up (2026-12-08), commit `269b58ca3`:** At the operator's request, simplified the retry
+guard after the advisor identified a page-one edge case. **Go to start** now carries an
+acknowledged Find's pending Root reset even when the page number does not change. New Finds,
+Refresh, and connection loss still do not carry that reset. The new regression requested the old
+nested path before the fix; afterward, build and all 44 Collection View tests passed.
+
 ### WI-4 — F8/0023 — Tree ordering
 
 **Done (2026-12-08), commit `14d996752`:** Operator approved the additive export after the package
