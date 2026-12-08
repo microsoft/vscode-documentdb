@@ -400,6 +400,10 @@ export const DocumentView = (): JSX.Element => {
                     showUnavailable(response.unavailable);
                     return;
                 }
+                if ('overwriteDeclined' in response) {
+                    // The user kept the existing document; the edits stay so the _id can be changed.
+                    return;
+                }
                 configuration.documentId = response.documentId;
                 pendingDocumentIdRef.current = response.documentId;
                 if (editorRevision !== editorRevisionRef.current) {

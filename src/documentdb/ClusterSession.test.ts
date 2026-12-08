@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BSONRegExp, BSONSymbol, EJSON, Int32, Long, ObjectId } from 'bson';
+import { BSON, BSONRegExp, BSONSymbol, Double, EJSON, Int32, Long, ObjectId } from 'bson';
 import { type Document } from 'mongodb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
@@ -371,6 +371,25 @@ describe('ClusterSession Table pages', () => {
         await session.deleteDocuments('db', 'delete', ['"first"']);
         expect(session.getGridCellCopyText({ ...address, rowIndex: 0 })).toBeUndefined();
         expect(session.getGridCellCopyText({ ...address, rowIndex: 1 })).toBe('"second"');
+    });
+
+    it('reconciles an exact unsafe-integer Double ID with its promoted cached row after delete', async () => {
+        const promotedDocument = BSON.deserialize(
+            BSON.serialize({ _id: new Double(1000000000000000128), name: 'first' }),
+        );
+        runFindQuery.mockResolvedValue([promotedDocument, { _id: 'second', name: 'second' }]);
+        await session.runFindQueryWithCache('db', 'delete', {}, 1, 50);
+        const page = session.getCurrentPageAsTable([]);
+        const address = { view: 'table', pageId: page.copyPageId, columnIndex: 1 } as const;
+        const canonical = '{"$numberDouble":"1000000000000000128.0"}';
+        expect(page.rows[0].documentId).toBe(canonical);
+        expect(page.rows.map((row) => row.copyRowIndex)).toEqual([0, 1]);
+
+        await expect(session.deleteDocuments('db', 'delete', [canonical])).resolves.toBe(true);
+
+        expect(session.getGridCellCopyText({ ...address, rowIndex: 0 })).toBeUndefined();
+        expect(session.getGridCellCopyText({ ...address, rowIndex: 1 })).toBe('"second"');
+        expect(session.getCurrentPageAsTable([]).rows.map((row) => row.documentId)).toEqual(['"second"']);
     });
 
     it('keeps a newer page copyable when an older query finishes late', async () => {

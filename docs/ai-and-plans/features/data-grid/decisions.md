@@ -24,7 +24,10 @@ implementation remains subject to the planned work items and later gates.
 | 0010 | Additive projection header hints                  | Accepted                  | Selected headers remain on empty projected pages      | 2026-12-03 | #1171 |
 | 0011 | Synchronous native value Copy                     | Partly superseded by 0012 | Page carries shell literals; custom shortcut removed  | 2026-12-04 | —     |
 | 0012 | Native value Copy uses a host clipboard write     | Accepted                  | Placeholder only in remote sessions                   | 2026-12-07 | —     |
-| 0013 | JSON folding follows structure in both editors    | Accepted                  | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
+| 0013 | Document View hybrid Extended JSON and exact IDs  | Accepted                  | Format choice deferred to #1182                       | 2026-12-08 | #1184 |
+| 0014 | Fail closed on lossy document actions             | Accepted                  | Original BSON identity and editing deferred to #1186  | 2026-12-07 | #1184 |
+| 0015 | Confirm before an edited `_id` replaces another   | Accepted                  | Check-then-write race window accepted                 | 2026-12-07 | #1184 |
+| 0016 | JSON folding follows structure in both editors    | Accepted                  | Collection View also drops indentation folding        | 2026-12-07 | #1181 |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -502,7 +505,109 @@ gate.
 - Implementation and manual gates are tracked in the
   [development plan](./iterations/11-native-copy-host-write-plan.md).
 
-## 0013 - JSON folding follows structure in both editors
+## 0013 - Document View hybrid Extended JSON and exact IDs
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Raised by:** #1145, contributed in #1148
+
+### Question
+
+How should the Document View render and parse a document so that a save does not change numeric
+BSON types (`Long(5)` and `Double(1)` became `Int32`) or round a `Long` above 2^53?
+
+### Decision
+
+The operator accepted the hybrid approach from #1148 ("1 is acceptable, but needs to be fixed")
+and finalized it in #1184:
+
+- Read documents with `promoteValues: false` and render relaxed Extended JSON, except that
+  `Long` values and whole-number `Double` values (including `-0`) keep their canonical wrappers,
+  `{"$numberLong": "…"}` and `{"$numberDouble": "1.0"}`. `Int32` and fractional `Double` values
+  stay plain numbers. Numbers inside `DBRef` and `Code` scopes follow the same rule, and an own
+  `__proto__` field is kept as data.
+- Parse the editor text, and every stringified `_id`, as canonical Extended JSON
+  (`relaxed: false`). The grid and the Document View both send canonical `_id` strings, so
+  `Long` and whole-number `Double` `_id`s now round-trip exactly and grid rows with such `_id`s
+  get row actions.
+
+### Rationale and alternatives
+
+- **Canonical Extended JSON everywhere:** lossless but wraps every number, which makes ordinary
+  documents hard to read and edit.
+- **Shell syntax** (`Long("…")`, `Double(1.0)`, `Int32(7)`): familiar and short, but not JSON. It
+  needs its own formatter, a parser that never runs code, and editor support. The operator moved
+  it to #1182 as one of several selectable rendering formats rather than part of this fix.
+- **Keep the original BSON and apply only edited fields:** precise, but needs a diff and merge
+  layer between the editor text and the stored document.
+- **No change:** silently changes stored types and loses precision.
+
+### Consequences
+
+- A plain integer typed outside the Int32 range, such as `3000000000`, is saved as `Long`
+  (previously `Double`). A `Double` must be written as `{"$numberDouble": "…"}`.
+- `parseDocumentId` returns BSON wrappers (`Int32`, `Long`, `Double`) for numeric `_id`s instead
+  of JavaScript numbers; the driver matches them as before.
+- 2026-12-07: A promoted whole-number `Double` with magnitude greater than 2^53 can
+  canonical-encode as an inexact `Long`. `stringifyDocumentId` restores `Double` wrappers,
+  including inside composite IDs, for row actions and local delete reconciliation.
+  Long promotion includes ±2^53, where `Long` and `Double` are ambiguous; canonical
+  `$numberLong` encoding at that boundary is unchanged.
+
+## 0014 - Fail closed on lossy document actions
+
+**Status:** Accepted · **Date:** 2026-12-07 · **Raised by:** Data-loss review of #1184
+
+The operator chose to keep hybrid Extended JSON and refuse unsafe operations in this PR.
+A self-consistent Extended JSON string is not proof of the original `_id`: a promoted Double
+inside a `Code` scope can already represent a different number by the time the string is parsed.
+Likewise, replacing an entire document can discard untouched fields if a literal embedded
+object is mistaken for a BSON wrapper. Canonical display alone fixes neither problem.
+
+Keep unsafe rows browsable without actions; preserve regex flags; refuse ambiguous stored
+objects and unsafe numeric edits before replacement. The trade-off is that some valid data
+cannot be edited in Document View. The operator chose to track the alternatives together in
+[#1186](https://github.com/microsoft/vscode-documentdb/issues/1186): carry the exact action
+identity separately and retain original BSON so only explicit edits change. Coordinate that
+work with [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182) rather than
+redesigning the editor or changing its default format in this fix.
+
+## 0015 - Confirm before an edited `_id` replaces another document
+
+**Status:** Accepted · **Date:** 2026-12-07 · **Raised by:** Data-loss review of #1184
+
+### Question
+
+A Document View save replaces (upserts) the document with the `_id` in the editor. If the
+user edits the `_id` to one that another document already has, that document is silently
+overwritten, and the originally opened document stays unchanged. The same happens when a
+new document is given an existing `_id`. Should `_id` edits be blocked?
+
+### Decision
+
+No. Editing `_id` stays allowed: the operator uses it to create several documents with the
+same content. Instead, when the editor `_id` differs from the view's own ID (the opened or
+preallocated ID that the webview already sends), the save first asks the server whether
+**another** document has the target `_id`: `{ _id: { $eq: target, $ne: original } }`. If one
+exists, a modal asks whether to overwrite it. Declining keeps the edits in the editor and
+writes nothing. Without a conflict, the check and the write run in one bound operation, so
+an unchanged `_id` costs no extra query.
+
+The server compares the IDs, so an `_id` opened from the promoted grid (`Long(5)` sent as
+`{"$numberInt":"5"}`) is not reported as a different document.
+
+### Rejected alternatives
+
+- **Block `_id` edits:** breaks the copy workflow.
+- **Insert-only for a changed `_id`:** refuses the save instead of letting the user choose.
+
+### Consequences
+
+- A document inserted with the target `_id` between the check and the write can still be
+  replaced. The operator accepted this narrow window to avoid extra scaffolding; concurrent
+  replacement in general remains with [#1186](https://github.com/microsoft/vscode-documentdb/issues/1186).
+- Telemetry on the save event records `idChanged`, and `overwriteConfirmed` when the modal
+  was shown; a declined overwrite is reported as `Canceled`.
+
+## 0016 - JSON folding follows structure in both editors
 
 **Status:** Accepted · **Date:** 2026-12-07 · **PR:** #1181 · **Raised by:** operator review of #1181
 
