@@ -139,8 +139,9 @@ values before changing the nested path.
 Level Up returns one level. The ancestor breadcrumb jumps to that level, and Root Level returns to
 the document root. The localized help beside the navigation controls explains these actions.
 Find from the button or keyboard shortcut uses explicit Find identity. A successful Table page
-commits Root together with that page; ordinary pagination keeps the current path, and only a
-compatible page-number or page-size change may carry a pending acknowledged Find Root reset.
+commits Root together with that page. Ordinary pagination keeps the current path, but can carry a
+pending reset from an acknowledged Find, even when retrying the same page. A new Find, Refresh, or
+connection loss does not carry that reset.
 If Find itself fails, the prior nested path and page remain visible but stale; value copy,
 document actions and nested navigation are disabled until Find runs again. Header, field and
 type label copy remains available. If Find succeeds but the initial Root page load fails,

@@ -275,8 +275,8 @@ Running Find with the button or **Ctrl/Cmd+Enter** returns the Table to Root whe
 its page load successfully. If Find itself fails, the previous nested path and page stay visible
 but are stale; value copy, document actions and nested navigation are disabled. Run Find again to
 retry. Header, Field and Type label copy remains available. If Find succeeds but the initial Root
-page load fails, switch views and return to Table to retry that pending Root page without rerunning
-Find.
+page load fails, use **Go to start** to retry from the first page, or switch views and return to
+Table to retry the pending Root page without rerunning Find.
 
 In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
 The chevron button beside the field also toggles expansion. New results start collapsed. If a

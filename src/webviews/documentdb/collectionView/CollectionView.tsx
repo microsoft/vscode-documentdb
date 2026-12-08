@@ -717,21 +717,12 @@ export const CollectionView = (): JSX.Element => {
         const activeQuery = currentContext.activeQuery;
         const isExplicitFind = explicitFindQueryRef.current === activeQuery;
         const pendingRoot = pendingFindRootRef.current;
-        const pendingQuery = pendingRoot?.query;
-        // The pager clones the previous intent. Only page changes can carry an acknowledged Find's Root reset.
+        // After Find is acknowledged, only pagination can update the query without starting another Find or Refresh.
+        // This includes a retry of the same page, such as Go to start on page one.
         const carriesRootReset =
             !isExplicitFind &&
             pendingRoot?.lifecycleRevision === lifecycleRevision &&
-            pendingQuery !== undefined &&
-            activeQuery.executionIntent !== 'refresh' &&
-            activeQuery.executionIntent === pendingQuery.executionIntent &&
-            activeQuery.queryText === pendingQuery.queryText &&
-            activeQuery.filter === pendingQuery.filter &&
-            activeQuery.project === pendingQuery.project &&
-            activeQuery.sort === pendingQuery.sort &&
-            activeQuery.skip === pendingQuery.skip &&
-            activeQuery.limit === pendingQuery.limit &&
-            (activeQuery.pageNumber !== pendingQuery.pageNumber || activeQuery.pageSize !== pendingQuery.pageSize);
+            activeQuery.executionIntent !== 'refresh';
         pendingFindRootRef.current = carriesRootReset ? { query: activeQuery, lifecycleRevision } : undefined;
 
         const requestRevision = ++queryRequestRef.current;

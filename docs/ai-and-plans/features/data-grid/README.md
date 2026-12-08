@@ -60,10 +60,11 @@ released extension version or completion of the remaining handover gates.
   lossy Extended JSON edits rather than replacing the original document; see
   [decision 0014](./decisions.md#0014---fail-closed-on-lossy-document-actions).
 - Find uses one explicit execution path for the button and keyboard shortcut. A successful Table
-  response commits the Root breadcrumb with its page; pagination can carry only a compatible
-  pending Root reset. If Find fails, the prior nested path/page are stale and value copy,
-  document actions and nested navigation are disabled until Find runs again. If Find succeeds
-  but the initial Root page load fails, switching views and returning to Table retries Root.
+  response commits the Root breadcrumb with its page; pagination, including a same-page retry,
+  carries a pending Root reset for an acknowledged Find. If Find fails, the prior nested path and
+  page are stale and value copy, document actions and nested navigation are disabled until Find
+  runs again. If Find succeeds but the initial Root page load fails, switching views and returning
+  to Table retries Root without rerunning Find.
 - Tree node keys use the zero-based page position plus typed field/array path segments, so their
   size does not depend on `_id`; Table identity and actions keep the existing `rowKey` contract.
 - A replacement Tree page starts collapsed. When that removes the focused cell, the Tree restores

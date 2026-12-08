@@ -322,6 +322,17 @@ vi.mock('./components/resultsTab/DataViewPanelTable', async (importOriginal) => 
                     >
                         Next page
                     </button>
+                    <button
+                        type="button"
+                        onClick={(): void =>
+                            setContext((previous) => ({
+                                ...previous,
+                                activeQuery: { ...previous.activeQuery, pageNumber: 1 },
+                            }))
+                        }
+                    >
+                        Go to start
+                    </button>
                 </div>
             );
         },
@@ -1175,6 +1186,31 @@ describe('CollectionView native value Copy', (): void => {
             expect(boundaries.latestTableProps?.page).toBe(rootPage);
             expect(client.tableRequests.map(({ path }) => path)).toEqual([[], []]);
             expect(runFind).toHaveBeenCalledTimes(1);
+        });
+
+        it('commits Root when Go to start retries a failed Root page on page one', async (): Promise<void> => {
+            await render();
+            const stepIn = await keyboardStepIn();
+            await act(async () => stepIn.resolve(nestedPage));
+            const runFind = client.trpc.mongoClusters.collectionView.runFindQuery.query;
+            runFind.mockClear();
+
+            await click(button('Find Query'));
+            const first = client.tableRequests[0];
+            expect(first.path).toEqual([]);
+            await act(async () => first.reject(new Error('root page failed')));
+
+            await click(button('Go to start'));
+            expect(runFind).toHaveBeenCalledTimes(2);
+            expect(runFind).toHaveBeenLastCalledWith(expect.objectContaining({ pageNumber: 1 }));
+            const retry = client.tableRequests[1];
+            expect(retry.path).toEqual([]);
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('["details"]');
+            expect(boundaries.latestTableProps?.page).toBe(nestedPage);
+
+            await act(async () => retry.resolve(rootPage));
+            expect(host.querySelector('[data-table-path]')?.textContent).toBe('[]');
+            expect(boundaries.latestTableProps?.page).toBe(rootPage);
         });
 
         it('applies only the current Root page when switching views during a Find page load', async (): Promise<void> => {
