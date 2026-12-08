@@ -1561,6 +1561,8 @@ describe('Local Quick Start stage details', () => {
         const values = [...host.querySelectorAll<HTMLElement>('dd')];
         expect(host.querySelector('code')).toBeNull();
         expect(terms.map((term) => term.textContent)).toEqual(['Image', 'Bound port', 'Logs']);
+        // Older jsdom can report `inherit` here instead of `var(--colorNeutralForeground1)`.
+        // Compare `npm ls jsdom` with the lockfile; if the install is stale, run `npm ci` and `npm run build`.
         expect(getComputedStyle(terms[0]).color).toBe(getComputedStyle(terms[0].parentElement!).color);
         expect(values[0].textContent).toBe('image:tag · Custom tag');
         expect(values[0].querySelector('span')?.className).toContain('muted-note');
