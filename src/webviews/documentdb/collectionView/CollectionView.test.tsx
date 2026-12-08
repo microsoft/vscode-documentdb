@@ -343,10 +343,17 @@ vi.mock('./components/resultsTab/DataViewPanelJSON', async () => {
     const { useContext } = await import('react');
     const { CollectionViewContext: ActualContext } = await import('./collectionViewContext');
     return {
-        DataViewPanelJSON: (): React.JSX.Element => {
+        DataViewPanelJSON: ({
+            onEscapeEditor,
+        }: {
+            readonly onEscapeEditor: () => void;
+        }): React.JSX.Element => {
             const [, setContext] = useContext(ActualContext);
             return (
                 <div>
+                    <button type="button" onClick={onEscapeEditor}>
+                        Escape JSON editor
+                    </button>
                     <button
                         type="button"
                         onClick={(): void =>
@@ -1339,6 +1346,16 @@ describe('CollectionView grid entry hint', (): void => {
 
         expect(politeHints()).toEqual(['Press Escape to leave the tree.']);
         await pressEscape(treeCell, false);
+        expect(document.activeElement).toBe(picker);
+    });
+
+    it('returns focus to the view picker after escaping the JSON editor', async (): Promise<void> => {
+        await render();
+        await click(button('JSON view'));
+        const picker = button('Table View');
+
+        await click(button('Escape JSON editor'));
+
         expect(document.activeElement).toBe(picker);
     });
 });

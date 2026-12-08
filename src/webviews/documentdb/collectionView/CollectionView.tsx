@@ -1557,6 +1557,12 @@ export const CollectionView = (): JSX.Element => {
                                                 <DataViewPanelJSON
                                                     value={currentQueryResults?.jsonDocuments}
                                                     foldingRef={setJsonResultsFolding}
+                                                    onEscapeEditor={() => {
+                                                        const picker = viewPickerRef.current;
+                                                        if (picker && !picker.disabled) {
+                                                            picker.focus();
+                                                        }
+                                                    }}
                                                 />
                                             ),
                                             default: <div>error &apos;{currentContext.currentView}&apos;</div>,

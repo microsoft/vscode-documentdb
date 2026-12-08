@@ -75,19 +75,35 @@ export const MonacoEditor = ({ onEscapeEditor, onMount, ...props }: MonacoEditor
             disposablesRef.current.forEach((d) => d.dispose());
             disposablesRef.current = [];
 
-            // Register Escape key handler to exit the editor.
-            // The context expression ensures ESC is only handled when:
-            // - The suggest (autocomplete) widget is NOT visible
-            // - The editor is NOT in snippet tab-stop mode
-            // This allows Monaco's built-in handlers to dismiss the suggest
-            // widget or exit snippet mode first, before our handler fires.
             if (onEscapeEditor) {
                 editor.addCommand(
                     monacoInstance.KeyCode.Escape,
                     () => {
                         onEscapeEditor();
                     },
-                    '!suggestWidgetVisible && !inSnippetMode',
+                    [
+                        `editorId == '${editor.getId()}'`,
+                        '!suggestWidgetVisible',
+                        '!inSnippetMode',
+                        '!findWidgetVisible',
+                        '!renameInputVisible',
+                        '!parameterHintsVisible',
+                        '!editorHoverVisible',
+                        '!inlineSuggestionVisible',
+                        '!inlineEditVisible',
+                        '!inlineEditsVisible',
+                        '!standaloneColorPickerVisible',
+                        '!pasteWidgetVisible',
+                        '!dropWidgetVisible',
+                        '!markersNavigationVisible',
+                        '!messageVisible',
+                        '!codeActionMenuVisible',
+                        '!referenceSearchVisible',
+                        '!inReferenceSearchEditor',
+                        '!LinkedEditingInputVisible',
+                        '!stickyScrollFocused',
+                        '!inQuickInput',
+                    ].join(' && '),
                 );
             }
 
