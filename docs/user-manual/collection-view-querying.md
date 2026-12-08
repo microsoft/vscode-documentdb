@@ -350,6 +350,10 @@ also prevents these actions.
 When saving in Document View, an explicit `_id` of `0`, `false`, `""` or `null` is kept as
 supplied. Leave `_id` out when creating a document if you want an ID generated for you.
 
+If you change `_id` to a value that another document already has, Document View asks before
+replacing that document. Select **Overwrite** to replace it, or cancel to keep your edits and choose
+another `_id`.
+
 ### Saving Numbers in Document View
 
 Document View keeps each number's BSON type when you save. `Int32` values and non-whole `Double`
@@ -364,7 +368,15 @@ values appear as plain numbers. Values that a plain number would change appear i
 
 Keep a wrapper to keep its type, or add one to choose a type. A plain integer you type is saved as
 an `Int32` when it fits, and otherwise as a `Long`. A non-whole number, such as `1.5`, is saved as a
-`Double`. To save `1` as a `Double`, type `{ "$numberDouble": "1.0" }`.
+`Double`. To save `1` as a `Double`, type `{ "$numberDouble": "1.0" }`. A plain integer beyond
+±9007199254740991 can't be stored exactly, so type it as a quoted `$numberLong`,
+`$numberDouble` or `$numberDecimal` value instead.
+
+Document View never saves content it would change. If your input can't be saved exactly, such as a
+`$numberLong` outside the 64-bit range or a wrapper with extra fields, the save is refused with an
+explanation. Document View also won't open a stored document that would change if saved back, such
+as one with legacy `Undefined` or `DBPointer` values, duplicate field names, or field names like
+`"1"`. You can still browse those documents in the Collection View.
 
 ## Copy a Table or Tree cell
 
