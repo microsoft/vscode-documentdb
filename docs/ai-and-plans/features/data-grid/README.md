@@ -48,8 +48,9 @@ released extension version or completion of the remaining handover gates.
   hints never create values or hide returned fields. The shared completion schema is not cleared,
   seeded by hints or used as projected headers. See [decision 0010](./decisions.md#0010---additive-projection-header-hints).
 - Long Table values ellipsize without hiding the BSON type indicator or adding per-cell Tab stops.
-  Defined values expose their full BSON type before the value in the accessible cell name; the
-  visual glyph is decorative and there is no BSON type hover tooltip.
+  The exact agreed abbreviations expose Int32, Long and other BSON types as compact badges.
+  Table cells use a visual-only hover tooltip for the full type name; the already-hidden full type
+  in the accessible name is retained, with no extra Tab stop or duplicate screen-reader text.
 - Row selection and document-action eligibility are separate. Rows without a safe, unique
   identity remain browsable and selectable, but cannot become View/Edit/Delete targets.
   This includes IDs containing scoped BSON `Code` or `DBRef`. Document View also refuses

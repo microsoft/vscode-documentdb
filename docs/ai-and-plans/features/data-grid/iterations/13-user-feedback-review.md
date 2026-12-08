@@ -54,7 +54,8 @@ Recorded 2026-12-08 in [decisions.md](../decisions.md):
   Letting users choose the rendering format stays future work in
   [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182).
 - **Type badges** ([0021](../decisions.md#0021---type-badges-use-two-letter-abbreviations-with-a-hover-tooltip)): abbreviations of up to three characters (amended from two; set in [0024](../decisions.md#0024---type-badge-set)), and a visual-only hover tooltip with
-  the full type name in Table cells, restoring what 0004 R5 removed.
+  the full type name in Table cells, restoring what 0004 R5 removed. **Status: Done — 2026-12-08,
+  commit `3a654ed85`.**
 - **F2 + F3, F4, F9, F12, F14, F15:** option A ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
 - **F7** ([0027](../decisions.md#0027---test-escape-before-changing-widget-precedence)): test an unhandled Escape in a real Monaco webview; option B is the fallback, not a reason to skip the test.
 - **F11** ([0026](../decisions.md#0026---one-fold-range-can-serve-both-collapse-commands)): keep one gutter range; its line can be a target for both collapse buttons.
@@ -79,7 +80,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-6 | F12/0020 Tree double click | Done — 2026-12-08, commit `3e5869526` | mai-code-2 |
 | WI-7 | F14/0020 invalid date display and copy | Accepted — queued | mai-code-2 |
 | WI-8 | F15/0020 Document Editor ID titles | Done — 2026-12-08, commit `bcedd6a3d` | mai-code-2 |
-| WI-9 | badges/0021+0024 type labels and visual hover | Accepted — queued | mai-code-2 |
+| WI-9 | badges/0021+0024 type labels and visual hover | Done — 2026-12-08, commit `3a654ed85` | mai-code-2 |
 | WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
 | WI-11 | F6/0025 capped shared JSON range selection | Done — 2026-12-08, commit `9449d3abd` | gpt-6.2-sol |
 | WI-12 | F13/0028 fixed Table breadcrumbs | Accepted — queued | mai-code-2 |
@@ -149,6 +150,14 @@ strings changed. Manual title verification is pending.
 
 ### WI-9 — badges/0021+0024 — Type labels and visual hover
 
+**Done (2026-12-08), commit `3a654ed85`:** Operator accepted 0021/0024; leader has high confidence
+after comparing the implementation with the mapping and accessibility pins. Implementation model
+mai-code-2 implemented the exact agreed badge set and visual-only Tooltip with no extra Tab stop or
+duplicated type. The hidden full type name remains in the accessible name. Existing 3
+`TypedValueCell` tests were updated, plus browser expectations; no new tests were added. Focused
+component Vitest passed 3 tests; static browser Vitest passed 83 tests. L2/live hover verification
+is pending. No localization strings were added.
+
 ### WI-10 — F11/0026 — Shared start line
 
 **Done (2026-12-08), commit `9212c1ab1`:** Operator accepted 0026; advisor claude-opus-5.5 checked
@@ -194,6 +203,9 @@ The real-workbench manual check is pending.
 | F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: fixed-count Fluent overflow menu  |
 | F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Decided: fail closed, show "Invalid Date"  |
 | F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Done — commit `bcedd6a3d`                  |
+
+**Badge summary status (0021/0024): Done — 2026-12-08, commit `3a654ed85`; visual-only hover is
+implemented, with live/L2 hover verification pending.**
 
 ## Findings
 

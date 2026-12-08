@@ -149,8 +149,10 @@ the header row. Focus is not restored if the user moved it while the page was lo
 Long cell values ellipsize independently of the BSON type indicator; the full value text remains
 in the DOM, with no additional per-cell Tab stop. For defined values, visually hidden text puts
 the full BSON type before the value in the focused cell's accessible name, for example
-`Int32 7`; the glyph is visual-only (`aria-hidden`) and there is no BSON type Tooltip. Missing
-fields retain their blank presentation and "This field is not set" Tooltip/label relationship.
+`Int32 7`. Table cells show the exact agreed abbreviated badge and a visual-only Fluent Tooltip
+with the full type name; the Tooltip is inaccessible to assistive technology, while the hidden
+name remains the screen-reader source. Missing fields retain their blank presentation and
+"This field is not set" Tooltip/label relationship.
 The packaged-workbench path for inspecting a full value, especially when its row has no actionable
 ID, remains to be verified.
 
