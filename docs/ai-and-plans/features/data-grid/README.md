@@ -135,6 +135,9 @@ unindented edits. See [JSON folding in the design](./design.md#json-folding) and
 - [Native Copy development plan](./iterations/11-native-copy-host-write-plan.md): accepted work
   items for [decision 0012](./decisions.md#0012---native-value-copy-uses-a-host-clipboard-write),
   with the manual workbench gates.
+- [User feedback review](./iterations/13-user-feedback-review.md): manual-testing findings
+  (F1-F15) assessed in code, including schema-analyzer prototype pollution that breaks copy,
+  Tree sort ignoring the query sort, and JSON view BSON type loss. None fixed yet.
 
 WI-G3-1 through WI-G3-5 are now implemented; the plan records their earned source evidence.
 
