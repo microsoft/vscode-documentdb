@@ -81,6 +81,8 @@ vi.mock('react-data-grid', async () => {
                                     throw new Error('Unexpected column group in DataViewPanelTree');
                                 }
                                 return (
+                                    // This pointer-only RDG mock tests click counts; keyboard behavior has focus-test coverage.
+                                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events
                                     <div
                                         key={column.key}
                                         role="gridcell"
