@@ -26,6 +26,7 @@ import {
 } from '../../_integration/trpc';
 import { guardBoundViewOperation, runBoundViewOperation } from '../boundViewOperations';
 import { parseDocumentFromEditor, stringifyDocumentForEditor } from './documentEjson';
+import { formatDocumentIdForTitle } from './formatDocumentIdForTitle';
 
 export type RouterContext = BaseRouterContext & {
     clusterId: string;
@@ -217,7 +218,9 @@ export const documentsViewRouter = router({
                 const newDocumentStringified = stringifyDocumentForEditor(upsertResult.document);
 
                 assertCurrent();
-                myCtx.viewPanelTitleSetter(`${myCtx.databaseName}/${myCtx.collectionName}/${newDocumentId}`);
+                myCtx.viewPanelTitleSetter(
+                    `${myCtx.databaseName}/${myCtx.collectionName}/${formatDocumentIdForTitle(newDocumentId)}`,
+                );
 
                 showConfirmationAsInSettings(l10n.t('The document with the _id "{0}" has been saved.', newDocumentId));
 

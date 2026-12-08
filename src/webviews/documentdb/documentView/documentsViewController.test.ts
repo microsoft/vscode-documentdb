@@ -31,25 +31,38 @@ vi.mock('../../../documentdb/CredentialCache', () => ({ CredentialCache: { getCr
 vi.mock('../../_integration/openAppWebview', () => ({ openAppWebview: vi.fn() }));
 vi.mock('../../../extensionVariables', async () => {
     const vscodeMock = await import('vscode');
-    return { ext: { context: { extensionUri: vscodeMock.Uri.file('/fixture/extension') } } };
+    return {
+        ext: {
+            context: { extensionUri: vscodeMock.Uri.file('/fixture/extension') },
+            outputChannel: { warn: vi.fn() },
+        },
+    };
 });
 
 const clusterId = 'cluster';
 const originalBinding = { clusterId, fingerprint: 'identity-a', generation: 1 };
 const opened: { readonly dispose: () => void; readonly context: RouterContext }[] = [];
 
-function openPanel(binding = originalBinding, mode: 'add' | 'edit' | 'view' = 'edit'): RouterContext {
+function openPanel(
+    binding = originalBinding,
+    mode: 'add' | 'edit' | 'view' = 'edit',
+    documentId: string | undefined = '{"$oid":"000000000000000000000001"}',
+): RouterContext {
     const config: DocumentsViewWebviewConfigurationType = {
         id: 'document',
         clusterId,
         viewId: 'connectionsView',
         databaseName: 'database',
         collectionName: 'collection',
-        documentId: '{"$oid":"000000000000000000000001"}',
+        documentId,
         mode,
     };
     openDocumentWebview(config, binding);
     return opened.at(-1)?.context as RouterContext;
+}
+
+function lastOpenedTitle(): string {
+    return vi.mocked(openAppWebview).mock.calls.at(-1)?.[0].title ?? '';
 }
 
 beforeEach((): void => {
@@ -99,6 +112,27 @@ it('treats a new document as dirty before reports, and tracks edits per panel', 
     second.setDirty(true);
     expect(draft.isDirty?.()).toBe(false);
     expect(existing.isDirty?.()).toBe(true);
+});
+
+it.each([
+    ['an ObjectId', '{"$oid":"000000000000000000000001"}', '000000000000000000000001'],
+    ['a string', '"39"', '"39"'],
+    ['an exact Long', '{"$numberLong":"9007199254740993"}', '9007199254740993'],
+    ['a composite id', '{"name":"a very long document identifier","part":7}', '{"name":"a very long document identifie…'],
+])('uses a readable title label for %s', (_label, documentId, expected): void => {
+    openPanel(originalBinding, 'view', documentId);
+
+    expect(lastOpenedTitle()).toBe(`database/collection/${expected}`);
+});
+
+it('keeps a bounded raw title label and warns without logging malformed input', async (): Promise<void> => {
+    const malformedId = 'private-' + 'x'.repeat(80);
+    const { ext } = await import('../../../extensionVariables');
+    openPanel(originalBinding, 'view', malformedId);
+
+    expect(lastOpenedTitle()).toBe(`database/collection/${'private-' + 'x'.repeat(31)}…`);
+    expect(ext.outputChannel.warn).toHaveBeenCalledOnce();
+    expect(String(vi.mocked(ext.outputChannel.warn).mock.calls[0][0])).not.toContain(malformedId);
 });
 
 it.each([
