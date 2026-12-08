@@ -249,6 +249,46 @@ $tab-focus-inset: calc(2 * var(--strokeWidthThick));
         // the grid above it.
         margin-top: calc(-1 * var(--spacingVerticalMNudge)); // -10px
         padding-inline: var(--spacingHorizontalMNudge); // 10px content gutter
+
+        > .fui-Toolbar {
+            min-width: 0;
+            flex-wrap: nowrap;
+
+            .tableNavigationFixedControl {
+                flex-shrink: 0;
+            }
+        }
+
+        .tableNavigationBreadcrumb {
+            flex: 1 1 0;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .tableNavigationBreadcrumbItem,
+        .tableNavigationBreadcrumbButton {
+            min-width: 0;
+        }
+
+        .tableNavigationBreadcrumbButton {
+            max-width: 100%;
+        }
+
+        .tableNavigationBreadcrumbItem {
+            flex-shrink: 1;
+        }
+
+        .tableNavigationBreadcrumbOverflowItem {
+            flex-shrink: 0;
+        }
+
+        .tableNavigationBreadcrumbLabel {
+            display: block;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
     }
 }
 
