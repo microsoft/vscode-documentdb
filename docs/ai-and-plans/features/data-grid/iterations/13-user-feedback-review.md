@@ -76,7 +76,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-3 | F2 + F3/0020 Find execution and failure state (subject to stop condition) | Accepted — queued | gpt-6.2-sol |
 | WI-4 | F8/0023 Tree ordering | Deferred — escalated; operator unavailable for first 60 min | mai-code-2 |
 | WI-5 | F9/0020 header keyboard menu | Accepted — queued | mai-code-2 |
-| WI-6 | F12/0020 Tree double click | Accepted — queued | mai-code-2 |
+| WI-6 | F12/0020 Tree double click | Done — 2026-12-08, commit `3e5869526` | mai-code-2 |
 | WI-7 | F14/0020 invalid date display and copy | Accepted — queued | mai-code-2 |
 | WI-8 | F15/0020 Document Editor ID titles | Done — 2026-12-08, commit `bcedd6a3d` | mai-code-2 |
 | WI-9 | badges/0021+0024 type labels and visual hover | Accepted — queued | mai-code-2 |
@@ -123,6 +123,14 @@ comparator to avoid ordering drift. No implementation of either option is approv
 ### WI-5 — F9/0020 — Header keyboard menu
 
 ### WI-6 — F12/0020 — Tree double click
+
+**Done (2026-12-08), commit `3e5869526`:** Operator chose 0020 for F12; leader has high confidence
+in the one-guard fix (the component test confirms both paths). Implementation model mai-code-2.
+One existing Field-cell pointer guard ignores repeat clicks with `event.detail > 1`; focus and
+keyboard activation retain their detail-0 behavior. Checks: one component regression in
+`DataViewPanelTree.test.tsx` passed in the focused run of 9 tests:
+`npx vitest run src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelTree.test.tsx`.
+No localization strings changed. Manual real-Tree row double-click verification is pending.
 
 ### WI-7 — F14/0020 — Invalid date display and copy
 
@@ -182,7 +190,7 @@ The real-workbench manual check is pending.
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Decided: keyboard bridge for headers       |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Done — commit `9212c1ab1`                  |
-| F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Decided: ignore repeated clicks            |
+| F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Done — commit `3e5869526`                  |
 | F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: fixed-count Fluent overflow menu  |
 | F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Decided: fail closed, show "Invalid Date"  |
 | F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Done — commit `bcedd6a3d`                  |
@@ -563,6 +571,8 @@ fields still targets both.
 | C. Leave as is                                                          | No change                                                                                    | A visible no-op on a button                                                                                                  |
 
 ### F12 - Tree double-click toggles twice
+
+**Status: Done (2026-12-08), commit `3e5869526`; manual real-Tree check pending.**
 
 **Cause.** `onCellClick` toggles on every primary click
 ([DataViewPanelTree.tsx:254-262](../../../../../src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelTree.tsx)).
