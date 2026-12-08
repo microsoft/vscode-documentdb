@@ -108,6 +108,7 @@ Use native **Copy**, **Ctrl+C** (**Cmd+C** on macOS), or a platform alternative 
 - A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
 - Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.
 - Table cells and Tree **Value** cells copy the full returned value by default. The cell menu's **Copy Cell Value** does the same. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` is required.
+- A direct invalid-date value displays `Invalid Date` in Table and Tree. **Copy** and **Copy As** refuse that value or a parent that contains it with `Cannot copy a value that contains an invalid date.` Valid siblings and Tree Field/Type labels remain unaffected.
 
 Value cells also offer **Copy As**:
 
@@ -115,7 +116,7 @@ Value cells also offer **Copy As**:
 - **Display Text**: The text shown in the grid, including a preview or count when applicable, without icons or accessibility labels.
 - **Extended JSON (Canonical)**: The full value with the BSON type information available from the driver. It cannot recover numeric subtypes the driver already converted.
 
-A missing field or stale result leaves the clipboard unchanged. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
+A missing field or stale result leaves the clipboard unchanged. For an invalid-date value, remote native copy may already show the existing copy placeholder before the host refuses; the invalid value is not written. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
 
 ## Writing Sort Expressions
 

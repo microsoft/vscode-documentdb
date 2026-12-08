@@ -78,7 +78,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-4 | F8/0023 Tree ordering | Deferred — escalated; operator unavailable for first 60 min | mai-code-2 |
 | WI-5 | F9/0020 header keyboard menu | Done — 2026-12-08, commit `408ca5133` | mai-code-2 |
 | WI-6 | F12/0020 Tree double click | Done — 2026-12-08, commit `3e5869526` | mai-code-2 |
-| WI-7 | F14/0020 invalid date display and copy | Accepted — queued | mai-code-2 |
+| WI-7 | F14/0020 invalid date display and copy | Done — 2026-12-08, commit `ca332890d` | mai-code-2 |
 | WI-8 | F15/0020 Document Editor ID titles | Done — 2026-12-08, commit `bcedd6a3d` | mai-code-2 |
 | WI-9 | badges/0021+0024 type labels and visual hover | Done — 2026-12-08, commit `3a654ed85` | mai-code-2 |
 | WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
@@ -143,6 +143,21 @@ keyboard activation retain their detail-0 behavior. Checks: one component regres
 No localization strings changed. Manual real-Tree row double-click verification is pending.
 
 ### WI-7 — F14/0020 — Invalid date display and copy
+
+**Done (2026-12-08), commit `ca332890d`:** Operator accepted 0020 for scoped F14 Table/Tree
+invalid-date display and safe shared value copy. Implementation model mai-code-2; advisor
+claude-opus-5.5 approved 88% confidence for the own nested guard and unchanged label/valid paths.
+Table and Tree direct invalid-date values show `Invalid Date`; direct values and parents containing
+an invalid date are refused by the shared copy formatter with
+`Cannot copy a value that contains an invalid date.` Valid siblings and field/type labels remain
+unchanged. Read-only JSON display remains open per the approved split; no F5/F10 or BSON-promotion
+work is included. In remote-native copy, the existing placeholder may reach the clipboard before
+the host refuses, but the invalid value is never written.
+
+Checks: 29 focused tests across `formatGridValue.test.ts`, `toTablePage.test.ts`, and
+`toTreeNodes.test.ts` passed, with seven added formatter cases and focused display assertions.
+The localization keys `Invalid Date` and
+`Cannot copy a value that contains an invalid date.` remain pending in l10n. No issues were filed.
 
 ### WI-8 — F15/0020 — Document Editor ID titles
 
@@ -210,7 +225,7 @@ The real-workbench manual check is pending.
 | F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Done — commit `9212c1ab1`                  |
 | F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Done — commit `3e5869526`                  |
 | F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: fixed-count Fluent overflow menu  |
-| F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Decided: fail closed, show "Invalid Date"  |
+| F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Done — 2026-12-08, commit `ca332890d`     |
 | F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Done — commit `bcedd6a3d`                  |
 
 **Badge summary status (0021/0024): Done — 2026-12-08, commit `3a654ed85`; visual-only hover is
@@ -630,6 +645,9 @@ as well as a deep path with repeated names.
 | C. Truncate long segment names with an ellipsis and tooltip                                                                                   | Simple; helps long field names                                                                              | Many short segments still overflow; combine with A rather than replace it                    |
 
 ### F14 - Invalid dates copy as `new Date(NaN)`
+
+**Status: Done (2026-12-08), commit `ca332890d`; scoped to Table/Tree invalid-date display and
+safe shared value copy. Read-only JSON display remains open under the approved split.**
 
 **Cause.** The shell formatter emits `new Date(${getTime()})` without checking validity
 ([formatGridValue.ts:61-62](../../../../../src/utils/documentGrid/formatGridValue.ts)). The date is

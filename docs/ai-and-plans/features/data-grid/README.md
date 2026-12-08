@@ -79,6 +79,10 @@ released extension version or completion of the remaining handover gates.
   unchanged until the host write; remote Copy first supplies the placeholder
   `DocumentDB: value not copied yet. Copy the cell again if you see this.` and cancels. The existing
   host write is requested in the next task, after Copy dispatch, and replaces the placeholder on success.
+  Table and Tree invalid-date values display `Invalid Date`. The shared copy formatter refuses
+  direct values and parents containing an invalid date, while valid siblings and field/type
+  labels remain unaffected. In remote native copy, the existing placeholder may arrive before
+  the host refusal, but the invalid value is never written.
   Missing and stale values remain a no-op, with no placeholder or host call. Rendered pages no
   longer carry complete literals; the host formats values on request from its cache, without an
   ID or refetch. Context-menu Copy and **Copy As** remain unchanged and target the clicked cell.

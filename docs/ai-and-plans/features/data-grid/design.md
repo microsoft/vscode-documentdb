@@ -182,6 +182,10 @@ task, after Copy dispatch, Collection View posts the existing `copyGridCell` cal
 and formats the cached value and writes it to the clipboard, replacing the placeholder on success.
 Missing or stale values take the existing no-op path: no placeholder or host call. Rendered pages
 do not carry complete shell literals.
+Invalid-date values display `Invalid Date` in Table and Tree cells. The shared copy formatter refuses
+a direct value or parent containing an invalid date, while valid siblings and Field/Type labels
+remain unchanged. In remote native copy, the existing placeholder may arrive before the host refusal,
+but the invalid value is never written.
 A layout effect installs the listener with the committed page; Collection View checks current
 query, page ID, view and request before starting value Copy. See
 [decision 0012](./decisions.md#0012---native-value-copy-uses-a-host-clipboard-write).
