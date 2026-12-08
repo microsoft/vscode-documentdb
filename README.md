@@ -34,6 +34,8 @@ Connect to your databases, explore your data, run and tune queries, and move col
 - **On MongoDB Atlas?** Sign in with an Atlas service account or API key and pick a cluster from your organizations and projects instead of copying endpoints. [Learn more](https://microsoft.github.io/vscode-documentdb/user-manual/service-discovery-mongodb-atlas)
 - **In Kubernetes?** DocumentDB clusters on AKS, EKS, GKE, kind, minikube or Docker Desktop are found from your kubeconfig, and port forwarding is handled for you. [Learn more](https://microsoft.github.io/vscode-documentdb/user-manual/service-discovery-kubernetes)
 - **Anything else?** [Save a connection string and organize your connections in folders](https://microsoft.github.io/vscode-documentdb/user-manual/connecting-to-databases#save-a-connection).
+- **Connection trouble?** Select **Diagnose connection** to check the server address, the network, the secure connection and sign-in one step at a time, and see which step failed and what to try next. [Learn more](https://microsoft.github.io/vscode-documentdb/user-manual/diagnose-connection)
+- **Back after a break?** An expired Microsoft Entra ID sign-in renews in the background, and a dropped connection recovers in the same tab, so your query and results are still there. [Learn more](https://microsoft.github.io/vscode-documentdb/user-manual/connecting-to-databases#keep-connections-usable)
 
 ## See What You Have
 
@@ -45,7 +47,7 @@ The first question on any cluster is "what's in here?" The [**Cluster Dashboard*
 
 Three connected ways to work with the same query, and one click moves it between them. All three know your data's schema, so field names, operators and values are suggested as you type.
 
-- **Collection View** (shown at the top): build a query with filter, project and sort editors, and browse results as a **Table**, a **Tree** or **JSON**. Create, edit and delete documents in place.
+- **Collection View** (shown at the top): build a query with filter, project and sort editors, and browse results as a **Table**, a **Tree** or **JSON**. Step into nested documents without leaving the Table, copy any value in full, ready to paste into a query, and fold large JSON results in one click. Create, edit and delete documents in place. [Learn more](https://microsoft.github.io/vscode-documentdb/user-manual/collection-view-querying)
 - **Interactive Shell**: `show dbs`, `use <db>`, persistent variables, syntax highlighting and tab completion with ghost text, right in a VS Code terminal.
 - **Query Playground**: write JavaScript in `.documentdb.js` files and run each block with its own **Run** button. Keep the queries you want to reuse next to your code.
 
