@@ -48,15 +48,17 @@ const otherRoot: TreeNode = {
 const nodes: readonly TreeNode[] = [root, sibling, object, leaf, otherRoot];
 
 describe('tree expansion and visible rows', () => {
-    it('starts with just document roots in Field-ascending order', () => {
+    it('starts with document roots in incoming order', () => {
         const index = buildTreeIndex(nodes);
-        expect(getVisibleTreeRows(index, new Set())).toEqual([otherRoot, root]);
+        expect(getVisibleTreeRows(index, new Set())).toEqual([root, otherRoot]);
     });
 
-    it('sorts siblings by Field without separating them from their keyed parents', () => {
+    it('preserves incoming sibling order and parent associations', () => {
         const index = buildTreeIndex(nodes);
         const expanded = new Set([root.key, object.key]);
-        expect(getVisibleTreeRows(index, expanded)).toEqual([otherRoot, root, object, leaf, sibling]);
+        expect(getVisibleTreeRows(index, expanded)).toEqual([root, sibling, object, leaf, otherRoot]);
+        expect(index.get(root.key)).toEqual([sibling, object]);
+        expect(index.get(object.key)).toEqual([leaf]);
         expect(nodes).toEqual([root, sibling, object, leaf, otherRoot]);
     });
 
@@ -64,16 +66,32 @@ describe('tree expansion and visible rows', () => {
         const index = buildTreeIndex(nodes);
         const expanded = new Set([root.key, object.key]);
         const collapsed = setTreeNodeExpanded(root, expanded, false);
-        expect(getVisibleTreeRows(index, collapsed)).toEqual([otherRoot, root]);
+        expect(getVisibleTreeRows(index, collapsed)).toEqual([root, otherRoot]);
         expect(expanded.has(root.key)).toBe(true);
         expect(collapsed.has(object.key)).toBe(true);
         expect(getVisibleTreeRows(index, setTreeNodeExpanded(root, collapsed, true))).toEqual([
-            otherRoot,
             root,
+            sibling,
             object,
             leaf,
-            sibling,
+            otherRoot,
         ]);
+    });
+
+    it('preserves synthetic numeric sibling order without lexical sorting', () => {
+        const second: TreeNode = {
+            ...sibling,
+            key: `${root.key}:2`,
+            field: 'items[2]',
+        };
+        const tenth: TreeNode = {
+            ...sibling,
+            key: `${root.key}:10`,
+            field: 'items[10]',
+        };
+        const index = buildTreeIndex([root, second, tenth]);
+
+        expect(getVisibleTreeRows(index, new Set([root.key]))).toEqual([root, second, tenth]);
     });
 
     it('traverses arbitrary depth without recursive calls', () => {
@@ -132,8 +150,8 @@ describe('tree expansion and visible rows', () => {
         expanded = setTreeNodeExpanded(eleven, expanded, true);
         expanded = setTreeNodeExpanded(empty, expanded, true);
         expect([...expanded]).toEqual([root.key]);
-        expect(getVisibleTreeRows(index, expanded)).toEqual([root, eleven, empty, ten]);
+        expect(getVisibleTreeRows(index, expanded)).toEqual([root, empty, ten, eleven]);
         expanded = setTreeNodeExpanded(ten, expanded, true);
-        expect(getVisibleTreeRows(index, expanded)).toEqual([root, eleven, empty, ten, ...elements]);
+        expect(getVisibleTreeRows(index, expanded)).toEqual([root, empty, ten, ...elements, eleven]);
     });
 });

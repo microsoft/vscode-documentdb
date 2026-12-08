@@ -94,7 +94,7 @@ afterEach(async (): Promise<void> => {
 describe('DataViewPanelTree disclosure', (): void => {
     it('toggles from the full Field cell or its text but not from a leaf or another column', async (): Promise<void> => {
         await act(async () => root.render(<DataViewPanelTree nodes={nodes} columnResizeSessionId="session-tree" />));
-        const fieldCell = gridCell(3, 1);
+        const fieldCell = gridCell(2, 1);
         const expander = fieldCell.querySelector('button');
         const label = fieldCell.querySelector<HTMLElement>('.treeFieldText');
         if (!expander || !label) {
@@ -112,11 +112,11 @@ describe('DataViewPanelTree disclosure', (): void => {
         expect(expander.getAttribute('aria-expanded')).toBe('false');
         expect(document.activeElement).toBe(fieldCell);
 
-        await act(async () => gridCell(3, 2).click());
+        await act(async () => gridCell(2, 2).click());
         expect(expander.getAttribute('aria-expanded')).toBe('false');
 
         await act(async () => fieldCell.click());
-        await act(async () => gridCell(4, 1).click());
+        await act(async () => gridCell(3, 1).click());
 
         expect(expander.getAttribute('aria-expanded')).toBe('true');
         expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
@@ -152,8 +152,8 @@ describe('DataViewPanelTree disclosure', (): void => {
                     />,
                 ),
             );
-            const rootField = gridCell(3, 1);
-            const focused = gridCell(3, 2);
+            const rootField = gridCell(2, 1);
+            const focused = gridCell(2, 2);
             await act(async () => rootField.focus());
             expect(copyFrom(document.body)).toHaveBeenCalledExactlyOnceWith('text/plain', '"zulu"');
             await act(async () => focused.focus());
@@ -166,7 +166,7 @@ describe('DataViewPanelTree disclosure', (): void => {
             expect(event.defaultPrevented).toBe(true);
 
             await act(async () => rootField.click());
-            const type = gridCell(4, 3);
+            const type = gridCell(3, 3);
             await act(async () => type.focus());
             expect(copyFrom(type)).toHaveBeenCalledExactlyOnceWith('text/plain', 'Int32');
             expect(startValueCopy).toHaveBeenCalledExactlyOnceWith({
@@ -177,7 +177,7 @@ describe('DataViewPanelTree disclosure', (): void => {
             });
 
             await act(async () => focused.focus());
-            const clicked = gridCell(4, 2);
+            const clicked = gridCell(3, 2);
             clicked.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 }));
             expect(document.activeElement).toBe(focused);
             expect(JSON.parse(clicked.dataset.vscodeContext ?? '{}')).toEqual({
@@ -215,7 +215,7 @@ describe('DataViewPanelTree disclosure', (): void => {
                     />,
                 ),
             );
-            const cell = gridCell(3, 2);
+            const cell = gridCell(2, 2);
             const openKeyboardMenu = (): void => {
                 cell.focus();
                 cell.dispatchEvent(
@@ -253,14 +253,14 @@ describe('DataViewPanelTree disclosure', (): void => {
 
     it('uses the shared button without adding a Tab stop and keeps Enter expansion on the Field cell', async (): Promise<void> => {
         await act(async () => root.render(<DataViewPanelTree nodes={nodes} columnResizeSessionId="session-tree" />));
-        const fieldCell = gridCell(3, 1);
+        const fieldCell = gridCell(2, 1);
         const expander = fieldCell.querySelector('button');
         if (!expander) {
             throw new Error('Missing Tree root expander');
         }
         expect(expander.classList.contains('expandCollapseButton')).toBe(true);
         expect(expander.tabIndex).toBe(-1);
-        await act(async () => gridCell(3, 2).focus());
+        await act(async () => gridCell(2, 2).focus());
         const mouseDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
 
         await act(async () => {
@@ -284,9 +284,9 @@ describe('DataViewPanelTree disclosure', (): void => {
 });
 
 describe('DataViewPanelTree replacement focus', (): void => {
-    it('restores a removed descendant to its sorted root Value cell after a delayed refresh without stealing outside focus', async (): Promise<void> => {
+    it('restores a removed descendant to its root Value cell after a delayed refresh without stealing outside focus', async (): Promise<void> => {
         await act(async () => root.render(<DataViewPanelTree nodes={nodes} columnResizeSessionId="session-tree" />));
-        const expander = gridCell(3, 1).querySelector('button');
+        const expander = gridCell(2, 1).querySelector('button');
         if (!expander) {
             throw new Error('Missing Tree root expander');
         }
@@ -296,7 +296,7 @@ describe('DataViewPanelTree replacement focus', (): void => {
         const refresh = new Promise<readonly TreeNode[]>((resolve): void => {
             resolveRefresh = resolve;
         });
-        const descendant = gridCell(4, 2);
+        const descendant = gridCell(3, 2);
         await act(async () => descendant.focus());
         expect(descendant.textContent).toBe('42');
         expect(document.activeElement).toBe(descendant);
@@ -309,12 +309,12 @@ describe('DataViewPanelTree replacement focus', (): void => {
 
         expect(descendant.isConnected).toBe(false);
         expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(6);
-        expect(gridCell(3, 1).textContent).toContain('"zulu"');
-        expect(document.activeElement).toBe(gridCell(3, 2));
+        expect(gridCell(2, 1).textContent).toContain('"zulu"');
+        expect(document.activeElement).toBe(gridCell(2, 2));
         expect(document.activeElement?.textContent).toBe('{ 1 field }');
 
         await act(async () => expander.click());
-        await act(async () => gridCell(4, 2).focus());
+        await act(async () => gridCell(3, 2).focus());
         const outside = document.createElement('button');
         host.appendChild(outside);
         outside.focus();
@@ -326,7 +326,7 @@ describe('DataViewPanelTree replacement focus', (): void => {
         expect(document.activeElement).toBe(outside);
 
         await act(async () => expander.click());
-        const samePositionDescendant = gridCell(4, 2);
+        const samePositionDescendant = gridCell(3, 2);
         await act(async () => samePositionDescendant.focus());
         expect(document.activeElement).toBe(samePositionDescendant);
 
@@ -339,13 +339,13 @@ describe('DataViewPanelTree replacement focus', (): void => {
             expandable: false,
         };
         await act(async () =>
-            root.render(<DataViewPanelTree nodes={[...nodes, extraRoot]} columnResizeSessionId="session-tree" />),
+            root.render(<DataViewPanelTree nodes={[extraRoot, ...nodes]} columnResizeSessionId="session-tree" />),
         );
 
         expect(samePositionDescendant.isConnected).toBe(false);
         expect(host.querySelectorAll('[role="gridcell"]')).toHaveLength(9);
-        expect(gridCell(4, 1).textContent).toContain('"zulu"');
-        expect(document.activeElement).toBe(gridCell(4, 2));
+        expect(gridCell(3, 1).textContent).toContain('"zulu"');
+        expect(document.activeElement).toBe(gridCell(3, 2));
         expect(document.activeElement?.textContent).toBe('{ 1 field }');
     });
 });

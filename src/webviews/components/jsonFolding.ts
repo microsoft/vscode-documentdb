@@ -8,6 +8,8 @@ import { createScanner, SyntaxKind } from 'jsonc-parser';
 // eslint-disable-next-line import/no-internal-modules
 import type * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api';
 
+export const JSON_FOLDING_MAXIMUM_REGIONS = 20_000;
+
 export type JsonFoldMode = 'documents' | 'nestedFields' | 'expanded';
 export type JsonCollapseMode = Exclude<JsonFoldMode, 'expanded'>;
 
@@ -15,6 +17,7 @@ export interface JsonFoldingRange {
     readonly startLine: number;
     readonly endLine: number;
     readonly depth: number;
+    readonly minDepth: number;
 }
 
 type JsonContainerKind = 'object' | 'array';
@@ -32,7 +35,7 @@ export function getJsonFoldingRanges(text: string): JsonFoldingRange[] {
     const scanner = createScanner(text, false);
     // Monaco keeps one folding region per start line. Keep the innermost range, which closes first
     // and is the one VS Code's JSON folding keeps, so bulk-fold targets always match the margin.
-    const emittedStartLines = new Set<number>();
+    const emittedStartLineRanges = new Map<number, number>();
     let token = scanner.scan();
 
     while (token !== SyntaxKind.EOF) {
@@ -54,13 +57,22 @@ export function getJsonFoldingRanges(text: string): JsonFoldingRange[] {
 
                 stack.pop();
                 const closeLine = scanner.getTokenStartLine();
-                if (closeLine > range.startLine + 1 && !emittedStartLines.has(range.startLine)) {
-                    ranges.push({
-                        startLine: range.startLine,
-                        endLine: closeLine - 1,
-                        depth: stack.length,
-                    });
-                    emittedStartLines.add(range.startLine);
+                if (closeLine > range.startLine + 1) {
+                    const emittedRangeIndex = emittedStartLineRanges.get(range.startLine);
+                    if (emittedRangeIndex === undefined) {
+                        emittedStartLineRanges.set(range.startLine, ranges.length);
+                        ranges.push({
+                            startLine: range.startLine,
+                            endLine: closeLine - 1,
+                            depth: stack.length,
+                            minDepth: stack.length,
+                        });
+                    } else if (stack.length < ranges[emittedRangeIndex].minDepth) {
+                        ranges[emittedRangeIndex] = {
+                            ...ranges[emittedRangeIndex],
+                            minDepth: stack.length,
+                        };
+                    }
                 }
                 break;
             }
@@ -71,12 +83,30 @@ export function getJsonFoldingRanges(text: string): JsonFoldingRange[] {
     return ranges;
 }
 
-export function getJsonFoldStartLines(text: string, mode: JsonCollapseMode): number[] {
+function selectJsonFoldingRanges(ranges: JsonFoldingRange[]): JsonFoldingRange[] {
+    if (ranges.length <= JSON_FOLDING_MAXIMUM_REGIONS) {
+        return ranges;
+    }
+
+    return [...ranges]
+        .sort((left, right) => left.minDepth - right.minDepth || left.startLine - right.startLine)
+        .slice(0, JSON_FOLDING_MAXIMUM_REGIONS);
+}
+
+export function getJsonFoldTargets(
+    text: string,
+    mode: JsonCollapseMode,
+): { lines: number[]; omittedTargetCount: number } {
+    const ranges = getJsonFoldingRanges(text);
+    const selectedRanges = selectJsonFoldingRanges(ranges);
     const depth = mode === 'documents' ? 0 : 1;
-    return getJsonFoldingRanges(text)
-        .filter((range) => range.depth === depth)
+    const isTarget = (range: JsonFoldingRange): boolean => range.minDepth <= depth && depth <= range.depth;
+    const lines = selectedRanges
+        .filter(isTarget)
         .map((range) => range.startLine)
         .sort((left, right) => left - right);
+    const omittedTargetCount = selectedRanges === ranges ? 0 : ranges.filter(isTarget).length - lines.length;
+    return { lines, omittedTargetCount };
 }
 
 export function registerJsonFolding(monaco: typeof monacoEditor): void {
@@ -95,7 +125,7 @@ export function registerJsonFolding(monaco: typeof monacoEditor): void {
             if (token.isCancellationRequested) {
                 return [];
             }
-            return getJsonFoldingRanges(model.getValue()).map(({ startLine, endLine }) => ({
+            return selectJsonFoldingRanges(getJsonFoldingRanges(model.getValue())).map(({ startLine, endLine }) => ({
                 start: startLine + 1,
                 end: endLine + 1,
             }));

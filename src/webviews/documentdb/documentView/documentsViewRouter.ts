@@ -3,18 +3,30 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { type IActionContext } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
 import { EJSON } from 'bson';
 import { type Document } from 'mongodb';
+import * as vscode from 'vscode';
 import { z } from 'zod';
-import { type ConnectionBinding } from '../../../documentdb/ClustersClient';
+import { type ClustersClient, type ConnectionBinding } from '../../../documentdb/ClustersClient';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
+import { DocumentEditRefusedError } from '../../../documentdb/DocumentEditRefusedError';
+import { stringifyDocumentId } from '../../../documentdb/utils/parseDocumentId';
 import { recordSurveyActivity } from '../../../services/survey/SurveyService';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
 import { type BaseRouterContext } from '../../_integration/appRouter';
 import { type ConnectionUnavailableResponse } from '../../_integration/connectionUnavailable';
-import { publicProcedure, publicProcedureWithTelemetry, router, type WithTelemetry } from '../../_integration/trpc';
+import {
+    publicProcedure,
+    publicProcedureWithTelemetry,
+    router,
+    type RpcEnrichment,
+    type WithTelemetry,
+} from '../../_integration/trpc';
 import { guardBoundViewOperation, runBoundViewOperation } from '../boundViewOperations';
+import { parseDocumentFromEditor, stringifyDocumentForEditor } from './documentEjson';
+import { formatDocumentIdForTitle } from './formatDocumentIdForTitle';
 
 export type RouterContext = BaseRouterContext & {
     clusterId: string;
@@ -40,8 +52,77 @@ export type RouterContext = BaseRouterContext & {
     viewPanelTitleSetter: (title: string) => void;
 };
 
-async function runDocumentViewOperation<T>(
+type UpsertResult = Awaited<ReturnType<ClustersClient['upsertDocument']>>;
+type SaveTelemetry = IActionContext['telemetry'] | undefined;
+
+interface SaveDocumentInput {
+    readonly documentContent: string;
+    readonly documentId?: string;
+}
+
+/** A save either completes at once or stops for confirmation before replacing another document. */
+type SaveAttempt =
+    | { readonly conflict: { readonly targetId: string; readonly documentBson: Document } }
+    | { readonly saved: UpsertResult };
+
+/**
+ * Parses the editor content and writes it, unless an edited `_id` would replace a different existing
+ * document. Then nothing is written and the conflict is returned, so the user is asked outside the
+ * driver operation.
+ */
+async function prepareSave(
+    client: ClustersClient,
     ctx: RouterContext,
+    input: SaveDocumentInput,
+    telemetry: SaveTelemetry,
+): Promise<SaveAttempt> {
+    // Parse only after the bound connection has resolved, so unavailable state
+    // wins while malformed editor content remains an unrelated validation error.
+    const documentBson: Document = parseDocumentFromEditor(input.documentContent);
+    // An own _id may be falsy (0, '', false, null); only a missing _id uses the
+    // view's preallocated insert identity.
+    const targetId = Object.prototype.hasOwnProperty.call(documentBson, '_id')
+        ? EJSON.stringify(documentBson._id, { relaxed: false })
+        : (input.documentId ?? '');
+    // An edited _id is allowed (e.g. to create copies), but must not silently replace
+    // a different existing document. The view's own document is excluded.
+    const originalId = input.documentId;
+    const idChanged = !!originalId && targetId !== originalId;
+    if (telemetry) {
+        telemetry.properties.idChanged = idChanged ? 'true' : 'false';
+    }
+    if (
+        idChanged &&
+        (await client.hasOtherDocumentWithId(ctx.databaseName, ctx.collectionName, targetId, originalId ?? ''))
+    ) {
+        return { conflict: { targetId, documentBson } };
+    }
+    return { saved: await client.upsertDocument(ctx.databaseName, ctx.collectionName, targetId, documentBson) };
+}
+
+/** Asks in a modal whether an edited `_id` may replace the existing document that already has it. */
+async function confirmOverwrite(targetId: string, telemetry: SaveTelemetry): Promise<boolean> {
+    const overwrite = l10n.t('Overwrite');
+    const choice = await vscode.window.showWarningMessage(
+        l10n.t('A document with the _id "{0}" already exists. Overwrite it?', targetId),
+        {
+            modal: true,
+            detail: l10n.t('Saving replaces the existing document with the editor content. This cannot be undone.'),
+        },
+        overwrite,
+    );
+    const confirmed = choice === overwrite;
+    if (telemetry) {
+        telemetry.properties.overwriteConfirmed = confirmed ? 'true' : 'false';
+        if (!confirmed) {
+            telemetry.properties.result = 'Canceled';
+        }
+    }
+    return confirmed;
+}
+
+async function runDocumentViewOperation<T>(
+    ctx: RouterContext & Partial<RpcEnrichment>,
     operation: (binding: ConnectionBinding) => Promise<T>,
 ): Promise<T | ConnectionUnavailableResponse> {
     try {
@@ -49,6 +130,10 @@ async function runDocumentViewOperation<T>(
     } catch (error) {
         if (error instanceof ConnectionUnavailableError) {
             return ctx.describeUnavailable(error.reason);
+        }
+        if (error instanceof DocumentEditRefusedError && ctx.actionContext) {
+            // A refusal is an intentional fail-closed outcome; record why without document content.
+            ctx.actionContext.telemetry.properties.refusalReason = error.reason;
         }
         throw error;
     }
@@ -85,7 +170,7 @@ export const documentsViewRouter = router({
                  * Not all BSON objects can be serialized to JSON. Therefore, we're using
                  * EJSON to serialize the document to an object that can be serialized to JSON.
                  */
-                return EJSON.stringify(documentContent, undefined, 4);
+                return stringifyDocumentForEditor(documentContent);
             });
         }),
     saveDocument: publicProcedureWithTelemetry
@@ -93,45 +178,49 @@ export const documentsViewRouter = router({
         .input(z.object({ documentContent: z.string(), documentId: z.string().optional() }))
         // procedure type
         .mutation(async ({ input, ctx }) => {
-            const myCtx = ctx as RouterContext;
+            const myCtx = ctx as RouterContext & Partial<RpcEnrichment>;
+            const telemetry = myCtx.actionContext?.telemetry;
 
             return runDocumentViewOperation(myCtx, async (binding) => {
                 const assertCurrent = guardBoundViewOperation(binding, myCtx.signal);
-                const upsertResult = await runBoundViewOperation(
-                    binding,
-                    assertCurrent,
-                    (client) => {
-                        // Parse only after the bound connection has resolved, so unavailable state
-                        // wins while malformed editor content remains an unrelated validation error.
-                        // eslint-disable-next-line
-                        const documentBson: Document = EJSON.parse(input.documentContent);
-                        // An own _id may be falsy (0, '', false, null); only a missing _id uses the
-                        // view's preallocated insert identity.
-                        return client.upsertDocument(
-                            myCtx.databaseName,
-                            myCtx.collectionName,
-                            Object.prototype.hasOwnProperty.call(documentBson, '_id')
-                                ? EJSON.stringify(documentBson._id)
-                                : (input.documentId ?? ''),
-                            documentBson,
-                        );
-                    },
-                    { trigger: 'documentView' },
-                );
+                const runBound = <T>(operation: (client: ClustersClient) => Promise<T>): Promise<T> =>
+                    runBoundViewOperation(binding, assertCurrent, operation, { trigger: 'documentView' });
+
+                const attempt = await runBound((client) => prepareSave(client, myCtx, input, telemetry));
+                if ('conflict' in attempt && !(await confirmOverwrite(attempt.conflict.targetId, telemetry))) {
+                    return { overwriteDeclined: true as const };
+                }
+                // A confirmed overwrite is written in its own bound operation, after the modal.
+                const upsertResult =
+                    'saved' in attempt
+                        ? attempt.saved
+                        : await runBound((client) =>
+                              client.upsertDocument(
+                                  myCtx.databaseName,
+                                  myCtx.collectionName,
+                                  attempt.conflict.targetId,
+                                  attempt.conflict.documentBson,
+                              ),
+                          );
 
                 // extract the _id field from the document
-                const newDocumentId = EJSON.stringify(upsertResult.documentId);
+                const newDocumentId = stringifyDocumentId(
+                    upsertResult.document && Object.prototype.hasOwnProperty.call(upsertResult.document, '_id')
+                        ? upsertResult.document._id
+                        : upsertResult.documentId,
+                );
 
                 /**
                  * Please note, the document is a 'Document' object, which is a BSON object.
                  * Not all BSON objects can be serialized to JSON. Therefore, we're using
                  * EJSON to serialize the document to an object that can be serialized to JSON.
                  */
-                const extendedJson = EJSON.serialize(upsertResult.document);
-                const newDocumentStringified = JSON.stringify(extendedJson, null, 4);
+                const newDocumentStringified = stringifyDocumentForEditor(upsertResult.document);
 
                 assertCurrent();
-                myCtx.viewPanelTitleSetter(`${myCtx.databaseName}/${myCtx.collectionName}/${newDocumentId}`);
+                myCtx.viewPanelTitleSetter(
+                    `${myCtx.databaseName}/${myCtx.collectionName}/${formatDocumentIdForTitle(newDocumentId)}`,
+                );
 
                 showConfirmationAsInSettings(l10n.t('The document with the _id "{0}" has been saved.', newDocumentId));
 

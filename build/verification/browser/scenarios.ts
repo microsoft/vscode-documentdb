@@ -312,17 +312,17 @@ interface MixedTypesColumnExpectation {
 }
 
 const mixedTypesExpectations: Readonly<Record<number, MixedTypesColumnExpectation>> = {
-    2: { texts: ['fixture text', undefined], indicator: 'Ab' },
-    3: { texts: ['7', '-4.5'], indicator: 'i32', numericIndicator: '.12' },
-    4: { texts: ['true', 'false'], indicator: 'tf' },
-    5: { texts: ['2026-01-02T03:04:05.000Z', undefined], indicator: 'DT' },
-    6: { texts: ['12.50', undefined], indicator: 'd128', numericIndicator: 'L' },
+    2: { texts: ['fixture text', undefined], indicator: 'Abc' },
+    3: { texts: ['7', '-4.5'], indicator: 'i32', numericIndicator: 'dbl' },
+    4: { texts: ['true', 'false'], indicator: 't/f' },
+    5: { texts: ['2026-01-02T03:04:05.000Z', undefined], indicator: 'dt' },
+    6: { texts: ['12.50', undefined], indicator: 'dec', numericIndicator: 'i64' },
     7: { texts: ['000000000000000000000002', undefined], indicator: 'ID' },
-    8: { texts: ['00112233-4455-6677-8899-aabbccddeeff', undefined], indicator: 'U' },
-    9: { texts: ['AQI=', undefined], indicator: '01' },
+    8: { texts: ['00112233-4455-6677-8899-aabbccddeeff', undefined], indicator: 'uid' },
+    9: { texts: ['AQI=', undefined], indicator: 'bin' },
     10: { texts: ['array[3]', 'array[0]'], indicator: '[ ]' },
     11: { indicator: '{ }' },
-    12: { indicator: 'U~' },
+    12: { indicator: 'ui~' },
 };
 
 function resultsGridNavigationContracts(

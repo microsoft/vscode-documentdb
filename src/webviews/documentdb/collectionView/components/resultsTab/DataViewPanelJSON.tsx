@@ -3,12 +3,11 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useFocusFinders } from '@fluentui/react-components';
 import * as l10n from '@vscode/l10n';
 import { debounce } from 'es-toolkit';
 import * as React from 'react';
 import { useTrpcClient } from '../../../../_integration/useTrpcClient';
-import { registerJsonFolding } from '../../../../components/jsonFolding';
+import { JSON_FOLDING_MAXIMUM_REGIONS, registerJsonFolding } from '../../../../components/jsonFolding';
 import { MonacoEditor } from '../../../../components/MonacoEditor';
 import { useJsonFolding, type JsonFolding } from '../../../../components/useJsonFolding';
 
@@ -18,6 +17,7 @@ import type * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api';
 interface Props {
     value?: string[];
     foldingRef: React.Ref<JsonFolding | null>;
+    readonly onEscapeEditor: () => void;
 }
 
 const emptyResults: string[] = [];
@@ -29,6 +29,7 @@ const monacoOptions = {
     },
     scrollBeyondLastLine: false,
     showFoldingControls: 'always',
+    foldingMaximumRegions: JSON_FOLDING_MAXIMUM_REGIONS,
     guides: {
         bracketPairs: 'active',
     },
@@ -36,13 +37,11 @@ const monacoOptions = {
     automaticLayout: false,
 } satisfies monacoEditor.editor.IStandaloneEditorConstructionOptions;
 
-export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): React.JSX.Element => {
+export const DataViewPanelJSON = ({ value = emptyResults, foldingRef, onEscapeEditor }: Props): React.JSX.Element => {
     const editorRef = React.useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
     const [editorReady, setEditorReady] = React.useState(false);
     const trpcClient = useTrpcClient();
     const folding = useJsonFolding(editorRef, trpcClient.common.reportEvent);
-    const { findNextFocusable } = useFocusFinders();
-
     React.useImperativeHandle<JsonFolding | null, JsonFolding | null>(
         foldingRef,
         () => (editorReady ? { apply: folding.apply } : null),
@@ -88,24 +87,6 @@ export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): 
         };
     }, []);
 
-    // Handle Escape key: move focus to next focusable element
-    const handleEscapeEditor = React.useCallback(() => {
-        const editorDomNode = editorRef.current?.getDomNode();
-        if (!editorDomNode) {
-            return;
-        }
-
-        const activeElement = document.activeElement as HTMLElement | null;
-        const startElement = activeElement ?? (editorDomNode as HTMLElement);
-        const nextElement = findNextFocusable(startElement);
-
-        if (nextElement) {
-            nextElement.focus();
-        } else {
-            activeElement?.blur();
-        }
-    }, [findNextFocusable]);
-
     return (
         <MonacoEditor
             height={'100%'}
@@ -120,7 +101,7 @@ export const DataViewPanelJSON = ({ value = emptyResults, foldingRef }: Props): 
                 setEditorReady(true);
                 handleResize();
             }}
-            onEscapeEditor={handleEscapeEditor}
+            onEscapeEditor={onEscapeEditor}
             value={value.join('\n\n')}
         />
     );

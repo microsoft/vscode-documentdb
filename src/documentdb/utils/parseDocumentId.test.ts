@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EJSON, ObjectId } from 'bson';
+import { EJSON, Int32, Long, ObjectId } from 'bson';
 
 // Mock vscode l10n so the localized throw message is deterministic.
 vi.mock('vscode', () => ({
@@ -33,9 +33,9 @@ vi.mock('../../extensionVariables', () => ({
 import { parseDocumentId } from './parseDocumentId';
 
 /**
- * The ids passed to parseDocumentId are produced by EJSON.stringify (canonical
- * for the table grid, relaxed for the document view). Build inputs the same way
- * so the tests exercise the real contract.
+ * The ids passed to parseDocumentId are produced by canonical EJSON.stringify in both
+ * the table grid and the document view. Build inputs the same way so the tests exercise
+ * the real contract.
  */
 const canonical = (value: unknown): string => EJSON.stringify(value, { relaxed: false });
 
@@ -73,8 +73,16 @@ describe('parseDocumentId', () => {
         expect(parseDocumentId(canonical(hexLikeString))).toBe(hexLikeString);
     });
 
-    it('parses a number _id to a number', () => {
-        expect(parseDocumentId(canonical(2343345))).toBe(2343345);
+    it('parses a number _id to its explicit BSON numeric type', () => {
+        const result = parseDocumentId(canonical(2343345));
+        expect(result).toBeInstanceOf(Int32);
+        expect((result as Int32).valueOf()).toBe(2343345);
+    });
+
+    it('keeps a Long _id beyond 2^53 exact', () => {
+        const result = parseDocumentId(canonical(Long.fromString('9007199254740993')));
+        expect(result).toBeInstanceOf(Long);
+        expect((result as Long).toString()).toBe('9007199254740993');
     });
 
     it('keeps a UUID string _id as a string', () => {
@@ -86,16 +94,16 @@ describe('parseDocumentId', () => {
         const embedded = { author: 'John', userId: 2343345 };
         const result = parseDocumentId(canonical(embedded)) as Record<string, unknown>;
 
-        expect(result).toEqual(embedded);
         // Field order matters for embedded-document matching in the driver.
         expect(Object.keys(result)).toEqual(['author', 'userId']);
-        expect(typeof result.userId).toBe('number');
+        expect(result.author).toBe('John');
+        expect(result.userId).toBeInstanceOf(Int32);
         // Round-trips back to the exact canonical EJSON the driver would match on.
         expect(canonical(result)).toBe(canonical(embedded));
     });
 
     it('parses an array _id', () => {
-        expect(parseDocumentId(canonical([1, 'a']))).toEqual([1, 'a']);
+        expect(parseDocumentId(canonical([1, 'a']))).toEqual([new Int32(1), 'a']);
     });
 
     describe('unparseable ids', () => {

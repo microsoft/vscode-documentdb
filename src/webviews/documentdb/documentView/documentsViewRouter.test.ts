@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
-import { EJSON, ObjectId } from 'bson';
+import { Double, EJSON, Long, ObjectId } from 'bson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as vscode from 'vscode';
 import type * as ClustersClientModule from '../../../documentdb/ClustersClient';
 import { type ClustersClient, type ConnectionBinding } from '../../../documentdb/ClustersClient';
 import {
@@ -14,6 +15,7 @@ import {
     retireConnectionBindings,
 } from '../../../documentdb/connectionBindingRetirement';
 import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
+import { DocumentEditRefusedError } from '../../../documentdb/DocumentEditRefusedError';
 import { API } from '../../../DocumentDBExperiences';
 import { recordSurveyActivity } from '../../../services/survey/SurveyService';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
@@ -42,6 +44,7 @@ const binding = { clusterId: 'cluster', fingerprint: 'host-only-fingerprint', ge
 const newerBinding = { ...binding, generation: 2 };
 const upsertDocument = vi.fn<ClustersClient['upsertDocument']>();
 const pointRead = vi.fn<ClustersClient['pointRead']>();
+const hasOtherDocumentWithId = vi.fn<ClustersClient['hasOtherDocumentWithId']>();
 const viewPanelTitleSetter = vi.fn();
 const setDirty = vi.fn();
 const describeUnavailable = vi.fn((reason: ConnectionUnavailableError['reason']) => ({
@@ -55,8 +58,8 @@ const input = { documentContent: EJSON.stringify(document) };
 
 const callDocumentView = createCallerFactory(documentsViewRouter);
 
-function createCaller(signal?: AbortSignal, capturedBinding = binding): ReturnType<typeof callDocumentView> {
-    const context: RouterContext = {
+function createCallerContext(signal?: AbortSignal, capturedBinding = binding): RouterContext {
+    return {
         dbExperience: API.DocumentDB,
         webviewName: 'documentView',
         clusterId: capturedBinding.clusterId,
@@ -71,7 +74,10 @@ function createCaller(signal?: AbortSignal, capturedBinding = binding): ReturnTy
         signal,
         viewPanelTitleSetter,
     };
-    return callDocumentView(context);
+}
+
+function createCaller(signal?: AbortSignal, capturedBinding = binding): ReturnType<typeof callDocumentView> {
+    return callDocumentView(createCallerContext(signal, capturedBinding));
 }
 
 describe('Document View bound operations', () => {
@@ -90,7 +96,13 @@ describe('Document View bound operations', () => {
         }));
         mocks.getBinding.mockReturnValue(newerBinding);
         mocks.getEpoch.mockReturnValue(3);
-        mocks.resolveBoundClient.mockResolvedValue({ binding: newerBinding, upsertDocument, pointRead });
+        mocks.resolveBoundClient.mockResolvedValue({
+            binding: newerBinding,
+            upsertDocument,
+            pointRead,
+            hasOtherDocumentWithId,
+        });
+        hasOtherDocumentWithId.mockResolvedValue(false);
     });
 
     it('does not expose the binding through the info procedure', async () => {
@@ -131,9 +143,32 @@ describe('Document View bound operations', () => {
         });
         expect(mocks.resolveBoundClient).toHaveBeenNthCalledWith(2, binding, { trigger: 'documentView' });
         expect(upsertDocument).toHaveBeenCalledExactlyOnceWith('database', 'collection', serializedId, document);
-        expect(viewPanelTitleSetter).toHaveBeenCalledWith(`database/collection/${serializedId}`);
+        expect(viewPanelTitleSetter).toHaveBeenCalledWith('database/collection/000000000000000000000001');
         expect(showConfirmationAsInSettings).toHaveBeenCalledOnce();
     });
+
+    it.each([
+        [
+            'large Double',
+            1000000000000000128,
+            new Double(1000000000000000128),
+            '{"$numberDouble":"1000000000000000128.0"}',
+        ],
+        ['small Long', 5, Long.fromNumber(5), '{"$numberLong":"5"}'],
+    ])(
+        'uses the reread %s _id for the save response and panel title',
+        async (_label, promotedId, exactId, expectedId) => {
+            const rereadDocument = { _id: exactId, field: 'value' };
+            upsertDocument.mockResolvedValue({
+                documentId: promotedId,
+                document: rereadDocument,
+            });
+
+            expect(await createCaller().saveDocument(input)).toMatchObject({ documentId: expectedId });
+            const expectedTitleId = exactId instanceof Long ? exactId.toString() : String(exactId.value);
+            expect(viewPanelTitleSetter).toHaveBeenCalledWith(`database/collection/${expectedTitleId}`);
+        },
+    );
 
     it('drops a save reply after a same-identity reconnect without replay or host updates', async () => {
         upsertDocument.mockImplementationOnce(async () => {
@@ -206,6 +241,96 @@ describe('Document View bound operations', () => {
         expect(upsertDocument).not.toHaveBeenCalled();
     });
 
+    it.each([
+        '{"_id":{"$numberInt":"4294967296"}}',
+        '{"_id":9223372036854775808}',
+        '{"_id":9007199254740993}',
+        '{"_id":1e-500}',
+        '{"_id":4503599627370495.75}',
+        '{"_id":{"$numberDouble":"1e-500"}}',
+        '{"_id":{"$timestamp":{"t":4294967296,"i":1}}}',
+        '{"nested":{"$date":"not a date"}}',
+        '{"nested":{"$date":{"$numberLong":"9223372036854775807"}}}',
+        '{"nested":{"$regularExpression":{"pattern":"a","options":"i","note":"keep"}}}',
+        '{"nested":{"$ref":"items","$id":null}}',
+        '{"nested":{"$ref":"items","$id":1,"__proto__":{"keep":true}}}',
+        '{"nested":{"$undefined":true}}',
+        '{"_id":"one","0":"zero"}',
+        '{"nested":[{"$numberLong":"-9223372036854775809"}]}',
+        '{"nested":{"$numberDouble":"1.0oops"}}',
+        '{"nested":{"$numberLong":"5","unit":"kg"}}',
+        '{"nested":{"_bsontype":"Code","code":"x","scope":{},"keep":true}}',
+        '{"$numberLong":"5"}',
+    ])('rejects lossy editor input without issuing a write: %s', async (documentContent) => {
+        await expect(createCaller().saveDocument({ documentContent })).rejects.toThrow();
+        expect(upsertDocument).not.toHaveBeenCalled();
+        expect(showConfirmationAsInSettings).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['confirmed', 'Overwrite', true],
+        ['declined', undefined, false],
+    ])(
+        'asks before an edited _id replaces another existing document (%s)',
+        async (_label, choice, written): Promise<void> => {
+            const otherId = '{"$oid":"000000000000000000000002"}';
+            hasOtherDocumentWithId.mockResolvedValueOnce(true);
+            vi.mocked(vscode.window.showWarningMessage).mockResolvedValueOnce(choice as never);
+            upsertDocument.mockResolvedValue({ documentId: id, document });
+
+            const result = await createCaller().saveDocument({
+                documentContent: `{"_id":${otherId},"field":"value"}`,
+                documentId: serializedId,
+            });
+
+            expect(hasOtherDocumentWithId).toHaveBeenCalledExactlyOnceWith(
+                'database',
+                'collection',
+                otherId,
+                serializedId,
+            );
+            expect(vscode.window.showWarningMessage).toHaveBeenCalledOnce();
+            if (written) {
+                expect(upsertDocument).toHaveBeenCalledOnce();
+            } else {
+                expect(result).toEqual({ overwriteDeclined: true });
+                expect(upsertDocument).not.toHaveBeenCalled();
+                expect(showConfirmationAsInSettings).not.toHaveBeenCalled();
+            }
+        },
+    );
+
+    it.each([
+        ['an unchanged _id', serializedId, false],
+        ['an edited _id that no other document uses', '{"$oid":"000000000000000000000002"}', true],
+    ])('saves %s without asking', async (_label, editorId, checked): Promise<void> => {
+        upsertDocument.mockResolvedValue({ documentId: id, document });
+
+        await createCaller().saveDocument({
+            documentContent: `{"_id":${editorId},"field":"value"}`,
+            documentId: serializedId,
+        });
+
+        expect(hasOtherDocumentWithId).toHaveBeenCalledTimes(checked ? 1 : 0);
+        expect(vscode.window.showWarningMessage).not.toHaveBeenCalled();
+        expect(upsertDocument).toHaveBeenCalledOnce();
+    });
+
+    it('records the refusal reason in telemetry for refused reads and saves', async () => {
+        const properties: Record<string, string | undefined> = {};
+        const caller = callDocumentView({
+            ...createCallerContext(),
+            actionContext: { telemetry: { properties, measurements: {} } },
+        } as RouterContext);
+
+        await expect(caller.saveDocument({ documentContent: '{"_id":9007199254740993}' })).rejects.toThrow();
+        expect(properties.refusalReason).toBe('unsafePlainNumber');
+
+        pointRead.mockRejectedValueOnce(new DocumentEditRefusedError('storedBsonChangesOnDecode', 'refused'));
+        await expect(caller.getDocumentById(serializedId)).rejects.toThrow('refused');
+        expect(properties.refusalReason).toBe('storedBsonChangesOnDecode');
+    });
+
     it('routes save retries through the preallocated identity so one insert target is reused', async (): Promise<void> => {
         const preallocatedId = '{"$oid":"000000000000000000000099"}';
         upsertDocument.mockResolvedValue({ documentId: id, document });
@@ -238,7 +363,7 @@ describe('Document View bound operations', () => {
         upsertDocument.mockResolvedValue({
             documentId: falsyId,
             document: { _id: falsyId, field: 'value' },
-        } as unknown as Awaited<ReturnType<ClustersClient['upsertDocument']>>);
+        });
 
         const result = await createCaller().saveDocument({
             documentContent: EJSON.stringify({ _id: falsyId, field: 'value' }),
@@ -246,8 +371,8 @@ describe('Document View bound operations', () => {
         });
 
         expect(upsertDocument).toHaveBeenCalledOnce();
-        expect(upsertDocument.mock.calls[0][2]).toBe(EJSON.stringify(falsyId));
-        expect(result).toMatchObject({ documentId: EJSON.stringify(falsyId) });
+        expect(upsertDocument.mock.calls[0][2]).toBe(EJSON.stringify(falsyId, { relaxed: false }));
+        expect(result).toMatchObject({ documentId: EJSON.stringify(falsyId, { relaxed: false }) });
     });
 
     it('does not turn a nonterminal write failure into unavailability', async () => {

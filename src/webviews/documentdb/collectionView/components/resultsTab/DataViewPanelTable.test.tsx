@@ -803,6 +803,77 @@ describe('DataViewPanelTable column widths', (): void => {
         expect(stampedContext(detailsHeader)).toMatchObject({ collectionViewColumnWidth: 260 });
     });
 
+    it('bridges menu keys once for the focused header and stamps its native menu context', async (): Promise<void> => {
+        await render(page([firstRow]));
+        const detailsHeader = header('details');
+        vi.spyOn(detailsHeader, 'getBoundingClientRect').mockReturnValue(rect(184.5));
+        detailsHeader.focus();
+        const events: MouseEvent[] = [];
+        const bridge = (event: MouseEvent): void => {
+            if (!event.defaultPrevented) {
+                events.push(event);
+            }
+        };
+        window.addEventListener('contextmenu', bridge);
+
+        try {
+            expect(detailsHeader.dataset.vscodeContext).toBeUndefined();
+            for (const [key, options] of [
+                ['F10', { shiftKey: true }],
+                ['ContextMenu', {}],
+            ] as const) {
+                const previousCount = events.length;
+                const event = new KeyboardEvent('keydown', {
+                    key,
+                    bubbles: true,
+                    cancelable: true,
+                    ...options,
+                });
+                detailsHeader.dispatchEvent(event);
+
+                expect(event.defaultPrevented).toBe(true);
+                expect(events).toHaveLength(previousCount + 1);
+                const menuEvent = events.at(-1);
+                expect(menuEvent?.target).toBe(detailsHeader);
+                expect(menuEvent?.clientX).toBe(0);
+                expect(menuEvent?.clientY).toBe(20);
+                expect(stampedContext(detailsHeader)).toMatchObject({
+                    preventDefaultContextMenuItems: true,
+                    collectionViewColumnHeader: true,
+                    collectionViewSessionId: 'session-table',
+                    collectionViewColumnView: 'table',
+                    collectionViewColumnKey: detailsColumn.key,
+                    collectionViewColumnLabel: 'details',
+                    collectionViewColumnWidth: 184.5,
+                });
+            }
+
+            const repeat = new KeyboardEvent('keydown', {
+                key: 'F10',
+                shiftKey: true,
+                repeat: true,
+                bubbles: true,
+                cancelable: true,
+            });
+            detailsHeader.dispatchEvent(repeat);
+            expect(repeat.defaultPrevented).toBe(true);
+
+            for (const options of [
+                { key: 'F10' },
+                { key: 'Enter' },
+                { key: 'F10', shiftKey: true, ctrlKey: true },
+                { key: 'ContextMenu', shiftKey: true },
+            ]) {
+                const event = new KeyboardEvent('keydown', { ...options, bubbles: true, cancelable: true });
+                detailsHeader.dispatchEvent(event);
+                expect(event.defaultPrevented).toBe(false);
+            }
+            expect(events).toHaveLength(2);
+        } finally {
+            window.removeEventListener('contextmenu', bridge);
+        }
+    });
+
     it('restores the invoking header when the native menu closes with body focused, without stealing other focus', async (): Promise<void> => {
         vi.useFakeTimers();
         try {

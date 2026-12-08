@@ -6,7 +6,13 @@
 // @vitest-environment jsdom
 
 import { act, type JSX, type ReactNode } from 'react';
-import { type ColumnWidth, type DataGridHandle, type DataGridProps } from 'react-data-grid';
+import {
+    type CalculatedColumn,
+    type CellMouseEvent,
+    type ColumnWidth,
+    type DataGridHandle,
+    type DataGridProps,
+} from 'react-data-grid';
 import { createRoot, type Root } from 'react-dom/client'; // eslint-disable-line import/no-internal-modules
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type TreeNode } from '../../../../../utils/documentGrid/types';
@@ -75,7 +81,35 @@ vi.mock('react-data-grid', async () => {
                                     throw new Error('Unexpected column group in DataViewPanelTree');
                                 }
                                 return (
-                                    <div key={column.key} role="gridcell" aria-colindex={columnIdx + 1} tabIndex={-1} />
+                                    // This pointer-only RDG mock tests click counts; keyboard behavior has focus-test coverage.
+                                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+                                    <div
+                                        key={column.key}
+                                        role="gridcell"
+                                        aria-colindex={columnIdx + 1}
+                                        tabIndex={-1}
+                                        onClick={(event): void => {
+                                            let gridDefaultPrevented = false;
+                                            const cellEvent: CellMouseEvent = Object.assign(event, {
+                                                preventGridDefault: (): void => {
+                                                    gridDefaultPrevented = true;
+                                                },
+                                                isGridDefaultPrevented: (): boolean => gridDefaultPrevented,
+                                            });
+                                            props.onCellClick?.(
+                                                {
+                                                    column: {
+                                                        ...column,
+                                                        idx: columnIdx,
+                                                    } as CalculatedColumn<TreeNode>,
+                                                    row,
+                                                    rowIdx,
+                                                    setActivePosition: vi.fn(),
+                                                },
+                                                cellEvent,
+                                            );
+                                        }}
+                                    />
                                 );
                             })}
                         </div>
@@ -119,6 +153,18 @@ function header(label: string): HTMLElement {
     return result;
 }
 
+async function clickCell(rowIdx: number, columnIdx: number, detail: number): Promise<void> {
+    const cell = host.querySelector<HTMLElement>(
+        `[role="row"][aria-rowindex="${rowIdx + 2}"] [role="gridcell"][aria-colindex="${columnIdx + 1}"]`,
+    );
+    if (!cell) {
+        throw new Error(`Missing cell ${rowIdx}, ${columnIdx}`);
+    }
+    await act(async () => {
+        cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail }));
+    });
+}
+
 async function sendResizeMessage(data: object): Promise<void> {
     await act(async () => {
         window.dispatchEvent(new MessageEvent('message', { data }));
@@ -154,6 +200,40 @@ afterEach(async () => {
     await act(async () => root.unmount());
     host.remove();
     document.body.replaceChildren();
+});
+
+describe('DataViewPanelTree expansion', (): void => {
+    it('ignores repeated clicks after the first click while preserving detail-zero toggles', async (): Promise<void> => {
+        const parent: TreeNode = {
+            key: '["document","details"]',
+            parentKey: null,
+            depth: 0,
+            field: 'details',
+            value: { display: '{…}', type: 'object' },
+            expandable: true,
+        };
+        const child: TreeNode = {
+            key: '["document","details","answer"]',
+            parentKey: parent.key,
+            depth: 1,
+            field: 'answer',
+            value: { display: '42', type: 'int32' },
+            expandable: false,
+        };
+        await render([parent, child]);
+
+        expect(host.querySelectorAll('[role="row"][aria-rowindex]')).toHaveLength(1);
+
+        await clickCell(0, 0, 1);
+        expect(host.querySelectorAll('[role="row"][aria-rowindex]')).toHaveLength(2);
+
+        await clickCell(0, 0, 2);
+        await clickCell(0, 0, 2);
+        expect(host.querySelectorAll('[role="row"][aria-rowindex]')).toHaveLength(2);
+
+        await clickCell(0, 0, 0);
+        expect(host.querySelectorAll('[role="row"][aria-rowindex]')).toHaveLength(1);
+    });
 });
 
 describe('DataViewPanelTree column widths', (): void => {

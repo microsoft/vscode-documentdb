@@ -5,6 +5,7 @@
 
 import { BSONTypes, valueToDisplayString } from '@documentdb-js/schema-analyzer';
 import { type Document } from 'mongodb';
+import * as vscode from 'vscode';
 import { ext } from '../../extensionVariables';
 import { assignRowIdentities } from './documentIdentity';
 import {
@@ -83,6 +84,9 @@ function toObjectPreview(value: object, maxLength = 120): string {
 
 export function toGridCellValue(value: unknown): GridCellValue {
     const type = BSONTypes.inferType(value);
+    if (value instanceof Date && Number.isNaN(value.getTime())) {
+        return { display: vscode.l10n.t('Invalid Date'), type };
+    }
     try {
         return {
             display: Array.isArray(value)

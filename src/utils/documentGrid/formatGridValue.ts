@@ -39,6 +39,29 @@ function isPlainDocument(value: unknown): value is Record<string, unknown> {
     return prototype === null || prototype === Object.prototype;
 }
 
+export class GridValueNotCopyableError extends Error {
+    constructor() {
+        super('Grid value contains an invalid date');
+        this.name = 'GridValueNotCopyableError';
+    }
+}
+
+function containsInvalidDate(value: unknown): boolean {
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime());
+    }
+    if (Array.isArray(value)) {
+        return value.some(containsInvalidDate);
+    }
+    if (value instanceof Code) {
+        return value.scope !== null && containsInvalidDate(value.scope);
+    }
+    if (value instanceof DBRef) {
+        return containsInvalidDate(value.oid) || containsInvalidDate(value.fields);
+    }
+    return isPlainDocument(value) && Object.values(value).some(containsInvalidDate);
+}
+
 function toShellLiteral(value: unknown): string {
     if (typeof value === 'string') {
         return quote(value);
@@ -124,6 +147,10 @@ function toCanonicalExtendedJson(value: unknown): string {
 }
 
 export function formatGridValue(value: unknown, display: string, format: GridValueCopyFormat): string {
+    if (containsInvalidDate(value)) {
+        throw new GridValueNotCopyableError();
+    }
+
     switch (format) {
         case 'display':
             return display;

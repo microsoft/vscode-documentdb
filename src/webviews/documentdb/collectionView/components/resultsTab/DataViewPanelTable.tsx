@@ -30,6 +30,7 @@ import {
     type ValueCopyStart,
 } from './useFocusedCellCopyFallback';
 import { useStableColumnWidths, type ColumnWidthCache, type ColumnWidthScope } from './useStableColumnWidths';
+import { useWideTableColumnWidths } from './useWideTableColumnWidths';
 
 interface DataViewPanelTableProps {
     readonly page: TablePage | undefined;
@@ -86,6 +87,7 @@ export function DataViewPanelTable({
         path: page?.path,
     });
     const columnKeys = React.useMemo(() => (page?.columns ?? []).map((column) => column.key), [page?.columns]);
+    const wideColumnWidths = useWideTableColumnWidths(currentContext.isFirstTimeLoad ? undefined : page, gridRef);
     const stableColumnWidths = useStableColumnWidths(
         gridRef,
         columnKeys,
@@ -94,6 +96,7 @@ export function DataViewPanelTable({
         widthScope?.queryKey ?? '',
         widthScope?.pathKey ?? '[]',
         !currentContext.isFirstTimeLoad,
+        wideColumnWidths,
     );
     const { overrideFor } = stableColumnWidths;
     const selectedRows = React.useMemo(() => new Set(selectedRowKeys), [selectedRowKeys]);

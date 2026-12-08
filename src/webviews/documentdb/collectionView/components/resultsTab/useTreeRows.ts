@@ -31,9 +31,6 @@ export function buildTreeIndex(nodes: readonly TreeNode[]): TreeIndex {
             children.set(node.parentKey, [node]);
         }
     }
-    for (const siblings of children.values()) {
-        siblings.sort((left, right): number => left.field.localeCompare(right.field));
-    }
     return children;
 }
 

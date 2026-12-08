@@ -30,6 +30,9 @@ released extension version or completion of the remaining handover gates.
   React components do not depend on database documents directly.
 - The Table supports nested-object step-in. The Tree flattens visible descendants from an
   arbitrary-depth document model rather than using RDG's `TreeDataGrid`.
+- Tree root and nested object fields use the schema-analyzer's shared `compareFieldNames`
+  comparator, with `_id` first. The Tree preserves returned document and array order; it does not
+  sort sibling lists, change the ten-element expansion cap, or alter projection behavior.
 - Mouse Back inside a nested Table result steps up one embedded-object level, like Level Up.
   It does not change result pages; root-level, other views and other mouse buttons are unchanged.
 - Plain Backspace on a nested Table cell or header also steps up one level. From a cell, focus
@@ -48,10 +51,20 @@ released extension version or completion of the remaining handover gates.
   hints never create values or hide returned fields. The shared completion schema is not cleared,
   seeded by hints or used as projected headers. See [decision 0010](./decisions.md#0010---additive-projection-header-hints).
 - Long Table values ellipsize without hiding the BSON type indicator or adding per-cell Tab stops.
-  Defined values expose their full BSON type before the value in the accessible cell name; the
-  visual glyph is decorative and there is no BSON type hover tooltip.
+  The exact agreed abbreviations expose Int32, Long and other BSON types as compact badges.
+  Table cells use a visual-only hover tooltip for the full type name; the already-hidden full type
+  in the accessible name is retained, with no extra Tab stop or duplicate screen-reader text.
 - Row selection and document-action eligibility are separate. Rows without a safe, unique
   identity remain browsable and selectable, but cannot become View/Edit/Delete targets.
+  This includes IDs containing scoped BSON `Code` or `DBRef`. Document View also refuses
+  lossy Extended JSON edits rather than replacing the original document; see
+  [decision 0014](./decisions.md#0014---fail-closed-on-lossy-document-actions).
+- Find uses one explicit execution path for the button and keyboard shortcut. A successful Table
+  response commits the Root breadcrumb with its page; pagination, including a same-page retry,
+  carries a pending Root reset for an acknowledged Find. If Find fails, the prior nested path and
+  page are stale and value copy, document actions and nested navigation are disabled until Find
+  runs again. If Find succeeds but the initial Root page load fails, switching views and returning
+  to Table retries Root without rerunning Find.
 - Tree node keys use the zero-based page position plus typed field/array path segments, so their
   size does not depend on `_id`; Table identity and actions keep the existing `rowKey` contract.
 - A replacement Tree page starts collapsed. When that removes the focused cell, the Tree restores
@@ -64,6 +77,12 @@ released extension version or completion of the remaining handover gates.
   is shared among automatic columns; manual widths are cached per query/path for the panel
   lifetime. The operator accepted the combined F5 checks and the 320 px content-fit cap;
   final allocated automatic widths may exceed that cap.
+- Deep Table breadcrumb paths use a fixed overflow pattern: Root, an ellipsis menu for
+  intermediate levels, and the current level stay visible. Repeated field names in the menu
+  navigate to their exact depth, and no resize observer is used.
+- Tables with at least 16 columns use stable starting widths so the native scroll thumb
+  does not drift. The first six fit a sample once; later columns start at 180 px. Manual
+  resizing and Size Column to Fit still override the starting widths.
 - Table and Tree headers resize with Ctrl/Cmd+Left/Right Arrow only. Adding Shift, Alt,
   or both Ctrl and Cmd does not resize a column.
 - Embedded Table objects preview their first two fields without expanding nested values;
@@ -75,6 +94,10 @@ released extension version or completion of the remaining handover gates.
   unchanged until the host write; remote Copy first supplies the placeholder
   `DocumentDB: value not copied yet. Copy the cell again if you see this.` and cancels. The existing
   host write is requested in the next task, after Copy dispatch, and replaces the placeholder on success.
+  Table and Tree invalid-date values display `Invalid Date`. The shared copy formatter refuses
+  direct values and parents containing an invalid date, while valid siblings and field/type
+  labels remain unaffected. In remote native copy, the existing placeholder may arrive before
+  the host refusal, but the invalid value is never written.
   Missing and stale values remain a no-op, with no placeholder or host call. Rendered pages no
   longer carry complete literals; the host formats values on request from its cache, without an
   ID or refetch. Context-menu Copy and **Copy As** remain unchanged and target the clicked cell.
@@ -95,7 +118,9 @@ for A9 evidence and the remaining workbench checks.
 
 Collection JSON View and the standalone Document Editor share the same folding controls without
 changing the underlying text. Both fold by JSON structure through a shared local scanner, including
-unindented edits. See [JSON folding in the design](./design.md#json-folding) and the worker follow-up
+unindented edits. The provider keeps at most 20,000 ranges, and gutter and toolbar actions use the
+same bounded selection; a shared gutter line can be dual-targeted by the two collapse modes. See
+[JSON folding in the design](./design.md#json-folding) and the worker follow-up
 [#1180](https://github.com/microsoft/vscode-documentdb/issues/1180).
 
 ## Code map
@@ -132,6 +157,12 @@ unindented edits. See [JSON folding in the design](./design.md#json-folding) and
 - [Native Copy development plan](./iterations/11-native-copy-host-write-plan.md): accepted work
   items for [decision 0012](./decisions.md#0012---native-value-copy-uses-a-host-clipboard-write),
   with the manual workbench gates.
+- [User feedback review](./iterations/13-user-feedback-review.md): verified findings F1-F15,
+  operator decisions and [what to fix now versus defer](./iterations/13-user-feedback-review.md#implementation-scope-and-proposed-follow-up).
+  The implemented WI-4 shares field comparison with the Table while preserving document and array
+  order. Decisions 0025-0028
+  cover the shared fold limit and targets, the real-webview Escape test, and fixed-count
+  breadcrumbs. These are intended changes, not implemented fixes.
 
 WI-G3-1 through WI-G3-5 are now implemented; the plan records their earned source evidence.
 
@@ -208,4 +239,8 @@ With Table rows selected, plain Escape clears the selection while retaining focu
 cell or header; a second plain Escape returns focus to the view picker. With no Table selection,
 or from Tree, plain Escape exits immediately; popups that handle Escape take precedence. After
 clearing, Space on a focused data cell selects only that row if desired. No Ctrl+Space binding is
-added.
+added. In Collection View JSON, plain Escape returns focus to **Select view type**; the standalone
+Document Editor retains its toolbar destination. Tab behavior is unchanged in the implementation.
+WI-13 is complete, and the operator real fallback retest passed on commit `a15ad8528`: the first
+Escape closed Find or suggestion, or exited snippet mode; a later plain Escape exited with no widget
+open, focusing the JSON selector or standalone toolbar.

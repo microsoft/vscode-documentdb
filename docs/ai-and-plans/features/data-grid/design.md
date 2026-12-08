@@ -32,8 +32,9 @@ An unprojected page keeps the root `_id` column and its collection-schema header
 does not clear the shared completion schema, and hints never seed it.
 See [decision 0010](./decisions.md#0010---additive-projection-header-hints).
 Each cell has separate display text and BSON type
-metadata. `toTreeNodes` creates hierarchical nodes from documents; `useTreeRows` sorts siblings by field
-name and exposes only roots and descendants whose ancestors are expanded. Its node keys are
+metadata. `toTreeNodes` creates hierarchical nodes from documents and orders root/nested object fields
+with the shared schema-analyzer `compareFieldNames` comparator (`_id` first); `useTreeRows` does not
+sort sibling lists and exposes only roots and descendants whose ancestors are expanded. Its node keys are
 `JSON.stringify([index, ...segments])`, with a zero-based page index and typed string/number
 path segments. The keys do not contain or depend on `_id`. The tree is application-owned rather
 than RDG's `TreeDataGrid`, so it can represent arbitrary document nesting and the current array
@@ -46,6 +47,18 @@ shared local `jsonc-parser` scanner in `src/webviews/components/jsonFolding.ts`.
 Monaco's worker-backed folding provider in each webview, so folding no longer depends on host
 indentation and has no format contract. Collection results are not wrapped in an array, copy
 output is unchanged, and bulk folding acts on the current results page.
+
+**Implemented follow-up:** [0025](./decisions.md#0025---bound-json-fold-ranges-in-the-provider)
+limits the provider to 20,000 regions, shallowest first and then earliest at the cutoff. The gutter
+and buttons use the exact same bounded selection. Under [0026](./decisions.md#0026---one-fold-range-can-serve-both-collapse-commands),
+a single gutter range whose line opens both a root and a child can be targeted by either button.
+Real-workbench responsiveness on large pages remains a manual check. [0027](./decisions.md#0027---test-escape-before-changing-widget-precedence)
+activated option B after the real bubbling trial rejected unhandled Escape. The WI-13 implementation
+uses editor-ID-aware keybinding commands to avoid shared-keybinding collisions. Collection View JSON
+plain Escape returns to **Select view type**; standalone editor plain Escape retains its toolbar
+destination. Tab behavior is unchanged in the implementation. The real fallback retest passed on
+commit `a15ad8528`: the first Escape closed Find or suggestion, or exited snippet mode; a later
+plain Escape with no widget open focused the JSON selector or standalone toolbar.
 
 The scanner runs on the webview thread when Monaco recomputes folds. Hover, completion,
 diagnostics, and formatting still use the worker.
@@ -67,6 +80,11 @@ Identity and action eligibility are distinct from whether a row can be browsed o
   `_id` makes identity untrusted.
 - A safe `_id` is serialized as canonical Extended JSON and must round-trip without changing
   representation. Unsupported or unsafe values are not action identities.
+- Collection View reads still promote BSON numbers. For row actions and cached delete matching,
+  promoted whole numbers with magnitude greater than 2^53 are encoded as Doubles, including
+  inside composite IDs. At ±2^53 the promoted number is ambiguous and keeps its previous encoding.
+  An ID containing `Code` with scope or `DBRef` has no row actions: BSON values inside these
+  wrappers are not traversed by the identity serializer.
 - An object `_id` is unsafe when it has more than one own key and any own key matches
   `/^(0|[1-9]\d*)$/`. The object check applies recursively at any depth, including objects inside
   arrays; array indexes are not treated as object keys, and integer-like strings above the
@@ -78,8 +96,25 @@ Identity and action eligibility are distinct from whether a row can be browsed o
 - All rows remain visible and selectable. Document actions resolve selected keys against the
   current `TablePage` and fail closed if a page/key is stale or any row lacks `documentId`.
 - A Document View save preserves an owned falsy `_id` (`0`, `false`, `""`, or `null`) by passing its
-  serialized value. Only a missing `_id` uses the existing Add sentinel. This does not claim
-  numeric BSON-type fidelity on Document View save.
+  serialized value. Only a missing `_id` uses the existing Add sentinel. The save response uses
+  the exact `_id` from the unpromoted post-save read when available, rather than relying on the
+  promoted write reply for Refresh.
+- A Document View save may change `_id` (for example to create copies). When the editor `_id`
+  differs from the view's own ID and another document already has it, the user must confirm
+  the overwrite in a modal; declining writes nothing (decision 0015).
+- For point reads and post-save reads, Document View decodes raw BSON with numeric promotion
+  disabled and regex options preserved. If re-encoding changes the bytes, the read fails rather
+  than offering a lossy replacement (for example a legacy Undefined field or a discarded DBRef
+  field). The bytes are not retained as an edit baseline or a row-action ID.
+  The editor refuses to render stored literal objects with an own `_bsontype` or a shape reserved for Extended JSON wrappers:
+  reinterpreting one could drop fields on an unrelated edit. Before a replacement is issued,
+  unsafe plain integers must be written with an explicit, quoted BSON type, and malformed or
+  overflowing numeric wrappers are rejected. Plain numbers are checked against the original JSON
+  token before rounding can hide a change. Date, timestamp, regex, binary and DBRef wrappers must
+  have a supported representation without discarded fields. Top-level array-index field names are
+  not writable because JS moves them before the server's `_id`. Safe plain integers outside Int32
+  still become Long. Preserving unsupported BSON for editing and handling concurrent replacements are
+  follow-up work in [#1186](https://github.com/microsoft/vscode-documentdb/issues/1186).
 
 This deliberately does not introduce cross-page or cross-shard uniqueness handling. It also
 does not promise that duplicate IDs will be rejected by the database.
@@ -103,6 +138,19 @@ values before changing the nested path.
 
 Level Up returns one level. The ancestor breadcrumb jumps to that level, and Root Level returns to
 the document root. The localized help beside the navigation controls explains these actions.
+Find from the button or keyboard shortcut uses explicit Find identity. A successful Table page
+commits Root together with that page. Ordinary pagination keeps the current path, but can carry a
+pending reset from an acknowledged Find, even when retrying the same page. A new Find, Refresh, or
+connection loss does not carry that reset.
+If Find itself fails, the prior nested path and page remain visible but stale; value copy,
+document actions and nested navigation are disabled until Find runs again. Header, field and
+type label copy remains available. If Find succeeds but the initial Root page load fails,
+switching views and returning to Table retries the pending Root page without rerunning Find.
+[The accepted overflow design](./decisions.md#0028---fixed-count-table-breadcrumbs) keeps Root
+and the current level visible on deep paths and puts the intervening levels in a menu using a
+fixed item count, not a resize observer. Short paths retain their visible segments; deep paths
+use `Root › … › current`, with menu items ordered by depth. Repeated names navigate by exact
+depth, and clipped labels preserve their full accessible names.
 Mouse Back (button 3) inside the Table results area invokes the same Level Up action only when
 the current field path is nested. Capture-phase handling keeps that gesture out of RDG's cell
 mouse handlers; its matching release and auxiliary click are consumed even after reaching root.
@@ -117,8 +165,10 @@ the header row. Focus is not restored if the user moved it while the page was lo
 Long cell values ellipsize independently of the BSON type indicator; the full value text remains
 in the DOM, with no additional per-cell Tab stop. For defined values, visually hidden text puts
 the full BSON type before the value in the focused cell's accessible name, for example
-`Int32 7`; the glyph is visual-only (`aria-hidden`) and there is no BSON type Tooltip. Missing
-fields retain their blank presentation and "This field is not set" Tooltip/label relationship.
+`Int32 7`. Table cells show the exact agreed abbreviated badge and a visual-only Fluent Tooltip
+with the full type name; the Tooltip is inaccessible to assistive technology, while the hidden
+name remains the screen-reader source. Missing fields retain their blank presentation and
+"This field is not set" Tooltip/label relationship.
 The packaged-workbench path for inspecting a full value, especially when its row has no actionable
 ID, remains to be verified.
 
@@ -148,6 +198,10 @@ task, after Copy dispatch, Collection View posts the existing `copyGridCell` cal
 and formats the cached value and writes it to the clipboard, replacing the placeholder on success.
 Missing or stale values take the existing no-op path: no placeholder or host call. Rendered pages
 do not carry complete shell literals.
+Invalid-date values display `Invalid Date` in Table and Tree cells. The shared copy formatter refuses
+a direct value or parent containing an invalid date, while valid siblings and Field/Type labels
+remain unchanged. In remote native copy, the existing placeholder may arrive before the host refusal,
+but the invalid value is never written.
 A layout effect installs the listener with the committed page; Collection View checks current
 query, page ID, view and request before starting value Copy. See
 [decision 0012](./decisions.md#0012---native-value-copy-uses-a-host-clipboard-write).
@@ -177,8 +231,8 @@ Body-cell navigation and plain header arrows are unchanged.
 
 ### Table column sizing - G-F5 accepted
 
-The Table controls RDG's width map and distinguishes automatic measurements from manual
-resizes. Content-fit measurements use a 320 px cap; spare pane space is then shared
+The Table controls RDG's width map and distinguishes automatic defaults from manual resizes.
+Below 16 displayed columns, content-fit measurements use a 320 px cap; spare pane space is then shared
 equally as extra width among automatic columns. Their final allocated width may exceed that
 cap. Manual widths are never stretched. During a resize gesture, numeric neighbor widths
 and matching minimum/maximum bounds hold the layout still, including at release. The hold
@@ -188,6 +242,13 @@ this relies on RDG not stopping their propagation (see #1151). A real pane
 inline-size change clears automatic measurements and fill while preserving manual widths.
 An intentional narrowing can leave a gap until the next pane-width change; an all-manual
 layout may also leave unused space.
+
+At 16 displayed columns or more (including `_id` when present), every starting width is
+numeric before scrolling. The first six columns fit their headers and up to 20 rows of
+display values, bounded from 50 px to 320 px. The rest start at 180 px. Revealing a column
+or resizing the pane does not change those defaults; a replacement page can compute new
+ones. Row and column virtualization remain enabled. Manual widths, including Size Column
+to Fit, override the starting widths in both modes.
 
 Collection View owns an in-memory cache of manual widths per executed query and visited path.
 Returning to a path restores its manual widths, including after Tree/JSON view switches.
@@ -229,7 +290,9 @@ The restore runs only when focus is on the document body or inside the Tree grid
 
 RDG owns grid-cell navigation. Arrow keys move through visible cells; Tab and Shift+Tab traverse
 cells and row boundaries. Focus capture synchronizes RDG's active position with the cell reached
-by native Tab navigation. A popup gets Escape first. In Table, when rows are selected, the first
+by native Tab navigation. A popup gets Escape first. In Collection View JSON, plain Escape follows
+the focused-editor callback and returns to **Select view type**; the standalone editor retains its
+toolbar destination. Tab behavior is unchanged. In Table, when rows are selected, the first
 plain Escape clears the selection and keeps focus on the current grid cell; a second returns focus
 to the enabled view picker. With no Table selection, and in Tree, plain Escape exits immediately.
 After clearing a Table selection, Space selects only the focused row if desired. Ctrl+Space is

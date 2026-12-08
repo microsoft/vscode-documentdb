@@ -280,10 +280,23 @@ ancestor breadcrumb to jump back to it, or choose **Root Level** to return to th
 If your mouse has a **Back** button, press it inside the nested Table results to go up one level.
 It does not change result pages or navigate back through VS Code.
 
+On deep paths, the breadcrumb shows Root, an ellipsis menu for intermediate levels, and the current
+level. Open the ellipsis menu to jump to an exact parent level; long or repeated field names are
+distinguishable by depth.
+The help beside the navigation controls describes the breadcrumb and Level Up actions.
+Running Find with the button or **Ctrl/Cmd+Enter** returns the Table to Root when the Find and
+its page load successfully. If Find itself fails, the previous nested path and page stay visible
+but are stale; value copy, document actions and nested navigation are disabled. Run Find again to
+retry. Header, Field and Type label copy remains available. If Find succeeds but the initial Root
+page load fails, use **Go to start** to retry from the first page, or switch views and return to
+Table to retry the pending Root page without rerunning Find.
+
 In **Tree View**, focus an expandable **Field** cell and press **Enter** to expand or collapse it.
 Clicking anywhere in that **Field** cell, including the chevron, also toggles it. New results start collapsed. If a
 refresh removes the nested cell you were on, focus returns to the same column of its root row,
 or the first row if the root is no longer present. Focus on another control stays there.
+Object fields in the root and nested levels use the same field-name order as Table columns,
+with `_id` first. Documents and array elements keep their returned order.
 
 Table object cells preview their first two fields, with placeholders for nested objects and
 arrays. Tree containers show their direct field or element count; arrays with more than ten
@@ -306,6 +319,9 @@ Switching windows alone does not repeat the hint.
 In **JSON View**, click the arrows in the left margin to collapse or expand multi-line documents,
 objects, and arrays. As you move the cursor through the JSON, a guide highlights the active pair
 of braces or brackets.
+With no active Find, suggestion or snippet widget, plain **Escape** returns focus to **Select view
+type** in Collection View JSON results, matching Table and Tree behavior. This escape behavior is
+not a Tab behavior change.
 
 In Collection View's **JSON View**, the three icon buttons beside the view picker control folding
 on the current results page:
@@ -321,7 +337,8 @@ unavailable on a very large results page, try reducing the page size.
 In the standalone **Document Editor**, the margin arrows follow JSON structure. You can collapse
 or expand multi-line objects and arrays while viewing or editing without changing the document.
 The same three toolbar buttons fold the whole document, fold only nested objects and arrays, or
-open every fold.
+open every fold. Standalone Document Editor Escape retains its toolbar destination; Tab behavior
+is unchanged.
 
 See [Focus, contrast and motion](./accessibility#focus-contrast-and-motion) to turn off row hover
 highlights without hiding keyboard focus or selection. To suppress hover-only row or item highlights
@@ -387,6 +404,7 @@ cell, regardless of focus or row selection.
 - A column header copies its name, even on an empty results page. Choose **Copy Column Name** from the header menu.
 - Tree **Field** and **Type** cells copy their displayed labels. Choose **Copy Field Name** or **Copy Type Name** from the cell menu.
 - Table cells and Tree **Value** cells copy the full returned value by default. The cell menu's **Copy Cell Value** does the same. Collapsed objects and arrays copy all their contents. A Tree root **Value** copies the entire returned document, as limited by the projection. No `_id` or new query is required.
+- A direct invalid-date value displays `Invalid Date` in Table and Tree. **Copy** and **Copy As** refuse that value or a parent that contains it with `Cannot copy a value that contains an invalid date.` Valid siblings and Tree Field/Type labels remain unaffected.
 
 Value cells also offer **Copy As**:
 
@@ -396,7 +414,7 @@ Value cells also offer **Copy As**:
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/copy-cell-formats_dark.png"><img src="images/copy-cell-formats.png" alt="Diagram of the three copy formats for a Table View cell in the DocumentDB extension for Visual Studio Code. An address object cell copies as a Shell Literal by default (with ObjectId and new Date), as Display Text (the two-field preview shown in the grid), or as Extended JSON (Canonical) with $oid and $date wrappers. Column headers and Tree Field and Type cells copy their names instead." width="800" style="max-width:100%;height:auto;"></picture></p>
 
-A missing field or stale result leaves the clipboard unchanged. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
+A missing field or stale result leaves the clipboard unchanged. For an invalid-date value, remote native copy may already show the existing copy placeholder before the host refuses; the invalid value is not written. In **Shell Literal** format, a null value copies as `null` and an empty string as `""`.
 
 ## Results Column Widths
 

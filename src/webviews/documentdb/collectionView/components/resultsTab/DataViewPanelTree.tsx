@@ -252,7 +252,13 @@ export const DataViewPanelTree = ({
             getRowKey={(row): string => row.key}
             defaultColumnOptions={{ minWidth: 100, resizable: true }}
             onCellClick={({ column, row, setActivePosition }, event): void => {
-                if (column.key !== 'field' || !row.expandable || event.defaultPrevented || event.button !== 0) {
+                if (
+                    column.key !== 'field' ||
+                    !row.expandable ||
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.detail > 1
+                ) {
                     return;
                 }
                 // Focus the surviving cell before hiding any active descendant.

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BSONTypes } from '@documentdb-js/schema-analyzer';
+import { BSONTypes, compareFieldNames } from '@documentdb-js/schema-analyzer';
 import * as l10n from '@vscode/l10n';
 import { type Document, type ObjectId } from 'mongodb';
 import { toGridCellValue } from './toTablePage';
@@ -40,7 +40,7 @@ export function toTreeNodes(documents: readonly Document[]): TreeNode[] {
         } else {
             field = JSON.stringify(id) ?? '';
         }
-        const rootEntries = Object.entries(document);
+        const rootEntries = Object.entries(document).sort(([left], [right]) => compareFieldNames(left, right));
         nodes.push({
             key: rootKey,
             parentKey: null,
@@ -67,7 +67,10 @@ export function toTreeNodes(documents: readonly Document[]): TreeNode[] {
             const children: { segment: string | number; field: string; value: unknown }[] = [];
             let value: GridCellValue;
             if (type === BSONTypes.Object) {
-                for (const [field, child] of Object.entries(entry.value as object)) {
+                const objectEntries = Object.entries(entry.value as object).sort(([left], [right]) =>
+                    compareFieldNames(left, right),
+                );
+                for (const [field, child] of objectEntries) {
                     children.push({ segment: field, field, value: child });
                 }
                 value = { display: toObjectDisplay(children.length), type };

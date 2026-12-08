@@ -3,13 +3,14 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { EJSON, UUID } from 'bson';
+import { BSON, Code, EJSON, UUID } from 'bson';
 import { BSONRegExp, DBRef, Decimal128, Double, Int32, Long, ObjectId, type Document } from 'mongodb';
 import { describe, expect, it } from 'vitest';
+import { parseDocumentId } from '../../documentdb/utils/parseDocumentId';
 import { assignRowIdentities, isIdentityTrustedForProjection, toDocumentId } from './documentIdentity';
 
 describe('documentIdentity', () => {
-    it('round-trips falsy, BSON and composite IDs through the existing default action parser', () => {
+    it('round-trips falsy, BSON and composite IDs through the action parser', () => {
         const ids: unknown[] = [
             0,
             false,
@@ -27,19 +28,74 @@ describe('documentIdentity', () => {
         for (const id of ids) {
             const canonical = EJSON.stringify(id, { relaxed: false });
             expect(toDocumentId({ _id: id })).toBe(canonical);
-            expect(EJSON.stringify(EJSON.parse(canonical), { relaxed: false })).toBe(canonical);
+            expect(EJSON.stringify(parseDocumentId(canonical), { relaxed: false })).toBe(canonical);
         }
     });
 
-    it('withholds numeric subtype IDs that the default parser changes', () => {
+    it('keeps numeric subtype IDs exact through the canonical action parser', () => {
         for (const id of [
             new Double(7),
             Long.fromNumber(7),
             Long.fromString('9007199254740993'),
             { n: Long.fromNumber(7) },
         ]) {
-            expect(toDocumentId({ _id: id })).toBeUndefined();
+            const canonical = EJSON.stringify(id, { relaxed: false });
+            expect(toDocumentId({ _id: id })).toBe(canonical);
+            expect(EJSON.stringify(parseDocumentId(canonical), { relaxed: false })).toBe(canonical);
         }
+    });
+
+    it('preserves the stored bytes of a promoted unsafe-integer Double ID', () => {
+        const storedId = new Double(1000000000000000128);
+        const storedBytes = BSON.serialize({ _id: storedId });
+        const promotedDocument = BSON.deserialize(storedBytes);
+        expect(typeof promotedDocument._id).toBe('number');
+
+        const canonical = '{"$numberDouble":"1000000000000000128.0"}';
+        expect(toDocumentId(promotedDocument)).toBe(canonical);
+        const parsedId = parseDocumentId(canonical);
+        expect(parsedId).toBeInstanceOf(Double);
+        expect(parsedId).toEqual(storedId);
+        expect(BSON.serialize({ _id: parsedId })).toEqual(storedBytes);
+    });
+
+    it.each(['9007199254740992', '-9007199254740992'])(
+        'preserves a promoted Long ID at the inclusive boundary %s',
+        (value) => {
+            const storedId = Long.fromString(value);
+            const storedBytes = BSON.serialize({ _id: storedId });
+            const promotedDocument = BSON.deserialize(storedBytes);
+            expect(typeof promotedDocument._id).toBe('number');
+            expect(promotedDocument._id).toBe(Number(value));
+
+            const canonical = `{"$numberLong":"${value}"}`;
+            expect(toDocumentId(promotedDocument)).toBe(canonical);
+            const parsedId = parseDocumentId(canonical);
+            expect(parsedId).toBeInstanceOf(Long);
+            expect(parsedId).toEqual(storedId);
+            expect(BSON.serialize({ _id: parsedId })).toEqual(storedBytes);
+        },
+    );
+
+    it('preserves promoted unsafe-integer Doubles throughout a composite ID, including an own __proto__', () => {
+        const storedId = {
+            value: new Double(1000000000000000128),
+            nested: [{ ['__proto__']: new Double(1000000000000000128) }],
+        };
+        const storedBytes = BSON.serialize({ _id: storedId });
+        const promotedDocument = BSON.deserialize(storedBytes);
+        expect(typeof promotedDocument._id.value).toBe('number');
+        expect(typeof promotedDocument._id.nested[0].__proto__).toBe('number');
+
+        const canonical =
+            '{"value":{"$numberDouble":"1000000000000000128.0"},"nested":[{"__proto__":{"$numberDouble":"1000000000000000128.0"}}]}';
+        expect(toDocumentId(promotedDocument)).toBe(canonical);
+        const parsedId = parseDocumentId(canonical) as typeof storedId;
+        expect(parsedId.value).toBeInstanceOf(Double);
+        expect(parsedId.nested[0].__proto__).toBeInstanceOf(Double);
+        expect(Object.hasOwn(parsedId.nested[0], '__proto__')).toBe(true);
+        expect(parsedId).toEqual(storedId);
+        expect(BSON.serialize({ _id: parsedId })).toEqual(storedBytes);
     });
 
     it('requires an own ID and rejects undefined and unsupported root types', () => {
@@ -61,6 +117,28 @@ describe('documentIdentity', () => {
         ]) {
             expect(toDocumentId({ _id: id })).toBeUndefined();
         }
+    });
+
+    it('rejects CodeWithScope and nested DBRef identities while keeping safe adjacent actions eligible', () => {
+        const storedCode = new Code('return value', { value: new Double(1000000000000000128) });
+        const promotedId: unknown = BSON.deserialize(BSON.serialize({ _id: storedCode }))._id;
+        expect(promotedId).toBeInstanceOf(Code);
+        expect(typeof (promotedId as Code).scope?.value).toBe('number');
+        expect(toDocumentId({ _id: promotedId })).toBeUndefined();
+
+        const nestedCodeId = { nested: [{ code: promotedId }] };
+        const nestedDBRefId = {
+            nested: {
+                ref: new DBRef('refs', new ObjectId(), 'database', { value: { code: promotedId } }),
+            },
+        };
+        expect(toDocumentId({ _id: nestedCodeId })).toBeUndefined();
+        expect(toDocumentId({ _id: nestedDBRefId })).toBeUndefined();
+
+        expect(assignRowIdentities([{ _id: nestedCodeId }, { _id: 'safe' }], true)).toEqual([
+            { rowKey: 'pos:0' },
+            { rowKey: 'id:"safe"', documentId: '"safe"' },
+        ]);
     });
 
     it('rejects operator-like keys, undefined and invalid dates inside composite IDs', () => {

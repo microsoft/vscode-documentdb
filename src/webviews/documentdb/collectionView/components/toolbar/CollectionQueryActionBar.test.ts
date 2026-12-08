@@ -39,7 +39,7 @@ function renderActionBar(variant: CollectionQueryActionBarProps['variant']): str
             createElement(
                 CollectionViewContext.Provider,
                 { value: [DefaultCollectionViewContext, setContext] },
-                createElement(CollectionQueryActionBar, { variant }),
+                createElement(CollectionQueryActionBar, { variant, onExecuteQuery: vi.fn() }),
             ),
         ),
     );
