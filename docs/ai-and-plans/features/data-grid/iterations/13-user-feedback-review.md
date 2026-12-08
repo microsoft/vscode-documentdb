@@ -84,7 +84,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
 | WI-11 | F6/0025 capped shared JSON range selection | Done — 2026-12-08, commit `9449d3abd` | gpt-6.2-sol |
 | WI-12 | F13/0028 fixed Table breadcrumbs | Done — 2026-12-08, commit `140998539` | mai-code-2 |
-| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Accepted — queued | mai-code-2 |
+| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Deferred — escalated; real VS Code gate pending | mai-code-2 |
 
 The coding-model assignments above are approved and confirmed by the advisor; no assignments changed.
 
@@ -253,6 +253,19 @@ One new l10n string, `Show parent levels`, is deferred to Case 2.
 
 ### WI-13 — F7/0027 — Unhandled Escape experiment, real-webview gate
 
+**Deferred — escalated, awaiting the real VS Code gate (2026-12-08):** Operator accepted the
+0027 mechanism trial, but actual adoption remains blocked on verification in a real VS Code
+workbench. Model mai-code-2 has a local, uncommitted candidate in `MonacoEditor.tsx`; no code SHA
+is being recorded and no implementation is adopted. A focused surrounding run passed 46 tests
+across `documentView.focus.test.tsx` and `CollectionView.test.tsx`; no new localization strings
+were added.
+
+L2 with actual Monaco arrays and dark theme observed Find close with editor focus kept,
+suggestion close with editor focus kept, accepted `$gt` snippet mode cleared with focus kept, and
+fresh plain Escape did not leave read-only or editable editors. Browser observation showed the
+default action was prevented before the enclosing handler. This evidence is not a workbench
+verdict. Option B in 0020 is only a fallback if the actual gate fails; it is not adopted here.
+
 ## Summary
 
 | #   | Finding                                                                  | Severity | Origin                   | Direction                                  |
@@ -263,7 +276,7 @@ One new l10n string, `Show parent levels`, is deferred to Case 2.
 | F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Done — commit `8c34267da`                  |
 | F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Done — commit `9449d3abd`                  |
-| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Test unhandled Escape; B is the fallback   |
+| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Deferred — real VS Code gate pending       |
 | F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Deferred — escalated; package API gate     |
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Done — commit `408ca5133`                  |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
@@ -529,6 +542,8 @@ Report the cut-off in the existing `jsonFolding` telemetry (`foldTargetCount` ve
 the limit can be tuned from data.
 
 ### F7 - Escape does not close the find widget
+
+**Status: Deferred — escalated, awaiting the real VS Code gate (2026-12-08).**
 
 **Cause.** The shared Monaco wrapper registers an Escape command when `onEscapeEditor` is set,
 guarded only by `!suggestWidgetVisible && !inSnippetMode`
@@ -821,4 +836,17 @@ belongs in one dedicated issue, not in this feedback patch.
 
 - Done: [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182#issuecomment-7510772890)
   now covers the Collection View JSON view and copy formats (F5 + F10 decision).
-- Ask the tester to check the Cmd+Option+[ / ] fold shortcuts on macOS.
+- Consolidated manual tests:
+  - Start **Local F5 Default: Launch Extension (Vite)**.
+  - WI-13: with Find, suggestion and snippet UI open, verify Escape closes or exits it without
+    moving focus; with no widget or selection, verify that one plain Escape moves focus out of
+    the editor in both read-only results and the editable query.
+  - WI-11: verify JSON documents above 20,000 ranges keep/omit the intended child and remain
+    responsive with the open root.
+  - WI-5: macOS Shift+F10 on a header opens one menu.
+  - WI-12: verify deep and narrow panes with long labels.
+  - WI-3: nested failed Find, stale value copy and step-out, then successful retry.
+  - WI-6: real-Tree double-click opens or closes exactly once.
+  - WI-9: real hover and accessibility behavior.
+  - WI-8: ObjectId exact hex, Long exact, and quoted-string document titles.
+  - macOS Cmd+Option+[ / ] folding shortcuts.
