@@ -6,6 +6,7 @@
 import { BSONTypes } from '@documentdb-js/schema-analyzer';
 import { EJSON } from 'bson';
 import { type Document } from 'mongodb';
+import { stringifyDocumentId } from '../../documentdb/utils/parseDocumentId';
 
 export interface PageRowIdentity {
     readonly rowKey: string;
@@ -15,6 +16,10 @@ export interface PageRowIdentity {
 function isSafeIdentityValue(value: unknown): boolean {
     const type = BSONTypes.inferType(value);
     if (type === BSONTypes.Undefined || type === BSONTypes._UNKNOWN_) {
+        return false;
+    }
+    // These BSON values contain nested data that the action-ID serializer cannot safely traverse.
+    if (type === BSONTypes.CodeWithScope || type === BSONTypes.DBRef) {
         return false;
     }
     if (type === BSONTypes.Date) {
@@ -46,16 +51,27 @@ export function toDocumentId(document: Document): string | undefined {
 
     const id: unknown = document._id;
     const type = BSONTypes.inferType(id);
-    if (type === BSONTypes.Array || type === BSONTypes.RegExp || type === BSONTypes.DBRef || type === BSONTypes.Map) {
+    if (
+        type === BSONTypes.Array ||
+        type === BSONTypes.RegExp ||
+        type === BSONTypes.DBRef ||
+        type === BSONTypes.CodeWithScope ||
+        type === BSONTypes.Map
+    ) {
         return undefined;
     }
 
     try {
-        const canonical = EJSON.stringify(id, { relaxed: false });
-        if (typeof canonical !== 'string' || !isSafeIdentityValue(id)) {
+        if (!isSafeIdentityValue(id)) {
             return undefined;
         }
-        return EJSON.stringify(EJSON.parse(canonical), { relaxed: false }) === canonical ? canonical : undefined;
+        const canonical = stringifyDocumentId(id);
+        if (typeof canonical !== 'string') {
+            return undefined;
+        }
+        return EJSON.stringify(EJSON.parse(canonical, { relaxed: false }), { relaxed: false }) === canonical
+            ? canonical
+            : undefined;
     } catch {
         // Serialization and the existing action parser must both preserve the ID exactly.
         return undefined;

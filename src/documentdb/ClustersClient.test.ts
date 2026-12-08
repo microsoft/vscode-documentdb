@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { EJSON, ObjectId } from 'bson';
+import { BSON, BSONRegExp, EJSON, Int32, Long, ObjectId } from 'bson';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { UserCancelledError, type IActionContext, type ITelemetryContext } from '@microsoft/vscode-azext-utils';
@@ -165,7 +165,7 @@ describe('ClustersClient upsertDocument', () => {
         ) => Promise<Mongodb.UpdateResult>
     >;
     type FindOneMock = Mock<
-        (filter: Mongodb.Filter<Mongodb.Document>) => Promise<Mongodb.WithId<Mongodb.Document> | null>
+        (filter: Mongodb.Filter<Mongodb.Document>, options?: Mongodb.FindOptions) => Promise<Uint8Array | null>
     >;
 
     function createUpsertClient(): {
@@ -204,15 +204,15 @@ describe('ClustersClient upsertDocument', () => {
 
     function createFindOneMock(): FindOneMock {
         return vi.fn(
-            async (filter: Mongodb.Filter<Mongodb.Document>): Promise<Mongodb.WithId<Mongodb.Document> | null> => {
+            async (filter: Mongodb.Filter<Mongodb.Document>, _options?: Mongodb.FindOptions): Promise<Uint8Array> => {
                 const { _id } = filter as { _id: unknown };
-                return { _id, value: 'saved' } as Mongodb.WithId<Mongodb.Document>;
+                return BSON.serialize({ _id, value: 'saved' });
             },
         );
     }
 
     it.each([
-        ['zero', 0],
+        ['zero', new Int32(0)],
         ['false', false],
         ['empty string', ''],
         ['null', null],
@@ -220,7 +220,7 @@ describe('ClustersClient upsertDocument', () => {
     ])('uses the original %s _id for both database filters', async (_label, id) => {
         const { client, replaceOne, findOne } = createUpsertClient();
 
-        const result = await client.upsertDocument('database', 'collection', EJSON.stringify(id), {
+        const result = await client.upsertDocument('database', 'collection', EJSON.stringify(id, { relaxed: false }), {
             _id: id,
             value: 'saved',
         });
@@ -229,6 +229,7 @@ describe('ClustersClient upsertDocument', () => {
         const findFilter = findOne.mock.calls[0][0] as { _id: unknown };
         expect(replaceFilter).toEqual({ _id: id });
         expect(findFilter._id).toBe(replaceFilter._id);
+        expect(findOne.mock.calls[0][1]).toEqual({ raw: true });
         expect(result.documentId).toBe(replaceFilter._id);
     });
 
@@ -242,6 +243,42 @@ describe('ClustersClient upsertDocument', () => {
         expect(replaceFilter._id).toBeInstanceOf(ObjectId);
         expect(findFilter._id).toBe(replaceFilter._id);
         expect(result.documentId).toBe(replaceFilter._id);
+    });
+
+    it('asks the server for a different document with the target _id', async () => {
+        const { client, findOne } = createUpsertClient();
+        findOne.mockResolvedValueOnce(null);
+
+        await expect(
+            client.hasOtherDocumentWithId('database', 'collection', '{"$numberInt":"5"}', '{"$numberLong":"5"}'),
+        ).resolves.toBe(false);
+        // $ne lets the server treat an equal numeric _id of another BSON type as the view's own document.
+        expect(findOne.mock.calls[0][0]).toEqual({ _id: { $eq: new Int32(5), $ne: Long.fromNumber(5) } });
+        expect(findOne.mock.calls[0][1]).toEqual({ projection: { _id: 1 } });
+    });
+
+    it('uses the parsed _id filter and preserves BSON values on point reads', async () => {
+        const { client, findOne } = createUpsertClient();
+        const id = new ObjectId('000000000000000000000030');
+
+        const document = { _id: id, n: new Int32(5), rx: new BSONRegExp('a b', 'ix') };
+        findOne.mockResolvedValueOnce(BSON.serialize(document));
+        expect(await client.pointRead('database', 'collection', EJSON.stringify(id))).toEqual(document);
+
+        expect(findOne.mock.calls[0][0]).toEqual({ _id: id });
+        expect(findOne.mock.calls[0][1]).toEqual({ raw: true });
+    });
+
+    it('refuses stored BSON whose DBRef fields or legacy Undefined type would be lost on decode', async () => {
+        const { client, findOne } = createUpsertClient();
+        const undefinedField = BSON.serialize({ f: null });
+        undefinedField[4] = BSON.BSONType.undefined;
+        const dbRef = BSON.serialize({ f: { $ref: 'items', $id: 1, ['__proto__']: { keep: true } } });
+
+        for (const bytes of [undefinedField, dbRef]) {
+            findOne.mockResolvedValueOnce(bytes);
+            await expect(client.pointRead('database', 'collection', '1')).rejects.toThrow(/cannot safely edit/);
+        }
     });
 });
 

@@ -67,6 +67,11 @@ Identity and action eligibility are distinct from whether a row can be browsed o
   `_id` makes identity untrusted.
 - A safe `_id` is serialized as canonical Extended JSON and must round-trip without changing
   representation. Unsupported or unsafe values are not action identities.
+- Collection View reads still promote BSON numbers. For row actions and cached delete matching,
+  promoted whole numbers with magnitude greater than 2^53 are encoded as Doubles, including
+  inside composite IDs. At ±2^53 the promoted number is ambiguous and keeps its previous encoding.
+  An ID containing `Code` with scope or `DBRef` has no row actions: BSON values inside these
+  wrappers are not traversed by the identity serializer.
 - An object `_id` is unsafe when it has more than one own key and any own key matches
   `/^(0|[1-9]\d*)$/`. The object check applies recursively at any depth, including objects inside
   arrays; array indexes are not treated as object keys, and integer-like strings above the
@@ -78,8 +83,25 @@ Identity and action eligibility are distinct from whether a row can be browsed o
 - All rows remain visible and selectable. Document actions resolve selected keys against the
   current `TablePage` and fail closed if a page/key is stale or any row lacks `documentId`.
 - A Document View save preserves an owned falsy `_id` (`0`, `false`, `""`, or `null`) by passing its
-  serialized value. Only a missing `_id` uses the existing Add sentinel. This does not claim
-  numeric BSON-type fidelity on Document View save.
+  serialized value. Only a missing `_id` uses the existing Add sentinel. The save response uses
+  the exact `_id` from the unpromoted post-save read when available, rather than relying on the
+  promoted write reply for Refresh.
+- A Document View save may change `_id` (for example to create copies). When the editor `_id`
+  differs from the view's own ID and another document already has it, the user must confirm
+  the overwrite in a modal; declining writes nothing (decision 0015).
+- For point reads and post-save reads, Document View decodes raw BSON with numeric promotion
+  disabled and regex options preserved. If re-encoding changes the bytes, the read fails rather
+  than offering a lossy replacement (for example a legacy Undefined field or a discarded DBRef
+  field). The bytes are not retained as an edit baseline or a row-action ID.
+  The editor refuses to render stored literal objects with an own `_bsontype` or a shape reserved for Extended JSON wrappers:
+  reinterpreting one could drop fields on an unrelated edit. Before a replacement is issued,
+  unsafe plain integers must be written with an explicit, quoted BSON type, and malformed or
+  overflowing numeric wrappers are rejected. Plain numbers are checked against the original JSON
+  token before rounding can hide a change. Date, timestamp, regex, binary and DBRef wrappers must
+  have a supported representation without discarded fields. Top-level array-index field names are
+  not writable because JS moves them before the server's `_id`. Safe plain integers outside Int32
+  still become Long. Preserving unsupported BSON for editing and handling concurrent replacements are
+  follow-up work in [#1186](https://github.com/microsoft/vscode-documentdb/issues/1186).
 
 This deliberately does not introduce cross-page or cross-shard uniqueness handling. It also
 does not promise that duplicate IDs will be rejected by the database.
