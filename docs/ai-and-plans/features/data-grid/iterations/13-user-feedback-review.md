@@ -13,6 +13,7 @@ code:
   - src/webviews/components/jsonFolding.ts
   - src/webviews/components/useJsonFolding.ts
   - src/webviews/documentdb/collectionView/**
+  - src/webviews/documentdb/documentView/documentEjson.ts
   - src/webviews/documentdb/documentView/documentsViewController.ts
   - src/webviews/documentdb/documentView/documentsViewRouter.ts
 ---
@@ -24,9 +25,10 @@ code:
 Two rounds of manual testing feedback, received on 2026-12-08, assessed against `main` at
 [36ee81e16](https://github.com/microsoft/vscode-documentdb/commit/36ee81e16) (PR #1184 merged;
 its tree matches the reviewed PR head `66b21c357` exactly). Every finding was traced in code.
-Finding 1 was also reproduced in Node with the real schema analyzer, js-bson and Zod.
+Finding F1 was also reproduced in Node with the real schema analyzer, js-bson and Zod.
 
-Nothing here is fixed yet. Line references are to `36ee81e16`.
+Nothing here is fixed yet. Line references are to `36ee81e16`. Each finding lists the cause, the
+solution options with their trade-offs, and a recommendation.
 
 ### What testers confirmed working
 
@@ -40,25 +42,38 @@ Nothing here is fixed yet. Line references are to `36ee81e16`.
 - Cmd+Option+[ / ] fold shortcuts on macOS. Code reading cannot settle whether VS Code consumes
   them before Monaco inside the webview; this needs a manual check.
 
+## Operator decisions
+
+Recorded 2026-12-08.
+
+- **F1:** fix in our schema analyzer package by treating document field names as own properties
+  only (own-property checks on read, `Object.defineProperty` on create).
+- **F8:** the Tree View shows documents, fields and array elements in the order they come from
+  the database.
+- **F5 + F10:** use the Document Editor's hybrid Extended JSON (decision 0013) for the Collection
+  View for now. Letting users choose the rendering format stays future work in
+  [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182), which should be extended
+  to cover the Collection View JSON view.
+
 ## Summary
 
-| #   | Finding                                                                  | Severity | Origin                   |
-| --- | ------------------------------------------------------------------------ | -------- | ------------------------ |
-| F1  | `__proto__` field pollutes `Object.prototype`; reserved names fail query | High     | Pre-existing (v1.1.0)    |
-| F2  | Failed query while stepped in desyncs breadcrumb and grid                | Medium   | New grid                 |
-| F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 |
-| F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    |
-| F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             |
-| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              |
-| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    |
-| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        |
-| F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) |
-| F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             |
-| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              |
-| F12 | Tree double-click toggles twice                                          | Low      | New grid                 |
-| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 |
-| F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       |
-| F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    |
+| #   | Finding                                                                  | Severity | Origin                   | Direction                                  |
+| --- | ------------------------------------------------------------------------ | -------- | ------------------------ | ------------------------------------------ |
+| F1  | `__proto__` field pollutes `Object.prototype`; reserved names fail query | High     | Pre-existing (v1.1.0)    | Decided: own-property schema maps          |
+| F2  | Failed Find Query while stepped in desyncs breadcrumb and grid           | Medium   | New grid                 | Proposed: reset path only on success       |
+| F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Proposed: one execute path (with F2)       |
+| F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Proposed: match on `x-bsonType`            |
+| F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Decided: hybrid Extended JSON              |
+| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Proposed: raise limit, guard targets       |
+| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Proposed: `!findWidgetVisible`             |
+| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Decided: database order                    |
+| F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Proposed: keyboard bridge for headers      |
+| F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Decided: `promoteValues: false`            |
+| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Proposed: smallest depth per start line    |
+| F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Proposed: ignore repeated clicks           |
+| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Proposed: Fluent overflow menu             |
+| F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Proposed: fail closed, show "Invalid Date" |
+| F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Proposed: separate display label           |
 
 ## Findings
 
@@ -83,48 +98,81 @@ The nested loop (line 233) does use `hasOwnProperty`.
   Zod builds the discriminator map lazily on first parse with `for (const key in shape)`
   (`zod/v4/core/schemas.js:1024`). After pollution it sees the inherited `x-occurrence` key and
   throws. If one copy already ran, the map is cached and copy keeps working.
+- The nested loop has a quieter variant: it creates entries by plain assignment
+  (`properties[name] = {...}`, line 236), which for `__proto__` replaces the prototype of the
+  `properties` object instead of adding a field. The field is miscounted but nothing global
+  changes.
 
 **Reproduction.** Real `SchemaAnalyzer` on `BSON.deserialize` output: all three names fail the
 analysis, `Object.prototype` gains `x-occurrence`, and the copy schema's first `safeParse` throws
 `Cannot read properties of undefined (reading 'values')`. With a copy parsed first, it succeeds.
 
 **Wider impact.** The extension host is shared by all extensions, so any code that iterates
-inherited keys in that window is exposed, not only copy. The same code ships in v1.1.0.
+inherited keys in that window is exposed, not only copy. The same code ships in v1.1.0. The grid
+itself is already safe: it reads document fields through `Object.hasOwn`
+([toTablePage.ts:102](../../../../../src/utils/documentGrid/toTablePage.ts)) and keys columns in
+a `Map`.
 
-**Suggested fix.** Use own-key checks (`Object.hasOwn`) for property-map lookups at line 152 and
-in `getSchemaAtPath` (line 544), and write keys with `Object.defineProperty`. Plain assignment of a
-nested `__proto__` key sets the prototype instead of adding a field. A null-prototype `properties`
-map alone is not enough, because `clone()` uses `structuredClone`, which restores the normal
-prototype. Add tests for all four names. Backport candidate.
+**Decision: own-property schema maps.**
 
-### F2 - Failed query while stepped in
+- One helper that returns the property entry for a field name and creates it when missing:
+  `Object.hasOwn(properties, name)` to test, `Object.defineProperty(properties, name, { value,
+enumerable: true, configurable: true, writable: true })` to create. Once a key exists as an own
+  data property, ordinary reads and writes of it (including `__proto__`) hit that property.
+- The root and nested loops both call the helper. They are about 40 near-identical lines today,
+  so the change is likely net-negative in code.
+- `getSchemaAtPath` (line 544) checks `Object.hasOwn` before following a path segment. Without
+  it, stepping into a field named `constructor` silently falls back to the parent's headers.
+- `getKnownFields` iterates `Object.keys`, so it needs no change.
+- Tests: `__proto__`, `constructor`, `toString`, `valueOf` at the root and nested; assert
+  `Object.prototype` has no new keys afterwards; step into `constructor`.
 
-**Report.** A failed query while stepped into a nested field resets the breadcrumb to Root, but
-the grid keeps the nested columns. Copy, Enter and Backspace do nothing until the next query.
+| Pros                                                                                  | Cons                                                                                      |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| No change to the exported `JSONSchema` shape, `SchemaStore`, or any consumer          | Every future write site that creates a key from document data must use the helper         |
+| No memory cost; `Object.hasOwn` is one hash lookup per field visit, like today's read | `defineProperty` is slower than assignment, but runs once per distinct field, not per doc |
+| `clone()` (`structuredClone`) keeps working, because the maps stay ordinary objects   |                                                                                           |
 
-**Cause.** The table-page error path
-([CollectionView.tsx:563-576](../../../../../src/webviews/documentdb/collectionView/CollectionView.tsx))
-marks the load failed but leaves the path and the cached page out of sync. The grid keeps
-rendering the old nested page
-([DataViewPanelTable.tsx:237](../../../../../src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelTable.tsx)).
+Rejected alternatives:
+
+- **Null-prototype `properties` maps:** `structuredClone` in `clone()` restores the normal
+  prototype, and every place that creates `{}` would need to change.
+- **`Map` for `properties`:** changes the exported `JSONSchema` type and how schemas serialize,
+  so every consumer (`getKnownFields`, `toTypeScriptDefinition`, `generateDescriptions`,
+  `SchemaStore`) has to change.
+- **Prefixing keys:** breaks every consumer.
+
+Backport candidate.
+
+### F2 + F3 - Find Query path reset and failed queries
+
+**Report.** F2: a failed query while stepped into a nested field resets the breadcrumb to Root,
+but the grid keeps the nested columns; copy, Enter and Backspace do nothing until the next query.
+F3: Find Query resets to root and Cmd/Ctrl+Enter does not.
+
+**Cause.** One cause for both. The Find Query button clears the path _before_ the query runs
+([CollectionQueryActionBar.tsx:66-77](../../../../../src/webviews/documentdb/collectionView/components/toolbar/CollectionQueryActionBar.tsx));
+it is the only place that resets the path. Cmd/Ctrl+Enter goes through `onExecuteRequest`
+([QueryEditor.tsx:583-590](../../../../../src/webviews/documentdb/collectionView/components/queryEditor/QueryEditor.tsx))
+to a handler that keeps it (CollectionView.tsx:1355-1380).
+
+When the query then fails (`runFindQuery`, CollectionView.tsx:714-771), no new page is fetched,
+so the old nested page stays under a Root breadcrumb:
 
 - Copy is withheld because `isCurrentTablePage` requires the page path to equal the current path
   (CollectionView.tsx:316).
 - Backspace requires a non-root path (CollectionView.tsx:1159), so it is a no-op at Root.
 
-**Suggested fix.** On failure, either keep the path with the cached nested page, or reset the path
-and clear the page together. Never leave them disagreeing.
+Cmd/Ctrl+Enter never desyncs, because it never changes the path. No recorded decision covers
+path reset on re-query.
 
-### F3 - Find Query and Cmd/Ctrl+Enter disagree on path reset
+**Options.**
 
-**Cause.** The Find Query button sets `currentPath: []`
-([CollectionQueryActionBar.tsx:66-77](../../../../../src/webviews/documentdb/collectionView/components/toolbar/CollectionQueryActionBar.tsx)).
-Cmd/Ctrl+Enter goes through `onExecuteRequest`
-([QueryEditor.tsx:583-590](../../../../../src/webviews/documentdb/collectionView/components/queryEditor/QueryEditor.tsx))
-to a handler that does not reset it (CollectionView.tsx:1355-1380).
-
-No recorded decision covers path reset on re-query. The explicit reset on the button suggests root
-is intended. **Suggested fix:** route both triggers through one execute function. Fix with F2.
+| Option                                                                                                | Pros                                                                                                                                      | Cons                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Both triggers share one execute path; reset to root only when the query succeeds** (recommended) | Fixes F2 and F3 together. Path and page always change together. A failed query leaves the previous, still navigable, results and an error | The previous results stay visible after a failure (they are labelled by the error message, as at the root today)                  |
+| B. Both triggers keep the current path                                                                | Users refining a filter keep their place                                                                                                  | New results may not contain the nested field, leaving empty columns. Changes the button's current behavior                        |
+| C. Both reset eagerly; clear the page when the query fails                                            | Smallest change to the button                                                                                                             | A typo in the filter wipes the visible results. Still needs the failure path to clear the page, which none of the handlers do now |
 
 ### F4 - DBRef in an earlier document hides object fields on step-in
 
@@ -134,28 +182,68 @@ entry whose JSON `type` is `'object'`
 That is the DBRef entry, which has no `properties`, so `getPropertyNamesAtLevel` returns no headers
 and only `_id` appears. CodeWithScope and Map are affected the same way. The schema store
 accumulates per collection, so the DBRef can come from an earlier query.
+[getKnownFields.ts:87](../../../../../packages/documentdb-js-schema-analyzer/src/getKnownFields.ts)
+has the same blind spot when a DBRef entry is the most common type, which hides the object's
+fields from autocomplete.
 
-**Suggested fix.** Match `'x-bsonType' === 'object'`, or merge the properties of every object-like
-entry.
+**Options.**
 
-### F5 - JSON view loses BSON types
+| Option                                                                 | Pros                                                                                 | Cons                                                                                                          |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| **A. Select the entry with `'x-bsonType' === 'object'`** (recommended) | One-line change in each place. Exact: only real embedded documents have `properties` | A field that is only ever a DBRef still shows no columns (correct: the analyzer does not descend into DBRefs) |
+| B. Merge `properties` across every entry whose JSON type is `'object'` | Tolerates future types that do carry `properties`                                    | More code for no current benefit: DBRef, CodeWithScope and Map entries never get `properties`                 |
 
-**Report.** Long above 2^53 shows as `{high,low,unsigned}`; MinKey/MaxKey as `{}`; Infinity and
-out-of-range dates as `null`.
+Apply the same rule in `getKnownFields`. Add a test with a DBRef first and an object second.
 
-**Cause.** The JSON view uses plain `JSON.stringify(doc, null, 4)`
-([ClusterSession.ts:444](../../../../../src/documentdb/ClusterSession.ts)). The Document Editor uses
-the hybrid Extended JSON serializer from PR #1184
-([documentEjson.ts](../../../../../src/webviews/documentdb/documentView/documentEjson.ts)).
+### F5 + F10 - BSON types in the Collection View
 
-- Long: its enumerable `high`, `low`, `unsigned` fields serialize as a plain object. Values that fit
-  in 53 bits never reach this path because the driver promotes them to numbers (see F10).
-- MinKey/MaxKey: no enumerable data fields, so `{}`.
-- Infinity: `JSON.stringify` writes non-finite numbers as `null`.
-- Invalid date: `Date.prototype.toJSON` returns `null`.
+**Report.** F5: in the JSON view, Long above 2^53 shows as `{high,low,unsigned}`; MinKey/MaxKey as
+`{}`; Infinity and out-of-range dates as `null`. F10: Int32 and small Long cells get a "Double"
+badge.
 
-**Suggested fix.** Reuse the Document Editor serialization for the JSON view. Decide together with
-F10.
+**Cause.**
+
+- The Collection View query sets `bsonRegExp: true` but keeps the driver default `promoteValues`
+  ([ClustersClient.ts:1596](../../../../../src/documentdb/ClustersClient.ts)). Int32 and Long
+  values that fit in 53 bits arrive as JS numbers, and `BSONTypes.inferType` maps every `number`
+  to `Double`
+  ([BSONTypes.ts:178](../../../../../packages/documentdb-js-schema-analyzer/src/BSONTypes.ts)).
+  PR #1184 fixed this only for Document View reads (`promoteValues: false`, ClustersClient.ts:1852).
+- The JSON view uses plain `JSON.stringify(doc, null, 4)`
+  ([ClusterSession.ts:444](../../../../../src/documentdb/ClusterSession.ts)): Long serializes its
+  `high`/`low`/`unsigned` fields, MinKey/MaxKey have no enumerable fields, and `JSON.stringify`
+  writes non-finite numbers and invalid dates as `null`.
+
+**Decision: hybrid Extended JSON, as in the Document Editor (decision 0013).**
+
+1. Read Collection View pages with `promoteValues: false` (keep `bsonRegExp: true`). Badges then
+   show the stored type, and the schema store records `Int32`/`Long`/`Double` separately.
+2. Render each JSON view document with `stringifyDocumentForEditor`
+   ([documentEjson.ts:151](../../../../../src/webviews/documentdb/documentView/documentEjson.ts)).
+   Verified output: Long becomes `{"$numberLong": "…"}`, Infinity `{"$numberDouble": "Infinity"}`,
+   MinKey/MaxKey `{"$minKey": 1}`/`{"$maxKey": 1}`, whole-number Double `{"$numberDouble": "1.0"}`;
+   Int32 and fractional Double stay plain numbers. The serializer now serves two host features, so
+   move it out of `webviews/documentdb/documentView/` into `src/utils/` (or similar).
+3. Apply the same hybrid rule to shell-syntax copy so it does not get noisier: today
+   [formatGridValue.ts](../../../../../src/utils/documentGrid/formatGridValue.ts) would turn every
+   unpromoted Int32 into `NumberInt(5)` and every Double into `Double(1.5)`. Emit plain numbers for
+   Int32 and fractional Double, `Double(1)` for whole-number Double and `NumberLong("…")` for Long.
+   Plain integers in Int32 range and fractional numbers already round-trip through the driver to
+   Int32 and Double.
+4. Extend #1182 to cover the Collection View JSON view (and copy formats), so the format choice is
+   designed once for both surfaces.
+
+| Pros                                                                          | Cons                                                                                                                                      |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| JSON view and Document Editor show the same text for the same document        | Touches the most code of any finding: table, tree, JSON view, copy and the schema store all start seeing `Int32`/`Double`/`Long` wrappers |
+| Badges, copy and JSON view all reflect stored types; Long above 2^53 is exact | `$numberLong`/`$numberDouble` wrappers are less familiar than plain numbers                                                               |
+| Reuses an accepted, tested serializer instead of a third format               | Existing schema store entries keep their old `Double` classification until the store is rebuilt (reload)                                  |
+| Analyzer statistics already handle wrappers (`Number(value)` uses `valueOf`)  | Every `instanceof` check on numeric values in grid code must be re-tested with wrappers                                                   |
+
+Limit, not fixed by this: a BSON date outside the JavaScript range decodes to `Invalid Date` in
+js-bson, so the stored value is already lost; the hybrid serializer prints
+`{"$date": {"$numberLong": "NaN"}}`, which cannot be parsed back. See F14 for a shared
+representation.
 
 ### F6 - Collapse nested fields at page size 500
 
@@ -168,8 +256,16 @@ F10.
 `editor.fold({ selectionLines })`. For a dropped depth-1 line, `getRegionAtLine` returns the
 enclosing region, which is the whole document.
 
-**Suggested fix.** Raise `foldingMaximumRegions` for the JSON view, or skip fold targets whose
-start line has no region of its own.
+**Options.**
+
+| Option                                                                                                                                                                                            | Pros                                                                           | Cons                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| A. Raise `foldingMaximumRegions` to Monaco's maximum (65000) for the JSON editors                                                                                                                 | One option. Covers realistic pages (130 regions per document at 500 documents) | Still a cap. Monaco warns that more regions can make the editor less responsive       |
+| B. Skip fold targets Monaco did not keep: when our range count exceeds the limit, apply Monaco's own rule (keep shallower levels, then the first ranges at the cut-off level) and fold only those | Never folds a whole document by mistake                                        | About 20 lines that mirror Monaco internals, which can change between Monaco versions |
+| **A + B** (recommended)                                                                                                                                                                           | Large pages work; pathological pages degrade to "some fields stay expanded"    | Both costs, though B stays small                                                      |
+
+Report the cut-off in the existing `jsonFolding` telemetry (`foldTargetCount` versus applied) so
+the limit can be tuned from data.
 
 ### F7 - Escape does not close the find widget
 
@@ -180,7 +276,14 @@ panel sets that callback
 ([DataViewPanelJSON.tsx:91-96](../../../../../src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelJSON.tsx)),
 so the command takes Escape before the find widget.
 
-**Suggested fix.** Add `!findWidgetVisible` to the command context.
+**Options.**
+
+| Option                                                                                              | Pros                                                                              | Cons                                                                     |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **A. Add `!findWidgetVisible` to the command context** (recommended)                                | One condition, Monaco's own context key; fixes every editor that uses the wrapper | Other widgets that close on Escape need their own keys if they appear    |
+| B. Also add `!renameInputVisible`, `!parameterHintsVisible`, `!editorHoverVisible` and similar keys | Escape always closes the innermost Monaco UI first                                | Longer condition; most of these widgets never appear in a read-only view |
+
+Escape pressed again after the widget closes still leaves the editor, as today.
 
 ### F8 - Tree View ignores the query sort
 
@@ -189,18 +292,26 @@ so the command takes Escape before the find widget.
 **Cause.** `buildTreeIndex` sorts every sibling list with `field.localeCompare`
 ([useTreeRows.ts:35](../../../../../src/webviews/documentdb/collectionView/components/resultsTab/useTreeRows.ts)),
 including the top-level documents, whose label is the `_id` as text
-([toTreeNodes.ts:35-42](../../../../../src/utils/documentGrid/toTreeNodes.ts)).
+([toTreeNodes.ts:35-42](../../../../../src/utils/documentGrid/toTreeNodes.ts)). Array elements
+(`arr[0]`, `arr[1]`, `arr[10]`, `arr[2]`…) are reordered too. This is a regression from WI-9
+(`59281cdbf`); v1.1.0 did not sort the tree.
 
-- Not reported, same cause: array elements are labelled `arr[0]`, `arr[1]`, `arr[10]`, `arr[2]`…
-  and are reordered too.
-- Regression: introduced with WI-9 (`59281cdbf`); v1.1.0 did not sort the tree.
-  [design.md](../design.md) says `useTreeRows` "sorts siblings by field name". Reordering the page
-  or array elements contradicts the query sort and stored array order.
+**Decision: show everything in database order.** `toTreeNodes` already emits each parent's
+children in order (page order for documents, `Object.entries` order for fields, index order for
+array elements), and `buildTreeIndex` groups them without reordering. The fix is to remove the
+sort, update [design.md](../design.md) ("sorts siblings by field name"), and add a test with a
+descending sort and an array of more than ten elements.
 
-**Suggested fix.** Keep page order for the top-level documents and stored order for array
-elements; sort only object fields by name, matching the Table's alphabetical columns with `_id`
-first. `localeCompare(..., { numeric: true })` would hide the symptom but still ignore the query
-sort.
+| Pros                                                                  | Cons                                                                                     |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Matches the query sort, v1.1.0, the JSON view and the Document Editor | Tree field order differs from Table column order, which is alphabetical with `_id` first |
+| Smallest possible change: one line removed, no new state              | Wide documents are harder to scan by name                                                |
+| Array elements keep their index order                                 |                                                                                          |
+
+Limit: "database order" means the order js-bson produces. JavaScript objects list integer-like
+keys (`"2"`, `"10"`) first in ascending order, so stored `z, 10, a, 2` appears as `2, 10, z, a`.
+The JSON view and Document Editor have the same limit today; fixing it needs ordered decoding of
+every document and is out of scope.
 
 ### F9 - Shift+F10 on a column header on macOS
 
@@ -212,34 +323,28 @@ Headers rely on the browser turning Shift+F10 into a `contextmenu` event, which 
 Windows and Linux but not on macOS. Headers also get `data-vscode-context` only inside the
 `contextmenu` handler (lines 101-107), so without that event nothing opens.
 
-**Suggested fix.** Accept a focused `[role="columnheader"]` in the key handler without requiring
-the attribute, and dispatch the synthetic `contextmenu` at the header. The capture-phase listener
-fills in the context before VS Code's bridge reads it; `preventDefault` prevents a duplicate menu
-on Windows and Linux. Existing tests cover only body cells (CollectionView.test.tsx:613,
-DataViewPanelTree.focus.test.tsx:222); add a header case.
+**Options.**
 
-### F10 - Int32 and small Long show a "Double" badge
-
-**Cause.** The Collection View query sets `bsonRegExp: true` but keeps the driver default
-`promoteValues` / `promoteLongs`
-([ClustersClient.ts:1596](../../../../../src/documentdb/ClustersClient.ts)). Int32 and Long values
-that fit in 53 bits arrive as JS numbers, and `BSONTypes.inferType` maps every `number` to `Double`
-([BSONTypes.ts:178](../../../../../packages/documentdb-js-schema-analyzer/src/BSONTypes.ts)).
-PR #1184 fixed this only for Document View reads (`promoteValues: false`, ClustersClient.ts:1852).
-
-**Suggested fix.** Set `promoteValues: false` for Collection View reads. This touches the most
-code: table, tree, JSON view, copy and the schema store all start seeing `Int32` / `Double` / `Long`
-wrappers. Scope it together with F5.
+| Option                                                                                                                                                                     | Pros                                                                                                                                                                                  | Cons                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **A. Let the bridge also accept a focused `[role="columnheader"]`, without requiring the attribute, and dispatch the synthetic `contextmenu` at the header** (recommended) | Same mechanism as cells, on every OS. The capture-phase listener fills in the header context before VS Code reads it; `preventDefault` prevents a duplicate menu on Windows and Linux | Needs a header test, since today's tests cover cells only (CollectionView.test.tsx:613, DataViewPanelTree.focus.test.tsx:222) |
+| B. Add header actions (sort, resize) as toolbar or keyboard commands instead of a menu                                                                                     | Works without context menus                                                                                                                                                           | Duplicates the menu; a larger UX change than the bug calls for                                                                |
 
 ### F11 - Document Editor Collapse all with `{"a": {` on line 1
 
 **Cause.** [jsonFolding.ts](../../../../../src/webviews/components/jsonFolding.ts) keeps one range
 per start line, the innermost, because Monaco keeps one region per start line. The inner object
 closes first and claims line 0 at depth 1; the root range is then skipped. Collapse all selects
-depth-0 ranges only, finds none, and does nothing.
+depth-0 ranges only, finds none, and does nothing. The editor's own text always puts the root `{`
+on its own line, so this only happens after a user types or pastes such text.
 
-**Suggested fix.** Record the smallest depth seen for each start line, so a shared line still
-counts as a depth-0 target.
+**Options.**
+
+| Option                                                                  | Pros                                                                                         | Cons                                                                                                                         |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **A. Record the smallest depth seen for each start line** (recommended) | Collapse all folds the region Monaco has on that line instead of doing nothing; small change | On that line Monaco only has the inner region, so Collapse all folds `"a"`'s contents, not the whole document                |
+| B. Keep the outermost range per shared start line                       | Collapse all hides the whole document                                                        | Margin arrows would then fold the outer range, unlike VS Code's JSON folding, which the current comment deliberately matches |
+| C. Leave as is                                                          | No change                                                                                    | A visible no-op on a button                                                                                                  |
 
 ### F12 - Tree double-click toggles twice
 
@@ -247,22 +352,40 @@ counts as a depth-0 target.
 ([DataViewPanelTree.tsx:254-262](../../../../../src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelTree.tsx)).
 A double-click delivers two clicks, so the row ends where it started.
 
-**Suggested fix.** Ignore clicks with `event.detail > 1`.
+**Options.**
+
+| Option                                                                           | Pros                                                            | Cons                                                                                       |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **A. Ignore clicks with `event.detail > 1`** (recommended)                       | One condition; a double-click toggles once, like a single click | A deliberate fast second click on the same row within the double-click interval is ignored |
+| B. Toggle only from the expander icon and the keyboard, not the whole Field cell | No accidental toggles while selecting text                      | Smaller target; changes behavior testers confirmed as working                              |
 
 ### F13 - Deep breadcrumbs overflow the webview
 
 **Cause.** [ToolbarTableNavigation.tsx](../../../../../src/webviews/documentdb/collectionView/components/toolbar/ToolbarTableNavigation.tsx)
 renders every segment with no overflow, truncation or wrapping.
 
-**Suggested fix.** Collapse middle segments into an overflow menu, or constrain the container and
-scroll horizontally.
+**Options.**
+
+| Option                                                                                                                                        | Pros                                                                                                        | Cons                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **A. Fluent `partitionBreadcrumbItems` with an overflow menu for the middle segments** (recommended, ships with `@fluentui/react-breadcrumb`) | Fluent's own pattern; keeps Root and the current level visible; keyboard and screen-reader support built in | More code; the overflow menu needs tests and a fixed visible-item count or width measurement |
+| B. Constrain the container and scroll horizontally                                                                                            | A few lines of CSS                                                                                          | Hidden segments; horizontal scrolling in a toolbar is awkward                                |
+| C. Truncate long segment names with an ellipsis and tooltip                                                                                   | Simple; helps long field names                                                                              | Many short segments still overflow; combine with A rather than replace it                    |
 
 ### F14 - Invalid dates copy as `new Date(NaN)`
 
 **Cause.** The shell formatter emits `new Date(${getTime()})` without checking validity
-([formatGridValue.ts:61-62](../../../../../src/utils/documentGrid/formatGridValue.ts)).
+([formatGridValue.ts:61-62](../../../../../src/utils/documentGrid/formatGridValue.ts)). The date is
+invalid because js-bson decodes a stored value outside the JavaScript date range (±8.64e15 ms) to
+`Invalid Date`; the original int64 is lost before any of our code runs.
 
-**Suggested fix.** Detect invalid dates and choose a deliberate representation.
+**Options.**
+
+| Option                                                                                                                            | Pros                                                                                        | Cons                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **A. Fail closed: refuse to copy the value with a short message, show "Invalid Date" in cells, tree and JSON view** (recommended) | Consistent with decision 0014 (fail closed on lossy actions); never pastes a different date | The user cannot copy that cell's value                                                          |
+| B. Keep `new Date(NaN)`                                                                                                           | No change; valid JavaScript                                                                 | Pastes a different value than the one stored, with nothing saying so                            |
+| C. Recover the stored int64 by re-reading raw BSON for the affected document                                                      | Exact                                                                                       | Needs raw reads and a second decoder for one rare case; far more code than the problem warrants |
 
 ### F15 - Document Editor tab title shows canonical EJSON
 
@@ -274,21 +397,28 @@ scroll horizontally.
 That key is canonical EJSON, as it was in v1.1.0 (`toSlickGridTable.ts:51`); an ObjectId has
 always shown as `{"$oid":"…"}`. The key is correct for lookups; only the title is affected.
 
-**Suggested fix.** Use a separate display label in both places (plain value, ObjectId hex) and
-shorten long ids.
+**Options.**
+
+| Option                                                                                                                                                                                       | Pros                                                                 | Cons                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| **A. One `formatDocumentIdForTitle` helper used in both places: ObjectId as hex, strings quoted, numbers plain, others compact relaxed EJSON, truncated around 40 characters** (recommended) | Readable; keeps strings and numbers distinguishable (`"39"` vs `39`) | `Int32(39)` and `Long(39)` look the same in a title, which is acceptable there |
+| B. Hex for ObjectId only, canonical EJSON otherwise                                                                                                                                          | Smallest change; covers the most common id type                      | Numeric and composite ids keep the raw form the tester reported                |
+
+A webview panel title has no tooltip, so a truncated id cannot be expanded in the tab; the full id
+is visible in the editor.
 
 ## Recommended order
 
-1. **F1** first: it reaches v1.1.0, breaks copy for the rest of the window, and affects other
-   extensions in the same host. Backport candidate.
+1. **F1**: it reaches v1.1.0, breaks copy for the rest of the window, and affects other extensions
+   in the same host. Backport candidate.
 2. **F2 + F3**, **F4**, **F8**: small, contained fixes for wrong or stuck results.
-3. **F10 + F5**: a follow-up to PR #1184 that applies its numeric-type handling to the Collection
-   View. Largest change; plan it separately.
+3. **F10 + F5**: the Collection View follow-up to PR #1184. Largest change; plan it as one piece
+   of work, together with the #1182 scope update.
 4. **F9**, **F7**, **F6**, **F11**, **F12**: keyboard, accessibility and folding fixes.
 5. **F13**, **F14**, **F15**: polish.
 
-## Open questions for the operator
+## Follow-ups
 
-- F8: should Tree View sort object fields by name at all, or show stored field order as v1.1.0 did?
-- F10 / F5: should the JSON view show the Document Editor's hybrid Extended JSON, or keep a
-  plain-JSON look with only the lossy cases fixed?
+- Extend [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182) to cover the
+  Collection View JSON view and copy formats (F5 + F10 decision).
+- Ask the tester to check the Cmd+Option+[ / ] fold shortcuts on macOS.
