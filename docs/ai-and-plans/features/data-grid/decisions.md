@@ -606,6 +606,7 @@ The server compares the IDs, so an `_id` opened from the promoted grid (`Long(5)
   replacement in general remains with [#1186](https://github.com/microsoft/vscode-documentdb/issues/1186).
 - Telemetry on the save event records `idChanged`, and `overwriteConfirmed` when the modal
   was shown; a declined overwrite is reported as `Canceled`.
+
 ## 0016 - JSON folding follows structure in both editors
 
 **Status:** Accepted · **Date:** 2026-12-07 · **PR:** #1181 · **Raised by:** operator review of #1181
