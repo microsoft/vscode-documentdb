@@ -38,7 +38,7 @@ implementation remains subject to the planned work items and later gates.
 | 0024 | Type badge set                                    | Accepted                     | `Abc` and spaced `{ }` / `[ ]` chosen by the operator     | 2026-12-08 | —     |
 | 0025 | Bound JSON fold ranges in the provider            | Accepted                     | Toolbar uses the same ranges instead of predicting drops  | 2026-12-08 | —     |
 | 0026 | One fold range can serve both collapse commands   | Accepted                     | Keep both targets instead of replacing the inner depth    | 2026-12-08 | —     |
-| 0027 | Test Escape before changing widget precedence     | Test gate accepted           | Try unhandled Escape; keep 0020 as the fallback           | 2026-12-08 | —     |
+| 0027 | Test Escape before changing widget precedence     | Accepted; fallback retest passed | Real 0020 option B fallback passed on `a15ad8528`     | 2026-12-08 | —     |
 | 0028 | Fixed-count Table breadcrumbs                     | Accepted                     | No width measurement or new resize observer               | 2026-12-08 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
@@ -1027,7 +1027,7 @@ are eligible, as in 0025.
 
 ## 0027 - Test Escape before changing widget precedence
 
-**Status:** Test gate accepted; mechanism not yet verified · **Date:** 2026-12-08 · **Refines:** 0020 (F7)
+**Status:** Accepted; real fallback retest passed · **Date:** 2026-12-08 · **Refines:** 0020 (F7)
 
 Keep the behavior: Escape dismisses the active Monaco widget before it leaves the editor. Try
 handling only an unconsumed plain Escape as it bubbles to the enclosing editor section, instead
@@ -1038,6 +1038,12 @@ JSON results and a suggestion or snippet in an editable query. The first Escape 
 widget or exit snippet mode without leaving the editor; with nothing left to dismiss, Escape
 must move focus out. If the check fails, keep the explicit widget exclusions from 0020 option B
 and check the same behavior. The test is required; the bubbling implementation is not assumed to work.
+
+**Real gate outcome:** On commit `a15ad8528`, the operator real fallback retest passed:
+the first Escape closed Find or suggestion, or exited snippet mode, without leaving the editor.
+A later plain Escape with no widget open focused **Select view type** from JSON and left the query
+editor; from standalone edit mode, it focused the toolbar. Tab behavior remains unchanged in the
+implementation.
 
 ## 0028 - Fixed-count Table breadcrumbs
 

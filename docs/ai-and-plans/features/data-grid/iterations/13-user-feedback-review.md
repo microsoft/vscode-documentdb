@@ -84,7 +84,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
 | WI-11 | F6/0025 capped shared JSON range selection | Done — 2026-12-08, commit `9449d3abd`; real-workbench large-page test not done, remaining gap accepted | gpt-6.2-sol |
 | WI-12 | F13/0028 fixed Table breadcrumbs | Done — 2026-12-08, commit `140998539`; real-workbench tested, no failure reported | mai-code-2 |
-| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | In progress — 0027 fallback to 0020 option B authorized; real-workbench retest pending; not done | mai-code-2 |
+| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Code complete and real fallback retest passed — 2026-12-08, commit `a15ad8528` | mai-code-2 |
 
 The coding-model assignments above are approved and confirmed by the advisor; no assignments changed.
 
@@ -259,23 +259,35 @@ One new l10n string, `Show parent levels`, is deferred to Case 2.
 
 ### WI-13 — F7/0027 — Unhandled Escape experiment, real-webview gate
 
-**In progress — fallback implementation, real-workbench retest pending (2026-12-08):** Operator
-authorization activates the 0027 fallback to 0020 option B. Code is in progress; this work is not
-done and no code SHA is being recorded. A real-workbench bubbling trial found that in Collection
-View JSON results, plain Esc had no effect and Tab worked. In standalone Document Editor edit mode,
-neither Esc nor Tab left the editor. No real verdict was reported for Find, suggestion or snippet
-UI individually. The operator approved JSON focus return to **Select view type** in Collection View
-JSON results, matching other modes. The standalone editor retains its toolbar destination.
-Tab behavior is not changed.
-A focused surrounding run passed 46 tests across `documentView.focus.test.tsx` and
-`CollectionView.test.tsx`; no new localization strings were added.
+**Code complete and real fallback retest passed — 2026-12-08, commit `a15ad8528`:** Workers
+mai-code-2 implemented the operator-approved 0027 activation of 0020 option B. The operator
+rejected the bubbling trial: plain Escape failed in the real Collection View JSON test, so the
+trial did not establish a real verdict for Find, suggestion or snippet widgets individually.
+The real test also showed Tab working in JSON results. In standalone Document Editor edit mode,
+neither Esc nor Tab left the editor.
+
+Plain Escape now has an explicit callback based on the editor ID to avoid the shared keybinding
+collision: Collection View JSON returns focus to **Select view type**, matching Table and Tree;
+standalone Document Editor retains its toolbar destination. Tab behavior is unchanged. Advisor
+claude-opus-5.5 identified the shared-keybinding collision, planning now checks each widget-aware
+command by editor ID, and finally approved the implementation at 85% confidence.
+
+Together, 47 focused tests passed. One new JSON callback test was added. L2 browser evidence found
+Find/suggest/snippet dismissal before plain Escape exit, JSON focus to the view selector, and a
+clean standalone path to Reload. The final scoped Filter callback remained preserved before,
+during and after JSON callback use. Browser evidence is not the real workbench retest.
+
+Operator real-workbench retest passed on commit `a15ad8528`: the first Escape closed Find or
+suggestion, or exited snippet mode, without leaving the editor. A later plain Escape with no widget
+open focused **Select view type** from JSON and left the query editor; from standalone edit mode,
+it focused the toolbar. Tab behavior remains unchanged in the implementation.
 
 L2 with actual Monaco arrays and dark theme observed Find close with editor focus kept,
 suggestion close with editor focus kept, accepted `$gt` snippet mode cleared with focus kept, and
 fresh plain Escape did not leave read-only or editable editors. Browser observation showed the
 default action was prevented before the enclosing handler. This evidence is not a workbench
-verdict. The fallback to Option B in 0020 is now authorized and in implementation, with real
-workbench retest still pending.
+verdict. 0027 activated the fallback to Option B in 0020 after the real bubbling trial was
+rejected, and the subsequent real fallback retest passed.
 
 ## Summary
 
@@ -287,7 +299,7 @@ workbench retest still pending.
 | F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Done — commit `8c34267da`                  |
 | F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Done — commit `9449d3abd`                  |
-| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Deferred — real VS Code gate pending       |
+| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Done — `a15ad8528`; real fallback retest passed |
 | F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Done — commit `14d996752`                  |
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Done — commit `408ca5133`                  |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
@@ -554,7 +566,7 @@ the limit can be tuned from data.
 
 ### F7 - Escape does not close the find widget
 
-**Status: Deferred — escalated, awaiting the real VS Code gate (2026-12-08).**
+**Status: Code complete — commit `a15ad8528` (2026-12-08); operator real fallback retest passed.**
 
 **Cause.** The shared Monaco wrapper registers an Escape command when `onEscapeEditor` is set,
 guarded only by `!suggestWidgetVisible && !inSnippetMode`
@@ -576,7 +588,17 @@ passes; otherwise use [0020](../decisions.md#0020---user-feedback-review-outcome
 | **A. Add `!findWidgetVisible` to the command context** (recommended)                                | One condition, Monaco's own context key; fixes every editor that uses the wrapper | Other widgets that close on Escape need their own keys if they appear    |
 | B. Also add `!renameInputVisible`, `!parameterHintsVisible`, `!editorHoverVisible` and similar keys | Escape always closes the innermost Monaco UI first                                | Longer condition; most of these widgets never appear in a read-only view |
 
-Escape pressed again after the widget closes still leaves the editor, as today.
+**Implemented fallback.** The real bubbling trial was rejected because plain Escape failed in
+Collection View JSON results, so 0027 activated 0020 option B. mai-code-2 workers added editor-ID
+checks so each widget-aware command avoids the shared keybinding collision. Advisor
+claude-opus-5.5 finally approved the implementation at 85% confidence. Collection View JSON plain
+Escape now returns focus to **Select view type**; the standalone editor keeps its toolbar
+destination. Tab behavior is unchanged in the implementation. 47 focused tests passed with one new JSON callback
+test. L2 dismissed Find/suggest/snippet before plain Escape and preserved the final scoped Filter
+callback around JSON use. These browser observations are not the real retest. The operator later
+confirmed the real fallback retest passed: the first Escape closed Find or suggestion, or exited
+snippet mode, without leaving the editor; a later plain Escape with no widget open focused
+**Select view type** from JSON and left the query editor, and focused the toolbar from standalone edit.
 
 ### F8 - Tree View ignores the query sort
 
@@ -852,12 +874,11 @@ belongs in one dedicated issue, not in this feedback patch.
   now covers the Collection View JSON view and copy formats (F5 + F10 decision).
 - Consolidated manual test status:
   - Start **Local F5 Default: Launch Extension (Vite)**.
-  - WI-13: fallback code is in progress and real-workbench retest remains pending. The trial showed
-    plain Esc ineffective in Collection View JSON results and Tab effective there; standalone
-    Document Editor edit mode retained neither Esc nor Tab. Find, suggestion and snippet UI verdicts
-    remain unreported. Plain Escape in Collection View JSON results should return focus to
-    **Select view type**, matching other modes; standalone editor retains its toolbar destination,
-    and Tab behavior is unchanged.
+  - WI-13: code complete at `a15ad8528`; operator real fallback retest passed. Its first Escape
+    closed Find or suggestion, or exited snippet mode, without leaving the editor. A later plain
+    Escape with no widget open focused **Select view type** from JSON and left the query editor;
+    standalone edit focused the toolbar. 0027 activated 0020 option B. The earlier bubbling trial
+    was rejected; it was not the passing real retest. Tab behavior is unchanged in the implementation.
   - WI-11: the real-workbench large-page test was not done and the gap was accepted; L2 evidence
     remains in the WI-11 section.
   - WI-5: macOS Shift+F10 on a header opens one menu.

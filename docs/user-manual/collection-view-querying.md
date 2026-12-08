@@ -306,6 +306,9 @@ Switching windows alone does not repeat the hint.
 In **JSON View**, click the arrows in the left margin to collapse or expand multi-line documents,
 objects, and arrays. As you move the cursor through the JSON, a guide highlights the active pair
 of braces or brackets.
+With no active Find, suggestion or snippet widget, plain **Escape** returns focus to **Select view
+type** in Collection View JSON results, matching Table and Tree behavior. This escape behavior is
+not a Tab behavior change.
 
 In Collection View's **JSON View**, the three icon buttons beside the view picker control folding
 on the current results page:
@@ -321,7 +324,8 @@ unavailable on a very large results page, try reducing the page size.
 In the standalone **Document Editor**, the margin arrows follow JSON structure. You can collapse
 or expand multi-line objects and arrays while viewing or editing without changing the document.
 The same three toolbar buttons fold the whole document, fold only nested objects and arrays, or
-open every fold.
+open every fold. Standalone Document Editor Escape retains its toolbar destination; Tab behavior
+is unchanged.
 
 To suppress hover-only row or item highlights in Collection View, enable
 `documentDB.accessibility.disableHighlightOnHover` and close and reopen the affected view. The preference

@@ -53,7 +53,12 @@ limits the provider to 20,000 regions, shallowest first and then earliest at the
 and buttons use the exact same bounded selection. Under [0026](./decisions.md#0026---one-fold-range-can-serve-both-collapse-commands),
 a single gutter range whose line opens both a root and a child can be targeted by either button.
 Real-workbench responsiveness on large pages remains a manual check. [0027](./decisions.md#0027---test-escape-before-changing-widget-precedence)
-still requires a real webview test before relying on unhandled Escape to leave the editor.
+activated option B after the real bubbling trial rejected unhandled Escape. The WI-13 implementation
+uses editor-ID-aware keybinding commands to avoid shared-keybinding collisions. Collection View JSON
+plain Escape returns to **Select view type**; standalone editor plain Escape retains its toolbar
+destination. Tab behavior is unchanged in the implementation. The real fallback retest passed on
+commit `a15ad8528`: the first Escape closed Find or suggestion, or exited snippet mode; a later
+plain Escape with no widget open focused the JSON selector or standalone toolbar.
 
 The scanner runs on the webview thread when Monaco recomputes folds. Hover, completion,
 diagnostics, and formatting still use the worker.
@@ -277,7 +282,9 @@ The restore runs only when focus is on the document body or inside the Tree grid
 
 RDG owns grid-cell navigation. Arrow keys move through visible cells; Tab and Shift+Tab traverse
 cells and row boundaries. Focus capture synchronizes RDG's active position with the cell reached
-by native Tab navigation. A popup gets Escape first. In Table, when rows are selected, the first
+by native Tab navigation. A popup gets Escape first. In Collection View JSON, plain Escape follows
+the focused-editor callback and returns to **Select view type**; the standalone editor retains its
+toolbar destination. Tab behavior is unchanged. In Table, when rows are selected, the first
 plain Escape clears the selection and keeps focus on the current grid cell; a second returns focus
 to the enabled view picker. With no Table selection, and in Tree, plain Escape exits immediately.
 After clearing a Table selection, Space selects only the focused row if desired. Ctrl+Space is

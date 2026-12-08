@@ -235,4 +235,8 @@ With Table rows selected, plain Escape clears the selection while retaining focu
 cell or header; a second plain Escape returns focus to the view picker. With no Table selection,
 or from Tree, plain Escape exits immediately; popups that handle Escape take precedence. After
 clearing, Space on a focused data cell selects only that row if desired. No Ctrl+Space binding is
-added.
+added. In Collection View JSON, plain Escape returns focus to **Select view type**; the standalone
+Document Editor retains its toolbar destination. Tab behavior is unchanged in the implementation.
+WI-13 is complete, and the operator real fallback retest passed on commit `a15ad8528`: the first
+Escape closed Find or suggestion, or exited snippet mode; a later plain Escape exited with no widget
+open, focusing the JSON selector or standalone toolbar.
