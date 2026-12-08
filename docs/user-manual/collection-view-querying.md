@@ -419,6 +419,11 @@ fixed. In Table, neighboring columns stay still during pointer resizing, spare s
 among automatic columns when they fit, and an all-manual layout may leave unused space. Tree
 automatic columns keep normal automatic sizing.
 
+When a Table page shows 16 or more columns, counting `_id`, the first six columns are sized once to
+fit their header and the first rows, up to 320 px, and the remaining columns start at 180 px. This
+keeps the horizontal scrollbar under the pointer while you drag it across wide results. Dragging a
+column edge, **Set Column Width…** and **Size Column to Fit** still change any column.
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/column-widths-auto-manual_dark.png"><img src="images/column-widths-auto-manual.png" alt="Diagram of Table View column widths in the DocumentDB extension for Visual Studio Code at a wide and a narrower pane size. Automatic columns share the spare space and shrink with the pane, capped at a 320 px automatic fit, while a manually sized column keeps its width." width="800" style="max-width:100%;height:auto;"></picture></p>
 
 Table manual widths are remembered for each inspected Table path while Collection View stays open,
