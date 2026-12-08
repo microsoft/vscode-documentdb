@@ -76,7 +76,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-2 | F4/0020 object schema traversal | Done — 2026-12-08, commit `8c34267da` | mai-code-2 |
 | WI-3 | F2 + F3/0020 Find execution and failure state (subject to stop condition) | Accepted — queued | gpt-6.2-sol |
 | WI-4 | F8/0023 Tree ordering | Deferred — escalated; operator unavailable for first 60 min | mai-code-2 |
-| WI-5 | F9/0020 header keyboard menu | Accepted — queued | mai-code-2 |
+| WI-5 | F9/0020 header keyboard menu | Done — 2026-12-08, commit `408ca5133` | mai-code-2 |
 | WI-6 | F12/0020 Tree double click | Done — 2026-12-08, commit `3e5869526` | mai-code-2 |
 | WI-7 | F14/0020 invalid date display and copy | Accepted — queued | mai-code-2 |
 | WI-8 | F15/0020 Document Editor ID titles | Done — 2026-12-08, commit `bcedd6a3d` | mai-code-2 |
@@ -122,6 +122,15 @@ Tree comparator with identical behavior. The advisor and leader recommend export
 comparator to avoid ordering drift. No implementation of either option is approved or made.
 
 ### WI-5 — F9/0020 — Header keyboard menu
+
+**Done (2026-12-08), commit `408ca5133`:** Operator chose 0020 for F9; leader has high confidence
+because the existing capture and cancellation path was reused, and the unit test traces exactly one
+menu event/context. Implementation model mai-code-2 extended the native menu bridge to focused
+column headers while preserving pointer and body behavior, repeat handling and modifier behavior.
+Checks: one focused Table header regression passed in
+`npx vitest run src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelTable.test.tsx`,
+with 26 tests passed. No localization strings were added. Real macOS Shift+F10 verification remains
+pending.
 
 ### WI-6 — F12/0020 — Tree double click
 
@@ -196,7 +205,7 @@ The real-workbench manual check is pending.
 | F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Done — commit `9449d3abd`                  |
 | F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Test unhandled Escape; B is the fallback   |
 | F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Deferred — escalated; package API gate     |
-| F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Decided: keyboard bridge for headers       |
+| F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Done — commit `408ca5133`                  |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Done — commit `9212c1ab1`                  |
 | F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Done — commit `3e5869526`                  |
@@ -540,6 +549,8 @@ The JSON view and Document Editor have the same limit today; fixing it needs ord
 every document and is out of scope.
 
 ### F9 - Shift+F10 on a column header on macOS
+
+**Status: Done (2026-12-08), commit `408ca5133`; real macOS Shift+F10 check pending.**
 
 **Report.** Right-click and Shift+F10 on cells work; Shift+F10 on a header opens nothing.
 
