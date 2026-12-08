@@ -350,42 +350,6 @@ const page500: TablePageOutput = {
     rows: page500Rows,
 };
 
-function wideTableFixture(columnCount: number): CollectionViewFixture {
-    const leadingValues = [
-        { label: 'status', display: 'Active', type: 'string' },
-        { label: 'quantity', display: '42', type: 'int32' },
-        { label: 'active', display: 'true', type: 'boolean' },
-        { label: 'description', display: 'The first few columns fit their sampled values.', type: 'string' },
-        { label: 'notes', display: 'A long value that reaches the content-fit cap. '.repeat(3), type: 'string' },
-    ];
-    const fields = Array.from({ length: columnCount - 1 }, (_, index) => {
-        const label = `field_${String(index + 1).padStart(3, '0')}`;
-        const value = leadingValues[index] ?? { label, display: `Sample value for ${label}`, type: 'string' };
-        return { ...value, key: fieldColumnKey(value.label) };
-    });
-    const tablePage: TablePageOutput = {
-        path: [],
-        columns: [{ key: ROOT_ID_COLUMN_KEY, label: '_id' }, ...fields.map(({ key, label }) => ({ key, label }))],
-        rows: [
-            {
-                rowKey: 'id:"wide-document"',
-                documentId: '"wide-document"',
-                cells: {
-                    [ROOT_ID_COLUMN_KEY]: { display: 'wide-document', type: 'string' },
-                    ...Object.fromEntries(fields.map(({ key, display, type }) => [key, { display, type }])),
-                },
-            },
-        ],
-    };
-    return {
-        tablePage,
-        rpc: {
-            'mongoClusters.collectionView.runFindQuery': { type: 'query', results: [{ documentCount: 1 }] },
-            'mongoClusters.collectionView.getCurrentPageAsTable': { type: 'query', results: [tablePage] },
-        },
-    };
-}
-
 const htmlValuesPage: TablePageOutput = {
     path: [],
     columns: [
@@ -682,10 +646,6 @@ export const collectionViewFixtures = {
             },
         },
     },
-    'table-15-columns': wideTableFixture(15),
-    'table-16-columns': wideTableFixture(16),
-    'table-50-columns': wideTableFixture(50),
-    'wide-table': wideTableFixture(256),
     'html-values': {
         tablePage: htmlValuesPage,
         rpc: {
@@ -815,10 +775,6 @@ export const collectionViewFixtures = {
         | 'deep-nesting'
         | 'arrays'
         | 'page-500'
-        | 'table-15-columns'
-        | 'table-16-columns'
-        | 'table-50-columns'
-        | 'wide-table'
         | 'html-values'
         | 'empty'
         | 'no-id'

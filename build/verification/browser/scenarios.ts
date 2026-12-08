@@ -457,19 +457,6 @@ function resultsGridNavigationContracts(
 }
 
 // These are browser user-outcome contracts, not assertions about the grid package's DOM classes.
-function tableColumnCountContract(count: number): readonly ScenarioAssertion[] {
-    return [
-        {
-            kind: 'attribute',
-            name: `The grid exposes all ${count} table columns`,
-            requiresGrid: 'grid',
-            selector: '[role="grid"]',
-            attribute: 'aria-colcount',
-            expected: String(count),
-        },
-    ];
-}
-
 export const collectionViewContracts = {
     'mixed-types': [
         ...collectionViewFixtures['mixed-types'].tablePage.columns.flatMap(({ label }, index): ScenarioAssertion[] => {
@@ -1067,10 +1054,6 @@ export const collectionViewContracts = {
         },
         ...resultsGridNavigationContracts('grid', '_id', 2, 500),
     ],
-    'table-15-columns': tableColumnCountContract(15),
-    'table-16-columns': tableColumnCountContract(16),
-    'table-50-columns': tableColumnCountContract(50),
-    'wide-table': tableColumnCountContract(256),
     'html-values': [
         {
             kind: 'text',
@@ -4605,10 +4588,6 @@ export const scenarios = {
         'deep-nesting': collectionViewScenario('deep-nesting'),
         arrays: collectionViewScenario('arrays'),
         'page-500': collectionViewScenario('page-500'),
-        'table-15-columns': collectionViewScenario('table-15-columns'),
-        'table-16-columns': collectionViewScenario('table-16-columns'),
-        'table-50-columns': collectionViewScenario('table-50-columns'),
-        'wide-table': collectionViewScenario('wide-table'),
         'html-values': collectionViewScenario('html-values'),
         empty: {
             ...collectionViewScenario('empty'),

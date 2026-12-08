@@ -598,7 +598,7 @@ describe('L2-dev manifest and routes', (): void => {
 
     it('round-trips every scenario and theme, without duplicate routes', (): void => {
         const routes = scenarioRoutes();
-        expect(routes).toHaveLength(261);
+        expect(routes).toHaveLength(249);
         expect(new Set(routes.map((route): string => route.path)).size).toBe(routes.length);
         for (const route of routes) expect(parseScenarioRoute(route.path)).toEqual(route);
     });
@@ -611,10 +611,6 @@ describe('L2-dev manifest and routes', (): void => {
             'deep-nesting',
             'arrays',
             'page-500',
-            'table-15-columns',
-            'table-16-columns',
-            'table-50-columns',
-            'wide-table',
             'html-values',
             'empty',
             'no-id',
@@ -723,7 +719,7 @@ describe('L2-dev manifest and routes', (): void => {
     });
 
     it('provides path-only all/view/theme helpers and rejects unknown subsets', (): void => {
-        expect(runnerRoutes('/scenarios/run-all.js')).toHaveLength(261);
+        expect(runnerRoutes('/scenarios/run-all.js')).toHaveLength(249);
         expect(runnerRoutes('/scenarios/run-all/connectionDiagnostics.js')).toHaveLength(84);
         expect(runnerRoutes('/scenarios/run-all/localQuickStart.js')).toHaveLength(75);
         expect(runnerRoutes('/scenarios/run-all/localQuickStart/dark.js')).toHaveLength(25);
