@@ -282,6 +282,8 @@ In **Tree View**, focus an expandable **Field** cell and press **Enter** to expa
 The chevron button beside the field also toggles expansion. New results start collapsed. If a
 refresh removes the nested cell you were on, focus returns to the same column of its root row,
 or the first row if the root is no longer present. Focus on another control stays there.
+Object fields in the root and nested levels use the same field-name order as Table columns,
+with `_id` first. Documents and array elements keep their returned order.
 
 Table object cells preview their first two fields, with placeholders for nested objects and
 arrays. Tree containers show their direct field or element count; arrays with more than ten

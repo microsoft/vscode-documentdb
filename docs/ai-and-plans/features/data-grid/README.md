@@ -30,6 +30,9 @@ released extension version or completion of the remaining handover gates.
   React components do not depend on database documents directly.
 - The Table supports nested-object step-in. The Tree flattens visible descendants from an
   arbitrary-depth document model rather than using RDG's `TreeDataGrid`.
+- Tree root and nested object fields use the schema-analyzer's shared `compareFieldNames`
+  comparator, with `_id` first. The Tree preserves returned document and array order; it does not
+  sort sibling lists, change the ten-element expansion cap, or alter projection behavior.
 - Mouse Back inside a nested Table result steps up one embedded-object level, like Level Up.
   It does not change result pages; root-level, other views and other mouse buttons are unchanged.
 - Plain Backspace on a nested Table cell or header also steps up one level. From a cell, focus
@@ -152,7 +155,8 @@ same bounded selection; a shared gutter line can be dual-targeted by the two col
   with the manual workbench gates.
 - [User feedback review](./iterations/13-user-feedback-review.md): verified findings F1-F15,
   operator decisions and [what to fix now versus defer](./iterations/13-user-feedback-review.md#implementation-scope-and-proposed-follow-up).
-  The Tree will preserve document and array order but sort object fields. Decisions 0025-0028
+  The implemented WI-4 shares field comparison with the Table while preserving document and array
+  order. Decisions 0025-0028
   cover the shared fold limit and targets, the real-webview Escape test, and fixed-count
   breadcrumbs. These are intended changes, not implemented fixes.
 

@@ -75,16 +75,16 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-1 | F1/0017 own schema fields | Done — 2026-12-08, commit `134dcca5e` | mai-code-2 |
 | WI-2 | F4/0020 object schema traversal | Done — 2026-12-08, commit `8c34267da` | mai-code-2 |
 | WI-3 | F2 + F3/0020 Find execution and failure state | Done — 2026-12-08, commit `b8c5dc26e` | gpt-6.2-sol |
-| WI-4 | F8/0023 Tree ordering | Deferred — escalated; operator unavailable for first 60 min | mai-code-2 |
+| WI-4 | F8/0023 Tree ordering | Done — 2026-12-08, commit `14d996752` | mai-code-2 |
 | WI-5 | F9/0020 header keyboard menu | Done — 2026-12-08, commit `408ca5133` | mai-code-2 |
 | WI-6 | F12/0020 Tree double click | Done — 2026-12-08, commit `3e5869526` | mai-code-2 |
 | WI-7 | F14/0020 invalid date display and copy | Done — 2026-12-08, commit `ca332890d` | mai-code-2 |
 | WI-8 | F15/0020 Document Editor ID titles | Done — 2026-12-08, commit `bcedd6a3d` | mai-code-2 |
 | WI-9 | badges/0021+0024 type labels and visual hover | Done — 2026-12-08, commit `3a654ed85` | mai-code-2 |
 | WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
-| WI-11 | F6/0025 capped shared JSON range selection | Done — 2026-12-08, commit `9449d3abd` | gpt-6.2-sol |
-| WI-12 | F13/0028 fixed Table breadcrumbs | Done — 2026-12-08, commit `140998539` | mai-code-2 |
-| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Deferred — escalated; real VS Code gate pending | mai-code-2 |
+| WI-11 | F6/0025 capped shared JSON range selection | Done — 2026-12-08, commit `9449d3abd`; real-workbench large-page test not done, remaining gap accepted | gpt-6.2-sol |
+| WI-12 | F13/0028 fixed Table breadcrumbs | Done — 2026-12-08, commit `140998539`; real-workbench tested, no failure reported | mai-code-2 |
+| WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | In progress — 0027 fallback to 0020 option B authorized; real-workbench retest pending; not done | mai-code-2 |
 
 The coding-model assignments above are approved and confirmed by the advisor; no assignments changed.
 
@@ -129,15 +129,19 @@ Checks: 69 focused tests passed across `CollectionView.test.tsx`,
 `CollectionQueryActionBar.test.ts`, and `ClusterSession.test.ts`, with coverage added for both
 Find triggers, deferred page/reset behavior, query failures and host rejection, view switches,
 pagination and retry. A separate L2 late-query dark run passed 5 assertions. No localization keys
-were added or removed. Manual failed-Find/copy/step-out verification remains pending.
+were added or removed. The real-workbench failed-Find test kept position and breadcrumbs. Value
+copy, step-out and retry in the failed-Find state were not reported.
 
 ### WI-4 — F8/0023 — Tree ordering
 
-**Deferred, escalated:** WI-4 is parked because reusing the exact existing Table comparator from
-the published `@documentdb-js/schema-analyzer` package requires approving an additive export.
-The options are to export the shared comparator or keep the package API unchanged and use a private
-Tree comparator with identical behavior. The advisor and leader recommend exporting the shared
-comparator to avoid ordering drift. No implementation of either option is approved or made.
+**Done (2026-12-08), commit `14d996752`:** Operator approved the additive export after the package
+API gate. Implementation model mai-code-2. Advisor planning identified the shared comparator, and
+the leader verified exact ordering with high confidence from tests. The schema analyzer now exports
+`compareFieldNames` for both the Table schema and Tree root/nested object field order, with `_id`
+first. The Tree index no longer sorts sibling lists, so document and array order is kept; the
+ten-element expansion cap and projection behavior are unchanged. Two tests were added and the prior
+sorting test was updated for the approved behavior while retaining parent associations. Package
+build and 32 focused tests passed.
 
 ### WI-5 — F9/0020 — Header keyboard menu
 
@@ -233,7 +237,8 @@ selection and toolbar omissions with telemetry. No localization or user-facing s
 L2 synthetic verification with 20,001 candidates hid an earlier retained child and showed the
 omitted marker in the open root; one Chromium run measured approximately 453 ms. These are structural
 L2 assertions and one timing observation, not a benchmark. Six structural folding assertions passed
-in the normal routes. The real-workbench manual check remains pending.
+in the normal routes. The operator explicitly did not run the real-workbench large-page test and
+accepted this remaining manual coverage gap.
 
 ### WI-12 — F13/0028 — Fixed Table breadcrumbs
 
@@ -248,23 +253,29 @@ keeping their full accessible name. The implementation uses no resize observer.
 Three tests were added in `ToolbarTableNavigation.test.tsx` and passed. L2 synthetic verification
 of a seven-level path at 366 px showed three visible breadcrumb buttons, ellipsized a 179 px label
 against a 1336 px control and preserved its full name, opened an ordered menu with Enter, and
-navigated depth 3 from the second repeated label. Real-workbench verification remains pending.
+navigated depth 3 from the second repeated label. The operator tested this in the real workbench
+on 2026-12-08; no failure was reported.
 One new l10n string, `Show parent levels`, is deferred to Case 2.
 
 ### WI-13 — F7/0027 — Unhandled Escape experiment, real-webview gate
 
-**Deferred — escalated, awaiting the real VS Code gate (2026-12-08):** Operator accepted the
-0027 mechanism trial, but actual adoption remains blocked on verification in a real VS Code
-workbench. Model mai-code-2 has a local, uncommitted candidate in `MonacoEditor.tsx`; no code SHA
-is being recorded and no implementation is adopted. A focused surrounding run passed 46 tests
-across `documentView.focus.test.tsx` and `CollectionView.test.tsx`; no new localization strings
-were added.
+**In progress — fallback implementation, real-workbench retest pending (2026-12-08):** Operator
+authorization activates the 0027 fallback to 0020 option B. Code is in progress; this work is not
+done and no code SHA is being recorded. A real-workbench bubbling trial found that in Collection
+View JSON results, plain Esc had no effect and Tab worked. In standalone Document Editor edit mode,
+neither Esc nor Tab left the editor. No real verdict was reported for Find, suggestion or snippet
+UI individually. The operator approved JSON focus return to **Select view type** in Collection View
+JSON results, matching other modes. The standalone editor retains its toolbar destination.
+Tab behavior is not changed.
+A focused surrounding run passed 46 tests across `documentView.focus.test.tsx` and
+`CollectionView.test.tsx`; no new localization strings were added.
 
 L2 with actual Monaco arrays and dark theme observed Find close with editor focus kept,
 suggestion close with editor focus kept, accepted `$gt` snippet mode cleared with focus kept, and
 fresh plain Escape did not leave read-only or editable editors. Browser observation showed the
 default action was prevented before the enclosing handler. This evidence is not a workbench
-verdict. Option B in 0020 is only a fallback if the actual gate fails; it is not adopted here.
+verdict. The fallback to Option B in 0020 is now authorized and in implementation, with real
+workbench retest still pending.
 
 ## Summary
 
@@ -277,7 +288,7 @@ verdict. Option B in 0020 is only a fallback if the actual gate fails; it is not
 | F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Done — commit `9449d3abd`                  |
 | F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Deferred — real VS Code gate pending       |
-| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Deferred — escalated; package API gate     |
+| F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Done — commit `14d996752`                  |
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Done — commit `408ca5133`                  |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Done — commit `9212c1ab1`                  |
@@ -569,7 +580,9 @@ Escape pressed again after the widget closes still leaves the editor, as today.
 
 ### F8 - Tree View ignores the query sort
 
-**Status: Deferred — escalated, awaiting the package API gate.**
+**Status: Done — commit `14d996752` (2026-12-08). The operator approved the additive export after
+the package API gate; mai-code-2 implemented it, advisor planning identified the shared comparator,
+and the leader verified exact ordering with high confidence from tests.**
 
 **Report.** With sort `{age: -1}`, Table shows 39, 38, 37… while Tree shows 10, 11 … 5, 50 … 9.
 
@@ -581,11 +594,12 @@ including the top-level documents, whose label is the `_id` as text
 (`59281cdbf`); v1.1.0 did not sort the tree.
 
 **Decided ([0023](../decisions.md#0023---tree-view-orders-fields-like-the-table)): option B, same order as the Table.** The operator: B "sounds more user
-friendly", and "json view can be seen as the 'raw view' anyway". Implementation: `useTreeRows` stops
-sorting; `toTreeNodes` orders only object fields, with the comparator the Table uses in
-`getPropertyNamesAtLevel` (`_id` first, then `localeCompare`). The original test proposal used a
-descending sort, an array of more than ten elements and unsorted object fields. The array case
-belongs in the Tree **index** test; arrays that large are not expanded in the UI.
+friendly", and "json view can be seen as the 'raw view' anyway". Implemented: the schema analyzer
+exports `compareFieldNames` for the Table and Tree; `_id` sorts first and root/nested object fields
+use the shared comparator. The Tree index no longer sorts sibling lists, so documents and arrays keep
+their incoming order. Two tests were added, and the prior sorting test was updated to preserve
+parent associations for the approved behavior. The ten-element expansion cap and projection behavior
+are unchanged.
 
 **How the Table orders data today**
 ([toTablePage.ts:134-189](../../../../../src/utils/documentGrid/toTablePage.ts)):
@@ -836,16 +850,20 @@ belongs in one dedicated issue, not in this feedback patch.
 
 - Done: [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182#issuecomment-7510772890)
   now covers the Collection View JSON view and copy formats (F5 + F10 decision).
-- Consolidated manual tests:
+- Consolidated manual test status:
   - Start **Local F5 Default: Launch Extension (Vite)**.
-  - WI-13: with Find, suggestion and snippet UI open, verify Escape closes or exits it without
-    moving focus; with no widget or selection, verify that one plain Escape moves focus out of
-    the editor in both read-only results and the editable query.
-  - WI-11: verify JSON documents above 20,000 ranges keep/omit the intended child and remain
-    responsive with the open root.
+  - WI-13: fallback code is in progress and real-workbench retest remains pending. The trial showed
+    plain Esc ineffective in Collection View JSON results and Tab effective there; standalone
+    Document Editor edit mode retained neither Esc nor Tab. Find, suggestion and snippet UI verdicts
+    remain unreported. Plain Escape in Collection View JSON results should return focus to
+    **Select view type**, matching other modes; standalone editor retains its toolbar destination,
+    and Tab behavior is unchanged.
+  - WI-11: the real-workbench large-page test was not done and the gap was accepted; L2 evidence
+    remains in the WI-11 section.
   - WI-5: macOS Shift+F10 on a header opens one menu.
-  - WI-12: verify deep and narrow panes with long labels.
-  - WI-3: nested failed Find, stale value copy and step-out, then successful retry.
+  - WI-12: tested in the real workbench on 2026-12-08; no failure was reported.
+  - WI-3: real-workbench failed-Find verification kept position and breadcrumbs; value copy,
+    step-out and retry were not reported.
   - WI-6: real-Tree double-click opens or closes exactly once.
   - WI-9: real hover and accessibility behavior.
   - WI-8: ObjectId exact hex, Long exact, and quoted-string document titles.

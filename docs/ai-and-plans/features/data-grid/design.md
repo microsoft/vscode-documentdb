@@ -32,8 +32,9 @@ An unprojected page keeps the root `_id` column and its collection-schema header
 does not clear the shared completion schema, and hints never seed it.
 See [decision 0010](./decisions.md#0010---additive-projection-header-hints).
 Each cell has separate display text and BSON type
-metadata. `toTreeNodes` creates hierarchical nodes from documents; `useTreeRows` sorts siblings by field
-name and exposes only roots and descendants whose ancestors are expanded. Its node keys are
+metadata. `toTreeNodes` creates hierarchical nodes from documents and orders root/nested object fields
+with the shared schema-analyzer `compareFieldNames` comparator (`_id` first); `useTreeRows` does not
+sort sibling lists and exposes only roots and descendants whose ancestors are expanded. Its node keys are
 `JSON.stringify([index, ...segments])`, with a zero-based page index and typed string/number
 path segments. The keys do not contain or depend on `_id`. The tree is application-owned rather
 than RDG's `TreeDataGrid`, so it can represent arbitrary document nesting and the current array
