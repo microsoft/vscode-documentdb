@@ -55,12 +55,17 @@ Recorded 2026-12-08 in [decisions.md](../decisions.md):
   [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182).
 - **Type badges** ([0021](../decisions.md#0021---type-badges-use-two-letter-abbreviations-with-a-hover-tooltip)): abbreviations of up to three characters (amended from two; set in [0024](../decisions.md#0024---type-badge-set)), and a visual-only hover tooltip with
   the full type name in Table cells, restoring what 0004 R5 removed.
-- **F2 + F3, F4, F9, F11, F12, F13, F14, F15:** option A; **F7:** option B ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+- **F2 + F3, F4, F9, F12, F14, F15:** option A ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+- **F7** ([0027](../decisions.md#0027---test-escape-before-changing-widget-precedence)): test an unhandled Escape in a real Monaco webview; option B is the fallback, not a reason to skip the test.
+- **F11** ([0026](../decisions.md#0026---one-fold-range-can-serve-both-collapse-commands)): keep one gutter range; its line can be a target for both collapse buttons.
+- **F13** ([0028](../decisions.md#0028---fixed-count-table-breadcrumbs)): fixed-count Fluent overflow menu, not width measurement. The operator prefers fewer resize observers for stability.
 - **F8** ([0023](../decisions.md#0023---tree-view-orders-fields-like-the-table), superseding 0018): the Tree orders like the Table. Documents in query
   order, array elements in index order, object fields alphabetical with `_id` first. The JSON view
   is the "raw view" with stored field order.
-- **F6** ([0022](../decisions.md#0022---json-folding-limit-of-20000-regions-with-kept-region-fold-targets)): folding limit of 20,000 regions, and bulk folding targets only regions
-  Monaco kept (options A at 20,000 + B), after reviewing the measurements below.
+- **F6** ([0025](../decisions.md#0025---bound-json-fold-ranges-in-the-provider)): keep 0022's 20,000 limit; bound the ranges in our provider and use the same selection for the toolbar.
+
+These are design decisions, not implemented fixes. For the other findings, see the
+[implementation scope and proposed follow-up](#implementation-scope-and-proposed-follow-up).
 
 ## Summary
 
@@ -71,14 +76,14 @@ Recorded 2026-12-08 in [decisions.md](../decisions.md):
 | F3  | Find Query resets path to root, Cmd/Ctrl+Enter does not                  | Low      | New grid                 | Decided: one execute path (with F2)        |
 | F4  | Step-in shows only `_id` when an earlier doc held a DBRef                | Medium   | Pre-existing analyzer    | Decided: match on `x-bsonType`             |
 | F5  | JSON view loses BSON types (Long, MinKey/MaxKey, Infinity, bad dates)    | Medium   | Pre-existing             | Decided: hybrid Extended JSON; badges 0021 |
-| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Decided: 20,000 limit + target guard       |
-| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Decided: yield to all Escape widgets (B)   |
+| F6  | Collapse nested fields folds whole documents past 5000 regions           | Low      | New (#1181)              | Decided: cap provider and toolbar together |
+| F7  | Escape does not close the JSON view find widget                          | Low      | Shared Monaco wrapper    | Test unhandled Escape; B is the fallback   |
 | F8  | Tree View ignores query sort and reorders array elements                 | Medium   | Regression (WI-9)        | Decided: same order as the Table           |
 | F9  | Shift+F10 on a column header opens no menu on macOS                      | Low      | New grid (accessibility) | Decided: keyboard bridge for headers       |
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Decided: `promoteValues: false`            |
-| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Decided: smallest depth per start line     |
+| F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Decided: one range, both commands          |
 | F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Decided: ignore repeated clicks            |
-| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: Fluent overflow menu              |
+| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: fixed-count Fluent overflow menu  |
 | F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Decided: fail closed, show "Invalid Date"  |
 | F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Decided: separate display label            |
 
@@ -227,6 +232,10 @@ badge.
 
 **Decision: hybrid Extended JSON, as in the Document Editor (decision 0013).**
 
+The steps below describe the intended result, not the scope of the immediate patch. The
+[proposed dedicated issue](#smaller-fix-now-dedicated-bson-issue) separates the cross-view
+read change from F14 and distinguishes read-only rendering from edit validation.
+
 1. Read Collection View pages with `promoteValues: false` (keep `bsonRegExp: true`). Badges then
    show the stored type, and the schema store records `Int32`/`Long`/`Double` separately.
 2. Render each JSON view document with `stringifyDocumentForEditor`
@@ -277,8 +286,11 @@ others. The entry lists every type and the rejected drafts.
 `editor.fold({ selectionLines })`. For a dropped depth-1 line, `getRegionAtLine` returns the
 enclosing region, which is the whole document.
 
-**Decided ([0022](../decisions.md#0022---json-folding-limit-of-20000-regions-with-kept-region-fold-targets)):** `foldingMaximumRegions` 20,000 plus option B, chosen after the
-operator asked for the performance evidence below.
+**Current decision ([0025](../decisions.md#0025---bound-json-fold-ranges-in-the-provider)):**
+the provider selects at most 20,000 ranges, shallowest first and then earliest at the cutoff
+depth. The gutter and buttons use that selection. Never target a discarded line. The original
+[0022](../decisions.md#0022---json-folding-limit-of-20000-regions-with-kept-region-fold-targets)
+chose the same limit based on the measurements below, but predicted Monaco's drops in the toolbar.
 
 **What is known.** No published benchmark exists. The 65000 maximum is a storage limit, not a
 measured threshold: Monaco keeps parent indexes in 16 bits (`MAX_FOLDING_REGIONS = 0xFFFF` in
@@ -307,7 +319,8 @@ model when "Collapse nested fields" folds tens of thousands of regions), decorat
 the cost inside the webview rather than Node. An L2 scenario with a large page would settle
 those.
 
-**Options.**
+**Original options considered for 0022.** Decision 0025 retains the limit, not the toolbar-side
+prediction in option B.
 
 | Option                                                                                                                                                                                            | Pros                                                                           | Cons                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
@@ -327,7 +340,11 @@ panel sets that callback
 ([DataViewPanelJSON.tsx:91-96](../../../../../src/webviews/documentdb/collectionView/components/resultsTab/DataViewPanelJSON.tsx)),
 so the command takes Escape before the find widget.
 
-**Decided: option B** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+**Required test ([0027](../decisions.md#0027---test-escape-before-changing-widget-precedence)):**
+try a bubbling handler outside Monaco. In a real webview, Escape must close Find in JSON results
+and dismiss a suggestion or exit a snippet in an editable query without moving focus out. Another
+plain Escape with nothing open must leave the editor. Adopt the simpler handler only if this
+passes; otherwise use [0020](../decisions.md#0020---user-feedback-review-outcomes)'s option B.
 
 **Options.**
 
@@ -352,8 +369,9 @@ including the top-level documents, whose label is the `_id` as text
 **Decided ([0023](../decisions.md#0023---tree-view-orders-fields-like-the-table)): option B, same order as the Table.** The operator: B "sounds more user
 friendly", and "json view can be seen as the 'raw view' anyway". Implementation: `useTreeRows` stops
 sorting; `toTreeNodes` orders only object fields, with the comparator the Table uses in
-`getPropertyNamesAtLevel` (`_id` first, then `localeCompare`). Add a test with a descending sort, an
-array of more than ten elements and unsorted object fields.
+`getPropertyNamesAtLevel` (`_id` first, then `localeCompare`). The original test proposal used a
+descending sort, an array of more than ten elements and unsorted object fields. The array case
+belongs in the Tree **index** test; arrays that large are not expanded in the UI.
 
 **How the Table orders data today**
 ([toTablePage.ts:134-189](../../../../../src/utils/documentGrid/toTablePage.ts)):
@@ -420,9 +438,13 @@ closes first and claims line 0 at depth 1; the root range is then skipped. Colla
 depth-0 ranges only, finds none, and does nothing. The editor's own text always puts the root `{`
 on its own line, so this only happens after a user types or pastes such text.
 
-**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+**Current decision ([0026](../decisions.md#0026---one-fold-range-can-serve-both-collapse-commands)):**
+keep one physical range but allow the shared start line to be both a document and a nested-field
+target. The original option A below would remove a working nested target by overwriting its depth.
+With a later multiline sibling, check that Collapse all targets the first line and Collapse nested
+fields still targets both.
 
-**Options.**
+**Original options.**
 
 | Option                                                                  | Pros                                                                                         | Cons                                                                                                                         |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -450,7 +472,11 @@ A double-click delivers two clicks, so the row ends where it started.
 **Cause.** [ToolbarTableNavigation.tsx](../../../../../src/webviews/documentdb/collectionView/components/toolbar/ToolbarTableNavigation.tsx)
 renders every segment with no overflow, truncation or wrapping.
 
-**Decided: option A** ([0020](../decisions.md#0020---user-feedback-review-outcomes)).
+**Decided: fixed-count option A** ([0028](../decisions.md#0028---fixed-count-table-breadcrumbs)).
+Short paths stay visible. Deep paths show Root, a menu of intermediate levels, and the current
+level. Keep navigation keyed by depth and allow a long label to ellipsize. Accept unused space
+on wide panes rather than adding a resize observer; verify a single long name on a narrow pane
+as well as a deep path with repeated names.
 
 **Options.**
 
@@ -499,7 +525,76 @@ always shown as `{"$oid":"…"}`. The key is correct for lookups; only the title
 A webview panel title has no tooltip, so a truncated id cannot be expanded in the tab; the full id
 is visible in the editor.
 
-## Recommended order
+## Implementation scope and proposed follow-up
+
+The operator's rule for this review: choose the smallest fix that delivers the recorded
+behavior and can be verified at the affected boundary. When a change needs a wider matrix of
+checks or a redesign across consumers, split that work into a dedicated future-work issue.
+Do not drop safety checks to keep a patch small. The recommendations below distinguish what
+can ship independently from what would still be unfixed.
+
+### Better fix now
+
+- **F1 first:** fix creation and lookup together in the schema analyzer, at root and nested
+  paths. A copy workaround would leave the shared extension host affected. One helper and
+  reserved-name regressions are sufficient; no schema-format change. Backport candidate.
+- **F2 + F3:** share the two execute triggers and commit the root breadcrumb with the successful
+  root page, not with the Find acknowledgement. A failed Find also invalidates the
+  [webview request](../../../../../src/webviews/documentdb/collectionView/CollectionView.tsx)
+  and the [host copy page](../../../../../src/documentdb/ClusterSession.ts); a breadcrumb-only
+  fix is not F2. Use the existing page/request checks. From a nested result, fail a Find,
+  copy a value, then step back out. Both triggers must return to Root on success; pagination
+  must not. **Stop if** this requires redesigning cache ownership across queries, reconnects
+  or tabs. Split off **“Retain the last usable Collection View page after a failed Find”**;
+  only ship the trigger consistency independently if it introduces no regression. Keep F2
+  open and stale-page actions disabled until the retained page is verifiably safe.
+- **F4:** select the real embedded-document entry for child traversal in both step-in and
+  autocomplete. In autocomplete, still report the dominant type normally; test that children
+  are found even when DBRef dominates. No general schema merging.
+- **F8:** sort object fields at creation and preserve incoming sibling order in the Tree index.
+  Keep the existing ten-element expansion limit. Test descending documents, unsorted fields
+  and an expandable array; use `[2]` and `[10]` as synthetic siblings in the index test.
+  An eleven-element array in the UI is **not** an ordering test: it has no rendered children.
+  Do not add projection-aware Tree ordering.
+- **F9, F12:** extend the existing keyboard menu bridge to focused headers (one menu, not two);
+  ignore repeated clicks in the existing Field-cell toggle (a double-click toggles once).
+  No new commands, timers or interaction model.
+- **F14:** refuse lossy grid value copy at the shared formatting boundary, even when the
+  selected value is a parent containing an invalid date. Show “Invalid Date” in the Table,
+  Tree and read-only JSON view; keep valid siblings and label copy working. Verify a direct
+  date, its parent and a valid sibling. No raw read or second decoder. If full JSON display
+  needs the renderer below, ship the safe copy fix independently and leave that display item
+  open rather than emitting a made-up date.
+- **F15 and type badges:** use the same title-only helper on open and save. Format Long IDs
+  without converting to a JS number; the truncated label never becomes the lookup key.
+  Use the agreed badges and visual-only hover text without adding a Tab stop or announcing
+  the type twice. The glyphs can ship independently; they cannot correct F10's source type.
+
+### Smaller fix now; dedicated BSON issue
+
+**Proposed future-work issue (recorded here only; not filed): “Preserve stored BSON types
+across Collection View reads, JSON rendering and value copy” (F5 + F10).** Keep the hybrid
+format from 0019. Changing `promoteValues` is one option on one read, but its result feeds
+Table, Tree, JSON, shell copy, schema inference and action IDs. Checking that combination
+belongs in one dedicated issue, not in this feedback patch.
+
+- **Now:** take the independent F14 guard and presentation changes above. Do not infer a
+  stored type from an already promoted JS number or claim F5/F10 are fixed by new badges.
+- **In the issue:** switch Collection View reads to unpromoted values and reuse hybrid numeric
+  formatting, not the editor's permission to edit. A valid literal object resembling an EJSON
+  wrapper must still display without making the whole results page fail. Keep unsafe edits
+  refused; do not fall back to plain `JSON.stringify` for an entire document.
+- **Done when:** one mixed page distinguishes Int32, integral Double and Long in Table/Tree
+  and schema inference; JSON and shell copy retain a Long above 2^53 exactly; MinKey/MaxKey,
+  non-finite numbers and literal wrapper-shaped objects remain visible. Exact action IDs and
+  existing unsafe-ID refusals must survive the read change. Include F14's JSON display check
+  here if it could not ship separately.
+- **Not this issue:** choosing formats is already [#1182](https://github.com/microsoft/vscode-documentdb/issues/1182);
+  preserving original BSON for editing and restoring unsafe action IDs is
+  [#1186](https://github.com/microsoft/vscode-documentdb/issues/1186). Neither is required
+  for the targeted feedback fixes.
+
+## Original recommended order (superseded by the implementation scope above)
 
 1. **F1**: it reaches v1.1.0, breaks copy for the rest of the window, and affects other extensions
    in the same host. Backport candidate.

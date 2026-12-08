@@ -31,11 +31,15 @@ implementation remains subject to the planned work items and later gates.
 | 0017 | Schema analyzer field names are own properties    | Accepted                     | Fixed in our package; schema format unchanged             | 2026-12-08 | —     |
 | 0018 | Tree View shows database order                    | Superseded by 0023           | Replaces WI-9 sibling sorting                             | 2026-12-08 | —     |
 | 0019 | Collection View hybrid Extended JSON              | Accepted                     | Format choice deferred to #1182                           | 2026-12-08 | —     |
-| 0020 | User feedback review outcomes                     | Accepted                     | F7 takes the broader option B                             | 2026-12-08 | —     |
+| 0020 | User feedback review outcomes                     | Amended for F7, F11, F13     | See 0026 (F11), 0027 (F7 test gate), 0028 (F13)           | 2026-12-08 | —     |
 | 0021 | Type badges: short abbreviations, tooltip         | Accepted                     | Tooltip restored (0004 R5); amended to up to 3 characters | 2026-12-08 | —     |
-| 0022 | JSON folding limit 20,000 with target guard       | Accepted                     | 20,000 instead of the 65,000 maximum                      | 2026-12-08 | —     |
+| 0022 | JSON folding limit 20,000 with target guard       | Guard superseded by 0025     | 20,000 limit and shallow-first priority retained          | 2026-12-08 | —     |
 | 0023 | Tree View orders fields like the Table            | Accepted                     | Replaces database order for fields (0018)                 | 2026-12-08 | —     |
 | 0024 | Type badge set                                    | Accepted                     | `Abc` and spaced `{ }` / `[ ]` chosen by the operator     | 2026-12-08 | —     |
+| 0025 | Bound JSON fold ranges in the provider            | Accepted                     | Toolbar uses the same ranges instead of predicting drops  | 2026-12-08 | —     |
+| 0026 | One fold range can serve both collapse commands   | Accepted                     | Keep both targets instead of replacing the inner depth    | 2026-12-08 | —     |
+| 0027 | Test Escape before changing widget precedence     | Test gate accepted           | Try unhandled Escape; keep 0020 as the fallback           | 2026-12-08 | —     |
+| 0028 | Fixed-count Table breadcrumbs                     | Accepted                     | No width measurement or new resize observer               | 2026-12-08 | —     |
 
 ## 0001 - React Data Grid, beta candidate and document tree
 
@@ -989,3 +993,61 @@ criteria:
 - Every badge changes except `i32`, `/./`, `map` and `??`; users of the current glyphs see new
   badges.
 - `num` is practically unreachable in Collection View once reads stop promoting values (0019).
+
+## 0025 - Bound JSON fold ranges in the provider
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Amends:** 0022 (F6)
+
+Keep the 20,000-region limit in both JSON editors. When the scan exceeds it, select at most
+20,000 ranges **before** handing them to Monaco: shallower ranges first, then earlier start
+lines at the cutoff depth. Scanner output is in closing order, not priority order; taking its
+first 20,000 would drop some parents before their children. Leave smaller pages alone.
+
+The gutter provider and the toolbar derive their ranges from the same bounded selection. An
+omitted child stays expanded; the toolbar never asks Monaco to fold its line and accidentally
+folds the enclosing document. This replaces 0022's second implementation of Monaco's truncation
+rule. Count omitted targets before handing off to Monaco, where that information is lost.
+
+**Verification:** In a real JSON webview just over the cap, collapse nested fields. Check a kept
+child, an omitted child whose document must stay open, and toolbar responsiveness. The earlier
+Node measurements did not exercise applying those folds in a webview.
+
+## 0026 - One fold range can serve both collapse commands
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Replaces:** 0020's F11 minimum-depth rule
+
+When root and child open on the same line, keep the single innermost physical range the gutter
+already shows. That start line can belong to **both** the document and nested-field target sets.
+Do not overwrite its inner depth with the smallest depth: that would fix **Collapse all** by
+removing a working **Collapse nested fields** target. Neither command changes the gutter extent.
+
+**Verification:** With `{"a": {` on the first line and a later multiline sibling `"b"`, Collapse
+all targets the first line; Collapse nested fields targets both `a` and `b`. Only retained ranges
+are eligible, as in 0025.
+
+## 0027 - Test Escape before changing widget precedence
+
+**Status:** Test gate accepted; mechanism not yet verified · **Date:** 2026-12-08 · **Refines:** 0020 (F7)
+
+Keep the behavior: Escape dismisses the active Monaco widget before it leaves the editor. Try
+handling only an unconsumed plain Escape as it bubbles to the enclosing editor section, instead
+of registering a competing Monaco command with a growing list of widget context keys.
+
+**Adoption gate:** Use a real webview with Monaco, not a mocked key event. Check Find in read-only
+JSON results and a suggestion or snippet in an editable query. The first Escape must dismiss the
+widget or exit snippet mode without leaving the editor; with nothing left to dismiss, Escape
+must move focus out. If the check fails, keep the explicit widget exclusions from 0020 option B
+and check the same behavior. The test is required; the bubbling implementation is not assumed to work.
+
+## 0028 - Fixed-count Table breadcrumbs
+
+**Status:** Accepted · **Date:** 2026-12-08 · **Refines:** 0020 (F13)
+
+Use Fluent's `partitionBreadcrumbItems` with a fixed visible-item count. Short paths stay
+visible; deep paths show **Root › … › current**, with every omitted ancestor in order in the
+keyboard-accessible menu. Navigate by original depth, not label: names can repeat. Allow a long
+label to ellipsize without losing its full accessible name.
+
+The operator prefers fewer resize observers for stability. An ancestor may sit in the menu even
+when a wide pane could fit it; that trade-off is preferable to measuring widths and recomputing
+the partition on resize. Check both a deep path and a narrow pane with a single long field name.

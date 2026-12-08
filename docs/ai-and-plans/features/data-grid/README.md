@@ -135,10 +135,11 @@ unindented edits. See [JSON folding in the design](./design.md#json-folding) and
 - [Native Copy development plan](./iterations/11-native-copy-host-write-plan.md): accepted work
   items for [decision 0012](./decisions.md#0012---native-value-copy-uses-a-host-clipboard-write),
   with the manual workbench gates.
-- [User feedback review](./iterations/13-user-feedback-review.md): manual-testing findings
-  (F1-F15) assessed in code, with operator decisions (own-property schema maps, Tree View in
-  database order, hybrid Extended JSON in the Collection View) and proposed fixes with trade-offs
-  for the rest. None fixed yet.
+- [User feedback review](./iterations/13-user-feedback-review.md): verified findings F1-F15,
+  operator decisions and [what to fix now versus defer](./iterations/13-user-feedback-review.md#implementation-scope-and-proposed-follow-up).
+  The Tree will preserve document and array order but sort object fields. Decisions 0025-0028
+  cover the shared fold limit and targets, the real-webview Escape test, and fixed-count
+  breadcrumbs. These are intended changes, not implemented fixes.
 
 WI-G3-1 through WI-G3-5 are now implemented; the plan records their earned source evidence.
 
