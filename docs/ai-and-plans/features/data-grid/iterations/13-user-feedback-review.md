@@ -83,7 +83,7 @@ These are design decisions, not implemented fixes. For the other findings, see t
 | WI-9 | badges/0021+0024 type labels and visual hover | Done — 2026-12-08, commit `3a654ed85` | mai-code-2 |
 | WI-10 | F11/0026 shared start line | Done — 2026-12-08, commit `9212c1ab1` | mai-code-2 |
 | WI-11 | F6/0025 capped shared JSON range selection | Done — 2026-12-08, commit `9449d3abd` | gpt-6.2-sol |
-| WI-12 | F13/0028 fixed Table breadcrumbs | Accepted — queued | mai-code-2 |
+| WI-12 | F13/0028 fixed Table breadcrumbs | Done — 2026-12-08, commit `140998539` | mai-code-2 |
 | WI-13 | F7/0027 unhandled Escape experiment, real-webview gate | Accepted — queued | mai-code-2 |
 
 The coding-model assignments above are approved and confirmed by the advisor; no assignments changed.
@@ -237,6 +237,20 @@ in the normal routes. The real-workbench manual check remains pending.
 
 ### WI-12 — F13/0028 — Fixed Table breadcrumbs
 
+**Done (2026-12-08), commit `140998539`:** Operator accepted 0028. Implementation model
+mai-code-2; advisor claude-opus-5.5 reviewed the installed Fluent partition API and recommended
+deep `2/head` partitioning with index `1`, while retaining the default six-item short-path
+threshold. Leader high confidence is based on the reviewed breadcrumb CSS/types and Chromium
+verification. Deep paths show **Root › … › current**: the overflow menu lists intermediate levels
+in depth order and repeated names navigate by exact depth. Long visible labels ellipsize while
+keeping their full accessible name. The implementation uses no resize observer.
+
+Three tests were added in `ToolbarTableNavigation.test.tsx` and passed. L2 synthetic verification
+of a seven-level path at 366 px showed three visible breadcrumb buttons, ellipsized a 179 px label
+against a 1336 px control and preserved its full name, opened an ordered menu with Enter, and
+navigated depth 3 from the second repeated label. Real-workbench verification remains pending.
+One new l10n string, `Show parent levels`, is deferred to Case 2.
+
 ### WI-13 — F7/0027 — Unhandled Escape experiment, real-webview gate
 
 ## Summary
@@ -255,7 +269,7 @@ in the normal routes. The real-workbench manual check remains pending.
 | F10 | Int32 and small Long show a "Double" badge                               | Low      | Pre-existing             | Out of scope — deferred BSON preservation  |
 | F11 | Document Editor Collapse all is a no-op when `{"a": {` is on line 1      | Low      | New (#1181)              | Done — commit `9212c1ab1`                  |
 | F12 | Tree double-click toggles twice                                          | Low      | New grid                 | Done — commit `3e5869526`                  |
-| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Decided: fixed-count Fluent overflow menu  |
+| F13 | Deep breadcrumbs overflow the webview                                    | Low      | New grid                 | Done — commit `140998539`                  |
 | F14 | Invalid dates copy as `new Date(NaN)`                                    | Low      | New copy formatter       | Done — 2026-12-08, commit `ca332890d`     |
 | F15 | Document Editor tab title shows raw canonical EJSON id                   | Cosmetic | Pre-existing (v1.1.0)    | Done — commit `bcedd6a3d`                  |
 
@@ -659,6 +673,8 @@ A double-click delivers two clicks, so the row ends where it started.
 | B. Toggle only from the expander icon and the keyboard, not the whole Field cell | No accidental toggles while selecting text                      | Smaller target; changes behavior testers confirmed as working                              |
 
 ### F13 - Deep breadcrumbs overflow the webview
+
+**Status: Done (2026-12-08), commit `140998539`.**
 
 **Cause.** [ToolbarTableNavigation.tsx](../../../../../src/webviews/documentdb/collectionView/components/toolbar/ToolbarTableNavigation.tsx)
 renders every segment with no overflow, truncation or wrapping.

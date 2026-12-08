@@ -139,9 +139,11 @@ If Find itself fails, the prior nested path and page remain visible but stale; v
 document actions and nested navigation are disabled until Find runs again. Header, field and
 type label copy remains available. If Find succeeds but the initial Root page load fails,
 switching views and returning to Table retries the pending Root page without rerunning Find.
-The [accepted overflow design](./decisions.md#0028---fixed-count-table-breadcrumbs), not yet
-implemented, keeps Root and the current level visible on deep paths and puts the intervening
-levels in a menu using a fixed item count, not a resize observer.
+[The accepted overflow design](./decisions.md#0028---fixed-count-table-breadcrumbs) keeps Root
+and the current level visible on deep paths and puts the intervening levels in a menu using a
+fixed item count, not a resize observer. Short paths retain their visible segments; deep paths
+use `Root › … › current`, with menu items ordered by depth. Repeated names navigate by exact
+depth, and clipped labels preserve their full accessible names.
 Mouse Back (button 3) inside the Table results area invokes the same Level Up action only when
 the current field path is nested. Capture-phase handling keeps that gesture out of RDG's cell
 mouse handlers; its matching release and auxiliary click are consumed even after reaching root.

@@ -267,6 +267,9 @@ with the arrow keys or press **Space** to select that row. To return one level, 
 **Backspace** from a cell, focus returns to the object cell in the same document if available,
 or to another cell in the grid. From a column header, focus stays in the header row. Activate an
 ancestor breadcrumb to jump back to it, or choose **Root Level** to return to the document root.
+On deep paths, the breadcrumb shows Root, an ellipsis menu for intermediate levels, and the current
+level. Open the ellipsis menu to jump to an exact parent level; long or repeated field names are
+distinguishable by depth.
 The help beside the navigation controls describes the breadcrumb and Level Up actions.
 Running Find with the button or **Ctrl/Cmd+Enter** returns the Table to Root when the Find and
 its page load successfully. If Find itself fails, the previous nested path and page stay visible
