@@ -1,0 +1,117 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: 360px 110px 660px 110px 1fr;
+    grid-template-rows: auto auto;
+    row-gap: 48px;
+    align-items: center;
+  }
+  #token { grid-column: 1; grid-row: 1 / 3; }
+  #check { grid-column: 3; grid-row: 1 / 3; }
+  #sent { grid-column: 5; grid-row: 1; }
+  #blocked { grid-column: 5; grid-row: 2; }
+  .card-head svg { width: 30px; height: 30px; color: var(--brand); }
+  .tile.ok { background: var(--ok); }
+  body.dark .tile.ok { background: #2f8f2a; }
+  .tile.stopbg { background: var(--stop); }
+  body.dark .tile.stopbg { background: #c4314b; }
+  .tile.sm { width: 52px; height: 52px; border-radius: 12px; }
+  .tile.sm svg { width: 30px; height: 30px; }
+  .suffix { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .suffix code {
+    display: block; font-size: 21px; padding: 8px 14px; border-radius: 10px;
+    background: var(--code-bg); border: 2px solid var(--line);
+  }
+  .or { margin: 16px 0 10px; font-size: 22px; color: var(--muted); }
+  .warnline { display: flex; gap: 12px; align-items: flex-start; margin-top: 20px; padding-top: 20px; border-top: 2px solid var(--line); font-size: 22px; }
+  .warnline svg { width: 28px; height: 28px; flex: 0 0 auto; color: var(--warn); margin-top: 1px; }
+  .host { display: inline-block; font-size: 21px; padding: 6px 12px; border-radius: 10px; background: var(--code-bg); border: 2px solid var(--line); margin-top: 10px; }
+  .reuse { margin-top: 18px; padding-top: 18px; border-top: 2px solid var(--line); }
+  .services { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .svc { display: inline-flex; align-items: center; gap: 8px; font-size: 21px; font-weight: 600; color: var(--title);
+         background: var(--off-bg); border-radius: 10px; padding: 6px 12px; }
+  .svc svg { width: 22px; height: 22px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="grid">
+    <div class="card" id="token">
+      <div class="card-body">
+        <div class="tile purple"><i data-icon="key"></i></div>
+        <div class="title" style="margin-top:18px">Microsoft Entra ID token</div>
+        <div class="eyebrow" style="margin-top:22px">Audience</div>
+        <div class="h2" style="margin-top:4px">Azure OSS RDBMS</div>
+        <div class="sub muted" style="margin-top:8px">A shared resource, not a particular cluster or a DocumentDB-only resource</div>
+      </div>
+    </div>
+
+    <div class="card" id="check">
+      <div class="card-head"><i data-icon="filter"></i><span>Every host must match</span></div>
+      <div class="card-body">
+        <div class="sub">A recognized Azure DocumentDB service name</div>
+        <div class="suffix">
+          <code>&lt;cluster&gt;.mongocluster.cosmos.azure.com</code>
+          <code>&lt;cluster&gt;.mongocluster.cosmos.azure.us</code>
+          <code>&lt;cluster&gt;.mongocluster.cosmos.azure.cn</code>
+        </div>
+        <div class="or">or an explicitly trusted, machine-scoped suffix</div>
+        <div class="suffix" style="margin-top:0"><code>documentDB.customEnvironment.hostnameSuffix</code></div>
+        <div class="warnline"><i data-icon="warn"></i><span>A name ending in <code>azure.com</code>, <code>azure.us</code> or <code>azure.cn</code> alone is not enough</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="sent">
+      <div class="card-body row gap16 start">
+        <div class="tile sm ok"><i data-icon="check"></i></div>
+        <div>
+          <div class="eyebrow" style="color:var(--ok)">Recognized host</div>
+          <div class="h2" style="margin-top:4px">Token is sent</div>
+          <div class="sub muted" style="margin-top:4px">The intended path to your Azure DocumentDB cluster</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="blocked">
+      <div class="card-body">
+        <div class="row gap16 start">
+          <div class="tile sm stopbg"><i data-icon="x"></i></div>
+          <div>
+            <div class="eyebrow" style="color:var(--stop)">Untrusted host</div>
+            <div class="h2" style="margin-top:4px">Token is not sent</div>
+            <div class="sub muted" style="margin-top:4px">Microsoft Entra ID isn't allowed for this server</div>
+          </div>
+        </div>
+        <div class="reuse">
+          <div class="sub">A server receiving the token could reuse it where the identity has database roles:</div>
+          <div class="services">
+            <span class="svc"><i data-icon="db"></i>Azure DocumentDB</span>
+            <span class="svc"><i data-icon="db"></i>Azure Database for PostgreSQL</span>
+            <span class="svc"><i data-icon="db"></i>Azure Database for MySQL</span>
+          </div>
+          <div class="sub muted" style="margin-top:12px;font-size:22px">Expiry, network access and access policies still limit its use</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  Kit.draw(() => {
+    const t = Kit.anchor('#token', 'right', 18, 0);
+    const c = Kit.anchor('#check', 'left', -18, 0);
+    Kit.arrow([t[0], c[1]], c);
+    const r = Kit.anchor('#check', 'right', 16, 0);
+    const s = Kit.anchor('#sent', 'left', -16, 0);
+    const b = Kit.anchor('#blocked', 'left', -16, 0);
+    Kit.arrow(r, s, { via: [r[0] + 40, s[1]], style: 'ok' });
+    Kit.arrow(r, b, { via: [r[0] + 40, b[1]], style: 'stop' });
+  });
+</script>
+</body>
+</html>

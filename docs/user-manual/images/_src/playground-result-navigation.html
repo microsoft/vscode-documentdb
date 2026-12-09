@@ -1,0 +1,84 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .top { display: grid; grid-template-columns: 1fr 300px 1fr; align-items: stretch; }
+  .card-head svg { width: 30px; height: 30px; color: var(--brand); }
+  .card-head .muted { font-weight: 400; font-size: 22px; margin-left: auto; }
+  .ed { border: none; border-radius: 0; background: transparent; padding: 22px 28px; min-height: 250px; }
+  .c { color: var(--muted); }
+  .settings .card-head { gap: 18px; }
+  .vals { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .val { padding: 26px 28px; }
+  .val + .val { border-left: 2px solid var(--line); }
+  .val .name { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .val .name code { font-size: 26px; font-weight: 600; color: var(--title); }
+  .val .sub { line-height: 1.4; }
+  #p-res, #p-pg { position: absolute; }
+  .runkeys { display: flex; align-items: center; gap: 12px; padding: 16px 28px; border-top: 2px solid var(--line); font-size: 22px; color: var(--muted); }
+  .runkeys .gap { width: 18px; }
+  .ed.short { min-height: 0; height: 180px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="top">
+    <div class="card" id="pg">
+      <div class="card-head"><i data-icon="playground"></i>Query Playground<span class="muted">playground-1.documentdb.js</span></div>
+      <div class="codebox ed short"><span class="c">// Find users in London</span>
+db.<span class="f">getCollection</span>(<span class="s">'users'</span>)
+  .<span class="f">find</span>({ <span class="k">city</span>: <span class="s">'London'</span> })</div>
+      <div class="runkeys"><kbd>Ctrl+Enter</kbd>Run Block<span class="gap"></span><kbd>Ctrl+Shift+Enter</kbd>Run All</div>
+    </div>
+    <div></div>
+    <div class="card" id="res">
+      <div class="card-head"><i data-icon="doc"></i>Result<span class="muted">read-only tab</span></div>
+      <div class="codebox ed"><span class="c">// Result: Cursor (2 documents)
+// Executed in 12ms</span>
+[
+  { <span class="k">"name"</span>: <span class="s">"Ada Lovelace"</span>, <span class="k">"city"</span>: <span class="s">"London"</span> },
+  { <span class="k">"name"</span>: <span class="s">"Alan Turing"</span>, <span class="k">"city"</span>: <span class="s">"London"</span> }
+]</div>
+    </div>
+  </div>
+  <span class="pill" id="p-res">Focus Result</span>
+  <span class="pill" id="p-pg">Focus Playground</span>
+
+  <div class="card settings" id="set" style="margin-top:72px">
+    <div class="card-head"><code style="font-size:24px">documentDB.playground.afterRun</code><span class="muted" style="font-size:22px;font-weight:400">After a successful run</span></div>
+    <div class="vals">
+      <div class="val">
+        <div class="name"><code>auto</code><span class="chip">default</span></div>
+        <div class="sub">Default run shortcuts move focus to the result when VS Code screen-reader mode is on. Other ways keep focus in the playground.</div>
+      </div>
+      <div class="val">
+        <div class="name"><code>stay</code></div>
+        <div class="sub">Focus stays in the playground, including in screen-reader mode.</div>
+      </div>
+      <div class="val">
+        <div class="name"><code>focusResult</code></div>
+        <div class="sub">Focus moves to the result, regardless of how you ran the query.</div>
+      </div>
+      <div class="val">
+        <div class="name"><code>notify</code></div>
+        <div class="sub">Focus stays in the playground. A notification describes the result and offers <span class="strong">Focus Result</span>.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  Kit.draw(() => {
+    const pgR = Kit.anchor('#pg', 'right', 18, 0), resL = Kit.anchor('#res', 'left', -18, 0);
+    const y1 = pgR[1] - 60, y2 = pgR[1] + 60;
+    Kit.arrow([pgR[0], y1], [resL[0], y1]);
+    Kit.arrow([resL[0], y2], [pgR[0], y2], { style: 'brand' });
+    const mx = (pgR[0] + resL[0]) / 2;
+    Kit.place('#p-res', [mx, y1 - 50]);
+    Kit.place('#p-pg', [mx, y2 + 50]);
+  });
+</script>
+</body>
+</html>
