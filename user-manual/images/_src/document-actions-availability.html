@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .grid { display: grid; grid-template-columns: 700px 290px 1fr; }
+  .grid > div { padding: 22px 28px; border-bottom: 2px solid var(--line); display: flex; align-items: center; }
+  .grid > div.last { border-bottom: none; }
+  .grid > .hd {
+    background: var(--card-alt); color: var(--title); font-weight: 600; font-size: 24px;
+    padding-top: 18px; padding-bottom: 18px;
+  }
+  .grid > div.mid { justify-content: center; border-left: 2px solid var(--line); border-right: 2px solid var(--line); }
+  .ex { flex-direction: column; align-items: flex-start !important; gap: 12px; }
+  .ex .strong { font-size: 25px; }
+  .ex code.sample {
+    font-size: 22px; background: var(--code-bg); border: 2px solid var(--line); border-radius: 10px;
+    padding: 6px 14px; white-space: pre; line-height: 1.45; display: block;
+  }
+  .ex .q { font-size: 22px; color: var(--muted); }
+  .chip svg { width: 22px; height: 22px; }
+  .act { gap: 18px; }
+  .act .why { font-size: 22px; color: var(--body); }
+  .card-head code { font-size: 24px; }
+  .card-head svg { width: 30px; height: 30px; color: var(--brand); }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="card">
+    <div class="card-head"><i data-icon="key"></i><span>View, Edit and Delete need the original <code>_id</code>, unique on the page</span></div>
+    <div class="grid">
+      <div class="hd">Result row</div>
+      <div class="hd mid">Browse and copy</div>
+      <div class="hd">View, Edit, Delete</div>
+
+      <div class="ex">
+        <span class="strong">Stored <code>_id</code></span>
+        <code class="sample">{ <span class="k">_id</span>: <span class="s">"u-1001"</span>, <span class="k">name</span>: <span class="s">"Ada"</span> }</code>
+      </div>
+      <div class="mid"><span class="chip ok"><i data-icon="check"></i>Yes</span></div>
+      <div class="act"><span class="chip ok"><i data-icon="check"></i>Available</span></div>
+
+      <div class="ex">
+        <span class="strong">Projection <code>{ name: 1, _id: 0 }</code></span>
+        <code class="sample">{ <span class="k">name</span>: <span class="s">"Ada"</span> }</code>
+      </div>
+      <div class="mid"><span class="chip ok"><i data-icon="check"></i>Yes</span></div>
+      <div class="act"><span class="chip stop"><i data-icon="x"></i>Unavailable</span><span class="why">No <code>_id</code> to identify the document. Remove the <code>_id</code> exclusion and rerun.</span></div>
+
+      <div class="ex">
+        <span class="strong">Duplicate <code>_id</code> on the same page</span>
+        <code class="sample">{ <span class="k">_id</span>: <span class="s">"u-1001"</span>, <span class="k">name</span>: <span class="s">"Ada"</span> }
+{ <span class="k">_id</span>: <span class="s">"u-1001"</span>, <span class="k">name</span>: <span class="s">"Grace"</span> }</code>
+      </div>
+      <div class="mid"><span class="chip ok"><i data-icon="check"></i>Yes</span></div>
+      <div class="act"><span class="chip stop"><i data-icon="x"></i>Unavailable</span><span class="why">The <code>_id</code> is not unique on the current page.</span></div>
+
+      <div class="ex last">
+        <span class="strong">Computed or partial <code>_id</code></span>
+        <span class="q">Projection <code>{ "_id.region": 1 }</code> returns</span>
+        <code class="sample">{ <span class="k">_id</span>: { <span class="k">region</span>: <span class="s">"EU"</span> } }</code>
+      </div>
+      <div class="mid last"><span class="chip ok"><i data-icon="check"></i>Yes</span></div>
+      <div class="act last"><span class="chip stop"><i data-icon="x"></i>Unavailable</span><span class="why">Not the original <code>_id</code>, so it can't be sent back unchanged.</span></div>
+    </div>
+  </div>
+</div>
+<script>
+  Kit.draw();
+</script>
+</body>
+</html>

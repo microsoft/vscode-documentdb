@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  :root { --head-bg: #f5f7fa; --manual-bg: rgba(0, 112, 224, 0.07); }
+  body.dark { --head-bg: #24304c; --manual-bg: rgba(46, 139, 255, 0.12); }
+  .pane .eyebrow { margin: 0 0 14px 4px; display: block; }
+  .card { display: inline-block; }
+  table { border-collapse: collapse; table-layout: fixed; font-size: 22px; }
+  th {
+    text-align: left; font-weight: 600; color: var(--title); background: var(--head-bg);
+    height: 60px; padding: 0 16px; border-bottom: 2px solid var(--line);
+  }
+  th + th, td + td { border-left: 2px solid var(--line); }
+  td { height: 60px; padding: 0 16px; color: var(--body); border-bottom: 2px solid var(--line); }
+  tr:last-child td { border-bottom: none; }
+  .hcell { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .hcell .chip { font-size: 20px; padding: 2px 12px; }
+  .val { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .manual { background: var(--manual-bg); }
+  th.manual { background: var(--manual-bg); }
+  .lower { display: flex; align-items: flex-start; gap: 56px; margin-top: 130px; }
+  .legend { flex: 1 1 0; margin-top: 44px; }
+  .legend .card { display: block; }
+  .li { display: flex; gap: 16px; align-items: flex-start; font-size: 22px; }
+  .li + .li { margin-top: 18px; }
+  .li .chip { flex: 0 0 auto; }
+  .dimlabel { font-size: 22px; font-weight: 600; color: var(--title); background: var(--card); border: 2px solid var(--card-border); border-radius: 12px; padding: 4px 14px; box-shadow: var(--shadow); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="pane">
+    <span class="eyebrow">Wide pane</span>
+    <div class="card" id="wide">
+      <table style="width:1788px">
+        <colgroup><col style="width:366px"><col style="width:416px"><col style="width:470px"><col style="width:536px"></colgroup>
+        <tr><th><div class="hcell">_id<span class="chip off">Auto</span></div></th><th><div class="hcell">name<span class="chip off">Auto</span></div></th><th class="manual" id="w-addr"><div class="hcell">address<span class="chip">Manual</span></div></th><th id="w-notes"><div class="hcell">notes<span class="chip off">Auto</span></div></th></tr>
+        <tr><td><span class="val">u-1001</span></td><td><span class="val">Ada Lovelace</span></td><td class="manual"><span class="val">{ city: "London", country: "UK", ... }</span></td><td><span class="val">Prefers email; call only after 6 pm</span></td></tr>
+        <tr><td><span class="val">u-1002</span></td><td><span class="val">Grace Hopper</span></td><td class="manual"><span class="val">{ city: "Paris", country: "FR", ... }</span></td><td><span class="val">Weekly digest only, no SMS</span></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="lower">
+    <div class="pane">
+      <span class="eyebrow">Narrower pane</span>
+      <div class="card" id="narrow">
+        <table style="width:1140px">
+          <colgroup><col style="width:150px"><col style="width:200px"><col style="width:470px"><col style="width:320px"></colgroup>
+          <tr><th><div class="hcell">_id<span class="chip off">Auto</span></div></th><th><div class="hcell">name<span class="chip off">Auto</span></div></th><th class="manual" id="n-addr"><div class="hcell">address<span class="chip">Manual</span></div></th><th id="n-notes"><div class="hcell">notes<span class="chip off">Auto</span></div></th></tr>
+          <tr><td><span class="val">u-1001</span></td><td><span class="val">Ada Lovelace</span></td><td class="manual"><span class="val">{ city: "London", country: "UK", ... }</span></td><td><span class="val">Prefers email; call only after 6 pm</span></td></tr>
+          <tr><td><span class="val">u-1002</span></td><td><span class="val">Grace Hopper</span></td><td class="manual"><span class="val">{ city: "Paris", country: "FR", ... }</span></td><td><span class="val">Weekly digest only, no SMS</span></td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="legend">
+      <div class="card"><div class="card-body">
+        <div class="li"><span class="chip off">Auto</span><span>Reflows with the pane; fits content up to 320&nbsp;px</span></div>
+        <div class="li"><span class="chip">Manual</span><span>Resized or fitted: keeps its width, even above 320&nbsp;px</span></div>
+      </div></div>
+    </div>
+  </div>
+  <span class="dimlabel" id="lab-w-addr">Same width</span>
+  <span class="dimlabel" id="lab-n-addr">Same width</span>
+  <span class="dimlabel" id="lab-cap">Up to 320 px</span>
+</div>
+<script>
+  Kit.draw(() => {
+    // Dimension line along a column, offset below its card, with end ticks and a centered label.
+    function dim(th, card, label, style) {
+      let l = Kit.anchor(th, 'left', 0, 0)[0], r = Kit.anchor(th, 'right', 0, 0)[0];
+      const y = Kit.anchor(card, 'bottom', 0, 34)[1];
+      Kit.arrow([l + 4, y], [r - 4, y], { noHead: true, style, width: 4 });
+      Kit.arrow([l + 4, y - 14], [l + 4, y + 14], { noHead: true, style, width: 4 });
+      Kit.arrow([r - 4, y - 14], [r - 4, y + 14], { noHead: true, style, width: 4 });
+      Kit.place(label, [(l + r) / 2, y]);
+    }
+    dim('#w-addr', '#wide', '#lab-w-addr', 'brand');
+    dim('#n-addr', '#narrow', '#lab-n-addr', 'brand');
+    dim('#n-notes', '#narrow', '#lab-cap', 'muted');
+  });
+</script>
+</body>
+</html>

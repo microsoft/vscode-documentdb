@@ -40,12 +40,19 @@ The extension focuses on providing developer productivity features with minimal 
 We believe in building in the open. All development, roadmap planning, and feature discussions happen publicly on GitHub.
 Your feedback, contributions, and ideas shape the future of the extension.
 
+To report a specific problem or request an improvement, run **DocumentDB: Give Feedback** in
+the Command Palette and choose **Report a bug** or **Suggest a feature**. Each opens a new GitHub
+issue with the appropriate label preselected, without answering or dismissing the survey.
+
 ## User Manual
 
 The User Manual provides guidance on using the extension. It contains detailed documentation for specific features and concepts. These documents provide additional context and examples for features you encounter while using the extension:
 
 ### Connecting to Databases
 
+- [Save a connection and organize it in folders](./user-manual/connecting-to-databases#save-a-connection)
+- [Browse databases in the Azure Resources view](./user-manual/azure-resources)
+- [Recover a connection, disconnect, or reopen a session](./user-manual/connecting-to-databases#keep-connections-usable)
 - [Connecting with a URL](./user-manual/how-to-construct-url)
 - [Connect with a Managed Identity](./user-manual/connect-with-managed-identity)
 - [Troubleshoot SRV DNS Lookups (`querySrv EBADRESP`)](./user-manual/troubleshooting-srv-dns)
@@ -65,6 +72,7 @@ The User Manual provides guidance on using the extension. It contains detailed d
 
 ### Data Management
 
+- [Browse databases and diagnose a connection in Cluster Dashboard](./user-manual/cluster-dashboard)
 - [Manage Indexes in Collection View](./user-manual/collection-view-index-management)
 - [Data Migrations (Experimental)](./user-manual/data-migrations)
 - [Copy and Paste Collections](./user-manual/copy-and-paste.md)
@@ -83,13 +91,13 @@ The User Manual provides guidance on using the extension. It contains detailed d
 
 ### Accessibility
 
-- [Accessibility](./user-manual/accessibility)
+- [Keyboard navigation, screen-reader feedback, contrast and motion settings](./user-manual/accessibility)
 
 ## Release Notes
 
 Explore the history of updates and improvements to the extension. Each release brings new features, enhancements, and fixes to improve your experience.
 
-- [1.2 (unpublished draft)](./release-notes/1.2)
+- [1.2](./release-notes/1.2)
 - [1.1](./release-notes/1.1)
 - [1.0](./release-notes/1.0), [1.0.1](./release-notes/1.0#patch-release-v101), [1.0.2](./release-notes/1.0#patch-release-v102)
 - [0.11](./release-notes/0.11), [0.11.1](./release-notes/0.11#patch-release-v0111), [0.11.2](./release-notes/0.11#patch-release-v0112)

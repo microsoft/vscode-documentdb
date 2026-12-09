@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: 380px 130px 780px 110px 1fr;
+    grid-template-rows: auto auto;
+    row-gap: 56px;
+    align-items: center;
+  }
+  #lookup { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+  #works { grid-column: 3; grid-row: 1; }
+  #fallback { grid-column: 3; grid-row: 2; }
+  #same { grid-column: 5; grid-row: 1; }
+  #ends { grid-column: 5; grid-row: 2; }
+  .step { display: flex; gap: 18px; align-items: flex-start; }
+  .step + .step { margin-top: 20px; }
+  .step .badge { width: 44px; height: 44px; font-size: 24px; border-width: 2px; }
+  .tile.sm { width: 52px; height: 52px; border-radius: 12px; }
+  .tile.sm svg { width: 30px; height: 30px; }
+  .tile.ok { background: var(--ok); }
+  body.dark .tile.ok { background: #2f8f2a; }
+  .outcome { display: flex; gap: 18px; align-items: flex-start; }
+  .note { padding: 20px 24px; }
+  .note .row svg { width: 28px; height: 28px; color: var(--brand); flex: 0 0 auto; }
+  .note ul { margin: 12px 0 0; padding-left: 26px; font-size: 22px; color: var(--body); }
+  .note li + li { margin-top: 4px; }
+  .codebox.inline { display: inline-block; padding: 8px 14px; font-size: 21px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="grid">
+    <div class="card" id="lookup">
+      <div class="card-body">
+        <div class="tile"><i data-icon="globe"></i></div>
+        <div class="title" style="margin-top:18px">Built-in SRV lookup</div>
+        <div class="sub muted" style="margin-top:8px">VS Code's runtime asks DNS for the servers of a <code>mongodb+srv://</code> host</div>
+        <div class="codebox inline">_mongodb._tcp.&lt;host&gt;</div>
+      </div>
+    </div>
+
+    <div class="card" id="works">
+      <div class="card-head" style="flex-direction:column;align-items:flex-start;gap:4px">
+        <span class="eyebrow" style="color:var(--ok)">Lookup works</span>
+        <span>Nothing changes</span>
+      </div>
+      <div class="card-body">
+        <div class="sub muted">The original <code>mongodb+srv://</code> string is used</div>
+      </div>
+    </div>
+
+    <div class="card" id="fallback">
+      <div class="card-head" style="flex-direction:column;align-items:flex-start;gap:10px">
+        <span class="eyebrow" style="color:var(--stop)">Lookup fails with</span>
+        <div class="row gap12">
+          <span class="chip stop">EBADRESP</span><span class="chip stop">EFORMERR</span><span class="chip stop">ECONNREFUSED</span>
+        </div>
+        <span>The extension resolves the SRV and TXT records itself</span>
+      </div>
+      <div class="card-body">
+        <div class="step"><span class="badge">1</span><div><div class="strong">Asks the DNS servers your system is configured with, in the same order</div><div class="sub muted">Never public DNS, never DNS over HTTPS</div></div></div>
+        <div class="step"><span class="badge">2</span><div><div class="strong">Applies the driver's SRV rules</div><div class="sub muted">Servers in the same domain, only allowed TXT options, TLS stays on</div></div></div>
+        <div class="step"><span class="badge">3</span><div><div class="strong">Keeps the server list in memory</div><div class="sub muted">For that one connection only, never saved</div></div></div>
+      </div>
+    </div>
+
+    <div class="card" id="same">
+      <div class="card-body outcome">
+        <div class="tile sm ok"><i data-icon="check"></i></div>
+        <div class="h2">Connects as before</div>
+      </div>
+    </div>
+
+    <div id="ends" class="col gap24">
+      <div class="card" id="connects">
+        <div class="card-body outcome">
+          <div class="tile sm ok"><i data-icon="check"></i></div>
+          <div>
+            <div class="h2">Connects</div>
+            <div class="sub muted" style="margin-top:4px">to the servers it found</div>
+          </div>
+        </div>
+      </div>
+      <div class="card dashed muted-card note" id="saved">
+        <div class="row gap12"><i data-icon="lock"></i><span class="strong">Saved string unchanged</span></div>
+        <ul>
+          <li><b>Copy Connection String</b></li>
+          <li><b>Update Connection String…</b></li>
+          <li>Exports</li>
+        </ul>
+        <div class="sub muted" style="margin-top:8px;font-size:22px">keep the original <code>mongodb+srv://</code></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  Kit.draw(() => {
+    const L = Kit.anchor('#lookup', 'right', 18, 0);
+    const w = Kit.anchor('#works', 'left', -18, 0);
+    const f = Kit.anchor('#fallback', 'left', -18, 0);
+    Kit.arrow(L, w, { via: [L[0] + 40, w[1]], style: 'ok' });
+    Kit.arrow(L, f, { via: [L[0] + 40, f[1]] });
+    Kit.arrow(Kit.anchor('#works', 'right', 16, 0), Kit.anchor('#same', 'left', -16, 0), { style: 'ok' });
+    const c = Kit.anchor('#connects', 'left', -16, 0);
+    Kit.arrow([Kit.anchor('#fallback', 'right', 16, 0)[0], c[1]], c);
+  });
+</script>
+</body>
+</html>

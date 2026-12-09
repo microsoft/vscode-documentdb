@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .layout { display: grid; grid-template-columns: 420px 140px 1fr; align-items: center; }
+  #src { grid-column: 1; }
+  #rows { grid-column: 3; display: flex; flex-direction: column; gap: 24px; }
+  .surface { display: grid; grid-template-columns: 64px 400px 1fr; align-items: center; column-gap: 24px; padding: 22px 28px; }
+  .surface .h2 { font-size: 27px; }
+  .surface .sub { margin-top: 2px; }
+  .effects { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
+  .effects .sub { font-size: 22px; }
+  .kept { display: flex; gap: 12px; align-items: center; margin-top: 22px; padding-top: 20px; border-top: 2px solid var(--line); font-size: 22px; }
+  .kept svg { width: 28px; height: 28px; color: var(--ok); flex: 0 0 auto; }
+  .tile.stopbg { background: var(--stop); }
+  body.dark .tile.stopbg { background: #c4314b; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="layout">
+    <div class="card" id="src">
+      <div class="card-body">
+        <div class="row gap16"><div class="tile purple"><i data-icon="plug"></i></div><div class="title">Disconnect</div></div>
+        <div class="sub muted" style="margin-top:14px">Right-click a connected cluster in the tree</div>
+        <div class="kept"><i data-icon="check"></i><span>The saved connection and its credentials are kept</span></div>
+      </div>
+    </div>
+
+    <div id="rows">
+      <div class="card surface" id="r1">
+        <div class="tile"><i data-icon="table"></i></div>
+        <div><div class="h2">Open tabs</div><div class="sub muted">Collection View, Document View, Cluster Dashboard</div></div>
+        <div class="effects"><span class="sub">You choose</span><span class="chip">Close all</span><span class="sub muted">or</span><span class="chip">Keep open</span><span class="sub muted">Unsaved changes ask first</span></div>
+      </div>
+      <div class="card surface" id="r2">
+        <div class="tile"><i data-icon="shell"></i></div>
+        <div><div class="h2">Interactive Shell</div><div class="sub muted">The terminal stays open</div></div>
+        <div class="effects"><span class="chip off">Worker stops</span><span class="chip ok">Scrollback stays</span></div>
+      </div>
+      <div class="card surface" id="r3">
+        <div class="tile purple"><i data-icon="playground"></i></div>
+        <div><div class="h2">Query Playground</div><div class="sub muted">The file stays open</div></div>
+        <div class="effects"><span class="chip off">Worker stops</span><span class="chip ok">File text stays</span><span class="chip warn">Shows Disconnected</span></div>
+      </div>
+      <div class="card surface" id="r4">
+        <div class="tile stopbg"><i data-icon="copy"></i></div>
+        <div><div class="h2">Copy, import or export</div><div class="sub muted">A task is using the cluster</div></div>
+        <div class="effects"><span class="chip stop">Disconnect is blocked</span><span class="sub">Task and connection keep running</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  Kit.draw(() => {
+    const s = Kit.anchor('#src', 'right', 16, 0);
+    // Draw the blocked branch first so the shared trunk stays blue.
+    for (const id of ['#r4', '#r3', '#r2', '#r1']) {
+      const t = Kit.anchor(id, 'left', -16, 0);
+      Kit.arrow(s, t, { via: [s[0] + 70, t[1]], width: 8, head: 28, style: id === '#r4' ? 'stop' : 'brand' });
+    }
+  });
+</script>
+</body>
+</html>

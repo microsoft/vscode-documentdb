@@ -1,0 +1,137 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg-a: #EEF5FD; --bg-b: #EBF3FC; --bg-c: #E9F8FE;
+    --dot: rgba(0, 112, 224, 0.10);
+    --card: #FFFFFF; --card-border: rgba(0, 0, 0, 0.08);
+    --shadow: 0 0 4px rgba(0,0,0,.12), 0 16px 32px rgba(0,0,0,.14);
+    --title: #252F3E; --body: #424242; --muted: #6B7280;
+    --head-bg: #F5F7FA; --line: #E6E9EE;
+    --focus: #0070E0; --brand: #0070E0; --cyan: #3CCBF4;
+    --key-bg: #F3F6FA; --key-border: #C9D3E0; --key-text: #252F3E;
+    --btn-disabled: #B8C0CC; --crumb-link: #0070E0;
+  }
+  body.dark {
+    --bg-a: #273452; --bg-b: #212D48; --bg-c: #1F314F;
+    --dot: rgba(0, 112, 224, 0.24);
+    --card: #2B3857; --card-border: rgba(255, 255, 255, 0.12);
+    --shadow: 0 0 4px rgba(0,0,0,.25), 0 16px 32px rgba(0,0,0,.30);
+    --title: #F5F7FB; --body: #C3CBD9; --muted: #98A3B8;
+    --head-bg: #24304C; --line: rgba(255,255,255,0.09);
+    --focus: #3AA8F5; --brand: #2E8BFF;
+    --key-bg: rgba(255,255,255,0.08); --key-border: rgba(255,255,255,0.28); --key-text: #F5F7FB;
+    --btn-disabled: #5B6782; --crumb-link: #8CC8FF;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 1920px; height: 690px; position: relative; overflow: hidden;
+    font-family: 'Segoe UI', sans-serif; color: var(--body);
+    background:
+      radial-gradient(circle, var(--dot) 2px, transparent 2.5px) 0 0 / 32px 32px,
+      linear-gradient(112deg, var(--bg-a) 0%, var(--bg-b) 45%, var(--bg-c) 100%);
+  }
+  .card {
+    position: absolute; top: 72px; width: 770px;
+    background: var(--card); border: 2px solid var(--card-border); border-radius: 24px;
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .left { left: 64px; } .right { left: 1086px; }
+  .toolbar {
+    height: 72px; display: flex; align-items: center; gap: 16px; padding: 0 24px;
+    border-bottom: 2px solid var(--line); font-size: 25px;
+  }
+  .up { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; color: var(--title); }
+  .up.disabled { color: var(--btn-disabled); }
+  .divider { width: 2px; height: 32px; background: var(--line); }
+  .crumbs { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+  .crumbs .link { color: var(--crumb-link); }
+  .crumbs .current { color: var(--title); font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 22px; }
+  th {
+    text-align: left; font-weight: 600; color: var(--title); background: var(--head-bg);
+    height: 58px; padding: 0 16px; border-bottom: 2px solid var(--line);
+  }
+  th + th, td + td { border-left: 2px solid var(--line); }
+  td { height: 62px; padding: 0 16px; color: var(--body); border-bottom: 2px solid var(--line); }
+  tr:last-child td { border-bottom: none; }
+  .cell { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
+  .t { flex: 0 0 auto; font-size: 17px; opacity: .8; }
+  td.focus { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .pill {
+    position: absolute; display: flex; align-items: center; gap: 14px;
+    background: var(--card); border: 2px solid var(--card-border); border-radius: 18px;
+    box-shadow: var(--shadow); padding: 14px 22px; white-space: nowrap;
+  }
+  .pill.small { padding: 10px 16px; gap: 12px; border-radius: 16px; }
+  .pill.small .label { font-size: 26px; }
+  .pill .label { font-size: 30px; font-weight: 600; color: var(--title); }
+  .pill .or { font-size: 24px; color: var(--muted); }
+  kbd {
+    font-family: 'Segoe UI', sans-serif; font-size: 24px; font-weight: 600; color: var(--key-text);
+    background: var(--key-bg); border: 2px solid var(--key-border); border-bottom-width: 4px;
+    border-radius: 10px; padding: 4px 14px; display: inline-flex; align-items: center; gap: 8px;
+  }
+  .card { z-index: 1; }
+  .pill { z-index: 2; }
+</style>
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+</head>
+<body>
+  <div class="card left" id="cl">
+    <div class="toolbar">
+      <div class="up disabled"><svg width="22" height="22" viewBox="0 0 16 16"><path fill="currentColor" d="M7.47 2.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1-1.06 1.06L8.75 4.56v8.69a.75.75 0 0 1-1.5 0V4.56L4.28 7.53a.75.75 0 0 1-1.06-1.06l4.25-4.25Z"/></svg></div>
+      <div class="divider"></div>
+      <div class="crumbs"><span class="current">Root Level</span></div>
+    </div>
+    <table>
+      <colgroup><col style="width:160px"><col style="width:190px"><col style="width:420px"></colgroup>
+      <tr><th>_id</th><th>name</th><th>address</th></tr>
+      <tr id="r1"><td><div class="cell"><span class="val">665f1c2e9a01</span><span class="t">ID</span></div></td><td><div class="cell"><span class="val">Ada Lovelace</span><span class="t">Ab</span></div></td><td class="focus"><div class="cell"><span class="val">{ city: "London", country: "UK", ... }</span><span class="t">{ }</span></div></td></tr>
+      <tr><td><div class="cell"><span class="val">665f1c2e9a02</span><span class="t">ID</span></div></td><td><div class="cell"><span class="val">Grace Hopper</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">{ city: "New York", country: "US", ... }</span><span class="t">{ }</span></div></td></tr>
+      <tr><td><div class="cell"><span class="val">665f1c2e9a03</span><span class="t">ID</span></div></td><td><div class="cell"><span class="val">Alan Turing</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">{ city: "Wilmslow", country: "UK", ... }</span><span class="t">{ }</span></div></td></tr>
+    </table>
+  </div>
+
+  <div class="card right" id="cr">
+    <div class="toolbar">
+      <div class="up"><svg width="22" height="22" viewBox="0 0 16 16"><path fill="currentColor" d="M7.47 2.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1-1.06 1.06L8.75 4.56v8.69a.75.75 0 0 1-1.5 0V4.56L4.28 7.53a.75.75 0 0 1-1.06-1.06l4.25-4.25Z"/></svg></div>
+      <div class="divider"></div>
+      <div class="crumbs"><span class="link">Root Level</span><span>›</span><span class="current">address</span></div>
+    </div>
+    <table>
+      <colgroup><col style="width:170px"><col style="width:200px"><col style="width:180px"><col style="width:220px"></colgroup>
+      <tr><th>_id</th><th>city</th><th>country</th><th>zip</th></tr>
+      <tr><td class="focus"><div class="cell"><span class="val">665f1c2e9a01</span><span class="t">ID</span></div></td><td><div class="cell"><span class="val">London</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">UK</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">EC1A 1BB</span><span class="t">Ab</span></div></td></tr>
+      <tr><td><div class="cell"><span class="val">665f1c2e9a02</span><span class="t">ID</span></div></td><td><div class="cell"><span class="val">New York</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">US</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">10001</span><span class="t">Ab</span></div></td></tr>
+      <tr><td><div class="cell"><span class="val">665f1c2e9a03</span><span class="t">ID</span></div></td><td><div class="cell"><span class="val">Wilmslow</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">UK</span><span class="t">Ab</span></div></td><td><div class="cell"><span class="val">SK9 1AA</span><span class="t">Ab</span></div></td></tr>
+    </table>
+  </div>
+
+  <div class="pill small" id="pin"><span class="label">Step in</span><kbd>Enter</kbd></div>
+  <div class="pill" id="pout"><span class="label">Step out</span><kbd>Backspace</kbd><span class="or">or</span><kbd>Mouse Back</kbd><span class="or">or</span><kbd><svg width="18" height="18" viewBox="0 0 16 16"><path fill="currentColor" d="M7.47 2.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1-1.06 1.06L8.75 4.56v8.69a.75.75 0 0 1-1.5 0V4.56L4.28 7.53a.75.75 0 0 1-1.06-1.06l4.25-4.25Z"/></svg>Level Up</kbd></div>
+
+  <script>
+    Kit.draw(() => {
+      const cl = document.getElementById('cl').getBoundingClientRect();
+      const cr = document.getElementById('cr').getBoundingClientRect();
+      const r1 = document.getElementById('r1').getBoundingClientRect();
+      const y = r1.top + r1.height / 2;
+
+      // Step in: straight arrow at the focused row's height.
+      Kit.arrow([cl.right + 22, y], [cr.left - 22, y], { width: 12, head: 36 });
+      Kit.place('#pin', [960, y - 78]);
+
+      // Step out: down from the nested table, across, and up into the root table.
+      const xs = cr.left + cr.width / 2, xe = cl.left + cl.width / 2;
+      const ys = cr.bottom + 22, ye = cl.bottom + 22, low = cl.bottom + 186;
+      Kit.arrow([xs, ys], [xe, ye], { route: [[xs, low], [xe, low]], width: 12, head: 36, radius: 28 });
+      Kit.place('#pout', [960, low]);
+    });
+  </script>
+</body>
+</html>

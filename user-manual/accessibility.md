@@ -6,10 +6,31 @@ nav_order: 5
 
 # Accessibility
 
-This page collects accessibility behavior and related settings available in the DocumentDB extension for Visual Studio Code.
-Screen-reader output can vary by screen reader and VS Code configuration.
+This guide covers keyboard navigation, screen-reader feedback and display settings in the
+DocumentDB extension for Visual Studio Code. Screen-reader output can vary by screen reader and
+VS Code configuration.
 
 ## Keyboard access
+
+### Browse collection results
+
+| What you want to do     | Keys in Collection View                                                                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Move between cells      | Use the arrow keys. Use **Tab** or **Shift+Tab** to move forward or backward.                                                                                                       |
+| Inspect nested data     | In Table, **Enter** on an object steps in; **Backspace** steps out one level. In Tree, **Enter** on an expandable **Field** cell expands or collapses it in place.                  |
+| Select Table rows       | **Space** toggles the focused row; **Shift+Space** extends the selection. Simply moving focus does not select a row.                                                                |
+| Copy one cell           | **Ctrl+C** (**Cmd+C** on macOS) copies the focused label or full value. **Shift+F10** or the **Context Menu** key opens its menu, including **Copy As** for values.                 |
+| Resize without dragging | On a header, use **Ctrl+Left/Right Arrow** (**Cmd** on macOS), or open its context menu and choose **Set Column Width…** or **Size Column to Fit**.                                 |
+| Leave the grid          | **Escape** returns to the view picker. If Table rows are selected, the first press clears selection without moving focus; press again to leave. An open popup handles Escape first. |
+
+On entry, a screen-reader hint explains how to leave the grid. In Table, a cell's accessible name
+gives the BSON type before the value, so you need not distinguish the type icons by sight.
+See [Navigating nested results](./collection-view-querying#navigating-nested-results) for focus
+behavior when stepping back or refreshing.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/collection-view-keyboard-map_dark.png"><img src="images/collection-view-keyboard-map.png" alt="Keyboard map for the Collection View Table in the DocumentDB extension for Visual Studio Code. Enter steps into an object and Backspace steps out; arrow keys, Tab and Shift+Tab move between cells; Space and Shift+Space select rows; Ctrl+C copies the focused cell; Shift+F10 or the Context Menu key opens the cell or header menu, including Copy As, Set Column Width… and Size Column to Fit; Escape clears row selection, then returns to the view picker. Use Cmd instead of Ctrl on macOS." width="800" style="max-width:100%;height:auto;"></picture></p>
+
+### Run a Query Playground
 
 The [Query Playground](./query-playground) keeps its CodeLens actions for mouse users and also
 exposes them through standard VS Code surfaces:
@@ -44,34 +65,49 @@ but is not relinked. An ordinary save keeps the existing result association.
 
 ## Screen readers
 
-`documentDB.playground.afterRun` controls what happens after a successful Query Playground run.
-Its default is `auto`.
+Use `documentDB.playground.afterRun` to choose what happens after a successful Playground run:
 
-| Value            | Run from the screen-reader shortcut contribution                                         | Any other run                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `auto` (default) | Move focus to the result                                                                 | Stay in the playground                                                                   |
-| `stay`           | Stay in the playground                                                                   | Stay in the playground                                                                   |
-| `focusResult`    | Move focus to the result                                                                 | Move focus to the result                                                                 |
-| `notify`         | Stay in the playground and show a completion notification with a **Focus Result** button | Stay in the playground and show a completion notification with a **Focus Result** button |
+| Value            | What happens after the run                                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto` (default) | The default run shortcuts move focus to the result when VS Code screen-reader mode is on. Other ways of running a query, including the Command Palette, keep focus in the playground. |
+| `stay`           | Focus stays in the playground, including in screen-reader mode.                                                                                                                       |
+| `focusResult`    | Focus moves to the result, regardless of how you ran the query.                                                                                                                       |
+| `notify`         | Focus stays in the playground. A notification describes the result count or type (or says there was no return value) and offers **Focus Result**.                                     |
 
-Automatic screen-reader focus applies only to the `Ctrl/Cmd+Enter` and
-`Ctrl/Cmd+Shift+Enter` contributions while VS Code's `accessibilityModeEnabled` context is active.
-Runs from ordinary shortcuts, CodeLens, the Command Palette, the editor title, or the editor
-context menu do not carry the screen-reader flag. An explicit `stay`, `focusResult`, or `notify`
-value overrides `auto` for every entry point.
+Failed runs show an error instead. Cancelled runs do not show a completion notification.
 
-Each successful run has exactly one after-run outcome. `notify` describes the result count or type
-(or that there is no return value) plus **Focus Result**; it does not also move focus
-automatically. Errors keep the existing error notification. Cancelled runs do not show a completion
-notification.
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/playground-result-navigation_dark.png"><img src="images/playground-result-navigation.png" alt="Diagram of keyboard navigation between a DocumentDB Query Playground and its result tab in the DocumentDB extension for Visual Studio Code. Focus Result moves focus to the result and Focus Playground moves it back. The documentDB.playground.afterRun setting chooses what happens after a run: auto (default), stay, focusResult or notify." width="800" style="max-width:100%;height:auto;"></picture></p>
 
-Status announcements are used for Query Insights actions, index-management refreshes, and
-connection-diagnostics progress and results. In the Document editor and Collection View's JSON
+After a Query Insights action such as **Create Index**, its success or failure is announced
+without moving focus off the button. Index-management refreshes and Connection Diagnostics also
+provide status announcements. In the Document editor and Collection View's JSON
 editor, `Escape` leaves the embedded editor when no suggestion or snippet session is handling the
 key. This is not a blanket Escape behavior for every editor or webview.
 
 The Documents tree item exposes the visible **Documents** label as its accessibility label while
 retaining its hover tooltip.
+
+## Focus, contrast and motion
+
+In the Document editor, initial focus is visible on the enabled **Save** or **Reload** button.
+A document that finishes loading in the background does not take focus from your current editor
+or the sidebar. In Collection View, an outline distinguishes the focused Table cell from a
+selected row. Table type markers, Indexes key-direction labels, and Query Insights information
+icons and **N/A** text use higher-contrast colors.
+
+To stop rows from lighting up as the pointer moves, turn on
+`documentDB.accessibility.disableHighlightOnHover` in VS Code Settings. **Close and reopen the
+affected panel** for this setting to take effect. It applies to:
+
+- Collection View's **Table**, **Tree**, and **Indexes** rows.
+- Database and collection rows in **Cluster Dashboard**.
+- Check rows in **Connection Diagnostics**.
+- Progress, completed-step, and setup-setting rows in **Local Quick Start**.
+
+When VS Code's **Workbench: Reduce Motion** (`workbench.reduceMotion`) is in effect, these highlights turn off immediately,
+even if the extension setting is off. Neither option hides keyboard focus or selection. Links,
+tooltips, buttons and menus keep their own feedback; the extension setting does not change
+VS Code's Explorer trees or Quick Picks.
 
 ## Interactive Shell
 
@@ -85,18 +121,17 @@ Shell terminal accessibility pass is still tracked by
 
 ## Settings reference
 
-| Setting                                    | Default | Effect                                                                                                                               |
-| ------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `documentDB.playground.afterRun`           | `auto`  | Controls focus or notification behavior after a successful playground run as described above.                                        |
-| `documentDB.shell.display.colorSupport`    | `true`  | Enables ANSI syntax and result colors in the Interactive Shell. Set it to `false` for plain output.                                  |
-| `documentDB.accessibility.hideCountPrefix` | `false` | Removes the two-dot visual separator before database, collection, index, and Kubernetes namespace counts. The counts remain visible. |
+Open VS Code Settings and search for the setting ID.
+
+| Setting                                            | Default | Effect                                                                                                                        |
+| -------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `documentDB.accessibility.disableHighlightOnHover` | `false` | Suppresses row hover highlights in the panels listed above. Reopen the panel after changing it.                               |
+| `documentDB.accessibility.hideCountPrefix`         | `false` | Removes the two-dot separator before database, collection, index, and Kubernetes namespace counts. The counts remain visible. |
+| `documentDB.playground.afterRun`                   | `auto`  | Chooses where focus goes or whether to notify you after a successful Playground run.                                          |
+| `documentDB.shell.display.colorSupport`            | `true`  | Set to `false` for plain Interactive Shell output without ANSI colors.                                                        |
 
 ## Known limitations and reporting
 
-- See [Collection View navigation](./collection-view-querying#navigating-nested-results)
-  for Table and Tree keyboard controls, including **Enter** to step into an object
-  and **Backspace** to step out in Table. The grid and contrast changes in
-  [#1147](https://github.com/microsoft/vscode-documentdb/pull/1147) await accessibility-tester verification.
 - If **F6** or **Shift+F6** stays in a webview instead of moving to another VS Code
   area, **switch to another editor tab and back**, then retry. This VS Code behavior
   also occurs in the built-in Markdown Preview; the extension does not override F6.
@@ -108,5 +143,5 @@ Shell terminal accessibility pass is still tracked by
 
 Report accessibility problems in the
 [DocumentDB extension issue tracker](https://github.com/microsoft/vscode-documentdb/issues).
-When a report assigns closure to TCS/C+AI accessibility testers, source changes and automated
-checks do not close it; those testers retain closure ownership.
+Include the view, the keys you pressed, and the theme or screen reader you used so others can
+reproduce the behavior.
