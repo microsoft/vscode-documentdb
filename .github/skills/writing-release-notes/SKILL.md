@@ -1,6 +1,6 @@
 ---
 name: writing-release-notes
-description: Generates release notes and changelog entries for the DocumentDB extension for Visual Studio Code, and announces releases on GitHub Discussions. Use when preparing version releases, creating patch update notes, writing changelog entries, documenting new features and fixes, or posting a release or patch release announcement to Discussions. Handles both major/minor versions (new file) and patch updates (append to existing file).
+description: Generates release notes and changelog entries for the DocumentDB extension for Visual Studio Code, announces releases on GitHub Discussions, and reminds the operator to send the internal release announcement email. Use when preparing version releases, creating patch update notes, writing changelog entries, documenting new features and fixes, or posting a release or patch release announcement to Discussions. Handles both major/minor versions (new file) and patch updates (append to existing file).
 ---
 
 # Writing Release Notes and Changelog
@@ -16,6 +16,7 @@ Product name: use **DocumentDB extension for Visual Studio Code** in titles and 
 - Writing changelog entries for any version
 - Documenting new features, improvements, or fixes
 - Announcing a release or patch release on GitHub Discussions
+- Reminding the operator to send the internal release announcement email
 
 ## Quick Reference
 
@@ -129,6 +130,24 @@ and body.
   Keep this order: it puts the X.Y.0 announcement first and the patch post second in the
   recently updated Announcements list.
 
+### Step 7: Remind About the Release Announcement Email
+
+Publishing on GitHub reaches users. Colleagues inside Microsoft (engineering, product managers and field
+teams) learn about a release from an internal announcement email, which is not sent from this repository.
+
+After the Discussions announcement is posted, always ask the operator: **Do you want to send the internal
+release announcement email for this release?** Wait for the answer, and do not mark the release complete
+until the operator has confirmed that the email is sent, drafted or intentionally skipped.
+
+- **X.Y.0:** recommend sending it.
+- **X.Y.Z (patch):** usually skipped. Recommend it only when the patch fixes something that colleagues or
+  customers were waiting for.
+
+This skill does not define the email's format, recipients or wording. Those are maintained outside this
+repository by the release owner. If the operator has a skill for writing the email, hand over to it with the
+version number, the release notes URL and the Discussions announcement URL. Otherwise, ask who sends the
+email, and remind the operator to share those links with them.
+
 ## Writing Guidelines
 
 ### Changelog Tone
@@ -175,3 +194,4 @@ Before completing:
 - [ ] Every requested screenshot is framed with [documentation-screenshots](../documentation-screenshots/SKILL.md), saved under `docs/release-notes/images/` and referenced
 - [ ] Placeholder question answered (or supplied URL confirmed), and any confirmed placeholder reused
 - [ ] Announcement posted per [ANNOUNCING-ON-DISCUSSIONS.md](./ANNOUNCING-ON-DISCUSSIONS.md) (for a patch: create or update the dedicated `Patch Release vX.Y.Z 📎` discussion first, then post the same text as a comment on the X.Y.0 announcement)
+- [ ] Release announcement email question asked, and the operator confirmed it is sent, drafted or intentionally skipped
