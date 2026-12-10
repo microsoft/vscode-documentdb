@@ -1,6 +1,6 @@
 ---
 name: writing-release-notes
-description: Generates release notes and changelog entries for the DocumentDB extension for Visual Studio Code, announces releases on GitHub Discussions, and reminds the operator to send the internal release announcement email. Use when preparing version releases, creating patch update notes, writing changelog entries, documenting new features and fixes, or posting a release or patch release announcement to Discussions. Handles both major/minor versions (new file) and patch updates (append to existing file).
+description: Generates release notes and changelog entries for the DocumentDB extension for Visual Studio Code, announces releases on GitHub Discussions, and reminds the operator that the internal release announcement email still has to be sent. Use when preparing version releases, creating patch update notes, writing changelog entries, documenting new features and fixes, or posting a release or patch release announcement to Discussions. Handles both major/minor versions (new file) and patch updates (append to existing file).
 ---
 
 # Writing Release Notes and Changelog
@@ -16,7 +16,7 @@ Product name: use **DocumentDB extension for Visual Studio Code** in titles and 
 - Writing changelog entries for any version
 - Documenting new features, improvements, or fixes
 - Announcing a release or patch release on GitHub Discussions
-- Reminding the operator to send the internal release announcement email
+- Reminding the operator that the internal release announcement email still has to be sent
 
 ## Quick Reference
 
@@ -135,18 +135,18 @@ and body.
 Publishing on GitHub reaches users. Colleagues inside Microsoft (engineering, product managers and field
 teams) learn about a release from an internal announcement email, which is not sent from this repository.
 
-After the Discussions announcement is posted, always ask the operator: **Do you want to send the internal
-release announcement email for this release?** Wait for the answer, and do not mark the release complete
-until the operator has confirmed that the email is sent, drafted or intentionally skipped.
+After the Discussions announcement is posted, always remind the operator, for example: **Reminder: send the
+internal release announcement email for vX.Y.Z. This skill does not send or draft it; the release owner does.**
+Include the links the email needs: the release notes URL and the Discussions announcement URL. Do not offer
+to write or send the email, and do not mark the release complete until the operator acknowledges the
+reminder.
 
-- **X.Y.0:** recommend sending it.
-- **X.Y.Z (patch):** usually skipped. Recommend it only when the patch fixes something that colleagues or
+- **X.Y.0:** the email is expected.
+- **X.Y.Z (patch):** usually not needed. Mention it only when the patch fixes something that colleagues or
   customers were waiting for.
 
-This skill does not define the email's format, recipients or wording. Those are maintained outside this
-repository by the release owner. If the operator has a skill for writing the email, hand over to it with the
-version number, the release notes URL and the Discussions announcement URL. Otherwise, ask who sends the
-email, and remind the operator to share those links with them.
+The email's format, recipients and wording are maintained outside this repository by the release owner. If
+the operator does not know who that is, suggest asking the team lead before closing the release.
 
 ## Writing Guidelines
 
@@ -194,4 +194,4 @@ Before completing:
 - [ ] Every requested screenshot is framed with [documentation-screenshots](../documentation-screenshots/SKILL.md), saved under `docs/release-notes/images/` and referenced
 - [ ] Placeholder question answered (or supplied URL confirmed), and any confirmed placeholder reused
 - [ ] Announcement posted per [ANNOUNCING-ON-DISCUSSIONS.md](./ANNOUNCING-ON-DISCUSSIONS.md) (for a patch: create or update the dedicated `Patch Release vX.Y.Z 📎` discussion first, then post the same text as a comment on the X.Y.0 announcement)
-- [ ] Release announcement email question asked, and the operator confirmed it is sent, drafted or intentionally skipped
+- [ ] Operator reminded to send the internal release announcement email (with the release notes and Discussions links), and the reminder acknowledged
