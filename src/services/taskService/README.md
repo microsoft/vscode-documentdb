@@ -17,8 +17,7 @@ This directory contains the DocumentDB extension's host wiring, adapters, and ex
 - Collection paste constructs the shared copy task in
   [`ExecuteStep.ts`](../../commands/pasteCollection/ExecuteStep.ts). The extension keeps its own
   [DocumentDB API adapters](./data-api/README.md), source validation, and wizard.
-- [`CopyIndexesTask.ts`](./tasks/copy-indexes/CopyIndexesTask.ts) and
-  [`DemoTask.ts`](./tasks/DemoTask.ts) are extension-only tasks.
+- [`CopyIndexesTask.ts`](./tasks/copy-indexes/CopyIndexesTask.ts) is an extension-only task.
 - Delete and remove commands check the shared registry before destructive operations. Registration
   itself does not reject resource conflicts.
 

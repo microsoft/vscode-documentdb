@@ -9,6 +9,7 @@ import {
     mergeStrings,
     type TaskLogger,
     type TaskOptions,
+    type TaskResourceAdmission,
     type TaskStrings,
     type TaskTelemetryContext,
     type TaskTelemetryRunner,
@@ -119,6 +120,13 @@ export function isTerminalState(state: TaskState): boolean {
     return state === TaskState.Completed || state === TaskState.Failed || state === TaskState.Stopped;
 }
 
+function getTaskUsedResources(task: Task): ResourceDefinition[] {
+    if (!('getUsedResources' in task) || typeof (task as ResourceTrackingTask).getUsedResources !== 'function') {
+        return [];
+    }
+    return (task as ResourceTrackingTask).getUsedResources();
+}
+
 /**
  * Resolves when the task reaches a terminal state, including if it has already finished.
  */
@@ -179,6 +187,7 @@ export abstract class Task {
     protected readonly logger: TaskLogger;
     private readonly telemetry: TaskTelemetryRunner;
     private readonly strings: TaskStrings;
+    private readonly admitResources: TaskResourceAdmission | undefined;
 
     private _status: TaskStatus;
     private abortController: AbortController;
@@ -204,6 +213,7 @@ export abstract class Task {
         this.logger = options?.logger ?? noopLogger;
         this.telemetry = options?.telemetry ?? defaultTelemetryRunner;
         this.strings = mergeStrings(defaultTaskStrings, options?.strings);
+        this.admitResources = options?.admitResources;
         this.id = crypto.randomUUID();
         this._status = {
             state: TaskState.Pending,
@@ -282,11 +292,15 @@ export abstract class Task {
      *
      * @returns A Promise that resolves when initialization is over.
      * @throws Error if the task is not in a valid state to start.
+     * @throws Whatever {@link TaskOptions.admitResources} throws to refuse the task's resources;
+     *   the task then stays Pending.
      */
     public async start(): Promise<void> {
         if (this._status.state !== TaskState.Pending) {
             throw new Error(this.strings.cannotStartInState(this._status.state));
         }
+
+        this.admitResources?.(getTaskUsedResources(this));
 
         this.updateStatus(TaskState.Initializing, this.strings.initializingTask, 0);
 
@@ -537,8 +551,21 @@ export interface TaskService {
      *
      * @param task The task to register.
      * @throws Error if a task with the same ID already exists.
+     * @throws Whatever {@link TaskServiceOptions.admitResources} throws to refuse the task's resources.
      */
     registerTask(task: Task): void;
+
+    /**
+     * Synchronously acquires a resource lease for work that is not represented by a Task.
+     * The lease is reported by {@link getConflictingTasks}, {@link getAllUsedResources} and
+     * {@link findConflictingTasksForConnections} until it is disposed.
+     *
+     * @param resource The resource used by the operation.
+     * @param label A user-readable operation label used in conflict reporting.
+     * @returns A disposable that releases the lease. Disposal is idempotent.
+     * @throws Whatever {@link TaskServiceOptions.admitResources} throws to refuse the resource.
+     */
+    acquireResourceLease(resource: ResourceDefinition, label: string): Disposable;
 
     /**
      * Retrieves a task by its ID.
@@ -645,6 +672,13 @@ export interface TaskServiceOptions {
      * @default DEFAULT_MAX_FINISHED_TASKS
      */
     readonly maxFinishedTasks?: number;
+
+    /**
+     * Refuses resources the host cannot currently serve, by throwing. Called with the task's
+     * {@link ResourceTrackingTask.getUsedResources} before {@link TaskService.registerTask} changes
+     * anything, and with the resource before {@link TaskService.acquireResourceLease} grants a lease.
+     */
+    readonly admitResources?: TaskResourceAdmission;
 }
 
 /**
@@ -661,6 +695,11 @@ class TaskServiceImpl implements TaskService {
     private readonly taskSubscriptions = new Map<string, Disposable[]>();
     /** IDs of evictable finished tasks, oldest finished first (Set keeps insertion order). */
     private readonly finishedTaskIds = new Set<string>();
+    private readonly admitResources: TaskResourceAdmission | undefined;
+    private readonly resourceLeases = new Map<
+        string,
+        { readonly task: TaskInfo; readonly resource: ResourceDefinition }
+    >();
 
     // Event emitters for the service events
     private readonly _onDidRegisterTask = new Emitter<Task>();
@@ -680,12 +719,15 @@ class TaskServiceImpl implements TaskService {
             throw new RangeError(`maxFinishedTasks must be an integer >= 0, got ${String(maxFinishedTasks)}`);
         }
         this.maxFinishedTasks = maxFinishedTasks;
+        this.admitResources = options?.admitResources;
     }
 
     public registerTask(task: Task): void {
         if (this.tasks.has(task.id)) {
             throw new Error(this.strings.taskAlreadyExists(task.id));
         }
+
+        this.admitResources?.(getTaskUsedResources(task));
 
         // Evict before adding, so a task registered already finished is not evicted by its own registration.
         this.evictFinishedTasks();
@@ -712,6 +754,30 @@ class TaskServiceImpl implements TaskService {
         }
         // Notify listeners about the new task
         this._onDidRegisterTask.fire(task);
+    }
+
+    public acquireResourceLease(resource: ResourceDefinition, label: string): Disposable {
+        this.admitResources?.([resource]);
+
+        const leaseId = `resource-lease-${crypto.randomUUID()}`;
+        this.resourceLeases.set(leaseId, {
+            task: {
+                taskId: leaseId,
+                taskName: label,
+                taskType: 'resource-lease',
+            },
+            resource: { ...resource },
+        });
+
+        let disposed = false;
+        return {
+            dispose: (): void => {
+                if (!disposed) {
+                    disposed = true;
+                    this.resourceLeases.delete(leaseId);
+                }
+            },
+        };
     }
 
     public getTask(id: string): Task | undefined {
@@ -791,20 +857,23 @@ class TaskServiceImpl implements TaskService {
         });
 
         for (const task of activeTasks) {
-            // Check if task implements resource tracking
-            if ('getUsedResources' in task && typeof (task as ResourceTrackingTask).getUsedResources === 'function') {
-                const usedResources = (task as ResourceTrackingTask).getUsedResources();
+            const usedResources = getTaskUsedResources(task);
 
-                // Check if any of the task's resources conflict with the requested resource
-                const hasConflict = usedResources.some((usedResource) => hasResourceConflict(resource, usedResource));
+            // Check if any of the task's resources conflict with the requested resource
+            const hasConflict = usedResources.some((usedResource) => hasResourceConflict(resource, usedResource));
 
-                if (hasConflict) {
-                    conflictingTasks.push({
-                        taskId: task.id,
-                        taskName: task.name,
-                        taskType: task.type,
-                    });
-                }
+            if (hasConflict) {
+                conflictingTasks.push({
+                    taskId: task.id,
+                    taskName: task.name,
+                    taskType: task.type,
+                });
+            }
+        }
+
+        for (const lease of this.resourceLeases.values()) {
+            if (hasResourceConflict(resource, lease.resource)) {
+                conflictingTasks.push(lease.task);
             }
         }
 
@@ -821,21 +890,22 @@ class TaskServiceImpl implements TaskService {
         });
 
         for (const task of activeTasks) {
-            // Check if task implements resource tracking
-            if ('getUsedResources' in task && typeof (task as ResourceTrackingTask).getUsedResources === 'function') {
-                const resources = (task as ResourceTrackingTask).getUsedResources();
+            const resources = getTaskUsedResources(task);
 
-                if (resources.length > 0) {
-                    result.push({
-                        task: {
-                            taskId: task.id,
-                            taskName: task.name,
-                            taskType: task.type,
-                        },
-                        resources,
-                    });
-                }
+            if (resources.length > 0) {
+                result.push({
+                    task: {
+                        taskId: task.id,
+                        taskName: task.name,
+                        taskType: task.type,
+                    },
+                    resources,
+                });
             }
+        }
+
+        for (const lease of this.resourceLeases.values()) {
+            result.push({ task: lease.task, resources: [lease.resource] });
         }
 
         return result;

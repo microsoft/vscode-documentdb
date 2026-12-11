@@ -3,8 +3,6 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-@use '../../slickgrid.scss';
-
 @use '../../index';
 
 //@import '@fluentui/react/dist/sass/_References';
@@ -193,6 +191,16 @@ $tab-focus-inset: calc(2 * var(--strokeWidthThick));
         justify-content: space-between;
         gap: var(--spacingHorizontalMNudge); // 10px
         padding-inline: var(--spacingHorizontalMNudge); // 10px content gutter
+
+        &.resultsActionBar--json {
+            flex-wrap: wrap;
+        }
+    }
+
+    .resultsViewControls {
+        display: flex;
+        align-items: center;
+        gap: var(--spacingHorizontalMNudge);
     }
 
     // ---- Query editor ------------------------------------------------------
@@ -221,22 +229,6 @@ $tab-focus-inset: calc(2 * var(--strokeWidthThick));
 
         //background-color: aqua; // used to investigate layout issues
 
-        // Temporarily hide overflow during QueryEditor transitions to improve UX responsiveness.
-        // This class is applied when the enhanced query mode is toggled. While the window-level
-        // scrollbar flickering is now fixed by the media query on .collectionView, this logic
-        // remains useful for speeding up scrollbar re-rendering in SlickGrid (Table/Tree views).
-        // The !important is needed because child components (Monaco editor, SlickGrid) may have
-        // inline styles that would override this. Hiding overflow for 500ms makes the transition
-        // feel snappier by preventing intermediate scrollbar states during the ~100ms debounce
-        // period before resize handlers complete.
-        &.resizing {
-            overflow: hidden !important;
-
-            * {
-                overflow: hidden !important;
-            }
-        }
-
         .loadingAnimationTable {
             .headerRow {
                 align-items: center;
@@ -257,6 +249,46 @@ $tab-focus-inset: calc(2 * var(--strokeWidthThick));
         // the grid above it.
         margin-top: calc(-1 * var(--spacingVerticalMNudge)); // -10px
         padding-inline: var(--spacingHorizontalMNudge); // 10px content gutter
+
+        > .fui-Toolbar {
+            min-width: 0;
+            flex-wrap: nowrap;
+
+            .tableNavigationFixedControl {
+                flex-shrink: 0;
+            }
+        }
+
+        .tableNavigationBreadcrumb {
+            flex: 1 1 0;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .tableNavigationBreadcrumbItem,
+        .tableNavigationBreadcrumbButton {
+            min-width: 0;
+        }
+
+        .tableNavigationBreadcrumbButton {
+            max-width: 100%;
+        }
+
+        .tableNavigationBreadcrumbItem {
+            flex-shrink: 1;
+        }
+
+        .tableNavigationBreadcrumbOverflowItem {
+            flex-shrink: 0;
+        }
+
+        .tableNavigationBreadcrumbLabel {
+            display: block;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
     }
 }
 

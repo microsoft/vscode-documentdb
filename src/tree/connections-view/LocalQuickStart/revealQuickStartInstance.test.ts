@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockedFunction } 
 
 import { type IActionContext } from '@microsoft/vscode-azext-utils';
 import { QuickStartService } from '../../../services/localQuickStart/QuickStartService';
-import { InstanceState, type QuickStartStatus } from '../../../services/localQuickStart/quickStartTypes';
+import { InstanceState } from '../../../services/localQuickStart/quickStartTypes';
 import { revealConnectionsViewElement } from '../../api/revealConnectionsViewElement';
 import { focusAndRevealInConnectionsView } from '../connectionsViewHelpers';
 import { LocalQuickStartItem } from './LocalQuickStartItem';
@@ -90,7 +90,7 @@ describe('Quick Start tree paths match the ids the tree builds', () => {
             },
             missing: false,
             canResumeReadiness: false,
-        } as QuickStartStatus);
+        });
 
         const children = await new LocalQuickStartItem('connectionsView').getChildren();
 

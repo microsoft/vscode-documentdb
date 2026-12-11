@@ -11,7 +11,9 @@ import { type PlaygroundConnection } from './types';
 // Access the vscode mock (aliased to test/vitest/vscode.ts)
 import * as vscode from 'vscode';
 
+import { ClustersClient } from '../ClustersClient';
 import { CredentialCache } from '../CredentialCache';
+import { PLAYGROUND_LANGUAGE_ID, PlaygroundCommandIds } from './constants';
 
 vi.mock('../CredentialCache', () => ({
     CredentialCache: { hasCredentials: vi.fn() },
@@ -21,8 +23,29 @@ const hasCredentialsMock = CredentialCache.hasCredentials as Mock;
 
 describe('PlaygroundService', () => {
     let service: PlaygroundService;
+    let latchTestSequence = 0;
+    const latchedClusterIds = new Set<string>();
 
     const mockUri = { toString: () => 'untitled:playground-1.documentdb.js' } as vscode.Uri;
+
+    function latch(clusterId: string, reason: Parameters<typeof ClustersClient.latch>[1]): void {
+        latchedClusterIds.add(clusterId);
+        ClustersClient.latch(clusterId, reason);
+    }
+
+    function uniqueLatchClusterId(prefix: string): string {
+        return `${prefix}-${++latchTestSequence}`;
+    }
+
+    function getCloseDocHandler(): (doc: Partial<vscode.TextDocument>) => void {
+        const calls = vi.mocked(vscode.workspace.onDidCloseTextDocument).mock.calls;
+        return calls[calls.length - 1][0];
+    }
+
+    function getOpenDocHandler(): (doc: Partial<vscode.TextDocument>) => void {
+        const calls = vi.mocked(vscode.workspace.onDidOpenTextDocument).mock.calls;
+        return calls[calls.length - 1][0];
+    }
 
     beforeEach(() => {
         // Reset singleton between tests
@@ -30,7 +53,13 @@ describe('PlaygroundService', () => {
     });
 
     afterEach(() => {
+        for (const clusterId of latchedClusterIds) {
+            ClustersClient.unlatch(clusterId);
+        }
+        latchedClusterIds.clear();
         service.dispose();
+        Object.assign(vscode.window, { activeTextEditor: undefined });
+        vi.restoreAllMocks();
     });
 
     describe('singleton', () => {
@@ -78,6 +107,48 @@ describe('PlaygroundService', () => {
             expect(service.getConnection(mockUri)).toBeUndefined();
         });
 
+        it('clears only removed-cluster selections and remembered bindings with one state change', () => {
+            const matchingUri = { toString: () => 'untitled:playground-2.documentdb.js' } as vscode.Uri;
+            const otherUri = { toString: () => 'untitled:playground-3.documentdb.js' } as vscode.Uri;
+            const otherConnection: PlaygroundConnection = {
+                clusterId: 'cluster-456',
+                clusterDisplayName: 'OtherCluster',
+                databaseName: 'products',
+            };
+            const doc = {
+                uri: mockUri,
+                languageId: PLAYGROUND_LANGUAGE_ID,
+                getText: () => 'db.orders.find({})',
+            } as vscode.TextDocument;
+            Object.assign(vscode.window, { activeTextEditor: { document: doc } as vscode.TextEditor });
+            service.setConnection(mockUri, connection);
+            service.setConnection(matchingUri, connection);
+            service.setConnection(otherUri, otherConnection);
+            getCloseDocHandler()({ uri: matchingUri, languageId: PLAYGROUND_LANGUAGE_ID });
+            const listener = vi.fn();
+            service.onDidChangeState(listener);
+            const statusBar = vi.mocked(vscode.window.createStatusBarItem).mock.results.at(-1)
+                ?.value as vscode.StatusBarItem;
+            hasCredentialsMock.mockReturnValue(true);
+            hasCredentialsMock.mockClear();
+
+            service.removeConnectionsForCluster(connection.clusterId);
+
+            expect(service.getConnection(mockUri)).toBeUndefined();
+            expect(service.getConnection(matchingUri)).toBeUndefined();
+            expect(service.getConnection(otherUri)).toBe(otherConnection);
+            expect(listener).toHaveBeenCalledTimes(1);
+            expect(statusBar.command).toBe(PlaygroundCommandIds.connect);
+            expect(statusBar.text).toBe('$(warning) Connect database');
+            expect(statusBar.tooltip).toBe('This playground has no connection. Click to connect it to a database.');
+            expect(doc.getText()).toBe('db.orders.find({})');
+
+            getOpenDocHandler()({ uri: matchingUri, languageId: PLAYGROUND_LANGUAGE_ID });
+
+            expect(service.getConnection(matchingUri)).toBeUndefined();
+            expect(hasCredentialsMock).not.toHaveBeenCalled();
+        });
+
         it('fires onDidChangeState on setConnection', () => {
             const listener = vi.fn();
             service.onDidChangeState(listener);
@@ -108,6 +179,72 @@ describe('PlaygroundService', () => {
             expect(service.getConnection(uri2)).toBe(connection2);
             expect(service.getDisplayName(mockUri)).toBe('MyCluster / orders');
             expect(service.getDisplayName(uri2)).toBe('OtherCluster / products');
+        });
+
+        it('captures the host binding when a tree selection is bound', () => {
+            const identity = {
+                kind: 'entra',
+                providerId: 'microsoft',
+                accountId: 'account',
+                accountLabel: 'Account',
+                tenantId: 'tenant',
+            } as const;
+            vi.spyOn(ClustersClient, 'getBinding').mockReturnValue({
+                clusterId: connection.clusterId,
+                fingerprint: 'fingerprint',
+                generation: 1,
+            });
+            vi.spyOn(ClustersClient, 'getLastVerifiedIdentity').mockReturnValue(identity);
+
+            const bound = service.setConnectionFromHost(mockUri, connection);
+
+            expect(bound).toEqual({
+                ...connection,
+                fingerprint: 'fingerprint',
+                entraIdentity: identity,
+            });
+            expect(service.getConnection(mockUri)).toBe(bound);
+        });
+
+        it('marks only the explicitly re-picked document for one failed-worker replacement', () => {
+            const uri2 = { toString: () => 'untitled:playground-2.documentdb.js' } as vscode.Uri;
+            vi.spyOn(ClustersClient, 'getBinding').mockReturnValue({
+                clusterId: connection.clusterId,
+                fingerprint: 'new-fingerprint',
+                generation: 2,
+            });
+            vi.spyOn(ClustersClient, 'getLastVerifiedIdentity').mockReturnValue(undefined);
+            service.setConnection(mockUri, connection);
+            service.setConnection(uri2, connection);
+
+            const repicked = service.setConnectionFromHost(mockUri, {
+                ...connection,
+                databaseName: 'replacement',
+            });
+
+            expect(repicked.workerReplacement).toEqual({ fingerprint: 'new-fingerprint' });
+            expect(service.getConnection(uri2)).toEqual({
+                ...connection,
+                fingerprint: 'new-fingerprint',
+            });
+            expect(service.getConnection(uri2)?.workerReplacement).toBeUndefined();
+        });
+
+        it('captures a worker binding only while the original document binding is current', () => {
+            service.setConnection(mockUri, connection);
+            const replacement = { ...connection, databaseName: 'replacement' };
+            const captured = service.captureWorkerBinding(mockUri, connection, {
+                fingerprint: 'worker-fingerprint',
+            });
+            expect(captured?.fingerprint).toBe('worker-fingerprint');
+
+            service.setConnection(mockUri, replacement);
+            expect(
+                service.captureWorkerBinding(mockUri, connection, {
+                    fingerprint: 'stale-fingerprint',
+                }),
+            ).toBeUndefined();
+            expect(service.getConnection(mockUri)).toBe(replacement);
         });
 
         it('getActiveClusterIds returns all unique cluster IDs', () => {
@@ -182,6 +319,73 @@ describe('PlaygroundService', () => {
             // The StatusBarItem is created in the constructor; verify it was configured
             expect(vscode.window.createStatusBarItem).toHaveBeenCalledWith(vscode.StatusBarAlignment.Left, 100);
         });
+
+        it('immediately presents an explicit disconnect and restores the normal display on unlatch', () => {
+            const clusterId = uniqueLatchClusterId('playground-status-disconnect');
+            const connection: PlaygroundConnection = {
+                clusterId,
+                clusterDisplayName: 'MyCluster',
+                databaseName: 'orders',
+            };
+            const doc = {
+                uri: mockUri,
+                languageId: PLAYGROUND_LANGUAGE_ID,
+                getText: () => 'db.orders.find({})',
+            } as vscode.TextDocument;
+            Object.assign(vscode.window, { activeTextEditor: { document: doc } as vscode.TextEditor });
+            const statusBar = vi.mocked(vscode.window.createStatusBarItem).mock.results.at(-1)
+                ?.value as vscode.StatusBarItem;
+            service.setConnection(mockUri, connection);
+            const stateChanged = vi.fn();
+            service.onDidChangeState(stateChanged);
+
+            latch(clusterId, 'userDisconnected');
+
+            expect(stateChanged).toHaveBeenCalledTimes(1);
+            expect(statusBar.text).toBe('$(warning) Disconnected');
+            expect(statusBar.tooltip).toBe(
+                'This connection is disconnected. Reconnect from the tree, then run the script again.',
+            );
+            expect(statusBar.command).toBe(PlaygroundCommandIds.showConnectionInfo);
+            expect(service.getConnection(mockUri)).toBe(connection);
+            expect(service.isConnected(mockUri)).toBe(true);
+            expect(service.isExecuting()).toBe(false);
+            expect(doc.getText()).toBe('db.orders.find({})');
+
+            ClustersClient.unlatch(clusterId);
+
+            expect(stateChanged).toHaveBeenCalledTimes(2);
+            expect(statusBar.text).toBe('$(plug) MyCluster / orders');
+            expect(statusBar.tooltip).toBe('Query Playground connected to MyCluster / orders');
+            expect(service.getConnection(mockUri)).toBe(connection);
+            expect(service.isExecuting()).toBe(false);
+        });
+
+        it.each(['signInRequired', 'unreachable', 'identityChanged'] as const)(
+            'does not label the %s hold as an explicit disconnect',
+            (reason) => {
+                const clusterId = uniqueLatchClusterId(`playground-status-${reason}`);
+                const connection: PlaygroundConnection = {
+                    clusterId,
+                    clusterDisplayName: 'MyCluster',
+                    databaseName: 'orders',
+                };
+                Object.assign(vscode.window, {
+                    activeTextEditor: {
+                        document: { uri: mockUri, languageId: PLAYGROUND_LANGUAGE_ID },
+                    } as vscode.TextEditor,
+                });
+                const statusBar = vi.mocked(vscode.window.createStatusBarItem).mock.results.at(-1)
+                    ?.value as vscode.StatusBarItem;
+                service.setConnection(mockUri, connection);
+
+                latch(clusterId, reason);
+
+                expect(service.isUserDisconnected(mockUri)).toBe(false);
+                expect(statusBar.text).toBe('$(plug) MyCluster / orders');
+                expect(statusBar.tooltip).toBe('Query Playground connected to MyCluster / orders');
+            },
+        );
     });
 
     describe('onDidCloseTextDocument cleanup', () => {
@@ -245,6 +449,16 @@ describe('PlaygroundService', () => {
             clusterDisplayName: 'MyCluster',
             databaseName: 'orders',
         };
+        const learnedBinding = {
+            fingerprint: 'worker-fingerprint',
+            entraIdentity: {
+                kind: 'entra',
+                providerId: 'microsoft',
+                accountId: 'worker-account',
+                accountLabel: 'Worker Account',
+                tenantId: 'tenant',
+            },
+        } as const;
 
         function getSaveDocHandler(): (doc: Partial<vscode.TextDocument>) => void {
             const calls = (vscode.workspace.onDidSaveTextDocument as Mock).mock.calls;
@@ -312,6 +526,48 @@ describe('PlaygroundService', () => {
             expect(service.isConnected(newFile.uri as vscode.Uri)).toBe(true);
             expect(service.getConnection(newFile.uri as vscode.Uri)).toEqual(connection);
             expect(service.isConnected(oldFile.uri as vscode.Uri)).toBe(false);
+        });
+
+        it('remembers the first worker binding at the new URI after Save As', () => {
+            hasCredentialsMock.mockReturnValue(true);
+            const content = 'db.orders.find({})';
+            const source = makeFileDoc('file:///home/u/orders.documentdb.js', content);
+            const saved = makeFileDoc('file:///home/u/orders-copy.documentdb.js', content);
+            const sourceUri = source.uri as vscode.Uri;
+            const savedUri = saved.uri as vscode.Uri;
+            const original = service.setConnectionFromHost(sourceUri, connection);
+            expect(original.fingerprint).toBeUndefined();
+            setOpenDocuments([source, saved]);
+            getSaveDocHandler()(saved);
+            getCloseDocHandler()(source);
+            expect(service.getConnection(savedUri)).toBe(original);
+
+            const bound = service.captureWorkerBinding(sourceUri, original, learnedBinding);
+
+            expect(bound).toEqual({ ...original, ...learnedBinding });
+            expect(service.getConnection(savedUri)).toBe(bound);
+            getCloseDocHandler()(saved);
+            getOpenDocHandler()(saved);
+            getOpenDocHandler()(source);
+            expect(service.getConnection(savedUri)).toBe(bound);
+            expect(service.getConnection(sourceUri)).toBeUndefined();
+        });
+
+        it('rejects a worker binding after re-picking the same unpinned target at the saved URI', () => {
+            const content = 'db.orders.find({})';
+            const source = makeFileDoc('file:///home/u/orders.documentdb.js', content);
+            const saved = makeFileDoc('file:///home/u/orders-copy.documentdb.js', content);
+            const sourceUri = source.uri as vscode.Uri;
+            const savedUri = saved.uri as vscode.Uri;
+            const original = service.setConnectionFromHost(sourceUri, connection);
+            setOpenDocuments([source, saved]);
+            getSaveDocHandler()(saved);
+            const repicked = service.setConnectionFromHost(savedUri, original);
+
+            expect(service.captureWorkerBinding(sourceUri, original, learnedBinding)).toBeUndefined();
+            expect(repicked).not.toBe(original);
+            expect(service.getConnection(savedUri)).toBe(repicked);
+            expect(repicked.fingerprint).toBeUndefined();
         });
 
         it('is a no-op when saving a file that already has a connection (regular save)', () => {
@@ -382,16 +638,6 @@ describe('PlaygroundService', () => {
             clusterDisplayName: 'MyCluster',
             databaseName: 'orders',
         };
-
-        function getCloseDocHandler(): (doc: Partial<vscode.TextDocument>) => void {
-            const calls = (vscode.workspace.onDidCloseTextDocument as Mock).mock.calls;
-            return calls[calls.length - 1][0] as (doc: Partial<vscode.TextDocument>) => void;
-        }
-
-        function getOpenDocHandler(): (doc: Partial<vscode.TextDocument>) => void {
-            const calls = (vscode.workspace.onDidOpenTextDocument as Mock).mock.calls;
-            return calls[calls.length - 1][0] as (doc: Partial<vscode.TextDocument>) => void;
-        }
 
         const reopenDoc: Partial<vscode.TextDocument> = { uri: mockUri, languageId: 'documentdb-playground' };
 

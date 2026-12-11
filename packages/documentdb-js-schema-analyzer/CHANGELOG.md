@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Exported `compareFieldNames()` for clients that need the Table's `_id`-first field ordering.
+
+### Fixed
+
+- Reserved schema field names are stored and traversed as ordinary own fields.
+- BSON wrappers no longer hide later embedded-object fields during step-in or autocomplete.
+
 ## 2.0.0
 
 The package is now ESM-only. No API signatures changed.

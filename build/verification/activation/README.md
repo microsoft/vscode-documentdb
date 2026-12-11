@@ -48,8 +48,10 @@ not just `[error]` severity. Stack continuations are included for attribution.
 Trace/debug records such as `initData` contain manifest descriptions and command
 metadata; generic error words in those records are not errors. An error record
 is not suppressed merely because its message quotes a trace/debug label.
-DocumentDB output errors always fail. Host errors mentioning the target ID or its
-installed path fail; unrelated/unattributed host errors are explicitly printed
+DocumentDB output errors always fail. Host errors mentioning the target ID, its
+installed path, or a `vscode-documentdb.command.*` or `vscode-documentdb.debug.*`
+identifier fail. A stack path containing only the checkout directory name does
+not identify the extension. Unrelated or unattributed host errors are printed
 and saved separately in `log-report.json`. Renderer/network/GPU errors outside
 those logs are not asserted by this activation-only check.
 

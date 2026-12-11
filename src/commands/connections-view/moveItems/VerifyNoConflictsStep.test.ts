@@ -98,7 +98,7 @@ function createMockConnectionItem(overrides: Partial<ConnectionItem> = {}): Conn
             connectionString: 'mongodb://localhost:27017',
             ...overrides.secrets,
         },
-    } as ConnectionItem;
+    };
 }
 
 // Helper to create a mock folder item
@@ -115,7 +115,7 @@ function createMockFolderItem(overrides: { id: string; name: string; parentId?: 
         secrets: {
             connectionString: '',
         },
-    } as ConnectionItem;
+    };
 }
 
 // Helper to create a mock wizard context
@@ -140,7 +140,7 @@ function createMockContext(overrides: Partial<MoveItemsWizardContext> = {}): Mov
         cachedFolderList: overrides.cachedFolderList ?? [],
         conflictingTasks: overrides.conflictingTasks ?? [],
         conflictingNames: overrides.conflictingNames ?? [],
-    } as MoveItemsWizardContext;
+    };
 }
 
 describe('VerifyNoConflictsStep', () => {
@@ -434,7 +434,7 @@ describe('VerifyNoConflictsStep', () => {
             context.ui = {
                 ...context.ui,
                 showQuickPick: mockShowQuickPick,
-            } as unknown as typeof context.ui;
+            };
 
             await expect(step.prompt(context)).rejects.toThrow(UserCancelledError);
 
@@ -465,7 +465,7 @@ describe('VerifyNoConflictsStep', () => {
             context.ui = {
                 ...context.ui,
                 showQuickPick: mockShowQuickPick,
-            } as unknown as typeof context.ui;
+            };
 
             await expect(step.prompt(context)).rejects.toThrow(UserCancelledError);
 
@@ -514,7 +514,7 @@ describe('VerifyNoConflictsStep', () => {
             context.ui = {
                 ...context.ui,
                 showQuickPick: mockShowQuickPick,
-            } as unknown as typeof context.ui;
+            };
 
             await expect(step.prompt(context)).rejects.toThrow(UserCancelledError);
 
@@ -541,7 +541,7 @@ describe('VerifyNoConflictsStep', () => {
             context.ui = {
                 ...context.ui,
                 showQuickPick: mockShowQuickPick,
-            } as unknown as typeof context.ui;
+            };
 
             try {
                 await step.prompt(context);
@@ -572,7 +572,7 @@ describe('VerifyNoConflictsStep', () => {
             context.ui = {
                 ...context.ui,
                 showQuickPick: mockShowQuickPick,
-            } as unknown as typeof context.ui;
+            };
 
             try {
                 await step.prompt(context);
@@ -609,7 +609,7 @@ describe('VerifyNoConflictsStep', () => {
             context.ui = {
                 ...context.ui,
                 showQuickPick: mockShowQuickPick,
-            } as unknown as typeof context.ui;
+            };
 
             await expect(step.prompt(context)).rejects.toThrow(UserCancelledError);
 

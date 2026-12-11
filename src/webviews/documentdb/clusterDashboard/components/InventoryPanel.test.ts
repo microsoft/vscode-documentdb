@@ -12,6 +12,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { getDatabaseCollections, type ClusterStorageStats } from '../../../../documentdb/utils/getClusterHealth';
+import { type ClusterDashboardWebviewConfigurationType } from '../clusterDashboardController';
 import {
     createInventoryViewState,
     handleMouseBackNavigation,
@@ -33,6 +34,10 @@ vi.mock('@vscode/l10n', () => ({
         }
         return args.reduce<string>((result, value, index) => result.replace(`{${index}}`, String(value)), message);
     },
+}));
+
+vi.mock('@microsoft/vscode-ext-webview/react', () => ({
+    useConfiguration: (): Pick<ClusterDashboardWebviewConfigurationType, 'clusterId'> => ({ clusterId: 'cluster-id' }),
 }));
 
 vi.mock('../../collectionView/queryInsightsTab/components/metricsRow', () => ({
@@ -61,6 +66,7 @@ function renderInventory(overrides: Partial<InventoryPanelProps> = {}): string {
         collections: {
             result: null,
             isLoading: false,
+            isInterrupted: false,
             isTableLoading: false,
             error: null,
             reload: vi.fn(),
@@ -242,6 +248,7 @@ describe('InventoryPanel empty states', () => {
             collections: {
                 result: { databaseName: 'catalog', collections: [], omittedCollectionCount: 0, errors: [] },
                 isLoading: false,
+                isInterrupted: false,
                 isTableLoading: false,
                 error: null,
                 reload: vi.fn(),
@@ -259,6 +266,7 @@ describe('InventoryPanel empty states', () => {
             collections: {
                 result: null,
                 isLoading: false,
+                isInterrupted: false,
                 isTableLoading: false,
                 error: 'request timed out',
                 reload: vi.fn(),
@@ -268,6 +276,25 @@ describe('InventoryPanel empty states', () => {
         expect(markup).toContain('Could not read collections');
         expect(markup).toContain('The collections of &quot;catalog&quot; could not be listed: request timed out');
         expect(markup).toContain('Retry');
+        expect(markup).not.toContain('New Collection');
+    });
+
+    it('does not present an interrupted collection read as a loaded empty database', () => {
+        const markup = renderInventory({
+            viewState: databaseViewState('catalog'),
+            collections: {
+                result: null,
+                isLoading: false,
+                isInterrupted: true,
+                isTableLoading: false,
+                error: null,
+                reload: vi.fn(),
+            },
+        });
+
+        expect(markup).toContain('Could not read collections');
+        expect(markup).toContain('Connection lost');
+        expect(markup).not.toContain('No collections in');
         expect(markup).not.toContain('New Collection');
     });
 
@@ -298,6 +325,7 @@ describe('InventoryPanel empty states', () => {
                 collections: {
                     result,
                     isLoading: false,
+                    isInterrupted: false,
                     isTableLoading: false,
                     error: null,
                     reload: vi.fn(),
@@ -328,6 +356,7 @@ describe('InventoryPanel empty states', () => {
             collections: {
                 result,
                 isLoading: false,
+                isInterrupted: false,
                 isTableLoading: false,
                 error: null,
                 reload: vi.fn(),

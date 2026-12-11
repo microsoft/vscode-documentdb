@@ -225,9 +225,20 @@
         }
 
         /* Adaptive list hover, on the cells so primary and detail rows respond evenly. */
-        .rowEven:hover > td,
-        .rowOdd:hover > td {
-            background-color: var(--vscode-list-hoverBackground, var(--colorSubtleBackgroundHover));
+        :where(body:not(.vscode-reduce-motion) .collectionView:not(.disableHighlightOnHover)) & {
+            .rowEven:hover > td,
+            .rowOdd:hover > td {
+                background-color: var(--vscode-list-hoverBackground, var(--colorSubtleBackgroundHover));
+            }
+        }
+
+        .collectionView.disableHighlightOnHover &,
+        body.vscode-reduce-motion & {
+            .rowEven:hover:not(:active),
+            .rowOdd:hover:not(:active) {
+                background-color: transparent;
+                color: var(--colorNeutralForeground1);
+            }
         }
 
         /* Pressed fill; must stay after hover, both selectors have equal specificity. */
@@ -242,6 +253,11 @@
          * auto-generated names like `field1_1_field2_-1_field3_1` wrap inside
          * the cell instead of forcing horizontal scroll.
          */
+        .expandCell,
+        .nameCell {
+            cursor: pointer;
+        }
+
         .nameCell {
             word-break: break-all;
         }
@@ -308,19 +324,22 @@
 
         /*
          * Detail sub-row: the field list lives in a full-width card
-         * (`.indexDetailsCard`). The cell's generous left padding indents the
-         * card so its left edge lines up with the Name column content (past
-         * the chevron column). Tweak the `50px` left value if it drifts.
+         * (`.indexDetailsCard`). Keep the gutter inside the animated block so
+         * it collapses too, without changing the open card's alignment.
          */
         .fieldsDetailRow .fieldsDetailCell {
+            height: auto;
+            padding: 0;
+        }
+
+        .fieldsDetailContent {
             padding: 8px 8px 10px 50px;
         }
 
         .indexDetailsCard {
             width: 100%;
             box-sizing: border-box;
-            /* Uniform inner padding — the column alignment is handled by the
-               cell's left padding above, so the card itself stays symmetric. */
+            /* The animated wrapper handles column alignment; the card stays symmetric. */
             padding: 12px 16px 12px 16px;
             row-gap: 12px;
         }
@@ -344,9 +363,10 @@
             font-family: var(--fontFamilyMonospace);
         }
 
+        // Full badge color: the tinted badge leaves no contrast headroom for opacity, and the
+        // direction is sometimes a word (text, hashed, 2dsphere).
         .keyBadgeDir {
             margin-left: 6px;
-            opacity: 0.8;
         }
 
         // Present-only facts list (definition list).

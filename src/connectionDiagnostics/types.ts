@@ -41,7 +41,7 @@ export const extensionFindingCodes = [
 
 export type ExtensionFindingCode = (typeof extensionFindingCodes)[number];
 export type FindingCode = BuiltInFindingCode | ExtensionFindingCode;
-export type DiagnosticsEntryPoint = 'errorNode' | 'contextMenu' | 'commandPalette';
+export type DiagnosticsEntryPoint = 'errorNode' | 'contextMenu' | 'commandPalette' | 'clusterDashboard';
 
 /**
  * Existing telemetry IDs present when the panel opened, carried on every run event so a diagnosis

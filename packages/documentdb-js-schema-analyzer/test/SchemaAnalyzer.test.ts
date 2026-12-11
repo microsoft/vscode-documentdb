@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { DBRef, ObjectId, type Document, type WithId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 
 import { type JSONSchema, type JSONSchemaMap, type JSONSchemaRef } from '../src/JSONSchema.js';
@@ -64,6 +65,91 @@ describe('DocumentDB Schema Analyzer', () => {
         const descriptionField = schema.properties?.['description'] as JSONSchema | undefined;
         expect(descriptionField).toBeDefined();
         expect(descriptionField?.['x-occurrence']).toBeLessThan(sparseDocumentsArray.length);
+    });
+
+    describe('reserved field names', () => {
+        const reservedFieldNames = ['__proto__', 'constructor', 'toString', 'valueOf'] as const;
+
+        function createReservedFieldDocument(useSecondValues: boolean): WithId<Document> {
+            return {
+                _id: new ObjectId(),
+                nested: {
+                    ordinaryNested: useSecondValues ? 'second' : 'first',
+                    ...Object.fromEntries(
+                        reservedFieldNames.map((name, index) => [name, useSecondValues ? `${name}-${index}` : index]),
+                    ),
+                },
+                ...Object.fromEntries(reservedFieldNames.map((name) => [name, { ordinaryNested: `${name}-child` }])),
+            };
+        }
+
+        it('stores reserved names as enumerable own fields at every object level', () => {
+            const prototypeDescriptors = Object.getOwnPropertyDescriptors(Object.prototype);
+            const analyzer = SchemaAnalyzer.fromDocuments([
+                createReservedFieldDocument(false),
+                createReservedFieldDocument(true),
+            ]);
+            const schema = analyzer.getSchema();
+            const properties = schema.properties as JSONSchemaMap;
+            const nested = (properties['nested'] as JSONSchema).anyOf?.[0] as JSONSchema;
+            const nestedProperties = nested.properties as JSONSchemaMap;
+
+            expect(getPropertyNamesAtLevel(schema, [])).toEqual(
+                expect.arrayContaining(['_id', 'nested', ...reservedFieldNames]),
+            );
+            expect(getPropertyNamesAtLevel(schema, ['nested'])).toEqual(
+                expect.arrayContaining(['ordinaryNested', ...reservedFieldNames]),
+            );
+
+            for (const name of reservedFieldNames) {
+                expect(Object.getOwnPropertyDescriptor(properties, name)).toMatchObject({
+                    enumerable: true,
+                    configurable: true,
+                    writable: true,
+                });
+                expect(Object.getOwnPropertyDescriptor(nestedProperties, name)).toMatchObject({
+                    enumerable: true,
+                    configurable: true,
+                    writable: true,
+                });
+                expect((properties[name] as JSONSchema)['x-occurrence']).toBe(2);
+                const nestedProperty = nestedProperties[name] as JSONSchema;
+                expect(nestedProperty['x-occurrence']).toBe(2);
+                expect(nestedProperty.anyOf?.map((entry) => (entry as JSONSchema).type)).toEqual(['number', 'string']);
+                expect(nestedProperty.anyOf?.map((entry) => (entry as JSONSchema)['x-typeOccurrence'])).toEqual([1, 1]);
+            }
+
+            expect((nestedProperties['ordinaryNested'] as JSONSchema)['x-occurrence']).toBe(2);
+            expect(Object.getOwnPropertyDescriptors(Object.prototype)).toEqual(prototypeDescriptors);
+        });
+
+        it('follows stored reserved paths and rejects inherited placeholders', () => {
+            const analyzer = SchemaAnalyzer.fromDocument(createReservedFieldDocument(false));
+            const schema = analyzer.getSchema();
+
+            for (const name of reservedFieldNames) {
+                expect(getPropertyNamesAtLevel(schema, [name])).toEqual(['ordinaryNested']);
+            }
+
+            const ordinarySchema = SchemaAnalyzer.fromDocument({
+                _id: new ObjectId(),
+                ordinary: true,
+            }).getSchema();
+
+            for (const name of reservedFieldNames) {
+                expect(() => getPropertyNamesAtLevel(ordinarySchema, [name])).toThrow(
+                    `No properties found in the schema at path "${name}"`,
+                );
+            }
+
+            Object.defineProperty(ordinarySchema.properties, 'falseSchemaRef', {
+                value: false,
+                enumerable: true,
+            });
+            expect(() => getPropertyNamesAtLevel(ordinarySchema, ['falseSchemaRef'])).toThrow(
+                'No properties found in the schema at path "falseSchemaRef"',
+            );
+        });
     });
 
     it('detects all BSON types from flatDocument', () => {
@@ -271,6 +357,16 @@ describe('DocumentDB Schema Analyzer', () => {
 
             propertiesAtRoot = getPropertyNamesAtLevel(schema, ['history']);
             expect(propertiesAtRoot).toHaveLength(6);
+        });
+
+        it('with a dominant DBRef and later embedded object', () => {
+            const analyzer = SchemaAnalyzer.fromDocuments([
+                { _id: new ObjectId(), reference: new DBRef('items', new ObjectId()) },
+                { _id: new ObjectId(), reference: new DBRef('items', new ObjectId()) },
+                { _id: new ObjectId(), reference: { name: 'example' } },
+            ]);
+
+            expect(getPropertyNamesAtLevel(analyzer.getSchema(), ['reference'])).toEqual(['name']);
         });
     });
 

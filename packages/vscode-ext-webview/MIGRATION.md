@@ -8,7 +8,13 @@ changes; each is listed here with a copyable before/after.
 
 ## `0.10.x` → `0.11.0`
 
-The package is now **ESM-only**. No API, wire-protocol or behaviour changes.
+The package is now **ESM-only**, changing how consumers load it. The tRPC
+wire protocol is unchanged.
+
+This release also adds optional `panelViewType` to `WebviewControllerOptions`:
+it sets the VS Code-facing panel identifier independently of the `viewType`
+render key. Omitting it preserves the `react-webview-${viewType}` identifier.
+See [CHANGELOG.md](./CHANGELOG.md#0110) for the other release changes.
 
 - It declares `"type": "module"` and ships ES modules only. Import through the
   documented entry points (`.`, `./host`, `./webview`, `./react`); deep imports
@@ -16,13 +22,15 @@ The package is now **ESM-only**. No API, wire-protocol or behaviour changes.
 - CommonJS code can still `require()` it on Node.js 20.19 / 22.12 or later
   (`require(esm)`); the package has no top-level `await`. It declares
   `engines.node` `>=22.18.0`; VS Code 1.105 and later ship Node.js 22.19 or newer.
-  The exception is `./host` inside the VS Code extension host; see the next item.
-- **Unbundled CommonJS extensions must not `require()` `./host`.** It hangs the
+  The exception is `./host` inside older VS Code extension hosts; see the next item.
+- **Unbundled CommonJS extensions targeting older VS Code versions should use
+  `await import()` for `./host`.** On VS Code 1.109.0 and 1.115.0, `require()` hangs the
   extension host instead of throwing: VS Code resolves the module's
   `import 'vscode'` through an asynchronous loader hook that needs the main
   thread `require()` is blocking. Load it with `await import()` instead, move
-  the extension to ESM, or bundle it. Verified on VS Code 1.109.0 and 1.115.0;
-  unbundled ESM extensions and `import()` from CommonJS work. See
+  the extension to ESM, or bundle it. Synchronous `require()` succeeds on VS Code
+  1.123.0 (Linux and Windows); the first working version has not been established.
+  Unbundled ESM extensions and `import()` from CommonJS work on all three tested versions. See
   [Loading `./host`](./README.md#loading-host-in-the-extension-host).
 
   **Before (`0.10.x`, unbundled CommonJS):**
@@ -52,7 +60,7 @@ The package is now **ESM-only**. No API, wire-protocol or behaviour changes.
   compile under `node20` and `nodenext`. Under `node16`, `await import()` inside
   an async function also compiles. Use that dynamic import or convert the
   consumer to ESM (`.mts` or `"type": "module"`). These compiler modes do not
-  remove the `./host` runtime restriction above.
+  remove the older-VS-Code `./host` runtime restriction above.
 - Bundlers resolve it as before. `./host` imports `vscode` with a static
   `import`, so keep `vscode` external in the extension-host bundle.
 - Test runners: the host entry is no longer CommonJS, so a `vscode` alias in

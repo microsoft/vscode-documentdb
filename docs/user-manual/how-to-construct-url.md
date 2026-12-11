@@ -286,6 +286,8 @@ vscode://ms-azuretools.vscode-documentdb/connect?connectionString=mongodb%253A%2
 
 When you click a URL for the extension, the following process occurs:
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/url-link-flow_dark.png"><img src="images/url-link-flow.png" alt="Diagram of what happens when you open a vscode:// link for the DocumentDB extension for Visual Studio Code. A connect link confirms the target, always confirming a new saved connection; a connect/azure link signs in to Azure, finds the resource and reveals it in the Discovery view without saving it. Both then connect and open the Collection View, Cluster Dashboard or Interactive Shell, and stop if the connection fails or is cancelled." width="800" style="max-width:100%;height:auto;"></picture></p>
+
 1. **Activation**: The `vscode://` prefix tells the operating system to activate VS Code. The `ms-azuretools.vscode-documentdb` segment activates the **DocumentDB** extension.
 
 2. **Action routing**: The extension reads the action from the path. An unrecognized action is refused rather than guessed at, so a mistyped link never acts on parameters you did not intend for it.

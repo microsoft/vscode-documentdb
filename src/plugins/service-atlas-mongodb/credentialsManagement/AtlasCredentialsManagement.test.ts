@@ -178,7 +178,7 @@ describe('addAtlasCredential', () => {
         });
         const node = { id: 'discoveryView/atlas-mongodb' } as TreeElement;
 
-        const stored = await addAtlasCredential(context, context.discoveryService as AtlasDiscoveryService, node);
+        const stored = await addAtlasCredential(context, context.discoveryService, node);
 
         expect(stored).toBe(false);
         expect(mockOpenWebview).toHaveBeenCalledTimes(1);

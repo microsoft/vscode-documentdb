@@ -3,16 +3,33 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { callWithTelemetryAndErrorHandling, type IActionContext } from '@microsoft/vscode-azext-utils';
+import {
+    callWithTelemetryAndErrorHandling,
+    UserCancelledError,
+    type IActionContext,
+} from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
 import { randomUUID } from 'crypto';
 import * as vscode from 'vscode';
 import { type DeepLinkTelemetry } from '../../../deepLinks/deepLinkTelemetry';
 
+import { copyNamespaceReference } from '../../../commands/copyReference/copyReference';
 import { openCollectionViewInternal } from '../../../commands/openCollectionView/openCollectionView';
+import { ClustersClient, type ConnectionBinding } from '../../../documentdb/ClustersClient';
+import { getRetiredBindingReason } from '../../../documentdb/connectionBindingRetirement';
+import { registerConnectionSurface } from '../../../documentdb/connectionSurfaces';
+import {
+    ConnectionUnavailableError,
+    type ConnectionUnavailableReason,
+} from '../../../documentdb/ConnectionUnavailableError';
 import { API } from '../../../DocumentDBExperiences';
 import { ext } from '../../../extensionVariables';
+import { SettingsService } from '../../../services/SettingsService';
+import { settingsKeys } from '../../../settingsKeys';
+import { type ConnectionUnavailableMessage } from '../../_integration/connectionUnavailable';
+import { describeUnavailableConnection } from '../../_integration/describeUnavailableConnection';
 import { openAppWebview, type AppWebviewController } from '../../_integration/openAppWebview';
+import { guardBoundViewOperation } from '../boundViewOperations';
 import {
     CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS,
     type ClusterDashboardContextMenuContext,
@@ -75,6 +92,8 @@ export type ClusterDashboardWebviewConfigurationType = {
     /** Polling cadence of the live health tiles, in milliseconds. */
     refreshIntervalMs: number;
     feedbackPermitted?: boolean;
+    /** Applied only when the panel opens, like other webview configuration settings. */
+    disableHighlightOnHover?: boolean;
     /** Azure resource facts, when the cluster came from an Azure-backed tree node. */
     azure?: ClusterDashboardAzureInfo;
     /** Database selected from the tree when opening the dashboard, if any. */
@@ -99,10 +118,13 @@ export type ClusterDashboardWebviewConfigurationType = {
  * its panel, while a different database can remain open beside it.
  */
 const openPanels = new Map<string, OpenPanel>();
+const panelsBySession = new Map<string, OpenPanel>();
 
 interface OpenPanel {
     readonly controller: AppWebviewController<ClusterDashboardWebviewConfigurationType>;
     readonly config: ClusterDashboardWebviewConfigurationType;
+    readonly binding: ConnectionBinding;
+    readonly postUnavailable: (reason: ConnectionUnavailableReason) => void;
 }
 
 /**
@@ -118,6 +140,7 @@ type RowAction =
     | {
           readonly kind: 'treeCommand';
           readonly commandId: string;
+          readonly requiresBinding?: boolean;
           readonly invalidatesInventory?: boolean;
           readonly reportsBusy?: boolean;
       };
@@ -141,6 +164,7 @@ const ROW_ACTIONS: Readonly<Record<string, RowAction>> = {
     [CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteDatabase]: {
         kind: 'treeCommand',
         commandId: 'vscode-documentdb.command.dropDatabase',
+        requiresBinding: true,
         invalidatesInventory: true,
         reportsBusy: true,
     },
@@ -148,18 +172,15 @@ const ROW_ACTIONS: Readonly<Record<string, RowAction>> = {
         kind: 'treeCommand',
         commandId: 'vscode-documentdb.command.copyCollection',
     },
-    [CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.pasteCollection]: {
-        kind: 'treeCommand',
-        commandId: 'vscode-documentdb.command.pasteCollection',
-        invalidatesInventory: true,
-    },
     [CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.exportDocuments]: {
         kind: 'treeCommand',
         commandId: 'vscode-documentdb.command.exportDocuments',
+        requiresBinding: true,
     },
     [CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.importDocuments]: {
         kind: 'treeCommand',
         commandId: 'vscode-documentdb.command.importDocuments',
+        requiresBinding: true,
         // Import awaits the whole transfer before returning, and it changes the two figures
         // the dashboard puts on screen for that collection. Export does not, so it stays out.
         invalidatesInventory: true,
@@ -167,6 +188,7 @@ const ROW_ACTIONS: Readonly<Record<string, RowAction>> = {
     [CLUSTER_DASHBOARD_CONTEXT_MENU_COMMANDS.deleteCollection]: {
         kind: 'treeCommand',
         commandId: 'vscode-documentdb.command.dropCollection',
+        requiresBinding: true,
         invalidatesInventory: true,
         reportsBusy: true,
     },
@@ -195,6 +217,7 @@ function isContextMenuContext(value: unknown): value is ClusterDashboardContextM
     const context = value as Partial<ClusterDashboardContextMenuContext>;
     return (
         typeof context.clusterDashboardClusterId === 'string' &&
+        typeof context.clusterDashboardSessionId === 'string' &&
         typeof context.clusterDashboardDatabase === 'string' &&
         (context.clusterDashboardSelectedDatabase === undefined ||
             typeof context.clusterDashboardSelectedDatabase === 'string') &&
@@ -211,7 +234,7 @@ async function postInventoryChanged(panel: OpenPanel, databaseName: string): Pro
 }
 
 async function postNamespaceBusy(
-    panel: OpenPanel,
+    panel: Pick<OpenPanel, 'controller'>,
     databaseName: string,
     collectionName: string | undefined,
     operation: NamespaceBusyMessage['operation'],
@@ -233,7 +256,7 @@ async function postNamespaceBusy(
  * The menu command already runs on the host with everything it needs, so the work happens
  * here rather than being relayed to the webview and mutated back through tRPC. The dashboard
  * reads its inventory from the server, so a row is not a tree node; the node is found again
- * from the stable `clusterId` and handed to the tree's own command unchanged.
+ * from the stable `clusterId`. Bound commands receive the panel binding separately.
  */
 async function runRowAction(
     actionContext: IActionContext,
@@ -243,8 +266,27 @@ async function runRowAction(
 ): Promise<void> {
     const databaseName = menuContext.clusterDashboardDatabase;
     const collectionName = menuContext.clusterDashboardCollection;
-
     actionContext.telemetry.properties.namespaceLevel = collectionName === undefined ? 'database' : 'collection';
+    const retiredReason = getRetiredBindingReason(panel.binding);
+    if (retiredReason) {
+        if (action.kind === 'treeCommand' && action.commandId === 'vscode-documentdb.command.copyReference') {
+            // The retained row has enough information to copy without expanding the tree.
+            await copyNamespaceReference(actionContext, databaseName, collectionName);
+        } else {
+            const message: ConnectionUnavailableMessage = {
+                type: 'clusterDashboard.connectionUnavailable',
+                unavailable: describeUnavailableConnection(retiredReason).unavailable,
+            };
+            await panel.controller.panel.webview.postMessage(message);
+        }
+        return;
+    }
+
+    const assertCurrent = guardBoundViewOperation(panel.binding);
+    if (!ClustersClient.getBinding(panel.binding.clusterId)) {
+        throw new ConnectionUnavailableError(ClustersClient.getLatchReason(panel.binding.clusterId) ?? 'unreachable');
+    }
+    assertCurrent();
 
     if (action.kind === 'showCollections') {
         const message: ShowCollectionsMessage = { type: 'clusterDashboard.showCollections', databaseName };
@@ -257,20 +299,28 @@ async function runRowAction(
             return;
         }
 
-        await openCollectionViewInternal(actionContext, {
-            clusterId: panel.config.clusterId,
-            clusterDisplayName: panel.config.clusterDisplayName,
-            viewId: panel.config.viewId,
-            databaseName,
-            collectionName,
-            initialTab: action.initialTab,
-        });
+        await openCollectionViewInternal(
+            actionContext,
+            {
+                clusterId: panel.config.clusterId,
+                clusterDisplayName: panel.config.clusterDisplayName,
+                viewId: panel.config.viewId,
+                databaseName,
+                collectionName,
+                initialTab: action.initialTab,
+            },
+            { origin: panel.binding },
+        );
         return;
     }
 
     actionContext.telemetry.properties.namespaceCommand = action.commandId;
 
     const node = await resolveNamespaceNode(panel.config.viewId, panel.config.clusterId, databaseName, collectionName);
+    if (panel.controller.isDisposed) {
+        return;
+    }
+    assertCurrent();
 
     if (!node) {
         actionContext.telemetry.properties.failureReason = 'namespaceNodeNotFound';
@@ -288,15 +338,21 @@ async function runRowAction(
     }
 
     try {
+        if (panel.controller.isDisposed) {
+            return;
+        }
+        assertCurrent();
         await vscode.commands.executeCommand(action.commandId, node, null, {
             source: 'webview;clusterDashboard',
+            ...(action.requiresBinding ? { binding: panel.binding } : {}),
         });
 
-        if (action.invalidatesInventory) {
+        if (action.invalidatesInventory && !panel.controller.isDisposed) {
+            assertCurrent();
             await postInventoryChanged(panel, databaseName);
         }
     } finally {
-        if (action.reportsBusy) {
+        if (action.reportsBusy && !panel.controller.isDisposed && !getRetiredBindingReason(panel.binding)) {
             await postNamespaceBusy(panel, databaseName, collectionName, 'delete', false);
         }
     }
@@ -310,9 +366,7 @@ export function registerClusterDashboardContextMenuCommands(context: vscode.Exte
                     return;
                 }
 
-                const panel = openPanels.get(
-                    getPanelKey(menuContext.clusterDashboardClusterId, menuContext.clusterDashboardSelectedDatabase),
-                );
+                const panel = panelsBySession.get(menuContext.clusterDashboardSessionId ?? '');
                 if (!panel || panel.controller.isDisposed) {
                     return;
                 }
@@ -329,7 +383,18 @@ export function registerClusterDashboardContextMenuCommands(context: vscode.Exte
                         if (panel.config.journeyCorrelationId) {
                             actionContext.telemetry.properties.journeyCorrelationId = panel.config.journeyCorrelationId;
                         }
-                        await runRowAction(actionContext, action, panel, menuContext);
+                        try {
+                            await runRowAction(actionContext, action, panel, menuContext);
+                        } catch (error) {
+                            if (error instanceof ConnectionUnavailableError) {
+                                panel.postUnavailable(error.reason);
+                                return;
+                            }
+                            if (error instanceof UserCancelledError) {
+                                return;
+                            }
+                            throw error;
+                        }
                     },
                 );
             }),
@@ -339,7 +404,9 @@ export function registerClusterDashboardContextMenuCommands(context: vscode.Exte
 
 export function openClusterDashboardWebview(
     initialData: ClusterDashboardWebviewConfigurationType,
+    binding: ConnectionBinding,
     deepLink?: DeepLinkTelemetry,
+    _autoOpenOnConnect = false,
 ): AppWebviewController<ClusterDashboardWebviewConfigurationType> {
     const panelKey = getPanelKey(initialData.clusterId, initialData.selectedDatabaseName);
     const existingPanel = openPanels.get(panelKey);
@@ -350,24 +417,50 @@ export function openClusterDashboardWebview(
 
     // Assigned here rather than by the caller so a reveal of an existing panel cannot mint a
     // second id for the same session.
-    initialData = { ...initialData, dashboardSessionId: randomUUID() };
+    const dashboardSessionId = randomUUID();
+    initialData = {
+        ...initialData,
+        dashboardSessionId,
+        disableHighlightOnHover: SettingsService.getSetting<boolean>(settingsKeys.disableHighlightOnHover) ?? false,
+    };
 
     // Declared before `trpcContext` because that context closes over it, and assigned after,
     // because `openAppWebview` needs the context. `const` is not available for that ordering.
     // eslint-disable-next-line prefer-const
     let controller: AppWebviewController<ClusterDashboardWebviewConfigurationType>;
+
+    const describeUnavailable = (
+        reason: ConnectionUnavailableReason,
+    ): ReturnType<typeof describeUnavailableConnection> => {
+        return describeUnavailableConnection(getRetiredBindingReason(binding) ?? reason);
+    };
+    const postUnavailable = (reason: ConnectionUnavailableReason): void => {
+        const message: ConnectionUnavailableMessage = {
+            type: 'clusterDashboard.connectionUnavailable',
+            unavailable: describeUnavailable(reason).unavailable,
+        };
+        if (!controller.isDisposed) {
+            void controller.panel.webview.postMessage(message);
+        }
+    };
+
     const trpcContext: RouterContext = {
         ...deepLink,
         dbExperience: API.DocumentDB,
         webviewName: 'clusterDashboard',
         clusterId: initialData.clusterId,
+        binding,
+        describeUnavailable,
+        closeView: () => controller.dispose(),
         clusterDisplayName: initialData.clusterDisplayName,
         viewId: initialData.viewId,
         dashboardSessionId: initialData.dashboardSessionId,
         journeyCorrelationId: initialData.journeyCorrelationId,
         selectedDatabaseName: initialData.selectedDatabaseName,
         onNamespaceBusy: async (databaseName, collectionName, busy): Promise<void> => {
-            await postNamespaceBusy({ controller, config: initialData }, databaseName, collectionName, 'create', busy);
+            if (!controller.isDisposed) {
+                await postNamespaceBusy({ controller }, databaseName, collectionName, 'create', busy);
+            }
         },
     };
 
@@ -399,10 +492,31 @@ export function openClusterDashboardWebview(
         },
     });
 
-    openPanels.set(panelKey, { controller, config: initialData });
+    const panelEntry: OpenPanel = {
+        controller,
+        config: initialData,
+        binding,
+        postUnavailable,
+    };
+    openPanels.set(panelKey, panelEntry);
+    panelsBySession.set(dashboardSessionId, panelEntry);
     const session = initialData;
     trackDashboardLifetime(controller, (lifetime) => reportDashboardClosed(lifetime, session));
+    const registration = registerConnectionSurface({
+        clusterId: initialData.clusterId,
+        kind: 'clusterDashboard',
+        disable: (reason): void => {
+            registration.dispose();
+            if (openPanels.get(panelKey) === panelEntry) {
+                openPanels.delete(panelKey);
+            }
+            postUnavailable(reason);
+        },
+        dispose: () => controller.dispose(),
+    });
     controller.onDisposed(() => {
+        registration.dispose();
+        panelsBySession.delete(dashboardSessionId);
         if (openPanels.get(panelKey)?.controller === controller) {
             openPanels.delete(panelKey);
         }

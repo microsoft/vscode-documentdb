@@ -4,9 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { type FieldEntry } from '@documentdb-js/schema-analyzer';
-import { callWithTelemetryAndErrorHandling, type IActionContext } from '@microsoft/vscode-azext-utils';
+import {
+    callWithTelemetryAndErrorHandling,
+    UserCancelledError,
+    type IActionContext,
+} from '@microsoft/vscode-azext-utils';
 import * as vscode from 'vscode';
 import { z } from 'zod';
+import { ClustersClient } from '../../../documentdb/ClustersClient';
 import { ClusterSession } from '../../../documentdb/ClusterSession';
 import { ShellCommandIds } from '../../../documentdb/shell/constants';
 import { getConfirmationAsInSettings } from '../../../utils/dialogs/getConfirmation';
@@ -18,8 +23,14 @@ import {
     QueryGenerationType,
     type QueryGenerationContext,
 } from '../../../commands/llmEnhancedCommands/queryGenerationCommands';
+import { getBindingLifetimeSignal } from '../../../documentdb/connectionBindingRetirement';
 import { showConfirmationAsInSettings } from '../../../utils/dialogs/showConfirmation';
+import { type TablePage } from '../../../utils/documentGrid/types';
 
+import {
+    ConnectionUnavailableError,
+    type ConnectionUnavailableReason,
+} from '../../../documentdb/ConnectionUnavailableError';
 import { parseFindExpression } from '../../../documentdb/playground/parseFindExpression';
 import { Views } from '../../../documentdb/Views';
 import { ext } from '../../../extensionVariables';
@@ -36,7 +47,9 @@ import { escapeJsString } from '../../../utils/escapeJsString';
 import { toFieldCompletionItems } from '../../../utils/json/data-api/autocomplete/toFieldCompletionItems';
 import { readOnlyJsonDocumentProvider } from '../../../utils/readOnlyJsonDocumentProvider';
 import { type BaseRouterContext } from '../../_integration/appRouter';
+import { type ConnectionUnavailableResponse } from '../../_integration/connectionUnavailable';
 import { queryInsightsRouter } from './queryInsights/queryInsightsRouter';
+import { copyGridCell, gridCellAddressSchema } from './tableCellClipboard';
 
 export type RouterContext = BaseRouterContext & {
     sessionId: string;
@@ -65,7 +78,48 @@ export type RouterContext = BaseRouterContext & {
     viewId: string;
     databaseName: string;
     collectionName: string;
+    readonly describeUnavailable: (reason: ConnectionUnavailableReason) => ConnectionUnavailableResponse;
+    readonly closeView: () => void;
 };
+
+export async function runCollectionViewOperation<T>(
+    ctx: Pick<RouterContext, 'describeUnavailable'>,
+    operation: () => Promise<T>,
+): Promise<T | ConnectionUnavailableResponse> {
+    try {
+        return await operation();
+    } catch (error) {
+        if (error instanceof ConnectionUnavailableError) {
+            return ctx.describeUnavailable(error.reason);
+        }
+        throw error;
+    }
+}
+
+async function openBoundDocument(
+    ctx: RouterContext,
+    mode: 'add' | 'view' | 'edit',
+    documentId?: string,
+): Promise<void | ConnectionUnavailableResponse> {
+    return runCollectionViewOperation(ctx, async () => {
+        const session = ClusterSession.getSession(ctx.sessionId);
+        const epoch = session.getEpoch();
+        const client = await session.getClient();
+        session.assertCurrent(epoch, ctx.signal);
+        await vscode.commands.executeCommand(
+            'vscode-documentdb.command.internal.documentView.open',
+            {
+                clusterId: ctx.clusterId,
+                viewId: ctx.viewId,
+                databaseName: ctx.databaseName,
+                collectionName: ctx.collectionName,
+                documentId,
+                mode,
+            },
+            client.binding,
+        );
+    });
+}
 
 /**
  * Build a `db.getCollection('name').find(filter, project).sort(sort)` expression
@@ -231,162 +285,153 @@ export const collectionsViewRouter = router({
         )
         // procedure type
         .query(async ({ input, ctx }) => {
-            const myCtx = ctx as RouterContext;
-
-            // Track execution intent for telemetry
-            const executionIntent = input.executionIntent ?? 'pagination';
-
-            // run query
-            const session: ClusterSession = ClusterSession.getSession(myCtx.sessionId);
-            const size = await session.runFindQueryWithCache(
-                myCtx.databaseName,
-                myCtx.collectionName,
-                {
-                    filter: input.filter,
-                    project: input.project,
-                    sort: input.sort,
-                    skip: input.skip,
-                    limit: input.limit,
-                },
-                input.pageNumber,
-                input.pageSize,
-                executionIntent,
-            );
-
-            // Report execution intent for analytics
-            void callWithTelemetryAndErrorHandling('documentDB.query.executionIntent', (telemetryCtx) => {
-                telemetryCtx.errorHandling.suppressDisplay = true;
-                telemetryCtx.telemetry.properties.intent = executionIntent;
-                telemetryCtx.telemetry.measurements.pageNumber = input.pageNumber;
-                telemetryCtx.telemetry.measurements.documentCount = size;
-            });
-
-            if (executionIntent === 'initial' && !myCtx.signal?.aborted) {
-                recordSurveyActivityWithInvitation('dataBrowsing');
+            const myCtx = ctx as WithTelemetry<RouterContext>;
+            // First-page Find/Refresh successes require a database read, unlike out-of-window pagination.
+            if (
+                input.pageNumber === 1 &&
+                (input.executionIntent === 'initial' || input.executionIntent === 'refresh')
+            ) {
+                myCtx.actionContext.telemetry.properties.collectionSessionId = myCtx.sessionId;
             }
-            return { documentCount: size };
+            return runCollectionViewOperation(myCtx, async () => {
+                const executionIntent = input.executionIntent ?? 'pagination';
+                const session: ClusterSession = ClusterSession.getSession(myCtx.sessionId);
+                const size = await session.runFindQueryWithCache(
+                    myCtx.databaseName,
+                    myCtx.collectionName,
+                    {
+                        filter: input.filter,
+                        project: input.project,
+                        sort: input.sort,
+                        skip: input.skip,
+                        limit: input.limit,
+                    },
+                    input.pageNumber,
+                    input.pageSize,
+                    executionIntent,
+                    myCtx.signal,
+                );
+
+                void callWithTelemetryAndErrorHandling('documentDB.query.executionIntent', (telemetryCtx) => {
+                    telemetryCtx.errorHandling.suppressDisplay = true;
+                    telemetryCtx.telemetry.properties.intent = executionIntent;
+                    telemetryCtx.telemetry.measurements.pageNumber = input.pageNumber;
+                    telemetryCtx.telemetry.measurements.documentCount = size;
+                });
+
+                if (executionIntent === 'initial' && !myCtx.signal?.aborted) {
+                    recordSurveyActivityWithInvitation('dataBrowsing');
+                }
+                return { documentCount: size };
+            });
         }),
     getFieldCompletionData: publicProcedureWithTelemetry
         // procedure type
-        .query(({ ctx }) => {
+        .query(async ({ ctx }) => {
             const myCtx = ctx as RouterContext;
-
-            const session: ClusterSession = ClusterSession.getSession(myCtx.sessionId);
-
-            const fieldEntries: FieldEntry[] = session.getKnownFields();
-
-            return toFieldCompletionItems(fieldEntries);
+            return runCollectionViewOperation(myCtx, async () => {
+                const session = ClusterSession.getSession(myCtx.sessionId);
+                session.assertAvailable(myCtx.signal);
+                const fieldEntries: FieldEntry[] = session.getKnownFields();
+                return toFieldCompletionItems(fieldEntries);
+            });
         }),
     getCurrentPageAsTable: publicProcedureWithTelemetry
         // parameters
         .input(z.array(z.string()))
         // procedure type
-        .query(({ input, ctx }) => {
-            const myCtx = ctx as RouterContext;
-
-            const session: ClusterSession = ClusterSession.getSession(myCtx.sessionId);
-            const tableData = session.getCurrentPageAsTable(input);
-
-            return tableData;
+        .query(async ({ input, ctx }): Promise<TablePage | ConnectionUnavailableResponse> => {
+            const myCtx = ctx as WithTelemetry<RouterContext>;
+            return runCollectionViewOperation(myCtx, async () => {
+                const session = ClusterSession.getSession(myCtx.sessionId);
+                session.assertAvailable(myCtx.signal);
+                const page = session.getCurrentPageAsTable(input);
+                const { measurements } = myCtx.actionContext.telemetry;
+                measurements.rowCount = page.rows.length;
+                // Rows whose _id cannot be addressed exactly stay browsable but have no document actions.
+                measurements.rowsWithoutDocumentId = page.rows.filter((row) => row.documentId === undefined).length;
+                return page;
+            });
         }),
+    copyGridCell: publicProcedureWithTelemetry.input(gridCellAddressSchema).mutation(async ({ input, ctx }) => {
+        await copyGridCell((ctx as RouterContext).sessionId, input);
+    }),
     getCurrentPageAsTree: publicProcedureWithTelemetry
         // procedure type
-        .query(({ ctx }) => {
+        .query(async ({ ctx }) => {
             const myCtx = ctx as RouterContext;
-
-            const session: ClusterSession = ClusterSession.getSession(myCtx.sessionId);
-            const treeData = session.getCurrentPageAsTree();
-
-            return treeData;
+            return runCollectionViewOperation(myCtx, async () => {
+                const session = ClusterSession.getSession(myCtx.sessionId);
+                session.assertAvailable(myCtx.signal);
+                return session.getCurrentPageAsTree();
+            });
         }),
     getCurrentPageAsJson: publicProcedureWithTelemetry
         // procedure type
-        .query(({ ctx }) => {
+        .query(async ({ ctx }) => {
             const myCtx = ctx as RouterContext;
-
-            const session: ClusterSession = ClusterSession.getSession(myCtx.sessionId);
-            const jsonData = session.getCurrentPageAsJson();
-
-            return jsonData;
+            return runCollectionViewOperation(myCtx, async () => {
+                const session = ClusterSession.getSession(myCtx.sessionId);
+                session.assertAvailable(myCtx.signal);
+                return session.getCurrentPageAsJson();
+            });
         }),
     addDocument: publicProcedureWithTelemetry
         // procedure type
-        .mutation(({ ctx }) => {
-            const myCtx = ctx as RouterContext;
-
-            vscode.commands.executeCommand('vscode-documentdb.command.internal.documentView.open', {
-                clusterId: myCtx.clusterId,
-                viewId: myCtx.viewId,
-                databaseName: myCtx.databaseName,
-                collectionName: myCtx.collectionName,
-                mode: 'add',
-            });
-        }),
+        .mutation(({ ctx }) => openBoundDocument(ctx as RouterContext, 'add')),
     viewDocumentById: publicProcedureWithTelemetry
         // parameters
         .input(z.string())
         // procedure type
-        .mutation(({ input, ctx }) => {
-            const myCtx = ctx as RouterContext;
-
-            vscode.commands.executeCommand('vscode-documentdb.command.internal.documentView.open', {
-                clusterId: myCtx.clusterId,
-                viewId: myCtx.viewId,
-                databaseName: myCtx.databaseName,
-                collectionName: myCtx.collectionName,
-                documentId: input,
-                mode: 'view',
-            });
-        }),
+        .mutation(({ input, ctx }) => openBoundDocument(ctx as RouterContext, 'view', input)),
     editDocumentById: publicProcedureWithTelemetry
         // parameters
         .input(z.string())
         // procedure type
-        .mutation(({ input, ctx }) => {
-            const myCtx = ctx as RouterContext;
-
-            vscode.commands.executeCommand('vscode-documentdb.command.internal.documentView.open', {
-                clusterId: myCtx.clusterId,
-                viewId: myCtx.viewId,
-                databaseName: myCtx.databaseName,
-                collectionName: myCtx.collectionName,
-                documentId: input,
-                mode: 'edit',
-            });
-        }),
+        .mutation(({ input, ctx }) => openBoundDocument(ctx as RouterContext, 'edit', input)),
     deleteDocumentsById: publicProcedureWithTelemetry
         // parameters
         .input(z.array(z.string())) // stands for string[]
         // procedure type
         .mutation(async ({ input, ctx }) => {
             const myCtx = ctx as RouterContext;
+            return runCollectionViewOperation(myCtx, async () => {
+                const session = ClusterSession.getSession(myCtx.sessionId);
+                const epoch = session.getEpoch();
 
-            const confirmed = await getConfirmationAsInSettings(
-                l10n.t('Are you sure?'),
-                l10n.t('Delete {count} documents?', { count: input.length }) + '\n' + l10n.t('This cannot be undone.'),
-                'delete',
-            );
-
-            if (!confirmed) {
-                return false;
-            }
-
-            const session: ClusterSession = ClusterSession.getSession(myCtx.sessionId);
-            const acknowledged = await session.deleteDocuments(myCtx.databaseName, myCtx.collectionName, input);
-
-            if (acknowledged) {
-                showConfirmationAsInSettings(
-                    input.length > 1
-                        ? l10n.t('{countMany} documents have been deleted.', { countMany: input.length })
-                        : l10n.t('{countOne} document has been deleted.', { countOne: input.length }),
+                const confirmed = await getConfirmationAsInSettings(
+                    l10n.t('Are you sure?'),
+                    l10n.t('Delete {count} documents?', { count: input.length }) +
+                        '\n' +
+                        l10n.t('This cannot be undone.'),
+                    'delete',
                 );
-            } else {
-                void vscode.window.showErrorMessage(l10n.t('Failed to delete documents. Unknown error.'), {
-                    modal: true,
-                });
-            }
 
-            return acknowledged;
+                if (!confirmed || myCtx.signal?.aborted) {
+                    return false;
+                }
+
+                const acknowledged = await session.deleteDocuments(
+                    myCtx.databaseName,
+                    myCtx.collectionName,
+                    input,
+                    epoch,
+                );
+
+                if (acknowledged) {
+                    showConfirmationAsInSettings(
+                        input.length > 1
+                            ? l10n.t('{countMany} documents have been deleted.', { countMany: input.length })
+                            : l10n.t('{countOne} document has been deleted.', { countOne: input.length }),
+                    );
+                } else {
+                    void vscode.window.showErrorMessage(l10n.t('Failed to delete documents. Unknown error.'), {
+                        modal: true,
+                    });
+                }
+
+                return acknowledged;
+            });
         }),
     exportDocuments: publicProcedureWithTelemetry
         // parameters
@@ -402,6 +447,9 @@ export const collectionsViewRouter = router({
         //procedure type
         .query(async ({ input, ctx }) => {
             const myCtx = ctx as WithTelemetry<RouterContext>;
+            const session = ClusterSession.getSession(myCtx.sessionId);
+            const binding = session.getBinding();
+            const epoch = session.getEpoch();
 
             // TODO: remove the dependency on the tree node, in the end it was here only to show progress on the 'tree item'
             const collectionTreeNode = await findCollectionNodeInTree(
@@ -412,6 +460,7 @@ export const collectionsViewRouter = router({
             );
 
             if (collectionTreeNode) {
+                session.assertCurrent(epoch, myCtx.signal);
                 vscode.commands.executeCommand(
                     'vscode-documentdb.command.internal.exportDocuments',
                     collectionTreeNode,
@@ -424,6 +473,7 @@ export const collectionsViewRouter = router({
                             limit: input.limit,
                         },
                         source: 'webview;collectionView',
+                        binding,
                     },
                 );
             } else {
@@ -435,6 +485,9 @@ export const collectionsViewRouter = router({
 
     importDocuments: publicProcedureWithTelemetry.query(async ({ ctx }) => {
         const myCtx = ctx as WithTelemetry<RouterContext>;
+        const session = ClusterSession.getSession(myCtx.sessionId);
+        const binding = session.getBinding();
+        const epoch = session.getEpoch();
 
         // TODO: remove the dependency on the tree node, in the end it was here only to show progress on the 'tree item'
         const collectionTreeNode = await findCollectionNodeInTree(
@@ -445,8 +498,10 @@ export const collectionsViewRouter = router({
         );
 
         if (collectionTreeNode) {
+            session.assertCurrent(epoch, myCtx.signal);
             vscode.commands.executeCommand('vscode-documentdb.command.importDocuments', collectionTreeNode, null, {
                 source: 'webview;collectionView',
+                binding,
             });
         } else {
             myCtx.actionContext.telemetry.properties.failureReason = 'collectionNodeNotFound';
@@ -472,72 +527,95 @@ export const collectionsViewRouter = router({
         // handle generation request
         .query(async ({ input, ctx }) => {
             const generationCtx = ctx as RouterContext;
+            const binding = ClusterSession.getSession(generationCtx.sessionId).getBinding();
+            const signal = AbortSignal.any([
+                getBindingLifetimeSignal(binding),
+                ...(generationCtx.signal ? [generationCtx.signal] : []),
+            ]);
+            let cancellation: UserCancelledError | undefined;
 
             const result = await callWithTelemetryAndErrorHandling(
                 'vscode-documentdb.collectionView.generateQuery',
                 async (context: IActionContext) => {
-                    // Prepare query generation context
-                    const queryContext: QueryGenerationContext = {
-                        clusterId: generationCtx.clusterId,
-                        databaseName: generationCtx.databaseName,
-                        collectionName: generationCtx.collectionName,
-                        // For now, only handle Find queries
-                        targetQueryType: 'Find',
-                        naturalLanguageQuery: input.prompt,
-                        generationType: QueryGenerationType.SingleCollection,
-                    };
-
-                    // Generate query with LLM
-                    const generationResult = await generateQuery(context, queryContext);
-                    if (generationResult.generatedQuery === undefined) {
-                        const errorExplanation = generationResult.explanation
-                            ? generationResult.explanation.startsWith('Error:')
-                                ? generationResult.explanation.slice(6).trim()
-                                : generationResult.explanation
-                            : 'No detailed error message provided.';
-                        context.telemetry.properties.generationError = errorExplanation;
-                        throw new Error(l10n.t('Query generation failed with the error: {0}', errorExplanation));
-                    }
-
-                    // Parse the generated command
-                    // For now we only support find query
-                    let parsedCommand: {
-                        filter?: string;
-                        project?: string;
-                        sort?: string;
-                        skip?: number;
-                        limit?: number;
-                    };
-
                     try {
-                        parsedCommand = JSON.parse(generationResult.generatedQuery) as {
+                        // Prepare query generation context
+                        const queryContext: QueryGenerationContext = {
+                            binding,
+                            signal,
+                            databaseName: generationCtx.databaseName,
+                            collectionName: generationCtx.collectionName,
+                            // For now, only handle Find queries
+                            targetQueryType: 'Find',
+                            naturalLanguageQuery: input.prompt,
+                            generationType: QueryGenerationType.SingleCollection,
+                        };
+
+                        // Generate query with LLM
+                        const generationResult = await generateQuery(context, queryContext);
+                        if (generationResult.generatedQuery === undefined) {
+                            const errorExplanation = generationResult.explanation
+                                ? generationResult.explanation.startsWith('Error:')
+                                    ? generationResult.explanation.slice(6).trim()
+                                    : generationResult.explanation
+                                : 'No detailed error message provided.';
+                            context.telemetry.properties.generationError = errorExplanation;
+                            throw new Error(l10n.t('Query generation failed with the error: {0}', errorExplanation));
+                        }
+
+                        // Parse the generated command
+                        // For now we only support find query
+                        let parsedCommand: {
                             filter?: string;
                             project?: string;
                             sort?: string;
                             skip?: number;
                             limit?: number;
                         };
+
+                        try {
+                            parsedCommand = JSON.parse(generationResult.generatedQuery) as {
+                                filter?: string;
+                                project?: string;
+                                sort?: string;
+                                skip?: number;
+                                limit?: number;
+                            };
+                        } catch (error) {
+                            // Add error details to telemetry
+                            context.telemetry.properties.parseError =
+                                error instanceof Error ? error.name : 'UnknownError';
+                            context.telemetry.properties.parseErrorMessage =
+                                error instanceof Error ? error.message : String(error);
+
+                            throw new Error(
+                                l10n.t(
+                                    'Failed to parse generated query. Query generation provided an invalid response.',
+                                ),
+                            );
+                        }
+
+                        return {
+                            filter: parsedCommand.filter ?? input.currentQuery.filter,
+                            project: parsedCommand.project ?? input.currentQuery.project ?? '{  }',
+                            sort: parsedCommand.sort ?? input.currentQuery.sort ?? '{  }',
+                            skip: parsedCommand.skip ?? input.currentQuery.skip ?? 0,
+                            limit: parsedCommand.limit ?? input.currentQuery.limit ?? 0,
+                        };
                     } catch (error) {
-                        // Add error details to telemetry
-                        context.telemetry.properties.parseError = error instanceof Error ? error.name : 'UnknownError';
-                        context.telemetry.properties.parseErrorMessage =
-                            error instanceof Error ? error.message : String(error);
-
-                        throw new Error(
-                            l10n.t('Failed to parse generated query. Query generation provided an invalid response.'),
-                        );
+                        if (error instanceof ConnectionUnavailableError) {
+                            return generationCtx.describeUnavailable(error.reason);
+                        }
+                        if (error instanceof UserCancelledError) {
+                            cancellation = error;
+                        }
+                        throw error;
                     }
-
-                    return {
-                        filter: parsedCommand.filter ?? input.currentQuery.filter,
-                        project: parsedCommand.project ?? input.currentQuery.project ?? '{  }',
-                        sort: parsedCommand.sort ?? input.currentQuery.sort ?? '{  }',
-                        skip: parsedCommand.skip ?? input.currentQuery.skip ?? 0,
-                        limit: parsedCommand.limit ?? input.currentQuery.limit ?? 0,
-                    };
                 },
             );
 
+            if (cancellation) {
+                throw cancellation;
+            }
             if (!result) {
                 throw new Error(l10n.t('Query generation failed'));
             }
@@ -563,24 +641,24 @@ export const collectionsViewRouter = router({
      */
     viewRawExplainOutput: publicProcedureWithTelemetry.mutation(async ({ ctx }) => {
         const myCtx = ctx as RouterContext;
-        const { sessionId, databaseName, collectionName } = myCtx;
+        return runCollectionViewOperation(myCtx, async () => {
+            const { sessionId, databaseName, collectionName } = myCtx;
 
-        // Get ClusterSession
-        const session: ClusterSession = ClusterSession.getSession(sessionId);
+            const session = ClusterSession.getSession(sessionId);
+            session.assertAvailable(myCtx.signal);
 
-        // Get the cached execution stats (raw explain output)
-        const rawExplainOutput = session.getRawExplainOutput(databaseName, collectionName);
+            const rawExplainOutput = session.getRawExplainOutput(databaseName, collectionName);
 
-        if (!rawExplainOutput) {
-            throw new Error('No explain output available. Please run a query first.');
-        }
+            if (!rawExplainOutput) {
+                throw new Error('No explain output available. Please run a query first.');
+            }
 
-        // Pretty-print the JSON
-        const prettyJson = JSON.stringify(rawExplainOutput, null, 4);
+            const prettyJson = JSON.stringify(rawExplainOutput, null, 4);
 
-        await readOnlyJsonDocumentProvider.openDocument(l10n.t('Raw Explain Output'), prettyJson);
+            await readOnlyJsonDocumentProvider.openDocument(l10n.t('Raw Explain Output'), prettyJson);
 
-        return { success: true };
+            return { success: true };
+        });
     }),
 
     openQueryInPlayground: publicProcedureWithTelemetry
@@ -595,27 +673,41 @@ export const collectionsViewRouter = router({
         )
         .mutation(async ({ input, ctx }) => {
             const myCtx = ctx as WithTelemetry<RouterContext>;
+            return runCollectionViewOperation(myCtx, async () => {
+                const session = ClusterSession.getSession(myCtx.sessionId);
+                const epoch = session.getEpoch();
+                await session.getClient();
+                session.assertCurrent(epoch, myCtx.signal);
 
-            // ── Telemetry: activation source for cross-feature analytics ──
-            myCtx.actionContext.telemetry.properties.activationSource = 'collectionViewToolbar';
-            myCtx.actionContext.telemetry.properties.hasFilter =
-                input.filter && input.filter.replace(/\s/g, '') !== '{}' ? 'true' : 'false';
+                // ── Telemetry: activation source for cross-feature analytics ──
+                myCtx.actionContext.telemetry.properties.activationSource = 'collectionViewToolbar';
+                myCtx.actionContext.telemetry.properties.hasFilter =
+                    input.filter && input.filter.replace(/\s/g, '') !== '{}' ? 'true' : 'false';
 
-            const query = buildFindExpression(
-                myCtx.collectionName,
-                input.filter,
-                input.project,
-                input.sort,
-                input.skip,
-                input.limit,
-            );
+                const binding = session.getBinding();
+                const identity = ClustersClient.getLastVerifiedIdentity(myCtx.clusterId);
+                const query = buildFindExpression(
+                    myCtx.collectionName,
+                    input.filter,
+                    input.project,
+                    input.sort,
+                    input.skip,
+                    input.limit,
+                );
 
-            await vscode.commands.executeCommand('vscode-documentdb.command.playground.new.withContent', {
-                clusterId: myCtx.clusterId,
-                clusterDisplayName: myCtx.clusterDisplayName,
-                databaseName: myCtx.databaseName,
-                content: query,
-                viewId: myCtx.viewId,
+                await vscode.commands.executeCommand('vscode-documentdb.command.playground.new.withContent', {
+                    clusterId: myCtx.clusterId,
+                    clusterDisplayName: myCtx.clusterDisplayName,
+                    databaseName: myCtx.databaseName,
+                    content: query,
+                    viewId: myCtx.viewId,
+                    origin: {
+                        kind: 'binding',
+                        binding,
+                        entraIdentity: identity?.kind === 'entra' ? identity : undefined,
+                        signal: getBindingLifetimeSignal(binding),
+                    },
+                });
             });
         }),
 
@@ -631,25 +723,31 @@ export const collectionsViewRouter = router({
         )
         .mutation(async ({ input, ctx }) => {
             const myCtx = ctx as WithTelemetry<RouterContext>;
+            return runCollectionViewOperation(myCtx, async () => {
+                const session = ClusterSession.getSession(myCtx.sessionId);
+                const epoch = session.getEpoch();
+                await session.getClient();
+                session.assertCurrent(epoch, myCtx.signal);
 
-            // ── Telemetry: activation source for cross-feature analytics ──
-            myCtx.actionContext.telemetry.properties.activationSource = 'collectionViewToolbar';
+                // ── Telemetry: activation source for cross-feature analytics ──
+                myCtx.actionContext.telemetry.properties.activationSource = 'collectionViewToolbar';
 
-            const query = buildFindExpression(
-                myCtx.collectionName,
-                input.filter,
-                input.project,
-                input.sort,
-                input.skip,
-                input.limit,
-            );
+                const query = buildFindExpression(
+                    myCtx.collectionName,
+                    input.filter,
+                    input.project,
+                    input.sort,
+                    input.skip,
+                    input.limit,
+                );
 
-            await vscode.commands.executeCommand(ShellCommandIds.openWithInput, {
-                clusterId: myCtx.clusterId,
-                clusterDisplayName: myCtx.clusterDisplayName,
-                databaseName: myCtx.databaseName,
-                viewId: myCtx.viewId,
-                initialInput: query,
+                await vscode.commands.executeCommand(ShellCommandIds.openWithInput, {
+                    clusterId: myCtx.clusterId,
+                    clusterDisplayName: myCtx.clusterDisplayName,
+                    databaseName: myCtx.databaseName,
+                    viewId: myCtx.viewId,
+                    initialInput: query,
+                });
             });
         }),
 
@@ -737,4 +835,7 @@ export const collectionsViewRouter = router({
                 sample.measurements[`cat_${input.category}_src_${CompletionSources.CollectionView}`] = 1;
             });
         }),
+    closeView: publicProcedureWithTelemetry.mutation(({ ctx }) => {
+        (ctx as RouterContext).closeView();
+    }),
 });

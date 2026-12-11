@@ -3,6 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { type ResourceDefinition } from './taskServiceResourceTracking.js';
+
 export interface TaskLogger {
     appendLine(value: string): void;
     trace(message: string): void;
@@ -71,8 +73,19 @@ export function mergeStrings<T extends object>(defaults: T, overrides?: Partial<
     return merged;
 }
 
+/**
+ * Refuses resources the host cannot currently serve, such as a connection the user disconnected,
+ * by throwing. Returning normally admits them. Must be synchronous.
+ */
+export type TaskResourceAdmission = (resources: readonly ResourceDefinition[]) => void;
+
 export interface TaskOptions {
     logger?: TaskLogger;
     telemetry?: TaskTelemetryRunner;
     strings?: Partial<TaskStrings>;
+    /**
+     * Called by `Task.start()` with the task's used resources before it leaves Pending. A throw
+     * rejects `start()` and leaves the task Pending.
+     */
+    admitResources?: TaskResourceAdmission;
 }

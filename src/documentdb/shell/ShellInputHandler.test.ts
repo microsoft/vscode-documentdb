@@ -566,6 +566,51 @@ describe('ShellInputHandler', () => {
         });
     });
 
+    describe('restoreLine', () => {
+        it('should restore text and cursor without firing onBufferChange', () => {
+            let changeCount = 0;
+            const restoreHandler = new ShellInputHandler({
+                write: () => {},
+                onLine: () => {},
+                onInterrupt: () => {},
+                onContinuation: () => {},
+                onBufferChange: () => {
+                    changeCount++;
+                },
+            });
+
+            restoreHandler.restoreLine('abcdef', 2);
+            restoreHandler.handleInput('X');
+
+            expect(restoreHandler.getBuffer()).toBe('abXcdef');
+            expect(restoreHandler.getCursor()).toBe(3);
+            expect(changeCount).toBe(1);
+        });
+
+        it.each([
+            [-1, 0],
+            [99, 6],
+        ])('should clamp cursor %s to %s', (cursor, expected) => {
+            handler.restoreLine('abcdef', cursor);
+
+            expect(handler.getCursor()).toBe(expected);
+        });
+
+        it('should preserve multiline state and history', () => {
+            handler.handleInput('db.test.find({');
+            handler.handleInput('\r');
+
+            handler.restoreLine('})', 2);
+            expect(handler.isInMultiLineMode).toBe(true);
+            handler.handleInput('\r');
+            expect(lines).toEqual(['db.test.find({\n})']);
+
+            handler.resetLine();
+            handler.handleInput('\x1b[A');
+            expect(handler.getBuffer()).toBe('db.test.find({ })');
+        });
+    });
+
     describe('replaceText', () => {
         it('should replace text before cursor with new text', () => {
             handler.handleInput('address.ci');
@@ -874,10 +919,11 @@ describe('ShellInputHandler', () => {
             expect(handler.availableColumnsAfterCursor()).toBe(0);
         });
 
-        it('should keep available columns within the current row across widths and character classes', () => {
-            const samples = ['ascii'.repeat(50), '日本語'.repeat(50), '📦'.repeat(100), 'é'.repeat(100)];
+        it.each(Array.from({ length: 181 }, (_, index): number => index + 20))(
+            'should keep available columns within the current row across character classes at %i columns',
+            (columns): void => {
+                const samples = ['ascii'.repeat(50), '日本語'.repeat(50), '📦'.repeat(100), 'é'.repeat(100)];
 
-            for (let columns = 20; columns <= 200; columns++) {
                 for (const sample of samples) {
                     handler.resetLine();
                     handler.setPromptWidth(5);
@@ -893,8 +939,8 @@ describe('ShellInputHandler', () => {
                         expect([0, columns - 1]).toContain(handler.cursorColumn % columns);
                     }
                 }
-            }
-        });
+            },
+        );
     });
 
     describe('findHistorySuggestion', () => {

@@ -63,11 +63,11 @@ function makeContext(): IActionContext {
         errorHandling: { issueProperties: {} },
         ui: {} as never,
         valuesToMask: [],
-    } as unknown as IActionContext;
+    };
 }
 
 function makeNode(source: Record<string, unknown>): { source: Record<string, unknown> } {
-    return { source } as never;
+    return { source };
 }
 
 describe('editKubeconfig', () => {

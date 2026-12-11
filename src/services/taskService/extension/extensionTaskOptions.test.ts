@@ -5,8 +5,14 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { Task, TaskState, type TaskTelemetryContext } from '@microsoft/vscode-ext-tasks';
-import { extensionTaskTelemetryRunner } from './extensionTaskOptions';
+import {
+    Task,
+    TaskState,
+    type ResourceDefinition,
+    type ResourceTrackingTask,
+    type TaskTelemetryContext,
+} from '@microsoft/vscode-ext-tasks';
+import { createExtensionTaskOptions, extensionTaskTelemetryRunner } from './extensionTaskOptions';
 
 interface RecordedCall {
     eventName: string;
@@ -14,7 +20,16 @@ interface RecordedCall {
     error?: unknown;
 }
 
-const { recordedCalls } = vi.hoisted(() => ({ recordedCalls: [] as RecordedCall[] }));
+const { recordedCalls, latchReasons } = vi.hoisted(() => ({
+    recordedCalls: [] as RecordedCall[],
+    latchReasons: new Map<string, string>(),
+}));
+
+vi.mock('../../../documentdb/ClustersClient', () => ({
+    ClustersClient: {
+        getLatchReason: (clusterId: string): string | undefined => latchReasons.get(clusterId),
+    },
+}));
 
 // Mirrors callWithTelemetryAndErrorHandling: records the failure, then resolves with undefined.
 vi.mock('@microsoft/vscode-azext-utils', () => ({
@@ -73,5 +88,37 @@ describe('extensionTaskTelemetryRunner', () => {
         expect(recordedCalls).toEqual([{ eventName: 'taskService.taskInitialization', suppressDisplay: true, error }]);
         expect(task.getStatus()).toMatchObject({ state: TaskState.Failed, error });
         expect(work).not.toHaveBeenCalled();
+    });
+});
+
+describe('createExtensionTaskOptions resource admission', () => {
+    class ResourceTask extends Task implements ResourceTrackingTask {
+        public readonly type = 'test';
+        public readonly name = 'Resource Task';
+
+        constructor(private readonly resources: ResourceDefinition[]) {
+            super(createExtensionTaskOptions());
+        }
+
+        public getUsedResources(): ResourceDefinition[] {
+            return this.resources;
+        }
+
+        protected async doWork(): Promise<void> {}
+    }
+
+    it('refuses to start a task on a latched cluster with the latch reason', async () => {
+        const task = new ResourceTask([{ databaseName: 'unscoped' }, { clusterId: 'latched-cluster' }]);
+        latchReasons.set('latched-cluster', 'connectionRemoved');
+
+        try {
+            await expect(task.start()).rejects.toMatchObject({
+                name: 'ConnectionUnavailableError',
+                reason: 'connectionRemoved',
+            });
+            expect(task.getStatus().state).toBe(TaskState.Pending);
+        } finally {
+            latchReasons.clear();
+        }
     });
 });

@@ -1,0 +1,108 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: 460px 200px 1fr;
+    grid-template-rows: auto auto auto;
+    row-gap: 64px;
+    align-items: center;
+  }
+  #tenants { grid-column: 1; grid-row: 1 / 4; align-self: center; }
+  #tree { grid-column: 3; grid-row: 1; }
+  #toast { grid-column: 3; grid-row: 2; }
+  #output { grid-column: 3; grid-row: 3; }
+  .ico { width: 34px; height: 34px; flex: 0 0 auto; color: var(--body); display: inline-grid; place-items: center; }
+  .ico svg { width: 34px; height: 34px; }
+  .acct { display: flex; flex-direction: column; gap: 4px; }
+  .trow { display: flex; align-items: center; gap: 16px; padding: 18px 0; }
+  .trow + .trow { border-top: 2px solid var(--line); }
+  .trow .name { font-size: 28px; color: var(--title); }
+  .tree .node { display: flex; align-items: center; gap: 14px; font-size: 28px; color: var(--title); padding: 8px 0; }
+  .tree .node.l1 { padding-left: 44px; }
+  .tree .tw { width: 26px; height: 26px; color: var(--muted); flex: 0 0 auto; }
+  .tree .tw svg { width: 26px; height: 26px; display: block; }
+  .toast-body { display: flex; gap: 18px; align-items: flex-start; }
+  .toast-body .wicon { width: 38px; height: 38px; flex: 0 0 auto; color: #c27c0e; margin-top: 2px; }
+  body.dark .toast-body .wicon { color: var(--warn); }
+  .toast-body .wicon svg { width: 38px; height: 38px; }
+  .toast-msg { font-size: 27px; color: var(--title); }
+  .btns { display: flex; justify-content: flex-end; margin-top: 20px; }
+  .btn {
+    display: inline-flex; align-items: center; padding: 10px 26px; border-radius: 10px;
+    font-size: 25px; font-weight: 600; background: var(--brand); color: #fff;
+  }
+  .out-head { display: flex; align-items: center; gap: 24px; }
+  .tab { font-size: 22px; font-weight: 600; letter-spacing: 0.08em; color: var(--title); border-bottom: 3px solid var(--brand); padding-bottom: 4px; }
+  .channel { margin-left: auto; font-size: 22px; color: var(--title); border: 2px solid var(--key-border); border-radius: 8px; padding: 2px 14px; }
+  .logline { font-family: 'Cascadia Mono', 'Cascadia Code', Consolas, monospace; font-size: 22px; line-height: 1.45; color: var(--code-text); }
+  .logline .lvl { color: #a15c00; font-weight: 600; }
+  body.dark .logline .lvl { color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="grid">
+    <div class="card" id="tenants">
+      <div class="card-head">
+        <span class="ico"><i data-icon="user"></i></span>
+        <div class="acct"><span class="eyebrow">Azure account</span><span>user@contoso.com</span></div>
+      </div>
+      <div class="card-body" style="padding-top:8px;padding-bottom:8px">
+        <div class="trow" id="t-ok">
+          <span class="ico" id="org1"></span><span class="name grow">Experiments</span><span class="chip ok">Listed</span>
+        </div>
+        <div class="trow" id="t-fail">
+          <span class="ico" id="org2"></span><span class="name grow">Production</span><span class="chip stop">Skipped</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="tree">
+      <div class="card-head between"><span>Service Discovery</span><span class="chip ok">Still shown</span></div>
+      <div class="card-body tree">
+        <div class="node"><span class="tw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+          <span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.6 3.5h4.2L7.6 20.5H2.8z"/><path d="M14.6 6.6l6.6 13.9H8.9l4.1-1.2-2.1-3.1z"/></svg></span>Azure DocumentDB</div>
+        <div class="node l1"><span class="tw chev"></span><span class="ico sub"></span>Demos</div>
+        <div class="node l1"><span class="tw chev"></span><span class="ico sub"></span>TestRuns</div>
+      </div>
+    </div>
+
+    <div class="card" id="toast">
+      <div class="card-body">
+        <div class="toast-body"><span class="wicon"><i data-icon="warn"></i></span>
+          <div class="toast-msg">Some Azure accounts or tenants could not be listed,<br>so some subscriptions may be missing.</div></div>
+        <div class="btns"><span class="btn" id="b-out">Show Output</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="output">
+      <div class="card-head out-head"><span class="tab">OUTPUT</span><span class="channel">DocumentDB</span></div>
+      <div class="card-body">
+        <div class="logline"><span class="lvl">[warning]</span> Skipped an Azure tenant because its subscriptions could not be listed.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const org = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="6.5" r="2.8"/><circle cx="5" cy="13.5" r="2.4"/><circle cx="19" cy="13.5" r="2.4"/><path d="M7.5 13.5c.6-2.3 2.4-3.6 4.5-3.6s3.9 1.3 4.5 3.6M1.5 21c.4-2.2 1.8-3.4 3.5-3.4s3.1 1.2 3.5 3.4M15.5 21c.4-2.2 1.8-3.4 3.5-3.4s3.1 1.2 3.5 3.4"/></svg>';
+  const sub = '<svg viewBox="0 0 18 18"><path d="M13.56,7.19a2.07,2.07,0,0,0,0-2.93L10,.69a2.06,2.06,0,0,0-2.92,0L3.52,4.26a2.09,2.09,0,0,0,0,2.93l3,3a.61.61,0,0,1,.17.41v5.52a.7.7,0,0,0,.2.5l1.35,1.35a.45.45,0,0,0,.66,0l1.31-1.31.77-.77a.26.26,0,0,0,0-.38l-.55-.56a.29.29,0,0,1,0-.42l.55-.56a.26.26,0,0,0,0-.38L10.4,13a.28.28,0,0,1,0-.41L11,12a.26.26,0,0,0,0-.38l-.77-.78v-.28Zm-5-5.64A1.18,1.18,0,1,1,7.37,2.73,1.17,1.17,0,0,1,8.54,1.55Z" fill="#ffc412"/><rect x="5.69" y="5.45" width="5.86" height="0.69" rx="0.32" fill="#ff9300" opacity="0.75"/><rect x="5.69" y="6.57" width="5.86" height="0.69" rx="0.32" fill="#ff9300" opacity="0.75"/></svg>';
+  const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  document.querySelectorAll('#org1, #org2').forEach((e) => (e.innerHTML = org));
+  document.querySelectorAll('.ico.sub').forEach((e) => (e.innerHTML = sub));
+  document.querySelectorAll('.tw.chev').forEach((e) => (e.innerHTML = chev));
+  Kit.draw(() => {
+    const a = Kit.anchor('#t-ok', 'right', 46, 0), ta = Kit.anchor('#tree', 'left', -18, 0);
+    Kit.arrow(a, ta, { via: [a[0] + 110, a[1]], via2: [ta[0] - 110, ta[1]], style: 'ok' });
+    const b = Kit.anchor('#t-fail', 'right', 46, 0), tb = Kit.anchor('#toast', 'left', -18, 0);
+    Kit.arrow(b, tb, { via: [b[0] + 110, b[1]], via2: [tb[0] - 110, tb[1]] });
+    const s = Kit.anchor('#b-out', 'bottom', 0, 14), o = Kit.anchor('#output', 'top', 0, -14);
+    Kit.arrow(s, [s[0], o[1]], { style: 'brand', width: 8, head: 26 });
+  });
+</script>
+</body>
+</html>

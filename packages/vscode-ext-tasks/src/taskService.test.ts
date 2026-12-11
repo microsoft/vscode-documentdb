@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type TaskLogger, type TaskOptions, type TaskTelemetryContext, type TaskTelemetryRunner } from './taskHost.js';
 import { createTaskService, isTerminalState, Task, TaskState, type TaskStatus } from './taskService.js';
+import { type ResourceDefinition, type ResourceTrackingTask } from './taskServiceResourceTracking.js';
 
 const TaskService = createTaskService();
 
@@ -463,6 +464,72 @@ describe('TaskService retention of finished tasks', () => {
 
     it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('rejects maxFinishedTasks = %s', (value) => {
         expect(() => createTaskService({ maxFinishedTasks: value })).toThrow(RangeError);
+    });
+});
+
+describe('TaskService resource leases and admission', () => {
+    class ResourceTask extends Task implements ResourceTrackingTask {
+        public readonly type = 'resource-test';
+        public readonly name = 'Resource Task';
+
+        constructor(
+            private readonly resources: ResourceDefinition[],
+            options?: TaskOptions,
+        ) {
+            super(options);
+        }
+
+        public getUsedResources(): ResourceDefinition[] {
+            return this.resources;
+        }
+
+        protected async doWork(): Promise<void> {}
+    }
+
+    const resource: ResourceDefinition = { clusterId: 'cluster', databaseName: 'database', collectionName: 'collection' };
+
+    it('exposes active resource leases to collection and connection conflict queries until disposed', () => {
+        const service = createTaskService();
+        const lease = service.acquireResourceLease(resource, 'Export documents');
+
+        expect(service.getConflictingTasks(resource)).toEqual([
+            expect.objectContaining({ taskName: 'Export documents', taskType: 'resource-lease' }),
+        ]);
+        expect(service.getConflictingTasks({ clusterId: 'cluster' })).toHaveLength(1);
+        expect(service.getConflictingTasks({ ...resource, collectionName: 'other-collection' })).toEqual([]);
+        expect(service.findConflictingTasksForConnections(['cluster'])).toHaveLength(1);
+        expect(service.findConflictingTasksForConnections(['other-cluster'])).toEqual([]);
+
+        lease.dispose();
+        lease.dispose();
+
+        expect(service.getConflictingTasks({ clusterId: 'cluster' })).toEqual([]);
+        expect(service.findConflictingTasksForConnections(['cluster'])).toEqual([]);
+    });
+
+    it('refuses registration, leases and start when the host admission hook throws', async () => {
+        const refused = new Set<string>();
+        const admitResources = (resources: readonly ResourceDefinition[]): void => {
+            const blocked = resources.find((r) => r.clusterId && refused.has(r.clusterId));
+            if (blocked) {
+                throw new Error(`refused ${blocked.clusterId}`);
+            }
+        };
+        const service = createTaskService({ admitResources });
+        const task = new ResourceTask([resource], { admitResources });
+        refused.add('cluster');
+
+        expect(() => service.registerTask(task)).toThrow('refused cluster');
+        expect(service.getTask(task.id)).toBeUndefined();
+        expect(() => service.acquireResourceLease(resource, 'Blocked transfer')).toThrow('refused cluster');
+        expect(service.getConflictingTasks(resource)).toEqual([]);
+
+        refused.delete('cluster');
+        service.registerTask(task);
+        refused.add('cluster');
+
+        await expect(task.start()).rejects.toThrow('refused cluster');
+        expect(task.getStatus().state).toBe(TaskState.Pending);
     });
 });
 

@@ -98,7 +98,7 @@ function fakeMemento(): vscode.Memento {
             }
             return Promise.resolve();
         },
-    } as unknown as vscode.Memento;
+    };
 }
 
 function fakeSecretStorage(seed: Record<string, string>): vscode.SecretStorage {
@@ -1059,7 +1059,7 @@ describe('QuickStartService — WI-2d registry-driven reconcile (multi-instance)
         ext.secretStorage = {
             ...fakeSecretStorage({}),
             store: () => Promise.reject(new Error('keyring unavailable')),
-        } as unknown as vscode.SecretStorage;
+        };
         ext.context = fakeContext(fakeMemento());
         const service = new QuickStartServiceImpl(
             reconcileRuntime({
@@ -1398,7 +1398,7 @@ describe('QuickStartService — WI-2d registry-driven reconcile (multi-instance)
                 inspectContainer: vi.fn((id: string) =>
                     Promise.resolve(inspect[id]),
                 ) as unknown as IContainerRuntime['inspectContainer'],
-                isDockerReady: isDockerReady as unknown as IContainerRuntime['isDockerReady'],
+                isDockerReady: isDockerReady,
             }),
         );
 
@@ -1979,7 +1979,7 @@ describe('QuickStartService — WI-2d registry-driven reconcile (multi-instance)
                                 ? { outcome: 'ready', daemonReachable: true }
                                 : { outcome: 'diagnosed', daemonReachable: false },
                         ),
-                    ) as unknown as IContainerRuntime['isDockerReady'],
+                    ),
             }),
         );
 
@@ -2431,7 +2431,7 @@ describe('QuickStartService — WI-2e-1 provision RR4 volume-wipe gate', () => {
             pullImage: opts.pullImage ?? vi.fn().mockResolvedValue(undefined),
             // Fails so a test stops right after the wipe point without driving the readiness wait.
             createAndRunContainer: vi.fn().mockRejectedValue(new Error('docker run failed')),
-        } as unknown as Partial<IContainerRuntime>);
+        });
     }
 
     async function drain(gen: AsyncGenerator<unknown>): Promise<void> {

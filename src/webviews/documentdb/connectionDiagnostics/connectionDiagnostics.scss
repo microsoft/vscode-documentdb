@@ -8,3 +8,9 @@
 body {
     padding: 0;
 }
+
+body.vscode-reduce-motion {
+    --status-list-row-hover-background: transparent;
+    --status-list-row-hover-outline: transparent;
+    --status-list-row-hover-transition: 0.01ms;
+}

@@ -5,12 +5,15 @@
 
 import { callWithTelemetryAndErrorHandling } from '@microsoft/vscode-azext-utils';
 import {
+    type ResourceDefinition,
     type TaskOptions,
     type TaskStrings,
     type TaskTelemetryContext,
     type TaskTelemetryRunner,
 } from '@microsoft/vscode-ext-tasks';
 import * as vscode from 'vscode';
+import { ClustersClient } from '../../../documentdb/ClustersClient';
+import { ConnectionUnavailableError } from '../../../documentdb/ConnectionUnavailableError';
 import { ext } from '../../../extensionVariables';
 
 export const extensionTaskTelemetryRunner: TaskTelemetryRunner = <T>(
@@ -25,6 +28,22 @@ export const extensionTaskTelemetryRunner: TaskTelemetryRunner = <T>(
         }
         return callback(context);
     });
+
+/**
+ * Refuses work on a cluster whose connection is latched (for example, the user disconnected it or
+ * its credentials were rejected) until the user recovers it.
+ */
+export function admitExtensionResources(resources: readonly ResourceDefinition[]): void {
+    for (const resource of resources) {
+        if (!resource.clusterId) {
+            continue;
+        }
+        const reason = ClustersClient.getLatchReason(resource.clusterId);
+        if (reason) {
+            throw new ConnectionUnavailableError(reason);
+        }
+    }
+}
 
 export function getExtensionTaskStrings(): TaskStrings {
     return {
@@ -49,5 +68,6 @@ export function createExtensionTaskOptions(): TaskOptions {
         logger: ext.outputChannel,
         telemetry: extensionTaskTelemetryRunner,
         strings: getExtensionTaskStrings(),
+        admitResources: admitExtensionResources,
     };
 }

@@ -14,7 +14,10 @@ import { type ComponentPropsWithoutRef, type ReactNode, type Ref } from 'react';
  */
 export type StatusListItemStatus = 'pending' | 'active' | 'done' | 'error' | 'warning' | 'skipped';
 
-export interface StatusListProps extends ComponentPropsWithoutRef<'div'> {
+/** Which interactions highlight a whole status row, independently of its controls' focus indicators. */
+export type StatusListRowHighlight = 'none' | 'hover' | 'focus' | 'hover-and-focus';
+
+export interface StatusListProps extends Omit<ComponentPropsWithoutRef<'div'>, 'role'> {
     /** Accessible name of the list. */
     readonly ariaLabel: string;
     /**
@@ -23,17 +26,16 @@ export interface StatusListProps extends ComponentPropsWithoutRef<'div'> {
      */
     readonly statusLabels?: Partial<Record<StatusListItemStatus, string>>;
     /**
-     * Shade the row under the pointer, and the row whose control has keyboard focus, with Fluent's
-     * subtle `colorNeutralBackground2` (VS Code's alternating-row colour). Turn it on when rows carry
-     * an `aside` far from their label, so the eye can follow a row across a wide list. Off by
-     * default; the layout is the same either way.
+     * When to highlight a row: on pointer hover, when a control inside it has visible keyboard
+     * focus, or on either trigger. Defaults to `none`. Controls keep their own focus indicators
+     * in every mode.
      */
-    readonly highlightRowsOnHover?: boolean;
+    readonly rowHighlight?: StatusListRowHighlight;
     /** `StatusListItem` rows. */
     readonly children: ReactNode;
 }
 
-export interface StatusListItemProps extends ComponentPropsWithoutRef<'div'> {
+export interface StatusListItemProps extends Omit<ComponentPropsWithoutRef<'div'>, 'role'> {
     readonly label: ReactNode;
     readonly status: StatusListItemStatus;
     /**
@@ -58,7 +60,7 @@ export interface StatusListItemProps extends ComponentPropsWithoutRef<'div'> {
      * A short value at the end of the label line, for example a duration in a `Badge`. It stays on
      * one line and the label wraps before it does. Named after `TreeItemLayout`'s `aside` slot. The
      * package formats nothing: units, rounding and locale belong to the consumer. In a wide list,
-     * pair it with `StatusList`'s `highlightRowsOnHover`.
+     * pair it with `StatusList`'s `rowHighlight` to help readers follow the row.
      */
     readonly aside?: ReactNode;
 }

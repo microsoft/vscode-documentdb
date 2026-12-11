@@ -24,9 +24,9 @@ Usage:
 
 jobs.json: a "src" folder, an "out" folder (both relative to the jobs file), an optional "theme"
 ("light" or "dark"; --theme overrides it) and one entry per image with optional keys: scale, pad,
-pad_color, radius, mode ("frame" or "panels"), panels, badges, legend, arrows.
+pad_color, radius, mode ("frame" or "panels"), panels, badges, legend, arrows, boxes, crop.
 A complete, working example is ../references/example-jobs.json.
-All coordinates (badges, panels, arrows) are in SOURCE pixels of the original capture.
+All coordinates (badges, panels, arrows, boxes, crop) are in SOURCE pixels of the original capture.
 """
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import numpy as np
@@ -172,6 +172,23 @@ def arrow(canvas, pts, width=6, head=22, color=BLUE):
     canvas.alpha_composite(layer)
 
 
+def highlight_box(canvas, box, width=4, radius=10, color=BLUE, inset=6):
+    """Rounded outline around a group of UI items (canvas px), with a thin white halo.
+    inset grows the box outward so the outline sits in the gap around the items."""
+    x0, y0, x1, y1 = box
+    x0, y0, x1, y1 = x0 - inset, y0 - inset, x1 + inset, y1 + inset
+    w, h = canvas.size
+    layer = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
+    ImageDraw.Draw(layer).rounded_rectangle((x0 * SS, y0 * SS, x1 * SS, y1 * SS), radius * SS,
+                                            outline=color + (255,), width=width * SS)
+    layer = layer.resize((w, h), Image.LANCZOS)
+    halo = layer.getchannel("A").filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1))
+    white = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    white.putalpha(halo)
+    canvas.alpha_composite(white)
+    canvas.alpha_composite(layer)
+
+
 def draw_legend(canvas, x, y, total_w, hgt, items, gap=24):
     """White Fluent cards under the screenshot: badge + text (Segoe UI 24, bold segments)."""
     n = len(items)
@@ -228,11 +245,20 @@ def opaque(img):
     return img
 
 
-def frame(src, dst, scale=BASE_SCALE, badges=(), legend=None, pad=0, pad_color=None, arrows=(), radius=RADIUS):
+def frame(src, dst, scale=BASE_SCALE, badges=(), legend=None, pad=0, pad_color=None, arrows=(), radius=RADIUS,
+          boxes=(), crop=None):
     """Standard layout: whole capture as one card, centred on a 1920 wide background.
-    radius: card corner radius; match it to an illustration's own rounded panel."""
+    radius: card corner radius; match it to an illustration's own rounded panel.
+    boxes: highlight outlines [x0, y0, x1, y1] in source px. crop: [x0, y0, x1, y1] (exclusive
+    end) applied to the capture first; other coordinates stay in uncropped source px."""
     check_upscale(src, scale)
     img = opaque(Image.open(src).convert("RGBA"))
+    if crop:
+        cx, cy = crop[0], crop[1]
+        img = img.crop(tuple(crop))
+        badges = [(x - cx, y - cy, l) for x, y, l in badges]
+        arrows = [[(x - cx, y - cy) for x, y in a] for a in arrows]
+        boxes = [(x0 - cx, y0 - cy, x1 - cx, y1 - cy) for x0, y0, x1, y1 in boxes]
     if pad:   # extend tight crops with the capture's own background colour (l, t, r, b)
         p = (pad,) * 4 if isinstance(pad, int) else tuple(pad)
         bgc = tuple(pad_color) + (255,) if pad_color else img.getpixel((img.width - 2, img.height - 2))
@@ -241,6 +267,7 @@ def frame(src, dst, scale=BASE_SCALE, badges=(), legend=None, pad=0, pad_color=N
         img = ext
         badges = [(x + p[0], y + p[1], l) for x, y, l in badges]
         arrows = [[(x + p[0], y + p[1]) for x, y in a] for a in arrows]
+        boxes = [(x0 + p[0], y0 + p[1], x1 + p[0], y1 + p[1]) for x0, y0, x1, y1 in boxes]
     w, h = round(img.width * scale), round(img.height * scale)
     if w > CANVAS_W - 2 * MARGIN:
         warn(f"{os.path.basename(src)} is {w} px wide after scaling; it touches or exceeds the {CANVAS_W} px canvas")
@@ -257,6 +284,8 @@ def frame(src, dst, scale=BASE_SCALE, badges=(), legend=None, pad=0, pad_color=N
                                              radius * SS, outline=(0, 0, 0, 30), width=2 * SS)
     canvas.alpha_composite(border.resize((cw, ch), Image.LANCZOS))
     to_c = lambda x, y: (ox + x * scale, oy + y * scale)
+    for x0, y0, x1, y1 in boxes:
+        highlight_box(canvas, (*to_c(x0, y0), *to_c(x1, y1)))
     for pts in arrows:
         arrow(canvas, [to_c(*q) for q in pts])
     for sx, sy, label in badges:

@@ -58,17 +58,11 @@ const ATTW = '@arethetypeswrong/cli@0.18.5';
 // CommonJS probe), but TypeScript's node16 CommonJS resolution reports it as dynamic-import-only.
 const ACCEPTED_ATTW_PROBLEMS = new Set(['CJSResolvesToESM']);
 
-// Fluent UI cannot be loaded by plain Node: @fluentui/react-components resolves to CommonJS with
-// no detectable named exports, and @fluentui/react-icons' ESM build uses extensionless imports.
-// The package README documents inlining it in test runners instead. Errors may name a resolved
-// Windows path, hence `[\\/]`.
-const EXPECTED_NODE_LOAD_FAILURES = {
-    '@microsoft/vscode-ext-webview-fluentui': /@fluentui[\\/]/,
-    '@microsoft/vscode-ext-webview-fluentui/components': /@fluentui[\\/]/,
-};
-
-// Inline packages whose host entries import `vscode`, and Fluent UI for the reason above.
-const CONTROL_INLINE = ['@microsoft/vscode-ext-webview', '@microsoft/vscode-ext-webview-fluentui'];
+// Packages the Vitest probe inlines. The control set holds packages whose host entry has a bare
+// `import 'vscode'` that only reaches the alias when inlined. The extension's locked Fluent and
+// icons versions load natively in Node, so vscode-ext-webview-fluentui is left to Node. Older
+// supported peers may need inlining; see the package README.
+const CONTROL_INLINE = ['@microsoft/vscode-ext-webview'];
 const VITEST_INLINE = [...CONTROL_INLINE, '@microsoft/vscode-ext-tasks', '@microsoft/vscode-ext-tasks-data-transfer'];
 
 const here = import.meta.dirname;
@@ -341,18 +335,9 @@ try {
             continue;
         }
         for (const result of results) {
-            const owner = ownerOf(result.name, ours);
-            const expected = EXPECTED_NODE_LOAD_FAILURES[result.name];
             const line = result.ok ? `ok: ${result.detail}` : `FAILED: ${result.error}`;
-            if (expected) {
-                const asExpected = !result.ok && !result.loaded && expected.test(result.error);
-                note(owner, `${kind} ${result.name}`, `${asExpected ? 'expected failure' : 'UNEXPECTED'}: ${line}`);
-                if (!asExpected)
-                    failures.push(`${kind} ${result.name}: expected the documented Fluent failure, got ${line}`);
-            } else {
-                note(owner, `${kind} ${result.name}`, line);
-                if (!result.ok) failures.push(`${kind} ${result.name}: ${result.error}`);
-            }
+            note(ownerOf(result.name, ours), `${kind} ${result.name}`, line);
+            if (!result.ok) failures.push(`${kind} ${result.name}: ${result.error}`);
         }
     }
 
@@ -417,8 +402,8 @@ try {
     assert.equal(testControlFailure, 'packed-test-control: packed test files are forbidden: dist/x.test.js');
     report.packedTestControl = { status: 'expected failure', failure: testControlFailure };
 
-    // Control: hand only these two packages to Node, which must fail exactly as documented
-    // (Fluent's named exports; the host entry's bare `vscode` import).
+    // Control: hand the control packages to Node, which must fail exactly as documented (the host
+    // entry's bare `vscode` import).
     if (!CONTROL_INLINE.every((name) => inline.includes(name))) {
         report.vitestWithoutInline = `not applicable: needs ${CONTROL_INLINE.join(' and ')}`;
     } else {
@@ -429,10 +414,6 @@ try {
         });
         const controlOutput = `${control.stdout}${control.stderr}`;
         const controlFailures = {
-            fluentNamedExports:
-                /Named export '[^']+' not found\. The requested module '@fluentui\/react-components'|@fluentui[\\/]react-icons/.test(
-                    controlOutput,
-                ),
             hostVscode: /Cannot find (?:package|module) 'vscode'/.test(controlOutput),
         };
         report.vitestWithoutInline = {
@@ -440,7 +421,7 @@ try {
             summary: controlOutput.match(/Tests\s+.*\n/)?.[0]?.trim(),
             ...controlFailures,
         };
-        if (control.status === 0 || !controlFailures.fluentNamedExports || !controlFailures.hostVscode) {
+        if (control.status === 0 || !controlFailures.hostVscode) {
             failures.push(
                 `vitest control without inlining did not fail as documented: ${JSON.stringify(report.vitestWithoutInline)}`,
             );

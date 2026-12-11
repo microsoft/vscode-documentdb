@@ -28,7 +28,7 @@ import { openConnectionDiagnostics } from '../../webviews/documentdb/connectionD
 import { diagnoseConnection } from './diagnoseConnection';
 
 const mockPickerContext = vi.hoisted(() => ({
-    telemetry: { properties: {} as Record<string, string>, measurements: {} as Record<string, number> },
+    telemetry: { properties: {}, measurements: {} },
     errorHandling: {},
     ui: { showQuickPick: vi.fn() },
 }));
@@ -49,7 +49,10 @@ vi.mock('../../documentdb/CredentialCache', () => ({
     CredentialCache: { hasCredentials: vi.fn(), setCredentials: vi.fn(), setAuthCredentials: vi.fn() },
 }));
 vi.mock('../../documentdb/ClustersClient', () => ({
+    addEstablishedConnectionContext: vi.fn(),
     ClustersClient: {
+        getEpoch: vi.fn(() => 0),
+        getLatchReason: vi.fn(),
         getClient: vi.fn(),
         exists: vi.fn().mockReturnValue(false),
         getExistingClient: vi.fn(),
@@ -127,6 +130,7 @@ describe('diagnoseConnection', () => {
     it.each([
         [undefined, 'contextMenu'],
         ['errorNode', 'errorNode'],
+        ['clusterDashboard', 'clusterDashboard'],
         [[undefined], 'contextMenu'],
     ] as const)('builds a stable target for the node argument %j', async (hint, entryPoint) => {
         await diagnoseConnection(context, ...unwrapArgs<ClusterItemBase>([node, undefined, hint]));

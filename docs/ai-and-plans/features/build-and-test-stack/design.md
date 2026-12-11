@@ -34,6 +34,23 @@ source of truth for behavior.
 
 ## Invariants
 
+### CI trigger policy is separate from the shared checks
+
+[`main.yml`](../../../../.github/workflows/main.yml) retains automatic PR/push triggers and their
+branch filters. [`ci-requested.yml`](../../../../.github/workflows/ci-requested.yml) accepts the
+one-shot `ci:full-requested` label on any PR target, including personal development branches,
+and owns manual dispatch. Both call [`ci-checks.yml`](../../../../.github/workflows/ci-checks.yml)
+through `workflow_call`; checks, artifact dependencies and PR reporting have one implementation.
+PR checkouts continue to test GitHub's synthetic merge ref, not just the head branch.
+The PR report measures source changes separately, from the merge base to the event's PR head,
+in every PR tier. These stats are informational and don't depend on packaging or feed the merge gate.
+
+The shared pipeline validates the selected tier and returns its gate result. Each caller posts
+the exact top-level `Merge gate` check required by the ruleset and fails if that result is absent
+or not successful. Unrelated labels and manual fast runs must not satisfy this check. Concurrency
+belongs to the entry points only; automatic runs and requested full runs cannot cancel each other.
+Changes to any of these three workflow files select every path-scoped check in the standard tier.
+
 ### One `bson` implementation per entry graph
 
 `bson` exposes separate CommonJS and ESM implementations. Mixing them creates distinct constructors
@@ -152,14 +169,15 @@ known split created by a test-level factory mock.
 
 [Decision 0001](./decisions.md#0001-workspace-packages-ship-esm-only) rejects dual ESM and CommonJS
 builds. CommonJS consumers can use Node's supported `require(esm)` when the graph has no top-level
-await. An unbundled CommonJS VS Code extension loading `@microsoft/vscode-ext-webview/host` must use
-`await import()` because VS Code's asynchronous `vscode` loader hook can deadlock synchronous
-`require(esm)`.
+await. For compatibility with older VS Code versions, an unbundled CommonJS extension loading
+`@microsoft/vscode-ext-webview/host` should use `await import()`: synchronous loading deadlocks
+on the tested 1.109.0 and 1.115.0 runtimes. It succeeds on 1.123.0 (Linux and Windows);
+the first working version has not been established.
 
 Packed-package checks scan for top-level await, test both `require()` and `import()`, and make
 representative calls through every public entry point. The real-VS-Code unbundled-host probe requires
-CommonJS `await import()` and ESM loading to pass, and records synchronous CommonJS `require()` as the
-known unsupported case.
+CommonJS `require()`, CommonJS `await import()` and ESM loading to pass on the current VS Code
+baseline. Timeouts fail, and the injected missing-module control must fail for that specifier.
 
 ### Post-release version bumps are root-only, idempotent, and reviewed
 

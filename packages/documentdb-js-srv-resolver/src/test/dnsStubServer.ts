@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as dnsPacket from 'dns-packet';
+import crypto from 'node:crypto';
 import dgram from 'node:dgram';
 import net from 'node:net';
 
@@ -21,7 +22,6 @@ export class DnsStubServer {
     public address = '';
     private readonly udp = dgram.createSocket('udp4');
     private readonly tcp = net.createServer();
-    private udpBound = false;
     private closed = false;
 
     private constructor(private readonly handler: (request: StubRequest) => void) {
@@ -66,8 +66,8 @@ export class DnsStubServer {
             try {
                 await new Promise<void>((resolve, reject): void => {
                     stub.udp.once('error', reject);
-                    stub.udp.bind(0, '127.0.0.1', (): void => {
-                        stub.udpBound = true;
+                    // UDP and TCP reservations differ; random candidates avoid walking a reserved block.
+                    stub.udp.bind(crypto.randomInt(49152, 65536), '127.0.0.1', (): void => {
                         stub.udp.removeListener('error', reject);
                         resolve();
                     });
@@ -84,8 +84,14 @@ export class DnsStubServer {
                 return stub;
             } catch (error) {
                 await stub.close();
-                // A UDP-assigned port can already be occupied by an unrelated TCP listener.
-                if (!(error instanceof Error && 'code' in error && error.code === 'EADDRINUSE' && attempt < 2)) {
+                if (
+                    !(
+                        error instanceof Error &&
+                        'code' in error &&
+                        (error.code === 'EADDRINUSE' || error.code === 'EACCES') &&
+                        attempt < 9
+                    )
+                ) {
                     throw error;
                 }
             }
@@ -101,11 +107,9 @@ export class DnsStubServer {
             socket.destroy();
         }
         await Promise.all([
-            this.udpBound
-                ? new Promise<void>((resolve): void => {
-                      this.udp.close((): void => resolve());
-                  })
-                : Promise.resolve(),
+            new Promise<void>((resolve): void => {
+                this.udp.close((): void => resolve());
+            }),
             this.tcp.listening
                 ? new Promise<void>((resolve, reject): void => {
                       this.tcp.close((error): void => {

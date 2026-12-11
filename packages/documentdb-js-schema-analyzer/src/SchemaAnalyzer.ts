@@ -7,8 +7,12 @@ import Denque from 'denque';
 import { type Document, type WithId } from 'mongodb';
 import assert from 'node:assert/strict';
 import { BSONTypes } from './BSONTypes.js';
-import { type JSONSchema, type JSONSchemaRef } from './JSONSchema.js';
-import { type FieldEntry, getKnownFields as getKnownFieldsFromSchema } from './getKnownFields.js';
+import { type JSONSchema, type JSONSchemaMap } from './JSONSchema.js';
+import {
+    type FieldEntry,
+    findEmbeddedObjectEntry,
+    getKnownFields as getKnownFieldsFromSchema,
+} from './getKnownFields.js';
 
 /**
  * Incremental schema analyzer for documents from the MongoDB API / DocumentDB API.
@@ -121,6 +125,24 @@ export class SchemaAnalyzer {
     }
 }
 
+function getOrCreatePropertySchema(properties: JSONSchemaMap, name: string): JSONSchema {
+    if (!Object.hasOwn(properties, name)) {
+        Object.defineProperty(properties, name, {
+            value: {
+                anyOf: [],
+                'x-occurrence': 0,
+            },
+            enumerable: true,
+            configurable: true,
+            writable: true,
+        });
+    }
+
+    const propertySchema = properties[name];
+    assert(typeof propertySchema === 'object' && propertySchema !== null, 'propertySchema should be an object');
+    return propertySchema;
+}
+
 function updateSchemaWithDocumentInternal(schema: JSONSchema, document: WithId<Document>): void {
     // Initialize schema if it's empty
     if (!schema.properties) {
@@ -148,17 +170,7 @@ function updateSchemaWithDocumentInternal(schema: JSONSchema, document: WithId<D
     for (const [name, value] of Object.entries(document)) {
         const mongoDatatype = BSONTypes.inferType(value);
 
-        // Ensure the field exists in the schema
-        if (!schema.properties[name]) {
-            // Initialize the property schema if it doesn't exist
-            schema.properties[name] = {
-                anyOf: [],
-                'x-occurrence': 0,
-            };
-        }
-
-        const propertySchema: JSONSchema = schema.properties[name] as JSONSchema;
-        assert(propertySchema !== undefined, 'propertySchema should not be undefined');
+        const propertySchema = getOrCreatePropertySchema(schema.properties, name);
 
         // Increment the field occurrence count
         propertySchema['x-occurrence'] = (propertySchema['x-occurrence'] ?? 0) + 1;
@@ -230,17 +242,7 @@ function updateSchemaWithDocumentInternal(schema: JSONSchema, document: WithId<D
                 for (const [name, value] of Object.entries(objValue)) {
                     const mongoDatatype = BSONTypes.inferType(value);
 
-                    // Ensure the field exists in the schema
-                    if (!Object.prototype.hasOwnProperty.call(item.propertySchema.properties, name)) {
-                        // Initialize the property schema if it doesn't exist
-                        item.propertySchema.properties[name] = {
-                            anyOf: [],
-                            'x-occurrence': 0,
-                        };
-                    }
-
-                    const propertySchema: JSONSchema = item.propertySchema.properties[name] as JSONSchema;
-                    assert(propertySchema !== undefined, 'propertySchema should not be undefined');
+                    const propertySchema = getOrCreatePropertySchema(item.propertySchema.properties, name);
 
                     // Increment the field occurrence count
                     propertySchema['x-occurrence'] = (propertySchema['x-occurrence'] ?? 0) + 1;
@@ -541,16 +543,19 @@ function getSchemaAtPath(schema: JSONSchema, path: string[]): JSONSchema | undef
         const key = path[i];
 
         // Move to the next property in the schema
-        if (currentNode && currentNode.properties && currentNode.properties[key]) {
+        if (
+            currentNode &&
+            currentNode.properties &&
+            Object.hasOwn(currentNode.properties, key) &&
+            currentNode.properties[key]
+        ) {
             const nextNode: JSONSchema = currentNode.properties[key] as JSONSchema;
             /**
              * Now, with our JSON Schema, there are "anyOf" entries that we need to consider.
              * We're looking at the "Object"-one, because these have the properties we're interested in.
              */
             if (nextNode.anyOf && nextNode.anyOf.length > 0) {
-                currentNode = nextNode.anyOf.find(
-                    (entry: JSONSchemaRef): entry is JSONSchema => typeof entry === 'object' && entry.type === 'object',
-                );
+                currentNode = findEmbeddedObjectEntry(nextNode);
             } else {
                 // we can't continue, as we're missing the next node, we abort at the last node we managed to extract
                 return currentNode;
@@ -575,11 +580,14 @@ export function getPropertyNamesAtLevel(jsonSchema: JSONSchema, path: string[]):
         });
     }
 
-    return Array.from(headers).sort((a, b) => {
-        if (a === '_id') return -1; // _id should come before b
-        if (b === '_id') return 1; // _id should come after a
-        return a.localeCompare(b); // regular sorting
-    });
+    return Array.from(headers).sort(compareFieldNames);
+}
+
+export function compareFieldNames(left: string, right: string): number {
+    if (left === right) return 0;
+    if (left === '_id') return -1;
+    if (right === '_id') return 1;
+    return left.localeCompare(right);
 }
 
 export function buildFullPaths(path: string[], propertyNames: string[]): string[] {

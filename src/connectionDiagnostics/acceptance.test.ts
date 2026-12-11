@@ -37,6 +37,7 @@ import { API } from '../DocumentDBExperiences';
 import { ConnectionReachabilityService } from '../services/connectionReachabilityService';
 import { ErrorExplanationService } from '../services/errorExplanationService';
 import { type EphemeralClusterCredentials } from '../tree/documentdb/ClusterItemBase';
+import { nonNullValue } from '../utils/nonNull';
 import { readOnlyJsonDocumentProvider } from '../utils/readOnlyJsonDocumentProvider';
 import { createCallerFactory } from '../webviews/_integration/trpc';
 import {
@@ -68,7 +69,7 @@ const bridge = vi.hoisted(() => ({
     runs: [] as CapturedRun[],
     events: [] as DiagnosticsEvent<FindingCode>[],
     observe: undefined as ((event: DiagnosticsEvent<FindingCode>) => void) | undefined,
-    resolverDeps: undefined as unknown,
+    resolverDeps: undefined as TokenResourceResolverDeps | undefined,
     getSessionFromVSCode: vi.fn(),
     getManagedIdentityAccessToken: vi.fn(),
     connect: vi.fn(),
@@ -95,8 +96,9 @@ vi.mock('../extensionVariables', () => ({
         outputChannel: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), trace: vi.fn(), debug: vi.fn() },
     },
 }));
-vi.mock('@microsoft/vscode-azext-azureauth/out/src/getSessionFromVSCode', () => ({
-    getSessionFromVSCode: (...args: unknown[]): unknown => bridge.getSessionFromVSCode(...args),
+vi.mock('vscode', async (importOriginal) => ({
+    ...(await importOriginal<typeof vscode>()),
+    authentication: { getSession: bridge.getSessionFromVSCode },
 }));
 vi.mock('../documentdb/auth/managedIdentityTokenProvider', () => ({
     getManagedIdentityAccessToken: (...args: unknown[]): unknown => bridge.getManagedIdentityAccessToken(...args),
@@ -106,11 +108,11 @@ vi.mock('../documentdb/auth/documentdbTokenResource', async (importOriginal) => 
     return {
         ...actual,
         resolveInteractiveTokenResource: (uri: string): ReturnType<typeof actual.resolveInteractiveTokenResource> =>
-            actual.resolveInteractiveTokenResource(uri, bridge.resolverDeps as TokenResourceResolverDeps),
+            actual.resolveInteractiveTokenResource(uri, bridge.resolverDeps),
         resolveManagedIdentityTokenResource: (
             uri: string,
         ): ReturnType<typeof actual.resolveManagedIdentityTokenResource> =>
-            actual.resolveManagedIdentityTokenResource(uri, bridge.resolverDeps as TokenResourceResolverDeps),
+            actual.resolveManagedIdentityTokenResource(uri, bridge.resolverDeps),
         describeEntraSignInEnvironment: (): object => ({ configuredCloud: 'AzureCloud' }),
     };
 });
@@ -199,7 +201,7 @@ const firewall =
     'A firewall or IP allowlist may be blocking this connection. Check access from the computer or remote host where these checks ran, including VPN and network rules.';
 
 function resolverDeps(): TokenResourceResolverDeps {
-    return bridge.resolverDeps as TokenResourceResolverDeps;
+    return nonNullValue(bridge.resolverDeps, 'bridge.resolverDeps', 'acceptance.test.ts');
 }
 
 function context(
@@ -371,7 +373,7 @@ beforeEach((): void => {
     bridge.connect.mockResolvedValue(undefined);
     bridge.command.mockImplementation(async (command: Record<string, unknown>): Promise<Record<string, unknown>> => {
         if (command.hello) {
-            return fixture.controls.reply as Record<string, unknown>;
+            return fixture.controls.reply;
         }
         if (command.buildInfo) {
             return { ok: 1, version: '7.0.12' };
@@ -793,7 +795,7 @@ describe('Acceptance (design §8.1)', (): void => {
                 if (command.ping) {
                     throw new Error('Optional module `snappy` not found');
                 }
-                return command.hello ? (fixture.controls.reply as Record<string, unknown>) : { ok: 1 };
+                return command.hello ? fixture.controls.reply : { ok: 1 };
             },
         );
         const ctx = context(AuthMethodId.NativeAuth, `mongodb://${host}/?compressors=snappy`);

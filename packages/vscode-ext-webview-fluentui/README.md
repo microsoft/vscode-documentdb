@@ -13,6 +13,31 @@ style the production collection, document, and query views that people use every
 Its sibling, [`@microsoft/vscode-ext-webview`](https://github.com/microsoft/vscode-documentdb/blob/main/packages/vscode-ext-webview/README.md), carries the
 transport (tRPC over `postMessage`). Neither package in this pairing depends on the other.
 
+## Migrating to 2.0.0
+
+On `StatusList`, replace `highlightRowsOnHover` and `disableHighlightOnHover` with `rowHighlight`.
+If you never passed either prop, no change to row highlighting is needed.
+
+| Old `highlightRowsOnHover` | Old `disableHighlightOnHover` | New `rowHighlight`   |
+| -------------------------- | ----------------------------- | -------------------- |
+| Omitted or `false`         | Any value                     | Omit it, or `"none"` |
+| `true`                     | Omitted or `false`            | `"hover-and-focus"`  |
+| `true`                     | `true`                        | `"focus"`            |
+
+If a preference controls hover, keep the preference and change only how you pass it to the list:
+
+```diff
+-<StatusList ariaLabel="Checks" highlightRowsOnHover disableHighlightOnHover={disableHover}>
++<StatusList ariaLabel="Checks" rowHighlight={disableHover ? 'focus' : 'hover-and-focus'}>
+```
+
+Use `rowHighlight="hover"` if you want pointer-only row shading. It has no equivalent in the old
+API. In every mode, buttons and links inside the row keep their own focus indicators.
+
+Remove any `role` prop from `StatusList` or `StatusListItem`. They always render `role="list"`
+and `role="listitem"`, respectively. If another role belongs to the surrounding UI, put it on
+a separate element instead of replacing the list semantics.
+
 ## Theming
 
 Two theming layers derive from the same live VS Code theme: **Fluent theming**, for every Fluent UI
@@ -67,12 +92,12 @@ npm install @microsoft/vscode-ext-webview-fluentui
 
 Peer dependencies, which you already have if you are using Fluent:
 
-| Peer                                        | Range     |
-| ------------------------------------------- | --------- |
-| `react`                                     | `>=19`    |
-| `@fluentui/react-components`                | `~9.74`   |
-| `@fluentui/react-icons`                     | `~2.0`    |
-| `@fluentui/react-motion-components-preview` | `^0.15.6` |
+| Peer                                        | Range                |
+| ------------------------------------------- | -------------------- |
+| `react`                                     | `>=19`               |
+| `@fluentui/react-components`                | `~9.74 \|\| ~9.75.1` |
+| `@fluentui/react-icons`                     | `~2.0`               |
+| `@fluentui/react-motion-components-preview` | `^0.15.6`            |
 
 `StatusListItem` disclosures use Fluent's default `Collapse` motion from the motion peer,
 including its built-in `prefers-reduced-motion` support.
@@ -171,7 +196,8 @@ content, over a footer pinned to the bottom. `StepList` is a step indicator that
 overflow menu and never hides the current step. `StatusList` is a bordered list of stages, each
 with a status glyph and a line of evidence, an optional short value (such as a duration) at the end
 of its label line, and optional expandable details whose content follows a
-documented type scale. `Wizard` is all three of those assembled into a
+documented type scale. Its [`rowHighlight`](./src/components/StatusList/README.md#rowhighlight)
+prop selects pointer hover, visible keyboard focus, both, or neither. `Wizard` is all three of those assembled into a
 complete wizard surface, for the common case where you do not want to wire them yourself.
 `MetricGrid` and `MetricCard` are a dashboard strip: one measurement per card, told apart from
 "loading" and "unavailable" without the layout moving, in a grid that goes from one column to four.
@@ -234,11 +260,16 @@ runtime, and so does this package. Your webview CSP needs `style-src 'unsafe-inl
 what Fluent already required of you.
 
 **Unit tests under Node.js.** The package imports named exports from `@fluentui/react-components`
-and `@fluentui/react-icons`, as webview bundlers need for tree-shaking. Plain Node.js cannot load
-those imports: it resolves `@fluentui/react-components` to its CommonJS build, whose named exports
-it cannot detect, and the ESM build of `@fluentui/react-icons` uses extensionless imports. Let your
-test runner transform the package instead of handing it to Node, for example Vitest's
-`server.deps.inline: ['@microsoft/vscode-ext-webview-fluentui']`.
+and `@fluentui/react-icons`, as webview bundlers need for tree-shaking. Fluent UI 9.74 resolves to a
+CommonJS build whose named exports Node.js cannot detect. With that version, let your test runner
+transform this package, for example by setting
+`test.server.deps.inline: ['@microsoft/vscode-ext-webview-fluentui']` in Vitest.
+
+Fluent UI 9.75 uses native ESM in Node.js and imports the icons' ESM build. Older icons builds,
+including 2.0.324, use extensionless imports that Node.js cannot resolve. This repository uses
+2.0.345, whose ESM imports include file extensions, and has verified Node-based tests without
+Fluent-specific inlining. This is a tested version, not a claim that every earlier icons release is
+incompatible.
 
 ### Component guidance: Skeleton
 

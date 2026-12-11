@@ -39,6 +39,7 @@ import { createMongoDocument } from '../commands/createDocument/createDocument';
 import { deleteCollection } from '../commands/deleteCollection/deleteCollection';
 import { deleteAzureDatabase } from '../commands/deleteDatabase/deleteDatabase';
 import { diagnoseConnection } from '../commands/diagnoseConnection/diagnoseConnection';
+import { connectDisconnected, disconnect } from '../commands/disconnect/disconnect';
 import { filterProviderContent } from '../commands/discoveryService.filterProviderContent/filterProviderContent';
 import { manageCredentials } from '../commands/discoveryService.manageCredentials/manageCredentials';
 import { exportEntireCollection, exportQueryResults } from '../commands/exportDocuments/exportDocuments';
@@ -69,11 +70,13 @@ import { openIndexManagementView } from '../commands/openIndexManagementView/ope
 import {
     openInteractiveShell,
     openInteractiveShellWithInput,
+    openUnauthenticatedShell,
 } from '../commands/openInteractiveShell/openInteractiveShell';
 import { pasteCollection } from '../commands/pasteCollection/pasteCollection';
 import { pasteIndexes } from '../commands/pasteIndexes/pasteIndexes';
 import { connectPlayground, showConnectionInfo } from '../commands/playground/connectDatabase';
 import { disposeEvaluators, shutdownOrphanedEvaluators } from '../commands/playground/executePlaygroundCode';
+import { focusPlayground, focusPlaygroundResult } from '../commands/playground/focusPlaygroundResult';
 import { newPlayground, newPlaygroundWithContent } from '../commands/playground/newPlayground';
 import { playgroundOpenQueryInCollectionView } from '../commands/playground/playgroundOpenInCollectionView';
 import { playgroundOpenQueryInShell } from '../commands/playground/playgroundOpenInShell';
@@ -86,9 +89,9 @@ import { removeConnection } from '../commands/removeConnection/removeConnection'
 import { removeDiscoveryRegistry } from '../commands/removeDiscoveryRegistry/removeDiscoveryRegistry';
 import { retryAuthentication } from '../commands/retryAuthentication/retryAuthentication';
 import { revealView } from '../commands/revealView/revealView';
-import { clearSchemaCache } from '../commands/schemaStore/clearSchemaCache';
-import { showSchemaStoreStats } from '../commands/schemaStore/showSchemaStoreStats';
+import { showConnectionStats } from '../commands/showConnectionStats/showConnectionStats';
 import { showWorkerStats } from '../commands/showWorkerStats/showWorkerStats';
+import { signInAgain } from '../commands/signInAgain/signInAgain';
 import { updateConnectionString } from '../commands/updateConnectionString/updateConnectionString';
 import { updateCredentials } from '../commands/updateCredentials/updateCredentials';
 import { isVCoreAndRURolloutEnabled } from '../extension';
@@ -116,7 +119,6 @@ import { QuickStartService, sweepStaleQuickStartEnvFiles } from '../services/loc
 import { maybeShowReleaseNotesNotification } from '../services/releaseNotesNotification';
 import { recordSurveyActivity } from '../services/survey/SurveyService';
 import { TaskProgressReportingService, TaskService } from '../services/taskService/extension/taskServiceInstance';
-import { DemoTask } from '../services/taskService/tasks/DemoTask';
 import { maybeShowWelcomeScreen } from '../services/welcomeScreen';
 import {
     CompletionCommandIds,
@@ -144,10 +146,14 @@ import {
 } from '../utils/commandErrorHandling';
 import { withCommandCorrelation, withTreeNodeCommandCorrelation } from '../utils/commandTelemetry';
 import { registerClusterDashboardContextMenuCommands } from '../webviews/documentdb/clusterDashboard/clusterDashboardController';
+import { registerCollectionViewColumnContextMenuCommands } from '../webviews/documentdb/collectionView/collectionViewController';
+import { registerGridClipboardCommands } from '../webviews/documentdb/collectionView/tableCellClipboard';
 import { EntraErrorExplainer } from './auth/entraErrors/EntraErrorExplainer';
+import { EntraSignInRequiredErrorExplainer } from './auth/entraErrors/EntraSignInRequiredErrorExplainer';
 import { PLAYGROUND_FILE_EXTENSION, PLAYGROUND_LANGUAGE_ID, PlaygroundCommandIds } from './playground/constants';
 import { PlaygroundBlockHighlighter } from './playground/PlaygroundBlockHighlighter';
 import { PlaygroundCodeLensProvider } from './playground/PlaygroundCodeLensProvider';
+import { PlaygroundContextKeyTracker } from './playground/PlaygroundContextKeys';
 import { PlaygroundService } from './playground/PlaygroundService';
 import { ensureTsPluginStub } from './playground/tsPluginStub';
 import { CollectionNameCache } from './query-language/playground-completions/CollectionNameCache';
@@ -165,7 +171,7 @@ export class ClustersExtension implements vscode.Disposable {
     async dispose(): Promise<void> {
         // Clean up any active port-forward tunnels
         const { PortForwardTunnelManager } = await import('../plugins/service-kubernetes/portForwardTunnel');
-        PortForwardTunnelManager.getInstance().dispose();
+        PortForwardTunnelManager.disposeInstance();
     }
 
     registerDiscoveryServices(_activateContext: IActionContext) {
@@ -189,6 +195,7 @@ export class ClustersExtension implements vscode.Disposable {
         ErrorExplanationService.registerProvider(new AtlasErrorExplainer());
         // First explanation wins, so source-specific explanations take priority over generic SRV failures.
         ErrorExplanationService.registerProvider(new SrvDnsErrorExplainer());
+        ErrorExplanationService.registerProvider(new EntraSignInRequiredErrorExplainer());
         ErrorExplanationService.registerProvider(new EntraErrorExplainer());
     }
 
@@ -290,6 +297,8 @@ export class ClustersExtension implements vscode.Disposable {
                 this.registerDiscoveryTree(activateContext);
                 this.registerHelpAndFeedbackTree(activateContext);
                 registerClusterDashboardContextMenuCommands(ext.context);
+                registerGridClipboardCommands(ext.context);
+                registerCollectionViewColumnContextMenuCommands(ext.context);
 
                 // Initialize TaskService and TaskProgressReportingService
                 TaskProgressReportingService.attach(TaskService);
@@ -373,6 +382,7 @@ export class ClustersExtension implements vscode.Disposable {
                 ext.context.subscriptions.push(
                     vscode.languages.registerCodeLensProvider({ language: PLAYGROUND_LANGUAGE_ID }, codeLensProvider),
                 );
+                ext.context.subscriptions.push(new PlaygroundContextKeyTracker());
 
                 // Register block highlighter for query playground files
                 const blockHighlighter = new PlaygroundBlockHighlighter(ext.context.extensionPath);
@@ -586,6 +596,10 @@ export class ClustersExtension implements vscode.Disposable {
 
                 registerCommand(PlaygroundCommandIds.runSelected, withCommandCorrelation(runSelected));
 
+                registerCommand(PlaygroundCommandIds.focusResult, withCommandCorrelation(focusPlaygroundResult));
+
+                registerCommand(PlaygroundCommandIds.focusPlayground, withCommandCorrelation(focusPlayground));
+
                 // Register scan schema command (triggered by "Discover Fields" completion item)
                 registerCommand(
                     PlaygroundCommandIds.scanCollectionSchema,
@@ -627,13 +641,10 @@ export class ClustersExtension implements vscode.Disposable {
                     },
                 );
 
-                registerCommand('vscode-documentdb.command.clearSchemaCache', withCommandCorrelation(clearSchemaCache));
-
                 registerCommand(
-                    'vscode-documentdb.command.showSchemaStoreStats',
-                    withCommandCorrelation(showSchemaStoreStats),
+                    'vscode-documentdb.command.showConnectionStats',
+                    withCommandCorrelation(showConnectionStats),
                 );
-
                 registerCommand('vscode-documentdb.command.showWorkerStats', withCommandCorrelation(showWorkerStats));
 
                 //// General Commands:
@@ -1019,6 +1030,19 @@ export class ClustersExtension implements vscode.Disposable {
                     'vscode-documentdb.command.internal.retry',
                     withTreeNodeCommandCorrelation(retryAuthentication),
                 );
+                registerCommandWithTreeNodeUnwrapping('vscode-documentdb.command.disconnect', disconnect);
+                registerCommandWithTreeNodeUnwrapping(
+                    'vscode-documentdb.command.internal.connectDisconnected',
+                    withTreeNodeCommandCorrelation(connectDisconnected),
+                );
+                registerCommandWithTreeNodeUnwrapping(
+                    'vscode-documentdb.command.internal.shell.openWithoutAuthentication',
+                    withTreeNodeCommandCorrelation(openUnauthenticatedShell),
+                );
+                registerCommandWithTreeNodeUnwrapping(
+                    'vscode-documentdb.command.signInAgain',
+                    withTreeNodeCommandCorrelation(signInAgain),
+                );
                 registerCommandWithTreeNodeUnwrapping(
                     'vscode-documentdb.command.internal.revealView',
                     withTreeNodeCommandCorrelation(revealView),
@@ -1120,35 +1144,6 @@ export class ClustersExtension implements vscode.Disposable {
                     'vscode-documentdb.command.exportDocuments',
                     withTreeNodeCommandCorrelation(exportEntireCollection),
                 );
-
-                // Testing command for DemoTask
-                registerCommand('vscode-documentdb.command.testing.startDemoTask', async (_context: IActionContext) => {
-                    const failureOptions = [
-                        {
-                            label: vscode.l10n.t('$(check) Success'),
-                            description: vscode.l10n.t('Task will complete successfully'),
-                            shouldFail: false,
-                        },
-                        {
-                            label: vscode.l10n.t('$(error) Failure'),
-                            description: vscode.l10n.t('Task will fail at a random step for testing'),
-                            shouldFail: true,
-                        },
-                    ];
-
-                    const selectedOption = await vscode.window.showQuickPick(failureOptions, {
-                        title: vscode.l10n.t('Demo Task Configuration'),
-                        placeHolder: vscode.l10n.t('Choose whether the task should succeed or fail'),
-                    });
-
-                    if (!selectedOption) {
-                        return; // User cancelled
-                    }
-
-                    const task = new DemoTask(vscode.l10n.t('Demo Task {0}', Date.now()), selectedOption.shouldFail);
-                    TaskService.registerTask(task);
-                    void task.start();
-                });
 
                 void maybeShowWelcomeScreen();
             },

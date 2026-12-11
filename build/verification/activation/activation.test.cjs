@@ -254,10 +254,40 @@ test('attributes multiline host stacks, Windows paths, and activation errors wit
         '2026-10-01 12:00:00 [error] TypeError: cannot initialize\n    at /isolated/extensions/ms-azuretools.vscode-documentdb-0.10.2/dist/main.js:1:2',
         '2026-10-01 12:00:00 [error] Activating extension ms-azuretools.vscode-documentdb failed',
         '2026-10-01 12:00:00 [error] SyntaxError: invalid\n    at C:\\isolated\\extensions\\ms-azuretools.vscode-documentdb-0.10.2\\dist\\main.js',
+        "2026-10-01 12:00:00 [error] Command 'vscode-documentdb.command.connect' already exists",
     ]) {
         const report = recognized(text, 'logs/exthost1/exthost.log');
         assert.equal(report.errors.length, 1);
         assert.equal(report.errors[0].line, 1);
+    }
+});
+
+test('does not attribute built-in JSON shutdown errors to the extension based on the checkout path', () => {
+    for (const checkout of [
+        '/home/runner/work/vscode-documentdb/vscode-documentdb',
+        'D:\\a\\vscode-documentdb\\vscode-documentdb',
+    ]) {
+        const vscode = `${checkout}/.vscode-test/vscode-1.125.0/resources/app`;
+        const installed = `${checkout}/.vscode-test/extensions/${TARGET_ID}-1.1.1`;
+        const host = [
+            '2026-12-04 12:39:54.726 [error] Error: Channel has been closed',
+            `    at PortForwardTunnelManager.stopAll (${installed}/portForwardTunnel.mjs:1:3260)`,
+            '2026-12-04 12:39:55.719 [error] Error: Channel has been closed',
+            `    at ${vscode}/extensions/json-language-features/client/dist/node/jsonClientMain.js:14:276`,
+            `    at ${vscode}/out/vs/workbench/api/node/extensionHostProcess.js:538:12033`,
+        ].join('\n');
+        const report = recognizeLogs(
+            [
+                { file: 'exthost.log', contents: host },
+                { file: 'DocumentDB.log', contents: '2026-12-04 12:39:52.198 [info] Showing welcome screen...' },
+            ],
+            installed,
+        );
+        assert.equal(report.errors.length, 1);
+        assert.equal(report.errors[0].line, 1);
+        assert.equal(report.unrelatedHostErrors.length, 1);
+        assert.equal(report.unrelatedHostErrors[0].line, 3);
+        assert.throws(() => assertCleanLogs(report), /Channel has been closed/);
     }
 });
 

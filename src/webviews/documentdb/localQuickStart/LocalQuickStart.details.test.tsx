@@ -1561,7 +1561,9 @@ describe('Local Quick Start stage details', () => {
         const values = [...host.querySelectorAll<HTMLElement>('dd')];
         expect(host.querySelector('code')).toBeNull();
         expect(terms.map((term) => term.textContent)).toEqual(['Image', 'Bound port', 'Logs']);
-        expect(getComputedStyle(terms[0]).color).toBe('inherit');
+        // Older jsdom can report `inherit` here instead of `var(--colorNeutralForeground1)`.
+        // Compare `npm ls jsdom` with the lockfile; if the install is stale, run `npm ci` and `npm run build`.
+        expect(getComputedStyle(terms[0]).color).toBe(getComputedStyle(terms[0].parentElement!).color);
         expect(values[0].textContent).toBe('image:tag · Custom tag');
         expect(values[0].querySelector('span')?.className).toContain('muted-note');
         expect(values[1].textContent).toBe('10273 · As requested');
@@ -1569,10 +1571,11 @@ describe('Local Quick Start stage details', () => {
         const link = values[2].querySelector<HTMLElement>('button');
         expect(link?.textContent).toBe('View setup log');
         const linkStyle = getComputedStyle(link!);
-        expect(linkStyle.fontFamily).toBe('inherit');
-        expect(linkStyle.fontSize).toBe('inherit');
-        expect(linkStyle.fontWeight).toBe('inherit');
-        expect(linkStyle.lineHeight).toBe('inherit');
+        const parentStyle = getComputedStyle(link!.parentElement!);
+        expect(linkStyle.fontFamily).toBe(parentStyle.fontFamily);
+        expect(linkStyle.fontSize).toBe(parentStyle.fontSize);
+        expect(linkStyle.fontWeight).toBe(parentStyle.fontWeight);
+        expect(linkStyle.lineHeight).toBe(parentStyle.lineHeight);
     });
 
     it('keeps the Creating summary and Details on the reserved line with full ID evidence', async () => {

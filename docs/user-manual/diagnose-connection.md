@@ -34,14 +34,19 @@ values have been obscured in the screenshot; the panel itself shows their real v
 
 ## Open connection diagnosis
 
-There are three ways to open it:
+Choose the entry point nearest to where you're working:
 
 - **From a failed connection.** When a cluster fails to connect, the tree shows recovery items under
   it. Select **Diagnose connection…**. Configuration repairs appear before diagnosis and
-  **Open shell**, with **Retry** last; see [connection recovery](./connecting-to-databases#recover-from-a-failed-connection).
+  **Open shell without authentication**. If the connection needs Microsoft sign-in, choose
+  **Retry sign-in** rather than an ordinary retry; see [connection recovery](./connecting-to-databases#recover-from-a-failed-connection).
 - **From any cluster.** Right-click a cluster in the Connections, Discovery or Azure view and select
   **Diagnose Connection…**. This works whether or not the cluster is connected. It is not offered
   on the Local Quick Start instance node.
+- **From Cluster Dashboard.** Select **Connection Diagnostics** on the toolbar, or under
+  **More cluster actions** if the toolbar is narrow. This checks the dashboard's own connection.
+  [View Raw Diagnostics](./cluster-dashboard#diagnose-the-connection-or-inspect-server-details)
+  is a different action: it shows server replies, not a step-by-step connection test.
 - **From the Command Palette.** Run **DocumentDB: Diagnose Connection…** and pick a saved
   connection.
 

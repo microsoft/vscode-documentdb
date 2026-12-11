@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../../../.github/skills/documentation-screenshots/diagram-kit/theme.css">
+<script src="../../../../.github/skills/documentation-screenshots/diagram-kit/kit.js"></script>
+<style>
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: stretch; }
+  .card-head { padding: 20px 28px; }
+  .card-head .tile { width: 52px; height: 52px; border-radius: 12px; }
+  .card-head .tile svg { width: 30px; height: 30px; }
+  .card-body { padding: 26px 28px 28px; }
+  .setting { display: inline-block; font-size: 21px; padding: 6px 12px; border-radius: 10px; background: var(--code-bg); border: 2px solid var(--line); }
+  .lead { display: flex; gap: 16px; align-items: flex-start; }
+  .lead .badge { width: 44px; height: 44px; font-size: 24px; border-width: 2px; }
+  .outcomes { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; margin-left: 60px; }
+  .outcome { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--card-alt); border: 2px solid var(--line); }
+  .ico { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: #fff; }
+  .ico svg { width: 24px; height: 24px; }
+  .ico.ok { background: var(--ok); }
+  .ico.stop { background: var(--stop); }
+  body.dark .ico.ok { background: #2f8f2a; }
+  body.dark .ico.stop { background: #c4314b; }
+  .step { display: flex; gap: 16px; align-items: flex-start; }
+  .step + .step { margin-top: 22px; }
+  .step .badge { width: 44px; height: 44px; font-size: 24px; border-width: 2px; }
+  .badge.stopb { background: var(--stop); }
+  body.dark .badge.stopb { background: #c4314b; }
+  .chips { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .foot { margin-top: auto; padding-top: 18px; border-top: 2px solid var(--line); font-size: 22px; color: var(--muted); }
+  #mi { display: flex; flex-direction: column; }
+  #mi .card-body { flex: 1 1 auto; display: flex; flex-direction: column; }
+  #mi .foot-gap { flex: 0 0 22px; }
+  .note { margin-top: 40px; display: flex; gap: 16px; align-items: center; padding: 20px 28px; }
+  .note svg { width: 30px; height: 30px; color: var(--brand); flex: 0 0 auto; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="panels">
+    <div class="card" id="entra">
+      <div class="card-head"><div class="tile"><i data-icon="user"></i></div><span>Microsoft Entra ID sign-in</span></div>
+      <div class="card-body">
+        <div class="lead"><span class="badge">1</span><div><div class="strong">Uses the cloud in</div><div style="margin-top:8px"><code class="setting">microsoft-sovereign-cloud.environment</code></div></div></div>
+        <div class="lead" style="margin-top:22px"><span class="badge">2</span><div class="strong">Before sign-in, compares it with the cluster host names</div></div>
+        <div class="outcomes">
+          <div class="outcome"><span class="ico ok"><i data-icon="check"></i></span><div><div class="strong">Hosts are in that cloud</div><div class="sub muted">Sign-in continues. Your own DNS names are not checked</div></div></div>
+          <div class="outcome"><span class="ico stop"><i data-icon="x"></i></span><div><div class="strong">A host ending in <code>azure.com</code>, <code>azure.us</code> or <code>azure.cn</code> is in a different cloud</div><div class="sub muted">Stops and asks you to change the setting</div></div></div>
+          <div class="outcome"><span class="ico stop"><i data-icon="x"></i></span><div><div class="strong">Hosts belong to more than one cloud</div><div class="sub muted">Stops and asks you to check the connection string</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="mi">
+      <div class="card-head"><div class="tile teal"><i data-icon="server"></i></div><span>Managed identity</span><span class="eyebrow" style="margin-left:auto">In order</span></div>
+      <div class="card-body">
+        <div class="step"><span class="badge">1</span><div><div class="strong">The setting, if set</div><div style="margin-top:8px"><code class="setting">documentDB.customEnvironment.ossrdbmsEndpoint</code></div></div></div>
+        <div class="step"><span class="badge">2</span><div><div class="strong">The end of the cluster host name</div><div class="chips"><span class="chip">azure.com</span><span class="chip">azure.us</span><span class="chip">azure.cn</span></div></div></div>
+        <div class="step"><span class="badge">3</span><div><div class="strong">The Azure VM itself</div><div class="sub muted">Can only confirm the public cloud</div></div></div>
+        <div class="step"><span class="badge stopb">4</span><div><div class="strong">Otherwise, the connection stops</div><div class="sub muted">The message names <code>ossrdbmsEndpoint</code></div></div></div>
+        <div class="foot-gap"></div>
+        <div class="foot">Ignores <code>microsoft-sovereign-cloud.environment</code></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card dashed muted-card note">
+    <i data-icon="warn"></i>
+    <span class="sub">A <code>TOKEN_RESOURCE</code> value in a pasted connection string is not used to choose the cloud. Set <code>ossrdbmsEndpoint</code> instead.</span>
+  </div>
+</div>
+<script>
+  Kit.draw();
+</script>
+</body>
+</html>

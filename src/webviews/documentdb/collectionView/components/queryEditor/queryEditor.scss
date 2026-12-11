@@ -41,41 +41,6 @@
         display: flex;
         flex-direction: column;
         width: 100%;
-
-        /**
-         * AI Active State Override
-         *
-         * Overrides the bottom border with an animated gradient.
-         * Applied when the AI input is actively processing (e.g., after pressing Enter).
-         *
-         * DOM Structure:
-         * .aiRow.ai-active
-         *   └─ span.fui-Input (wrapper with border/background)
-         *      ├─ input.fui-Input__input (actual input element)
-         *      └─ span.fui-Input__contentAfter (button container)
-         *
-         * Strategy:
-         * - Override Fluent UI's ::after pseudo-element (used for focus border)
-         * - Replace solid color with animated gradient
-         * - Keep the 2px height and positioning from original
-         * - Use simpler gradient animation (left-to-right sweep)
-         */
-        &.ai-active {
-            .fui-Input {
-                position: relative;
-                border-bottom-color: transparent !important;
-                border-color: transparent !important;
-
-                &::after {
-                    opacity: 0 !important;
-                    border-bottom: none !important;
-                    background: transparent !important;
-                    height: 3px !important;
-                    transform: none !important;
-                    transition: none !important;
-                }
-            }
-        }
     }
 
     /**

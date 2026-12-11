@@ -45,6 +45,8 @@ The Query Playground uses **fresh context** mode by default: each execution star
 
 You can keep multiple playgrounds and shells open at the same time. How they share worker threads differs between the two surfaces, and that difference is visible when one of them is busy.
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/query-runtime-workers_dark.png"><img src="images/query-runtime-workers.png" alt="Diagram of how the DocumentDB extension for Visual Studio Code assigns worker threads. Each Interactive Shell terminal has its own worker. Query Playground files share one worker per cluster, so a second run on the same cluster is refused rather than queued, while a playground on another cluster runs independently." width="800" style="max-width:100%;height:auto;"></picture></p>
+
 **Interactive Shell: one worker per terminal.**
 
 - Each shell terminal gets its own dedicated worker thread. Opening two shells against the same cluster creates two independent workers.

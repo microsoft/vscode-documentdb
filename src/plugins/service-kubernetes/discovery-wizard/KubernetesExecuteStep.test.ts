@@ -148,7 +148,7 @@ function createWizardContext(selectedService: KubeServiceInfo): NewConnectionWiz
             [KubernetesWizardProperties.SelectedSourceId]: 'default',
             [KubernetesWizardProperties.SelectedSourceLabel]: 'Default kubeconfig',
         },
-    } as unknown as NewConnectionWizardContext;
+    };
 }
 
 describe('KubernetesExecuteStep', () => {

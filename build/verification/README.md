@@ -8,6 +8,9 @@ All harness files and bundle reports are excluded from the VSIX.
 
 `npm run package` and `npm run package-prerelease` use `build-prod`: Vite for the extension host
 (`vite.config.ext.mjs`, ES modules plus the CommonJS TS server plugin) and for the webviews.
+The [packaging runner](../package-extension.mjs) runs npm and the local VSCE through Node on all
+platforms. It removes `vscode:prepublish` only from `dist/package.json`, then packages `dist`
+without dependencies as `<name>-<version>.vsix` or `<name>-<version>-pre-release.vsix`.
 `npm run build-dev` builds the same combination unminified with source maps, and `npm run watch:ext`
 rebuilds the host on change. Vite is the only bundler for both targets; the `bson` identity
 probes below also reuse the shipped Vite host environment.
@@ -21,9 +24,12 @@ because Vite reports development build errors in the browser overlay.
 
 ## CI
 
-`.github/workflows/main.yml` runs these checks in tiers
-([decision 0002](../../docs/ai-and-plans/features/build-and-test-stack/decisions.md)). Its `plan` job picks the
-tier, and the path-scoped checks from the whole PR diff (for a push, the pushed range).
+[`main.yml`](../../.github/workflows/main.yml) handles automatic CI;
+[`ci-requested.yml`](../../.github/workflows/ci-requested.yml) handles label requests on any PR
+target branch and manual runs. Both call [`ci-checks.yml`](../../.github/workflows/ci-checks.yml),
+which runs these checks in tiers
+([decision 0002](../../docs/ai-and-plans/features/build-and-test-stack/decisions.md)). Its `plan` job
+picks the tier, and the path-scoped checks from the whole PR diff (for a push, the pushed range).
 
 | Job, or step within a job                                             | Runs                                                                         | Fast (draft PR) | Standard (ready PR, push to `main` or `release/**`)                    | Full (`ci:full-requested` label) |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------- | -------------------------------- |
@@ -34,21 +40,35 @@ tier, and the path-scoped checks from the whole PR diff (for a push, the pushed 
 | `Self-test: ...` and `Test the verification tools` steps              | `prove:vsix`, `test:verification`, `prove:activation` (decision 0003)        | no              | when `build/verification/**`, `build/vite/**` or a Vite config changes | yes                              |
 | `Webview host in unbundled extensions` step (in `VSIX: activate ...`) | `probe:host-unbundled`                                                       | no              | when `packages/vscode-ext-webview/**` changes                          | yes                              |
 
-`package-lock.json`, `main.yml` and `.github/actions/**` count as changes for every path-scoped
-check. Any other label runs nothing. A manual run is full with `enforce_full_run`, fast without it.
+`package-lock.json`, any of the three CI workflow files and `.github/actions/**` count as changes
+for every path-scoped check. Any other label runs nothing. A manual run of **CI requested** is full
+with `enforce_full_run`, fast without it.
 
 After `Plan: choose checks`, the first four jobs above run in parallel; inspection and activation
 wait for `VSIX: build` ([decision 0014](../../docs/ai-and-plans/features/build-and-test-stack/decisions.md)).
 Vitest uses every CPU when `CI` is set and a quarter of them locally. Each job installs through
 [`.github/actions/setup`](../../.github/actions/setup/action.yml), which restores `node_modules`
-from the Actions cache and runs `npm ci` only on a miss. The required `Merge gate`
-fails unless every job the tier expected passed (decision 0013).
+from the Actions cache and runs `npm ci` only on a miss. The shared `Validate expected checks` job
+fails unless every job the tier expected passed (decision 0013). Each caller exposes its result
+under the exact required `Merge gate` name; a failed, cancelled or missing validation fails closed.
+Manual fast runs use a different gate name and cannot satisfy the required check.
 
 Same-repository PRs get one `<!-- ci-report -->` comment, updated in place and composed by
 [`ci-report.cjs`](./ci-report.cjs): every check under its job or step name, with its result or the
-reason it was skipped, then code quality and the [build size section](#size-report-warning-only).
-Adding `ci:full-requested` starts one full run on the current commit; the workflow removes the
-label, and the comment keeps the last full run's commit and result.
+reason it was skipped, then code quality, PR change stats and the [build size section](#size-report-warning-only).
+PR change stats are informational in every PR tier, even when a check fails or the VSIX build
+is skipped. They compare the event's PR head to its merge base and show files changed, lines
+added/removed and net lines. Production code covers JS, TS and CSS/SCSS in `src/`, workspace
+package sources and `api/src/`, plus `main.ts`. Tests and fixtures, Markdown, planning and review
+notes (`docs/ai-and-plans/`), generated files (npm lockfiles, localization bundles and `generated.ts`)
+and other files each get their own row. Git-detected renames within an area contribute only their
+edits; moves across areas count as a removal and an addition. Binary changes count as files only.
+The collapsed hotspots list shows up to five code and test files by added plus removed lines,
+excluding unchanged lines from moves. These are Git line counts, not a measure of test coverage
+or review difficulty; formatting changes still count.
+
+Adding `ci:full-requested` starts one full run on the current commit, including for a PR targeting
+`dev/**`; the workflow removes the label, and the comment keeps the last full run's commit and result.
 
 ## L1: offline inspection
 
@@ -95,7 +115,8 @@ that view's lazy chunk and its static import closure, never every dynamic child.
 `facadeModuleId` must match the registry-backed map and appear in the entry's `dynamicImports`.
 When adding a webview, register its facade in `viewModules` in
 [`inspect.cjs`](./inspect.cjs) and its page label in [`build-size-report.cjs`](./build-size-report.cjs).
-Local Quick Start and Atlas Credentials must always exclude Monaco and SlickGrid.
+Local Quick Start and Atlas Credentials must always exclude Monaco. In the JavaScript bundle
+graph, React Data Grid is reachable only through Collection View.
 
 The packaged manifest's top-level icon and local file paths under `contributes` are required,
 with missing paths reported alongside their JSON pointers; URLs, substitutions and codicons are excluded.
@@ -157,13 +178,13 @@ node build/verification/bson-identity/check.cjs            # identity
 node build/verification/bson-identity/check.cjs --prove    # identity, then the alias-removed control
 ```
 
-[`lowered-import/check.cjs`](./lowered-import/check.cjs) builds the same way (shared
-[`vite-host-probe.cjs`](./vite-host-probe.cjs)) a CommonJS module containing azureauth's lowered
-`Promise.resolve().then(() => require('@azure/arm-resources-subscriptions'))` and requires the
-result to expose `SubscriptionClient` (G5-I01, [Vite rationale](../vite/README.md)). Its negative
-control removes the package's CommonJS alias; Rolldown 1.0.3 then emits a call to the ESM
-initializer, and the result must be `undefined`. Both run in `npm run test:verification`; add
-`--prove` to the standalone command for the control.
+### Azure ARM ESM (runtime)
+
+[`lowered-import/check.cjs`](./lowered-import/check.cjs) uses the same production host probe to
+bundle the three ARM subscription subpaths azureauth v6 imports. It checks that the bundle
+exports `createSubscription` and both list functions, and that the ARM modules in its graph
+come from `dist/esm`. This runs in `npm run test:verification` and replaces the historical
+G5-I01 alias-removal control, which no longer reproduced after the SDK upgrade.
 
 These probes build and run bundles instead of inspecting the packaged artifact, so they are not part of L1,
 which stays offline and build-free for the ADO release build.
@@ -345,7 +366,8 @@ The serve-only [Vite plugin](../vite/webview-scenarios.mjs) lists every
 No scenario or helper URL uses query strings, which remote port forwarding mangles.
 Nothing is added to production bundles or the packaged-VSIX L2 gate.
 
-[Scenarios](./browser/scenarios.ts) import all six L2 fixtures as `default`, plus nine Local Quick
+[Scenarios](./browser/scenarios.ts) import all six L2 fixtures as `default`, add `add` and `view`
+Document View focus scenarios, plus nine Local Quick
 Start states: `introduction`, `configure`, `provisioning`, `success`, `failed-port-in-use`,
 `failed-timeout`, and `docker-missing-windows`, `docker-missing-mac`, `docker-missing-linux`; and
 nineteen connection diagnosis states beside its connected `default`: `running` (rows 1–3
@@ -416,8 +438,9 @@ return await new AsyncFunction('page', source)(page);
 
 Use `/scenarios/run-all/localQuickStart.js` for one view, or
 `/scenarios/run-all/localQuickStart/dark.js` for one view/theme. Each route starts from `about:blank`.
-The helper drives the scenario's typed click/fill steps, polls `data-ready` with `page.evaluate`
-(not CSP-blocked `waitForFunction`), runs assertions, and returns JSON with `route`, `ready`,
+The helper drives the scenario's typed click/fill/press/double-click/focus steps, polls `data-ready`
+with `page.evaluate` (not CSP-blocked `waitForFunction`), runs assertions (including `focused`,
+matching the active element by exact role/name or selector), and returns JSON with `route`, `ready`,
 `errors`, `assertions` and `calls` (`window.__harnessCalls`). A route with steps initially shows its
 entry state: drive `window.__scenario.data.steps` manually or use the helper to reach the named state.
 Readiness checks visible content/selectors and no visible progressbar except in `provisioning`.
@@ -438,10 +461,11 @@ npm run test:vsix -- <vsix>
 npm run prove:activation -- <vsix>
 ```
 
-After activation, the probe requires the three registrations at the end of activation
+After activation, the probe requires the two registrations at the end of activation
 (`LATE_COMMANDS` in [`activation/checks.cjs`](./activation/checks.cjs)) and every
-`contributes.commands` entry of the installed extension. A command registered later belongs in
-`LAZY_COMMANDS` with the reason; the list is empty, and an entry for an undeclared command fails.
+`contributes.commands` entry of the installed extension unless it is listed in `LAZY_COMMANDS`
+with a reason (for example, development-only survey and schema commands). An entry for an
+undeclared command fails.
 
 GitHub Actions runs these under Xvfb and caches `.vscode-test/`. The isolated ADO build runs only L1
 before signing; it must not download VS Code. Local L3 requires a display or operator-provided Xvfb,
@@ -485,11 +509,12 @@ SHA-256 and runs:
   [`vscode-stub.cjs`](./package-checks/vscode-stub.cjs) and runs the Fluent calls under jsdom. A
   package with no calls in `calls.mjs` fails.
 
-Expected and enforced: plain Node cannot load `vscode-ext-webview-fluentui` and its `/components`
-entry, because of Fluent UI's own packaging (see that package's README), so the Node probes require
-exactly that failure. A control run of the Vitest probe without inlining must fail for the same
-reason and for the host entry's bare `vscode` import. Rerun this after any change to a package's
-`package.json`, `tsconfig` or entry points.
+Expected and enforced with the extension's locked Fluent UI 9.75 and
+`@fluentui/react-icons` 2.0.345: every entry point, including `vscode-ext-webview-fluentui`, loads in
+plain Node. The Vitest probe inlines only `vscode-ext-webview`, so this combination is proven to
+work without Fluent inlining. Older supported peers may need inlining; see the package README. A
+control run of the Vitest probe without inlining must fail on the host entry's bare `vscode`
+import. Rerun this after any change to a package's `package.json`, `tsconfig` or entry points.
 
 **Archive mode (offline).** `--archives <dir-or-.tgz>` (repeatable; a directory means every `.tgz`
 in it) checks tarballs that were already packed, instead of building and packing. It never runs
@@ -498,7 +523,7 @@ npm, npx or any tool other than Node, and reads the tarballs with
 Windows agent with only `npm ci` behind it. It runs every check above except `publint` and
 `@arethetypeswrong/cli`, which are not in the lockfile, and says so in its output. The probes cover
 only the archives' entry points (`PROBE_PACKAGES`); the Vitest control without inlining runs when
-both inlined packages are among the archives. The packed-test control writes its tarball directly
+`vscode-ext-webview` is among the archives. The packed-test control writes its tarball directly
 instead of running `npm pack`. The output and `--report` record the checkout commit and each
 archive's SHA-256. [`package-archives.test.cjs`](./package-checks/package-archives.test.cjs) packs
 `vscode-ext-webview` and requires archive mode to pass it, and to reject it with a planted
@@ -516,7 +541,7 @@ Where it runs:
 
 ```bash
 npm run probe:host-unbundled                 # builds the package first; needs a display (xvfb-run in CI)
-npm run probe:host-unbundled -- --no-build --keep --vscode 1.115.0
+npm run probe:host-unbundled -- --no-build --keep --vscode 1.125.0
 ```
 
 The Node probes above fake `vscode`, so they cannot show whether VS Code resolves the static
@@ -530,20 +555,21 @@ real webview through `openWebview`, which uses the package's own `vscode` bindin
 (`createWebviewPanel`, `Uri.file`, `asWebviewUri`, `EventEmitter`), and checks the tab in the
 workbench. Expected and enforced:
 
-| Variant            | How the extension loads `/host`                                  | Expected                                        |
-| ------------------ | ---------------------------------------------------------------- | ----------------------------------------------- |
-| `commonjs-require` | `require()` from a CommonJS extension                            | hang in `require()`, host reported unresponsive |
-| `commonjs-import`  | `await import()` from a CommonJS extension                       | pass                                            |
-| `esm-static`       | static `import` from an ES module extension                      | pass                                            |
-| `esm-dynamic`      | `await import()` from an ES module extension                     | pass                                            |
-| `control`          | `commonjs-import` with `/host` importing `vscode-does-not-exist` | fail at load for that specifier                 |
+| Variant            | How the extension loads `/host`                                  | Expected                        |
+| ------------------ | ---------------------------------------------------------------- | ------------------------------- |
+| `commonjs-require` | `require()` from a CommonJS extension                            | pass                            |
+| `commonjs-import`  | `await import()` from a CommonJS extension                       | pass                            |
+| `esm-static`       | static `import` from an ES module extension                      | pass                            |
+| `esm-dynamic`      | `await import()` from an ES module extension                     | pass                            |
+| `control`          | `commonjs-import` with `/host` importing `vscode-does-not-exist` | fail at load for that specifier |
 
-`require()` deadlocks because VS Code serves `import 'vscode'` from an asynchronous `module.register`
-resolve hook that posts to the extension host's main thread and waits, while `require(esm)` blocks
-that thread. The probe locates the hang through a trace file (the receipt is never written) and
-VS Code's `is unresponsive` message, with a 40-second timeout for that variant. A change in either
-direction (for example a VS Code fix that makes `require()` work) fails the run so the package
-README and MIGRATION.md can be updated. The whole run takes about 70 seconds; GitHub Actions runs it
+On VS Code 1.109.0 and 1.115.0 (Linux), `require()` deadlocked because the asynchronous `vscode`
+loader hook needed the main thread blocked by `require(esm)`. `require()` first passed in these
+probes on 1.123.0 (Linux and Windows), so the probe requires success for all four loading
+variants. A timeout still fails and reports the last trace and VS Code's unresponsive status;
+the missing-module control must still fail at load for the injected specifier. This change does
+not establish the first VS Code version that supports synchronous loading; `await import()` remains
+the portable recommendation for consumers targeting older versions. GitHub Actions runs the probe
 in the `VSIX: activate in VS Code` job, as the `Webview host in unbundled extensions` step, when
-`packages/vscode-ext-webview/**` changes, and in full runs ([CI](#ci)). Linux only so far, one VS Code version per run, and the probe is a development
+`packages/vscode-ext-webview/**` changes, and in full runs ([CI](#ci)). One VS Code version per run, and the probe is a development
 extension rather than an installed VSIX.

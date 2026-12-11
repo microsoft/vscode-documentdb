@@ -5,6 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { ClustersClient } from '../../documentdb/ClustersClient';
 import { CollectionItem } from './CollectionItem';
 
 vi.mock('@vscode/l10n', () => ({
@@ -73,7 +74,7 @@ describe('CollectionItem', () => {
     const collectionInfo = { name: 'coll1', type: 'collection' };
 
     it('does not attach a command to the collection node (expand-only)', () => {
-        const item = new CollectionItem(cluster as never, databaseInfo as never, collectionInfo as never);
+        const item = new CollectionItem(cluster as never, databaseInfo, collectionInfo);
         const treeItem = item.getTreeItem();
 
         expect(treeItem.collapsibleState).toBe(1);
@@ -81,7 +82,7 @@ describe('CollectionItem', () => {
     });
 
     it('keeps Documents and Indexes child nodes available', async () => {
-        const item = new CollectionItem(cluster as never, databaseInfo as never, collectionInfo as never);
+        const item = new CollectionItem(cluster as never, databaseInfo, collectionInfo);
 
         const children = await item.getChildren();
 
@@ -90,15 +91,30 @@ describe('CollectionItem', () => {
         expect(children[1].id).toBe('connectionsView/cluster-1/db1/coll1/indexes');
     });
 
-    it('keeps shard key fields with backticks inside their code span', () => {
-        const item = new CollectionItem(
-            cluster as never,
-            databaseInfo as never,
-            {
-                ...collectionInfo,
-                shardKey: { 'tick`[x](https://example.invalid)': 'hashed', userId: 1 },
-            } as never,
+    it('loads the count in the background using the stable cluster ID', async () => {
+        const estimateDocumentCount = vi.fn().mockResolvedValue(0);
+        vi.mocked(ClustersClient.getClient)
+            .mockClear()
+            .mockResolvedValueOnce({ estimateDocumentCount } as unknown as ClustersClient);
+        const item = new CollectionItem(cluster as never, databaseInfo, collectionInfo);
+
+        item.loadDocumentCount();
+
+        await vi.waitFor(() => expect(estimateDocumentCount).toHaveBeenCalledExactlyOnceWith('db1', 'coll1'));
+        expect(ClustersClient.getClient).toHaveBeenCalledExactlyOnceWith(
+            'cluster-1',
+            undefined,
+            undefined,
+            'treeChildren',
+            { background: true },
         );
+    });
+
+    it('keeps shard key fields with backticks inside their code span', () => {
+        const item = new CollectionItem(cluster as never, databaseInfo, {
+            ...collectionInfo,
+            shardKey: { 'tick`[x](https://example.invalid)': 'hashed', userId: 1 },
+        });
         const tooltip = (item.getTreeItem().tooltip as { toString(): string }).toString();
 
         expect(tooltip).toContain('``tick`[x](https://example.invalid): "hashed"``, `userId: 1`');

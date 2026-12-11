@@ -10,10 +10,19 @@ import * as l10n from '@vscode/l10n';
 import { debounce } from 'es-toolkit';
 import * as monacoEditor from 'monaco-editor/esm/vs/editor/editor.api'; // eslint-disable-line import/no-internal-modules
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
+import {
+    isConnectionUnavailableMessage,
+    isConnectionUnavailableResponse,
+} from '../../_integration/connectionUnavailable';
 import { useTrpcClient } from '../../_integration/useTrpcClient';
 import { useViewLoadTelemetry } from '../../_integration/useViewLoadTelemetry';
+import { focusWithVisibleIndicator } from '../../components/accessibility';
+import { DisconnectedOverlay } from '../../components/DisconnectedOverlay';
+import { JSON_FOLDING_MAXIMUM_REGIONS, registerJsonFolding } from '../../components/jsonFolding';
 import { MonacoEditor } from '../../components/MonacoEditor';
+import { useJsonFolding } from '../../components/useJsonFolding';
 import { useSelectiveContextMenuPrevention } from '../../components/useSelectiveContextMenuPrevention';
+import { explainRecoveryFailure, useBoundViewRecovery } from '../useBoundViewRecovery';
 import { ToolbarDocuments } from './components/toolbarDocuments';
 import { type DocumentsViewWebviewConfigurationType } from './documentsViewController';
 import './documentView.scss';
@@ -33,12 +42,21 @@ const monacoOptions = {
         enabled: true,
     },
     scrollBeyondLastLine: false,
+    showFoldingControls: 'always',
+    foldingMaximumRegions: JSON_FOLDING_MAXIMUM_REGIONS,
+    guides: { bracketPairs: 'active' },
 
     readOnly: false,
     automaticLayout: false,
     // Accessibility: aria-label for screen readers
     ariaLabel: l10n.t('Document Editor: Edit the document in JSON format'),
-};
+} satisfies monacoEditor.editor.IStandaloneEditorConstructionOptions;
+
+function createObjectId(): string {
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    const hex = [...bytes].map((value) => value.toString(16).padStart(2, '0')).join('');
+    return JSON.stringify({ $oid: hex });
+}
 
 export const DocumentView = (): JSX.Element => {
     /**
@@ -56,33 +74,99 @@ export const DocumentView = (): JSX.Element => {
     const initialContent = configuration.mode === 'add' ? '{  }' : '{ "loading…": true }';
     const [editorContent] = useState(initialContent);
     const [isLoading, setIsLoading] = useState(configuration.mode !== 'add');
-    const [isDirty, setIsDirty] = useState(true);
+    const [isDirty, setIsDirty] = useState(configuration.mode === 'add');
+    const dirtyRef = useRef(configuration.mode === 'add');
+    const [documentLoaded, setDocumentLoaded] = useState(configuration.mode === 'add');
+    const [editorMounted, setEditorMounted] = useState(false);
 
-    // Ref for the Save button to manage focus
     const saveButtonRef = useRef<HTMLButtonElement>(null);
+    const reloadButtonRef = useRef<HTMLButtonElement>(null);
+    const initialFocusAppliedRef = useRef(false);
 
     const editorRef = useRef<monacoEditor.editor.IStandaloneCodeEditor | null>(null);
+    const folding = useJsonFolding(editorRef, trpcClient.common.reportEvent);
     // Monaco can mount after the initial document fetch resolves (e.g. fast local emulator
     // responses beat Monaco's async module load), so we stash the value here and flush it
     // in handleMonacoEditorMount instead of silently dropping it.
     const pendingContentRef = useRef<string | null>(null);
+    const settingContentRef = useRef(false);
+    const editorRevisionRef = useRef(0);
+    const onShowUnavailable = useCallback((): void => {
+        setIsLoading(false);
+    }, []);
+    const {
+        unavailable,
+        setUnavailable,
+        unavailableRef,
+        revisionRef: operationRevisionRef,
+        disposedRef,
+        recovering,
+        showUnavailable,
+        isOperationCurrent: isCurrentOperation,
+        closeView,
+    } = useBoundViewRecovery({
+        close: trpcClient.mongoClusters.documentView.closeView,
+        common: trpcClient.common,
+        onShowUnavailable,
+    });
+    const pendingDocumentIdRef = useRef(configuration.documentId || undefined);
+    const updateDirty = (dirty: boolean): void => {
+        if (dirtyRef.current === dirty) {
+            return;
+        }
+        dirtyRef.current = dirty;
+        setIsDirty(dirty);
+        // Only report transitions, without editor contents or connection material.
+        void trpcClient.mongoClusters.documentView.reportDirty.mutate(dirty).catch(() => {
+            // The panel may have closed before the host received the report.
+        });
+    };
     // Falls back to pending/initial content if called before Monaco has mounted,
     // so callers (e.g. Save) never operate on an empty string.
     const getCurrentContent = () => editorRef.current?.getValue() ?? pendingContentRef.current ?? editorContent;
     const setContent = (newValue: string) => {
+        settingContentRef.current = true;
         if (editorRef.current) {
             editorRef.current.setValue(newValue);
         } else {
             pendingContentRef.current = newValue;
         }
+        settingContentRef.current = false;
+    };
+    const startOperation = (): number | undefined => {
+        if (unavailableRef.current) {
+            setUnavailable(unavailableRef.current);
+            return undefined;
+        }
+        operationRevisionRef.current += 1;
+        setIsLoading(true);
+        return operationRevisionRef.current;
     };
 
     useSelectiveContextMenuPrevention();
 
+    useEffect(() => {
+        const handleMessage = (event: MessageEvent<unknown>): void => {
+            if (isConnectionUnavailableMessage(event.data)) {
+                showUnavailable(event.data.unavailable);
+            }
+        };
+        window.addEventListener('message', handleMessage);
+        return () => {
+            window.removeEventListener('message', handleMessage);
+            disposedRef.current = true;
+        };
+    }, [showUnavailable]);
+
     // a useEffect without a dependency runs only once after the first render only
     useEffect(() => {
         if (configuration.mode !== 'add') {
-            const documentId: string = configuration.documentId;
+            const documentId = configuration.documentId;
+            if (documentId === undefined) {
+                return;
+            }
+            const revision = ++operationRevisionRef.current;
+            const editorRevision = editorRevisionRef.current;
 
             // eslint-disable-next-line react-hooks/set-state-in-effect -- Setting loading state before async document fetch
             setIsLoading(true);
@@ -91,7 +175,18 @@ export const DocumentView = (): JSX.Element => {
             void trpcClient.mongoClusters.documentView.getDocumentById
                 .query(documentId)
                 .then((response) => {
-                    setContent(response);
+                    if (!isCurrentOperation(revision)) {
+                        return;
+                    }
+                    if (isConnectionUnavailableResponse(response)) {
+                        showUnavailable(response.unavailable);
+                        return;
+                    }
+                    if (editorRevision === editorRevisionRef.current) {
+                        setContent(response);
+                        updateDirty(false);
+                    }
+                    setDocumentLoaded(true);
                     // A document deleted since it was listed reads back as `null`.
                     viewLoad.reportFirstData(
                         response === 'null' ? 'empty' : 'dataShown',
@@ -99,9 +194,15 @@ export const DocumentView = (): JSX.Element => {
                     );
                 })
                 .catch(async (error) => {
+                    if (!isCurrentOperation(revision)) {
+                        return;
+                    }
                     viewLoad.reportFirstData('failed', performance.now() - loadStartedAt);
                     const cause = error instanceof Error ? error.message : String(error);
                     const explained = await trpcClient.common.explainOperationFailure.query({ message: cause });
+                    if (!isCurrentOperation(revision)) {
+                        return;
+                    }
                     void trpcClient.common.displayErrorMessage.mutate({
                         message: explained ?? l10n.t('Error while loading the document'),
                         modal: false,
@@ -109,7 +210,9 @@ export const DocumentView = (): JSX.Element => {
                     });
                 })
                 .finally(() => {
-                    setIsLoading(false);
+                    if (isCurrentOperation(revision)) {
+                        setIsLoading(false);
+                    }
                 });
         }
     }, []);
@@ -126,22 +229,31 @@ export const DocumentView = (): JSX.Element => {
     ) => {
         // Store the editor instance in ref
         editorRef.current = editor;
+        folding.trackGutterFolding(editor);
 
         // Flush any content that arrived before the editor finished mounting
         if (pendingContentRef.current !== null) {
+            settingContentRef.current = true;
             editor.setValue(pendingContentRef.current);
             pendingContentRef.current = null;
+            settingContentRef.current = false;
         }
 
         handleResize();
-
-        // Accessibility: Focus the Save button instead of the editor
-        // Monaco editor captures Tab/Shift-Tab for document editing, making it difficult
-        // for keyboard users to navigate away. Setting focus on the toolbar button
-        // provides better keyboard navigation until Tab navigation from editor is improved.
-        // Addresses WCAG 2.4.3 Focus Order requirement.
-        saveButtonRef.current?.focus();
+        setEditorMounted(true);
     };
+
+    useEffect(() => {
+        if (!editorMounted || isLoading || initialFocusAppliedRef.current) {
+            return;
+        }
+        initialFocusAppliedRef.current = true;
+
+        const activeElement = document.activeElement;
+        if (document.hasFocus() && (activeElement === null || activeElement === document.body)) {
+            focusWithVisibleIndicator([saveButtonRef.current, reloadButtonRef.current]);
+        }
+    }, [editorMounted, isLoading]);
 
     useEffect(() => {
         // Add the debounced resize event listener
@@ -155,6 +267,7 @@ export const DocumentView = (): JSX.Element => {
         return () => {
             if (editorRef.current) {
                 editorRef.current.dispose();
+                editorRef.current = null;
             }
             window.removeEventListener('resize', debouncedResizeHandler);
         };
@@ -200,19 +313,40 @@ export const DocumentView = (): JSX.Element => {
             return;
         }
 
-        setIsLoading(true);
+        const revision = startOperation();
+        if (revision === undefined) {
+            return;
+        }
+        const editorRevision = editorRevisionRef.current;
 
         let documentLength = 0;
 
         void trpcClient.mongoClusters.documentView.getDocumentById
             .query(configuration.documentId)
             .then((response) => {
+                if (!isCurrentOperation(revision)) {
+                    return;
+                }
+                if (isConnectionUnavailableResponse(response)) {
+                    showUnavailable(response.unavailable);
+                    return;
+                }
                 documentLength = response.length ?? 0;
-                setContent(response);
+                if (editorRevision === editorRevisionRef.current) {
+                    setContent(response);
+                    updateDirty(false);
+                }
+                setDocumentLoaded(true);
             })
             .catch(async (error) => {
+                if (!isCurrentOperation(revision)) {
+                    return;
+                }
                 const cause = error instanceof Error ? error.message : String(error);
                 const explained = await trpcClient.common.explainOperationFailure.query({ message: cause });
+                if (!isCurrentOperation(revision)) {
+                    return;
+                }
                 void trpcClient.common.displayErrorMessage.mutate({
                     message: explained ?? l10n.t('Error while refreshing the document'),
                     modal: false,
@@ -220,7 +354,9 @@ export const DocumentView = (): JSX.Element => {
                 });
             })
             .finally(() => {
-                setIsLoading(false);
+                if (isCurrentOperation(revision)) {
+                    setIsLoading(false);
+                }
             });
 
         trpcClient.common.reportEvent
@@ -241,27 +377,52 @@ export const DocumentView = (): JSX.Element => {
     function handleOnSaveRequest(): void {
         const editorContent = getCurrentContent();
 
-        if (editorContent === undefined) {
+        if (editorContent === undefined || !documentLoaded || isLoading) {
             return;
         }
 
-        setIsLoading(true);
+        const revision = startOperation();
+        if (revision === undefined) {
+            return;
+        }
+        const editorRevision = editorRevisionRef.current;
+        pendingDocumentIdRef.current ??= createObjectId();
+        const documentId = pendingDocumentIdRef.current;
 
-        // we're not sending the ID over becasue it has to be extracted from the document being sent over
-        // TODO: how to handle the case when one is editing a document and actually changing the _id field?
-        // this needs to be addressed, we do have to transmit the orignal _id field as well!
+        // A new document keeps one preallocated ID across retries, so a reply lost after an
+        // acknowledged upsert cannot turn an explicit later save into a second insert.
         void trpcClient.mongoClusters.documentView.saveDocument
-            .mutate({ documentContent: editorContent })
+            .mutate({ documentContent: editorContent, documentId })
             .then((response) => {
-                // Update the configuration for potential refreshes of the document
+                if (!isCurrentOperation(revision)) {
+                    return;
+                }
+                if (isConnectionUnavailableResponse(response)) {
+                    showUnavailable(response.unavailable);
+                    return;
+                }
+                if ('overwriteDeclined' in response) {
+                    // The user kept the existing document; the edits stay so the _id can be changed.
+                    return;
+                }
                 configuration.documentId = response.documentId;
+                pendingDocumentIdRef.current = response.documentId;
+                if (editorRevision !== editorRevisionRef.current) {
+                    return;
+                }
                 setContent(response.documentStringified);
                 setIsLoading(false);
-                setIsDirty(false);
+                updateDirty(false);
             })
             .catch(async (error) => {
+                if (!isCurrentOperation(revision)) {
+                    return;
+                }
                 const cause = error instanceof Error ? error.message : String(error);
-                const explained = await trpcClient.common.explainOperationFailure.query({ message: cause });
+                const explained = await explainRecoveryFailure(trpcClient.common, cause);
+                if (!isCurrentOperation(revision)) {
+                    return;
+                }
                 void trpcClient.common.displayErrorMessage.mutate({
                     message: explained ?? l10n.t('Error saving the document'),
                     modal: true, // we want to show the error in a modal dialog as it's an important one, failed to save the document
@@ -269,7 +430,9 @@ export const DocumentView = (): JSX.Element => {
                 });
             })
             .finally(() => {
-                setIsLoading(false);
+                if (isCurrentOperation(revision)) {
+                    setIsLoading(false);
+                }
             });
 
         trpcClient.common.reportEvent
@@ -291,36 +454,60 @@ export const DocumentView = (): JSX.Element => {
 
     // Accessibility: Handle Escape key to exit Monaco editor
     const handleEscapeEditor = useCallback(() => {
-        saveButtonRef.current?.focus();
+        focusWithVisibleIndicator([saveButtonRef.current, reloadButtonRef.current]);
     }, []);
 
     return (
-        <div className="documentView">
-            <div className="toolbarContainer">
-                {isLoading && <ProgressBar thickness="large" shape="square" className="progressBar" />}
-                <ToolbarDocuments
-                    disableSaveButton={configuration.mode === 'view' || !isDirty || isLoading}
-                    disableRefreshButton={isLoading}
-                    onSaveRequest={handleOnSaveRequest}
-                    onValidateRequest={handleOnValidateRequest}
-                    onRefreshRequest={handleOnRefreshRequest}
-                    saveButtonRef={saveButtonRef}
-                />
+        <DisconnectedOverlay
+            warnOnClose={isDirty}
+            unavailable={unavailable}
+            onDismiss={() => setUnavailable(undefined)}
+            onClose={() => void closeView()}
+            recovering={recovering}
+        >
+            <div className="documentView">
+                <div className="toolbarContainer">
+                    {isLoading && <ProgressBar thickness="large" shape="square" className="progressBar" />}
+                    <ToolbarDocuments
+                        disableSaveButton={
+                            configuration.mode === 'view' ||
+                            !isDirty ||
+                            isLoading ||
+                            !documentLoaded ||
+                            unavailableRef.current !== undefined
+                        }
+                        disableRefreshButton={isLoading || unavailableRef.current !== undefined}
+                        disableFoldingButtons={!editorMounted || !documentLoaded || isLoading}
+                        folding={folding}
+                        onSaveRequest={handleOnSaveRequest}
+                        onValidateRequest={handleOnValidateRequest}
+                        onRefreshRequest={handleOnRefreshRequest}
+                        saveButtonRef={saveButtonRef}
+                        reloadButtonRef={reloadButtonRef}
+                    />
+                </div>
+                <div className="monacoContainer">
+                    <MonacoEditor
+                        height={'100%'}
+                        width={'100%'}
+                        language="json"
+                        options={{
+                            ...monacoOptions,
+                            readOnly: configuration.mode === 'view' || unavailableRef.current !== undefined,
+                        }}
+                        value={editorContent}
+                        beforeMount={registerJsonFolding}
+                        onMount={handleMonacoEditorMount}
+                        onEscapeEditor={handleEscapeEditor}
+                        onChange={() => {
+                            if (!settingContentRef.current) {
+                                editorRevisionRef.current += 1;
+                                updateDirty(true);
+                            }
+                        }}
+                    />
+                </div>
             </div>
-            <div className="monacoContainer">
-                <MonacoEditor
-                    height={'100%'}
-                    width={'100%'}
-                    language="json"
-                    options={monacoOptions}
-                    value={editorContent}
-                    onMount={handleMonacoEditorMount}
-                    onEscapeEditor={handleEscapeEditor}
-                    onChange={() => {
-                        setIsDirty(true);
-                    }}
-                />
-            </div>
-        </div>
+        </DisconnectedOverlay>
     );
 };

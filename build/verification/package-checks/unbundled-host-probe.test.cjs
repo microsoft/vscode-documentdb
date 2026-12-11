@@ -51,14 +51,14 @@ const observe = (overrides = {}) => ({
     unresponsive: false,
     ...overrides,
 });
-const timedOut = { launchError: 'Timed out after 40000ms running code. See electron.log.', timedOut: true };
+const timedOut = { launchError: 'Timed out after 120000ms running code. See electron.log.', timedOut: true };
 
 describe('unbundled host probe: variants', () => {
     it('covers require, import() from CommonJS, ESM static and dynamic imports, and one control', () => {
         assert.deepEqual(
             VARIANTS.map((entry) => [entry.name, entry.type, entry.expect.status]),
             [
-                ['commonjs-require', 'commonjs', 'HANG'],
+                ['commonjs-require', 'commonjs', 'PASS'],
                 ['commonjs-import', 'commonjs', 'PASS'],
                 ['esm-static', 'module', 'PASS'],
                 ['esm-dynamic', 'module', 'PASS'],
@@ -75,8 +75,7 @@ describe('unbundled host probe: variants', () => {
         }
     });
 
-    it('expects the require variant to stop in the traced require call', () => {
-        assert.deepEqual(variant('commonjs-require').expect, { status: 'HANG', lastTrace: REQUIRE_HOST });
+    it('traces the synchronous require call for timeout diagnostics', () => {
         assert.match(
             fs.readFileSync(path.join(TEMPLATES, 'extension-require.cjs'), 'utf8'),
             /trace\("require\('@microsoft\/vscode-ext-webview\/host'\)"\)/,
@@ -152,11 +151,14 @@ describe('unbundled host probe: control mutation', () => {
 });
 
 describe('unbundled host probe: judge', () => {
-    it('accepts a PASS resolved from the probe extension', () => {
-        const verdict = judge(variant('commonjs-import'), observe({ receipt: passReceipt() }), EXTENSION);
-        assert.equal(verdict.outcome, 'PASS');
-        assert.equal(verdict.asExpected, true);
-        assert.equal(verdict.detail, 'a; b');
+    it('accepts successful require and import loading from the probe extension', () => {
+        for (const name of ['commonjs-require', 'commonjs-import', 'esm-static', 'esm-dynamic']) {
+            const entry = variant(name);
+            const verdict = judge(entry, observe({ receipt: passReceipt(entry.type) }), EXTENSION);
+            assert.equal(verdict.outcome, 'PASS', name);
+            assert.equal(verdict.asExpected, true, name);
+            assert.equal(verdict.detail, 'a; b', name);
+        }
     });
 
     it('rejects a PASS that loaded the package from elsewhere, or in the wrong module format', () => {
@@ -222,18 +224,14 @@ describe('unbundled host probe: judge', () => {
         );
     });
 
-    it('accepts the expected hang only when stuck in require and VS Code reported it unresponsive', () => {
-        const hang = variant('commonjs-require');
+    it('rejects a synchronous require deadlock even when VS Code reports it unresponsive', () => {
+        const entry = variant('commonjs-require');
         const trace = ['stage load', REQUIRE_HOST];
-        const verdict = judge(hang, observe({ ...timedOut, trace, unresponsive: true }), EXTENSION);
+        const verdict = judge(entry, observe({ ...timedOut, trace, unresponsive: true }), EXTENSION);
         assert.equal(verdict.outcome, 'HANG');
-        assert.equal(verdict.asExpected, true);
-        assert.equal(judge(hang, observe({ ...timedOut, trace, unresponsive: false }), EXTENSION).asExpected, false);
-        assert.equal(
-            judge(hang, observe({ ...timedOut, trace: ['stage load'], unresponsive: true }), EXTENSION).asExpected,
-            false,
-        );
-        assert.equal(judge(hang, observe({ receipt: passReceipt() }), EXTENSION).asExpected, false);
+        assert.equal(verdict.asExpected, false);
+        assert.match(verdict.problem ?? '', /Expected PASS; the extension host hung/);
+        assert.match(verdict.detail, /stuck after: require\('@microsoft\/vscode-ext-webview\/host'\)/);
     });
 
     it('treats a hang elsewhere and a missing receipt without timeout as failures', () => {
@@ -366,7 +364,7 @@ describe('unbundled host probe: exercise (offline, fake host)', () => {
         assert.throws(() => toEsm('module.exports = { exercise };\nmodule.exports = { exercise };'), /one/);
         assert.match(
             toEsm(fs.readFileSync(path.join(TEMPLATES, 'exercise.cjs'), 'utf8')),
-            /\nexport \{ exercise \};\n$/,
+            /\r?\nexport \{ exercise \};\r?\n$/,
         );
     });
 });

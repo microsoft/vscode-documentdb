@@ -11,11 +11,12 @@ import {
 import { createTaskProgressReportingService } from '@microsoft/vscode-ext-tasks/vscode';
 import { ext } from '../../../extensionVariables';
 import { getExtensionTaskProgressStrings } from './extensionPresentationStrings';
-import { getExtensionTaskStrings } from './extensionTaskOptions';
+import { admitExtensionResources, getExtensionTaskStrings } from './extensionTaskOptions';
 
 export const TaskService: TaskServiceType = createTaskService({
     strings: getExtensionTaskStrings(),
     maxFinishedTasks: DEFAULT_MAX_FINISHED_TASKS,
+    admitResources: admitExtensionResources,
 });
 export const TaskProgressReportingService = createTaskProgressReportingService({
     strings: getExtensionTaskProgressStrings(),
