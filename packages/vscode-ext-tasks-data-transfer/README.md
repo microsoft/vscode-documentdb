@@ -1,8 +1,10 @@
 # @microsoft/vscode-ext-tasks-data-transfer
 
-Database-neutral document streaming, adaptive batching, retries, and collection-copy tasks. This
-0.x package is not published yet; the API may change after the planned NoSQL contract review. It
+Database-neutral document streaming, adaptive batching, retries, and collection-copy tasks. It
 requires `@microsoft/vscode-ext-tasks` as a peer.
+
+> **Unstable API:** versions below 1.0.0 are under active development. Any release, including a
+> minor or patch release, may contain breaking changes. Pin an exact version.
 
 The examples are type-checked during the package build, and repository tests check that the
 snippets match the example files.

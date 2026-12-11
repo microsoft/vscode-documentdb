@@ -1,7 +1,9 @@
 # @microsoft/vscode-ext-tasks
 
 Task lifecycle, resource tracking, and optional VS Code progress notifications for extensions.
-This 0.x package is not published yet; the API may change after the planned NoSQL contract review.
+
+> **Unstable API:** versions below 1.0.0 are under active development. Any release, including a
+> minor or patch release, may contain breaking changes. Pin an exact version.
 
 The examples are type-checked during the package build, and repository tests check that the
 snippets match the example files.
