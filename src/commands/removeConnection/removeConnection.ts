@@ -4,12 +4,14 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { UserCancelledError, type IActionContext } from '@microsoft/vscode-azext-utils';
+import { checkCanProceedAndInformUser } from '@microsoft/vscode-ext-tasks/vscode';
 import * as l10n from '@vscode/l10n';
 import * as vscode from 'vscode';
 import { withConnectionRemoval } from '../../documentdb/connectionTeardown';
 import { ext } from '../../extensionVariables';
 import { ConnectionStorageService } from '../../services/connectionStorageService';
-import { checkCanProceedAndInformUser } from '../../services/taskService/resourceUsageHelper';
+import { getExtensionResourceUsageStrings } from '../../services/taskService/extension/extensionPresentationStrings';
+import { TaskService } from '../../services/taskService/extension/taskServiceInstance';
 import {
     refreshParentInConnectionsView,
     withConnectionsViewProgress,
@@ -43,10 +45,12 @@ export async function removeConnection(
     // Check if any running tasks are using the selected connections
     for (const connection of connectionsToDelete) {
         const canProceed = await checkCanProceedAndInformUser(
+            TaskService,
             {
                 clusterId: connection.cluster.clusterId,
             },
             l10n.t('remove this connection'),
+            getExtensionResourceUsageStrings(),
         );
 
         if (!canProceed) {

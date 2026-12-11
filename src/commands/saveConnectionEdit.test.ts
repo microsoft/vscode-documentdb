@@ -133,7 +133,7 @@ vi.mock('../services/connectionStorageService', async (importOriginal) => ({
 vi.mock('../services/SettingsService', () => ({
     SettingsService: { getSetting: (): undefined => undefined },
 }));
-vi.mock('../services/taskService/taskService', () => ({
+vi.mock('../services/taskService/extension/taskServiceInstance', () => ({
     TaskService: { getConflictingTasks: (): readonly unknown[] => [] },
 }));
 vi.mock('./playground/executePlaygroundCode', () => ({

@@ -17,7 +17,7 @@ import {
     hasDomainSuffix,
 } from '../../documentdb/utils/connectionStringHelpers';
 import { ext } from '../../extensionVariables';
-import { TaskService } from '../../services/taskService/taskService';
+import { TaskService } from '../../services/taskService/extension/taskServiceInstance';
 import { CollectionItem } from '../../tree/documentdb/CollectionItem';
 import { BufferErrorCode, createMongoDbBuffer, type DocumentBuffer } from '../../utils/documentBuffer';
 import { getRootPath } from '../../utils/workspacUtils';

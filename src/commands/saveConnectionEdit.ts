@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
+import { checkCanProceedAndInformUser } from '@microsoft/vscode-ext-tasks/vscode';
 import { isDeepStrictEqual } from 'node:util';
 import * as vscode from 'vscode';
 import { clearEntraTokenFailure } from '../documentdb/auth/entraErrors/entraTokenFailures';
@@ -12,7 +13,8 @@ import { latchForTeardown } from '../documentdb/connectionTeardown';
 import { CredentialCache } from '../documentdb/CredentialCache';
 import { ext } from '../extensionVariables';
 import { ConnectionStorageService, isConnection, type StoredItem } from '../services/connectionStorageService';
-import { checkCanProceedAndInformUser } from '../services/taskService/resourceUsageHelper';
+import { getExtensionResourceUsageStrings } from '../services/taskService/extension/extensionPresentationStrings';
+import { TaskService } from '../services/taskService/extension/taskServiceInstance';
 import { type DocumentDBClusterItem } from '../tree/connections-view/DocumentDBClusterItem';
 import { resolveStorageZone } from '../tree/connections-view/models/ConnectionClusterModel';
 
@@ -49,7 +51,12 @@ export async function saveConnectionEdit(
         throw new Error(vscode.l10n.t('A connection is already being updated or removed. Try again when it finishes.'));
     }
     if (!latchForTeardown(clusterId, 'credentialsUpdating')) {
-        await checkCanProceedAndInformUser({ clusterId }, vscode.l10n.t('update this connection'));
+        await checkCanProceedAndInformUser(
+            TaskService,
+            { clusterId },
+            vscode.l10n.t('update this connection'),
+            getExtensionResourceUsageStrings(),
+        );
         throw new UserCancelledError();
     }
 

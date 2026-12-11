@@ -12,7 +12,7 @@ import { confirmTeardown } from '../../documentdb/connectionTeardown';
 import { ConnectionUnavailableError } from '../../documentdb/ConnectionUnavailableError';
 import { DocumentDBExperience } from '../../DocumentDBExperiences';
 import { ext } from '../../extensionVariables';
-import { TaskService } from '../../services/taskService/taskService';
+import { TaskService } from '../../services/taskService/extension/taskServiceInstance';
 import { CollectionItem } from '../../tree/documentdb/CollectionItem';
 import { exportQueryResults } from '../exportDocuments/exportDocuments';
 import { importDocuments } from './importDocuments';

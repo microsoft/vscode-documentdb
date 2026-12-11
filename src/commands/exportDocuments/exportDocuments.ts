@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { type ConnectionBinding, type FindQueryParams } from '../../documentdb/ClustersClient';
 import { resolveTransferClient } from '../../documentdb/resolveTransferClient';
 import { ext } from '../../extensionVariables';
-import { TaskService } from '../../services/taskService/taskService';
+import { TaskService } from '../../services/taskService/extension/taskServiceInstance';
 import { type CollectionItem } from '../../tree/documentdb/CollectionItem';
 import { appendToFile } from '../../utils/fs/appendToFile';
 import { getRootPath } from '../../utils/workspacUtils';

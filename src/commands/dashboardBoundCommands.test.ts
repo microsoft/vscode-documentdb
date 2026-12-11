@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { UserCancelledError, type AzExtInputBoxOptions, type IActionContext } from '@microsoft/vscode-azext-utils';
+import type * as tasksVscode from '@microsoft/vscode-ext-tasks/vscode';
 import { MongoNetworkError, MongoServerError } from 'mongodb';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
@@ -65,7 +66,10 @@ vi.mock('../extensionVariables', () => ({
         },
     },
 }));
-vi.mock('../services/taskService/resourceUsageHelper', () => ({ checkCanProceedAndInformUser: vi.fn(() => true) }));
+vi.mock('@microsoft/vscode-ext-tasks/vscode', async (importOriginal) => ({
+    ...(await importOriginal<typeof tasksVscode>()),
+    checkCanProceedAndInformUser: vi.fn(() => true),
+}));
 vi.mock('../utils/dialogs/getConfirmation', () => ({ getConfirmationAsInSettings: vi.fn() }));
 vi.mock('../utils/dialogs/showConfirmation', () => ({ showConfirmationAsInSettings: vi.fn() }));
 vi.mock('../utils/workspacUtils', () => ({ getRootPath: vi.fn() }));

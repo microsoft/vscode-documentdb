@@ -104,7 +104,7 @@ vi.mock('../../documentdb/shell/ShellTerminalLinkProvider', () => ({
 vi.mock('../refreshView/refreshView', () => ({ refreshView: vi.fn() }));
 vi.mock('../../utils/dialogs/showConfirmation', () => ({ showConfirmationAsInSettings: vi.fn() }));
 vi.mock('../../services/SettingsService', () => ({ SettingsService: { getSetting: (): undefined => undefined } }));
-vi.mock('../../services/taskService/taskService', () => ({
+vi.mock('../../services/taskService/extension/taskServiceInstance', () => ({
     TaskService: { getConflictingTasks: (...args: unknown[]): unknown => mockGetConflictingTasks(...args) },
 }));
 vi.mock('../../extensionVariables', () => ({

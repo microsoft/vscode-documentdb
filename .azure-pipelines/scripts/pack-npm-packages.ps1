@@ -27,6 +27,8 @@ $ErrorActionPreference = 'Stop'
 $publishablePackages = @(
     'vscode-ext-webview'
     'vscode-ext-webview-fluentui'
+    'vscode-ext-tasks'
+    'vscode-ext-tasks-data-transfer'
 )
 
 # Lifecycle scripts that npm runs while packing, publishing or installing a package.

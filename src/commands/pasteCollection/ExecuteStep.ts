@@ -4,16 +4,22 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { AzureWizardExecuteStep } from '@microsoft/vscode-azext-utils';
+import { isTerminalState, TaskState, whenTerminal, type Task } from '@microsoft/vscode-ext-tasks';
+import {
+    CopyPasteCollectionTask,
+    type CopyPasteConfig,
+} from '@microsoft/vscode-ext-tasks-data-transfer/copy-collection';
 import * as vscode from 'vscode';
 import { ClustersClient } from '../../documentdb/ClustersClient';
 import { ext } from '../../extensionVariables';
 import { DocumentDbDocumentReader } from '../../services/taskService/data-api/readers/DocumentDbDocumentReader';
 import { DocumentDbStreamingWriter } from '../../services/taskService/data-api/writers/DocumentDbStreamingWriter';
-import { CopyPasteCollectionTask } from '../../services/taskService/tasks/copy-and-paste/CopyPasteCollectionTask';
-import { type CopyPasteConfig } from '../../services/taskService/tasks/copy-and-paste/copyPasteConfig';
-import { isTerminalState, TaskService, TaskState, type Task } from '../../services/taskService/taskService';
+import { getExtensionCopyCollectionStrings } from '../../services/taskService/extension/extensionCopyCollectionStrings';
+import { createExtensionTaskOptions } from '../../services/taskService/extension/extensionTaskOptions';
+import { TaskService } from '../../services/taskService/extension/taskServiceInstance';
 import { DatabaseItem } from '../../tree/documentdb/DatabaseItem';
 import { nonNullValue } from '../../utils/nonNull';
+import { createCollectMetadata, createValidateSource } from './copyPasteCollectionHooks';
 import { createIndexCopier } from './createIndexCopier';
 import { type PasteCollectionWizardContext } from './PasteCollectionWizardContext';
 
@@ -66,13 +72,24 @@ export class ExecuteStep extends AzureWizardExecuteStep<PasteCollectionWizardCon
         };
 
         // Create the document reader and writer instances
-        const reader = new DocumentDbDocumentReader(sourceConnectionId, sourceDatabaseName, sourceCollectionName);
+        // The source client is resolved lazily, inside the task, so a disconnected source is
+        // reported by validateSource rather than failing here (see DocumentDbDocumentReader).
+        const reader = new DocumentDbDocumentReader(
+            () => ClustersClient.getClient(sourceConnectionId),
+            sourceDatabaseName,
+            sourceCollectionName,
+        );
         const targetClient = await ClustersClient.getClient(targetConnectionId);
         const writer = new DocumentDbStreamingWriter(targetClient, targetDatabaseName, finalTargetCollectionName);
         const indexCopier = context.copyIndexes ? createIndexCopier(context) : undefined;
 
         // Create the copy-paste task
-        const task = new CopyPasteCollectionTask(config, reader, writer, indexCopier);
+        const task = new CopyPasteCollectionTask(config, reader, writer, indexCopier, undefined, {
+            ...createExtensionTaskOptions(),
+            copyCollectionStrings: getExtensionCopyCollectionStrings(),
+            validateSource: createValidateSource(config),
+            collectMetadata: createCollectMetadata(config),
+        });
 
         // Register task with the task service
         TaskService.registerTask(task);
@@ -139,7 +156,9 @@ export class ExecuteStep extends AzureWizardExecuteStep<PasteCollectionWizardCon
             }
         });
 
-        // Start the copy-paste task without waiting (it can take a long time)
+        // Start the copy-paste task without waiting (it can take a long time).
+        // An initialization failure does not reject start(): the task ends as Failed and
+        // TaskProgressReportingService shows it once. This catch only covers a task that cannot start.
         void task.start().catch((error) => {
             subscription.dispose();
             const errorMessage = error instanceof Error ? error.message : String(error);
@@ -156,21 +175,7 @@ export class ExecuteStep extends AzureWizardExecuteStep<PasteCollectionWizardCon
      * @param dontRefreshOnRemove - If true, prevents automatic refresh when the annotation is removed
      */
     private annotateNodeDuringTask(nodeId: string, label: string, task: Task, dontRefreshOnRemove?: boolean): void {
-        void ext.state.runWithTemporaryDescription(
-            nodeId,
-            label,
-            () => {
-                return new Promise<void>((resolve) => {
-                    const subscription = task.onDidChangeState((event) => {
-                        if (isTerminalState(event.newState)) {
-                            subscription.dispose();
-                            resolve();
-                        }
-                    });
-                });
-            },
-            dontRefreshOnRemove,
-        );
+        void ext.state.runWithTemporaryDescription(nodeId, label, () => whenTerminal(task), dontRefreshOnRemove);
     }
 
     /**

@@ -63,7 +63,7 @@ vi.mock('@microsoft/vscode-azext-utils', () => ({
     },
 }));
 vi.mock('../services/SettingsService', () => ({ SettingsService: { getSetting: mocks.getSetting } }));
-vi.mock('../services/taskService/taskService', () => ({
+vi.mock('../services/taskService/extension/taskServiceInstance', () => ({
     TaskService: { getConflictingTasks: mocks.getConflictingTasks },
 }));
 vi.mock('./ClustersClient', () => ({ ClustersClient: mocks }));

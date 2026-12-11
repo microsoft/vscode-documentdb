@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { type TaskInfo } from '@microsoft/vscode-ext-tasks';
 import * as l10n from '@vscode/l10n';
 import { ext } from '../../extensionVariables';
 import {
@@ -11,8 +12,7 @@ import {
     type ConnectionType,
     type StoredItem,
 } from '../../services/connectionStorageService';
-import { TaskService } from '../../services/taskService/taskService';
-import { type TaskInfo } from '../../services/taskService/taskServiceResourceTracking';
+import { TaskService } from '../../services/taskService/extension/taskServiceInstance';
 
 /**
  * Custom error to signal that conflict verification completed with no conflicts.

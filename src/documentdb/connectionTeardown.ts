@@ -8,6 +8,7 @@ import {
     UserCancelledError,
     type IActionContext,
 } from '@microsoft/vscode-azext-utils';
+import { checkCanProceedAndInformUser } from '@microsoft/vscode-ext-tasks/vscode';
 import * as vscode from 'vscode';
 import {
     clearRemovedPlaygroundConnections,
@@ -15,8 +16,8 @@ import {
     stopPlaygroundEvaluator,
 } from '../commands/playground/executePlaygroundCode';
 import { SettingsService } from '../services/SettingsService';
-import { checkCanProceedAndInformUser } from '../services/taskService/resourceUsageHelper';
-import { TaskService } from '../services/taskService/taskService';
+import { getExtensionResourceUsageStrings } from '../services/taskService/extension/extensionPresentationStrings';
+import { TaskService } from '../services/taskService/extension/taskServiceInstance';
 import { settingsKeys } from '../settingsKeys';
 import { clearEntraTokenFailure } from './auth/entraErrors/entraTokenFailures';
 import { ClustersClient } from './ClustersClient';
@@ -85,7 +86,12 @@ export async function ensureDisconnectedForEdit(clusterId: string, refreshTree: 
         throw new Error(vscode.l10n.t('A connection is already being updated or removed. Try again when it finishes.'));
     }
     if (TaskService.getConflictingTasks({ clusterId }).length > 0) {
-        await checkCanProceedAndInformUser({ clusterId }, operationName('userDisconnected'));
+        await checkCanProceedAndInformUser(
+            TaskService,
+            { clusterId },
+            operationName('userDisconnected'),
+            getExtensionResourceUsageStrings(),
+        );
         throw new UserCancelledError();
     }
     const epoch = ClustersClient.getEpoch(clusterId);
@@ -119,7 +125,14 @@ export async function confirmTeardown(
 ): Promise<TeardownConfirmation> {
     const ids = clusterIds(target);
     for (const clusterId of ids) {
-        if (!(await checkCanProceedAndInformUser({ clusterId }, operationName(intent)))) {
+        if (
+            !(await checkCanProceedAndInformUser(
+                TaskService,
+                { clusterId },
+                operationName(intent),
+                getExtensionResourceUsageStrings(),
+            ))
+        ) {
             return { outcome: 'blockedByTask' };
         }
     }
@@ -206,7 +219,12 @@ export async function commitTeardown(
             return 'superseded';
         }
         if (!latchForTeardown(clusterId, reason)) {
-            await checkCanProceedAndInformUser({ clusterId }, operationName(reason));
+            await checkCanProceedAndInformUser(
+                TaskService,
+                { clusterId },
+                operationName(reason),
+                getExtensionResourceUsageStrings(),
+            );
             return 'blockedByTask';
         }
     }
@@ -289,7 +307,14 @@ async function removeConnections(
     if (!latchForTeardown(ids, 'connectionRemoved')) {
         properties.blockedByTask = 'true';
         for (const id of targets.keys()) {
-            if (!(await checkCanProceedAndInformUser({ clusterId: id }, operationName('connectionRemoved')))) {
+            if (
+                !(await checkCanProceedAndInformUser(
+                    TaskService,
+                    { clusterId: id },
+                    operationName('connectionRemoved'),
+                    getExtensionResourceUsageStrings(),
+                ))
+            ) {
                 break;
             }
         }

@@ -4,10 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { AzureWizardExecuteStep } from '@microsoft/vscode-azext-utils';
+import { isTerminalState, whenTerminal, type Task } from '@microsoft/vscode-ext-tasks';
 import * as vscode from 'vscode';
 import { ext } from '../../extensionVariables';
+import { TaskService } from '../../services/taskService/extension/taskServiceInstance';
 import { CopyIndexesTask } from '../../services/taskService/tasks/copy-indexes/CopyIndexesTask';
-import { isTerminalState, TaskService, type Task } from '../../services/taskService/taskService';
 import { type PasteIndexesWizardContext } from './PasteIndexesWizardContext';
 
 export class ExecuteStep extends AzureWizardExecuteStep<PasteIndexesWizardContext> {
@@ -34,6 +35,8 @@ export class ExecuteStep extends AzureWizardExecuteStep<PasteIndexesWizardContex
             }
         });
 
+        // start() resolves once initialization is over; an initialization failure ends the task as
+        // Failed and is shown by TaskProgressReportingService. It only throws if the task cannot start.
         try {
             await task.start();
         } catch (error) {
@@ -50,15 +53,7 @@ export class ExecuteStep extends AzureWizardExecuteStep<PasteIndexesWizardContex
         void ext.state.runWithTemporaryDescription(
             targetIndexesId,
             vscode.l10n.t('Pasting...'),
-            () =>
-                new Promise<void>((resolve) => {
-                    const subscription = task.onDidChangeState((event) => {
-                        if (isTerminalState(event.newState)) {
-                            subscription.dispose();
-                            resolve();
-                        }
-                    });
-                }),
+            () => whenTerminal(task),
             true,
         );
     }

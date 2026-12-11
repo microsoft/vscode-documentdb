@@ -55,6 +55,9 @@ parameters:
       values:
           - vscode-ext-webview
           - vscode-ext-webview-fluentui
+          # Publish vscode-ext-tasks first: vscode-ext-tasks-data-transfer has it as a peer.
+          - vscode-ext-tasks
+          - vscode-ext-tasks-data-transfer
 
     # The expected version - must match the version in the package's package.json
     - name: publishVersion

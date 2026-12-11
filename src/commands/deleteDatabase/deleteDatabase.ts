@@ -4,11 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { type IActionContext } from '@microsoft/vscode-azext-utils';
+import { checkCanProceedAndInformUser } from '@microsoft/vscode-ext-tasks/vscode';
 import * as l10n from '@vscode/l10n';
 import { ClustersClient, type ConnectionBinding } from '../../documentdb/ClustersClient';
 import { SchemaStore } from '../../documentdb/SchemaStore';
 import { ext } from '../../extensionVariables';
-import { checkCanProceedAndInformUser } from '../../services/taskService/resourceUsageHelper';
+import { getExtensionResourceUsageStrings } from '../../services/taskService/extension/extensionPresentationStrings';
+import { TaskService } from '../../services/taskService/extension/taskServiceInstance';
 import { type DatabaseItem } from '../../tree/documentdb/DatabaseItem';
 import { getConfirmationAsInSettings } from '../../utils/dialogs/getConfirmation';
 import { showConfirmationAsInSettings } from '../../utils/dialogs/showConfirmation';
@@ -42,11 +44,13 @@ export async function deleteDatabase(
 
     // Check if any running tasks are using this database
     const canProceed = await checkCanProceedAndInformUser(
+        TaskService,
         {
             clusterId: node.cluster.clusterId,
             databaseName: node.databaseInfo.name,
         },
         l10n.t('delete this database'),
+        getExtensionResourceUsageStrings(),
     );
 
     if (!canProceed) {

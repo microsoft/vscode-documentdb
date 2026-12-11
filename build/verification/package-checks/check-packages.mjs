@@ -58,11 +58,12 @@ const ATTW = '@arethetypeswrong/cli@0.18.5';
 // CommonJS probe), but TypeScript's node16 CommonJS resolution reports it as dynamic-import-only.
 const ACCEPTED_ATTW_PROBLEMS = new Set(['CJSResolvesToESM']);
 
-// Packages the Vitest probe inlines: vscode-ext-webview so the `vscode` alias reaches the
-// `import 'vscode'` in its host entry. The extension's locked Fluent and icons versions load
-// natively in Node, so vscode-ext-webview-fluentui is left to Node. Older supported peers may
-// need inlining; see the package README.
-const VITEST_INLINE = ['@microsoft/vscode-ext-webview'];
+// Packages the Vitest probe inlines. The control set holds packages whose host entry has a bare
+// `import 'vscode'` that only reaches the alias when inlined. The extension's locked Fluent and
+// icons versions load natively in Node, so vscode-ext-webview-fluentui is left to Node. Older
+// supported peers may need inlining; see the package README.
+const CONTROL_INLINE = ['@microsoft/vscode-ext-webview'];
+const VITEST_INLINE = [...CONTROL_INLINE, '@microsoft/vscode-ext-tasks', '@microsoft/vscode-ext-tasks-data-transfer'];
 
 const here = import.meta.dirname;
 const repo = path.resolve(here, '../../..');
@@ -351,7 +352,11 @@ try {
         '--reporter',
         'verbose',
     ];
-    const inline = VITEST_INLINE.filter((name) => ours.has(name));
+    const inline = VITEST_INLINE.filter(
+        (name) =>
+            ours.has(name) ||
+            (name === '@microsoft/vscode-ext-tasks' && ours.has('@microsoft/vscode-ext-tasks-data-transfer')),
+    );
     const vitest = run(process.execPath, vitestArgs, {
         cwd: vitestConsumer,
         env: { ...probeEnv, PROBE_INLINE: inline.join(','), CI: 'true' },
@@ -397,14 +402,15 @@ try {
     assert.equal(testControlFailure, 'packed-test-control: packed test files are forbidden: dist/x.test.js');
     report.packedTestControl = { status: 'expected failure', failure: testControlFailure };
 
-    // Control: without inlining, Vitest hands the host entry to Node, which must fail exactly as
-    // documented (its bare `vscode` import).
-    if (inline.length < VITEST_INLINE.length) {
-        report.vitestWithoutInline = `not applicable: needs ${VITEST_INLINE.join(' and ')}`;
+    // Control: hand the control packages to Node, which must fail exactly as documented (the host
+    // entry's bare `vscode` import).
+    if (!CONTROL_INLINE.every((name) => inline.includes(name))) {
+        report.vitestWithoutInline = `not applicable: needs ${CONTROL_INLINE.join(' and ')}`;
     } else {
+        const controlInline = inline.filter((name) => !CONTROL_INLINE.includes(name));
         const control = run(process.execPath, vitestArgs, {
             cwd: vitestConsumer,
-            env: { ...probeEnv, PROBE_INLINE: '', CI: 'true' },
+            env: { ...probeEnv, PROBE_INLINE: controlInline.join(','), CI: 'true' },
         });
         const controlOutput = `${control.stdout}${control.stderr}`;
         const controlFailures = {

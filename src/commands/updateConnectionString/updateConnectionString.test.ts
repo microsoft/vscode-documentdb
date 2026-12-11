@@ -124,7 +124,7 @@ vi.mock('../../services/SettingsService', () => ({
     SettingsService: { getSetting: vi.fn(() => false) },
 }));
 vi.mock('../../utils/dialogs/showConfirmation', () => ({ showConfirmationAsInSettings: vi.fn() }));
-vi.mock('../../services/taskService/taskService', () => ({ TaskService: { getConflictingTasks } }));
+vi.mock('../../services/taskService/extension/taskServiceInstance', () => ({ TaskService: { getConflictingTasks } }));
 vi.mock('../playground/executePlaygroundCode', () => ({ getPlaygroundEvaluators, stopPlaygroundEvaluator }));
 vi.mock('../../documentdb/shell/ShellTerminalLinkProvider', () => ({ getRegisteredShellTerminals }));
 vi.mock('../../extensionVariables', () => ({

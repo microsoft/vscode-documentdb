@@ -17,6 +17,8 @@ import {
 } from '@microsoft/vscode-azext-utils';
 import { type AzureResourcesExtensionApiWithActivity } from '@microsoft/vscode-azext-utils/activity';
 import { type AzExtResourceType, getAzureResourcesExtensionApi } from '@microsoft/vscode-azureresources-api';
+import { TaskState } from '@microsoft/vscode-ext-tasks';
+import { attachTaskLifecycleLogger } from '@microsoft/vscode-ext-tasks/vscode';
 import * as vscode from 'vscode';
 import { accessDataMigrationServices } from '../commands/accessDataMigrationServices/accessDataMigrationServices';
 import { addConnectionFromRegistry } from '../commands/addConnectionFromRegistry/addConnectionFromRegistry';
@@ -115,8 +117,8 @@ import { disposeQuickStartOutputChannel } from '../services/localQuickStart/Cont
 import { QuickStartErrorExplainer } from '../services/localQuickStart/QuickStartErrorExplainer';
 import { QuickStartService, sweepStaleQuickStartEnvFiles } from '../services/localQuickStart/QuickStartService';
 import { maybeShowReleaseNotesNotification } from '../services/releaseNotesNotification';
-import { TaskService } from '../services/taskService/taskService';
-import { TaskProgressReportingService } from '../services/taskService/UI/taskProgressReportingService';
+import { recordSurveyActivity } from '../services/survey/SurveyService';
+import { TaskProgressReportingService, TaskService } from '../services/taskService/extension/taskServiceInstance';
 import { maybeShowWelcomeScreen } from '../services/welcomeScreen';
 import {
     CompletionCommandIds,
@@ -300,6 +302,17 @@ export class ClustersExtension implements vscode.Disposable {
 
                 // Initialize TaskService and TaskProgressReportingService
                 TaskProgressReportingService.attach(TaskService);
+                ext.context.subscriptions.push(attachTaskLifecycleLogger(TaskService, ext.outputChannel));
+                ext.context.subscriptions.push(
+                    TaskService.onDidChangeTaskState((e) => {
+                        if (e.newState === TaskState.Completed) {
+                            const type = TaskService.getTask(e.taskId)?.type;
+                            if (type === 'copy-paste-collection' || type === 'copy-paste-indexes') {
+                                recordSurveyActivity('dataManagement');
+                            }
+                        }
+                    }),
+                );
 
                 // Initialize PlaygroundService (connection state + StatusBarItem)
                 const playgroundService = PlaygroundService.getInstance();
