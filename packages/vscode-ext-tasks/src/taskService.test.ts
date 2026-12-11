@@ -486,7 +486,11 @@ describe('TaskService resource leases and admission', () => {
         protected async doWork(): Promise<void> {}
     }
 
-    const resource: ResourceDefinition = { clusterId: 'cluster', databaseName: 'database', collectionName: 'collection' };
+    const resource: ResourceDefinition = {
+        clusterId: 'cluster',
+        databaseName: 'database',
+        collectionName: 'collection',
+    };
 
     it('exposes active resource leases to collection and connection conflict queries until disposed', () => {
         const service = createTaskService();
