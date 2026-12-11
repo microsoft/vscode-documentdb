@@ -31,8 +31,9 @@ created: 2026-11-05
 | 0016 | An initialization failure ends the task and is shown once                    | Accepted            | Recommended option, chosen by the operator                             | 2026-11-23 | #1114 |
 | 0017 | Keep at most N finished tasks, evicted at registration                       | Accepted            | Operator kept `deleteTask` public and asked for a configurable N       | 2026-11-23 | —     |
 | 0018 | Conflict checks stay with the consumer; registerTask does not refuse         | Accepted            | Recommended option, chosen by the operator                             | 2026-11-23 | —     |
-| 0019 | Extraction may start before the NoSQL contract review; only publishing waits | Accepted            | Decided by the operator                                                | 2026-11-23 | —     |
+| 0019 | Extraction may start before the NoSQL contract review; only publishing waits | Superseded by 0021  | Decided by the operator                                                | 2026-11-23 | —     |
 | 0020 | Small follow-ups first; let consumer integration guide the next iteration    | Accepted            | Operator deferred larger changes pending concrete consumer experience  | 2026-11-30 | —     |
+| 0021 | Publish 0.x now, before the NoSQL contract review, as an unstable API        | Accepted            | Operator lifted the publishing gate of 0019                            | 2026-12-11 | —     |
 
 > Entries below are semantically immutable. Append a new decision rather than rewriting an old one,
 > and record a reversal as a new entry plus a status change in the table.
@@ -522,3 +523,31 @@ decision.
   was selected. Revisit with actual consumer cases and a clear benefit to our extension.
 - **Treat a consumer experiment as permission to publish:** not selected; the existing contract
   review and publishing gates remain separate.
+
+## 0021 — Publish 0.x now, before the NoSQL contract review, as an unstable API
+
+**Status:** Accepted · **Date:** 2026-12-11 · **Raised by:** operator
+
+### Decision
+
+Publish `@microsoft/vscode-ext-tasks` and `@microsoft/vscode-ext-tasks-data-transfer` to npm now,
+at `0.1.0`, from `feature/task-engine-refactor`, without waiting for the NoSQL contract review.
+This supersedes the publishing gate of 0019 and the "unpublished-workspace" condition that 0020
+kept in force. Packages stay 0.x, consistent with 0013.
+
+Both package READMEs state that versions below 1.0.0 are an unstable API under development and
+that any release may break consumers. The ADO npm build and release pipelines pack and offer both
+packages; `vscode-ext-tasks` is published first because the transfer package has it as a peer.
+
+The operator decided this.
+
+### Reasoning
+
+The operator: "we're under development and our teams work closely together and can update code
+on both ends, that gate is only to protect us from potential complaints from others who'd use
+this publicly available package." The unstable-API notice covers that risk for outside users.
+
+### Rejected alternatives
+
+- **Keep publishing behind the contract review (0019):** protects only against outside users
+  depending on a changing API, which the unstable-API notice already addresses.

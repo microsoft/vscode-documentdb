@@ -13,9 +13,9 @@ code:
 
 # Task Service and Data Transfer Packages
 
-**Status:** extracted into the feature branch; W1-W7 committed and 2026-12-02 Case 2 checks
-executed on the checks-only draft work for
-[`#1165`](https://github.com/microsoft/vscode-documentdb/pull/1165), unpublished ·
+**Status:** extracted into the feature branch; W1-W7 merged through
+[`#1165`](https://github.com/microsoft/vscode-documentdb/pull/1165) on 2026-12-02; `0.1.0` cleared
+for npm publication as an unstable API ([decision 0021](./decisions.md#0021--publish-0x-now-before-the-nosql-contract-review-as-an-unstable-api)) ·
 **Created:** 2026-11-05
 
 > Extract the Task Service and the database-neutral document transfer engine from this extension
@@ -42,8 +42,8 @@ so this time the second consumer is planned rather than an existing fork.
 
 Extraction started with in-place refactors because the original code depended on `vscode`, the
 extension's `ext` globals, or `@microsoft/vscode-azext-utils` telemetry, and throttle recovery
-assumed ordered, MongoDB-style partial writes. The extracted packages remain unpublished pending
-the NoSQL contract review and a publishing approach.
+assumed ordered, MongoDB-style partial writes. The packages are published as 0.x before the NoSQL
+contract review; their READMEs mark versions below 1.0.0 as an unstable API.
 
 ## Target shape
 
@@ -59,6 +59,12 @@ The second package has the first as a required peer. Product UX, the DocumentDB 
 product glue stay in this extension. See [design.md](./design.md) for the full boundary.
 
 ## Current iteration
+
+**Update 2026-12-11:** PR #1165 merged into the feature branch on 2026-12-02, so the "draft" wording
+below is out of date. `origin/main` was merged into the feature branch the same day as this update.
+Under [decision 0021](./decisions.md#0021--publish-0x-now-before-the-nosql-contract-review-as-an-unstable-api)
+both packages are cleared for publication at `0.1.0` and released through the ADO npm pipelines (`build-npm-packages.yml`,
+then `release-npm-packages.yml`, `vscode-ext-tasks` first).
 
 The package extraction and documentation merged into the feature branch on 2026-11-24. Older
 "in progress" notes in iteration 01 describe the state before those merges.
@@ -124,17 +130,17 @@ Recorded in [decisions.md](./decisions.md).
 
 ## Timeline
 
-| Date                    | PR                                                                        | What changed                                                                                                                                                                                        | Docs                                                                                     |
-| ----------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 2026-11-05              | —                                                                         | Analysis, package structure and plan                                                                                                                                                                | [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md)                   |
-| 2026-11-24              | #1125, #1126, #1127                                                       | Packages and consumer documentation merged into the feature branch                                                                                                                                  | [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md)                   |
-| 2026-11-30 / 2026-12-02 | [#1165](https://github.com/microsoft/vscode-documentdb/pull/1165) (draft) | Small follow-ups implemented; exact Case 1 validation and requested Case 2 checks executed; focused reruns followed a bounded test-only lint fix; larger changes await controlled consumer evidence | [iterations/02-consumer-follow-ups-plan.md](./iterations/02-consumer-follow-ups-plan.md) |
+| Date                    | PR                                                                        | What changed                                                                                                                                                                                        | Docs                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 2026-11-05              | —                                                                         | Analysis, package structure and plan                                                                                                                                                                | [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md)                                  |
+| 2026-11-24              | #1125, #1126, #1127                                                       | Packages and consumer documentation merged into the feature branch                                                                                                                                  | [iterations/01-extraction-plan.md](./iterations/01-extraction-plan.md)                                  |
+| 2026-11-30 / 2026-12-02 | [#1165](https://github.com/microsoft/vscode-documentdb/pull/1165) (draft) | Small follow-ups implemented; exact Case 1 validation and requested Case 2 checks executed; focused reruns followed a bounded test-only lint fix; larger changes await controlled consumer evidence | [iterations/02-consumer-follow-ups-plan.md](./iterations/02-consumer-follow-ups-plan.md)                |
+| 2026-12-11              | —                                                                         | Publishing gate lifted; ADO npm pipelines pack and release both packages; READMEs mark 0.x as unstable API                                                                                          | [decisions.md](./decisions.md#0021--publish-0x-now-before-the-nosql-contract-review-as-an-unstable-api) |
 
 ## Open questions
 
 - Partition key support and the meaning of `GenerateNewIds` for Azure Cosmos DB for NoSQL. To be
   settled in the contract review with the NoSQL team.
-- Publishing: there is no publish workflow for the `@microsoft/vscode-ext-*` packages today.
 
 ## Reading order
 
