@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Button, SearchBox, Toolbar, ToolbarToggleButton, Tooltip } from '@fluentui/react-components';
-import { ArrowResetRegular, EyeOffRegular, PulseRegular } from '@fluentui/react-icons';
+import { ArrowResetRegular, CheckmarkRegular, EyeOffRegular, PulseRegular } from '@fluentui/react-icons';
 import * as l10n from '@vscode/l10n';
 import { type JSX } from 'react';
 
@@ -67,12 +67,22 @@ export const IndexListFilterBar = ({
             />
 
             <Tooltip content={l10n.t('Show only hidden indexes')} relationship="description" withArrow>
-                <ToolbarToggleButton name="quick" value="hidden" appearance="subtle" icon={<EyeOffRegular />}>
+                <ToolbarToggleButton
+                    name="quick"
+                    value="hidden"
+                    appearance="subtle"
+                    icon={quickFilters.hidden ? <CheckmarkRegular /> : <EyeOffRegular />}
+                >
                     {l10n.t('Hidden')}
                 </ToolbarToggleButton>
             </Tooltip>
             <Tooltip content={l10n.t('Show only unused indexes')} relationship="description" withArrow>
-                <ToolbarToggleButton name="quick" value="unused" appearance="subtle" icon={<PulseRegular />}>
+                <ToolbarToggleButton
+                    name="quick"
+                    value="unused"
+                    appearance="subtle"
+                    icon={quickFilters.unused ? <CheckmarkRegular /> : <PulseRegular />}
+                >
                     {l10n.t('Unused')}
                 </ToolbarToggleButton>
             </Tooltip>
