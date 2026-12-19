@@ -5,7 +5,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { type JSONSchema } from '@documentdb-js/schema-analyzer';
+import { findEmbeddedObjectEntry, type JSONSchema, SchemaAnalyzer } from '@documentdb-js/schema-analyzer';
+import { DBRef, ObjectId } from 'bson';
 import { generateDescriptions } from './generateDescriptions';
 
 describe('generateDescriptions', () => {
@@ -133,6 +134,36 @@ describe('generateDescriptions', () => {
 
         const activeSchema = schema.properties?.active as JSONSchema;
         expect(activeSchema.description).toBe('Boolean · 100% · true: 80, false: 20');
+    });
+
+    it('describes children relative to embedded documents when DBRefs dominate', () => {
+        const schema = SchemaAnalyzer.fromDocuments([
+            { _id: new ObjectId(), reference: new DBRef('items', new ObjectId()) },
+            { _id: new ObjectId(), reference: new DBRef('items', new ObjectId()) },
+            { _id: new ObjectId(), reference: new DBRef('items', new ObjectId()) },
+            { _id: new ObjectId(), reference: { child: 'owl' } },
+            { _id: new ObjectId(), reference: { other: true } },
+        ]).getSchema();
+
+        generateDescriptions(schema);
+
+        const reference = schema.properties?.reference as JSONSchema;
+        const embedded = findEmbeddedObjectEntry(reference);
+        const child = embedded?.properties?.child as JSONSchema;
+        expect(child.description).toBe('String · 50% · length: 3–3');
+    });
+
+    it('still describes children of plain object schemas without BSON annotations', () => {
+        const child: JSONSchema = { 'x-occurrence': 1, anyOf: [{ type: 'string', 'x-bsonType': 'string' }] };
+        const schema: JSONSchema = {
+            properties: {
+                parent: { anyOf: [{ type: 'object', 'x-documentsInspected': 1, properties: { child } }] },
+            },
+        };
+
+        generateDescriptions(schema);
+
+        expect(child.description).toBe('String · 100%');
     });
 
     it('handles nested object fields (descriptions at nested level)', () => {

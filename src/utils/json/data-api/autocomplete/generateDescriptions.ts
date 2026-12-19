@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { BSONTypes, type JSONSchema } from '@documentdb-js/schema-analyzer';
+import { BSONTypes, findEmbeddedObjectEntry, type JSONSchema } from '@documentdb-js/schema-analyzer';
 import Denque from 'denque';
 
 /**
@@ -72,19 +72,21 @@ export function generateDescriptions(schema: JSONSchema): void {
             if (statString) {
                 parts.push(statString);
             }
+        }
 
-            // If the dominant entry is an object with properties, enqueue children
-            if (dominantEntry.type === 'object' && dominantEntry.properties) {
-                const objectDocumentsInspected = (dominantEntry['x-documentsInspected'] as number) ?? 0;
-                for (const childName of Object.keys(dominantEntry.properties)) {
-                    const childSchema = dominantEntry.properties[childName] as JSONSchema;
-                    if (typeof childSchema === 'boolean') continue;
+        // Children are relative to the embedded documents, even when a DBRef is more common.
+        const embedded =
+            findEmbeddedObjectEntry(schemaNode) ?? (dominantEntry?.type === 'object' ? dominantEntry : undefined);
+        if (embedded?.properties) {
+            const objectDocumentsInspected = (embedded['x-documentsInspected'] as number) ?? 0;
+            for (const childName of Object.keys(embedded.properties)) {
+                const childSchema = embedded.properties[childName] as JSONSchema;
+                if (typeof childSchema === 'boolean') continue;
 
-                    queue.push({
-                        schemaNode: childSchema,
-                        parentDocumentsInspected: objectDocumentsInspected,
-                    });
-                }
+                queue.push({
+                    schemaNode: childSchema,
+                    parentDocumentsInspected: objectDocumentsInspected,
+                });
             }
         }
 
