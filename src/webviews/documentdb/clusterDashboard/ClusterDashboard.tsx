@@ -508,6 +508,10 @@ export const ClusterDashboard = (): JSX.Element => {
 
     const updateShowDashboardOnConnect = useCallback(
         async (checked: boolean): Promise<void> => {
+            // A native disabled checkbox loses keyboard focus while the save is pending.
+            if (isSavingDashboardPreference) {
+                return;
+            }
             const previousValue = showDashboardOnConnect;
             setShowDashboardOnConnect(checked);
             setIsSavingDashboardPreference(true);
@@ -527,7 +531,7 @@ export const ClusterDashboard = (): JSX.Element => {
                 }
             }
         },
-        [showDashboardOnConnect, trpcClient],
+        [disposedRef, isSavingDashboardPreference, showDashboardOnConnect, trpcClient],
     );
 
     /** Re-reads whichever inventory is on screen: the cluster's storage, plus the drilled-into database. */
@@ -957,7 +961,7 @@ export const ClusterDashboard = (): JSX.Element => {
                     <Checkbox
                         className="dashboardPreferenceCheckbox"
                         checked={showDashboardOnConnect}
-                        disabled={isSavingDashboardPreference}
+                        aria-disabled={isSavingDashboardPreference}
                         label={l10n.t('Show dashboard when connecting')}
                         onChange={(_event, data) => void updateShowDashboardOnConnect(data.checked === true)}
                     />
