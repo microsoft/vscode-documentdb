@@ -16,6 +16,8 @@
     // out of reach.
     flex: 1 1 auto;
     min-height: 0;
+    // When the metric cards wrap, let the whole tab scroll to the list.
+    overflow: auto;
     row-gap: 10px;
 
     .indexManagementToolbar {
@@ -36,8 +38,7 @@
     .indexList {
         display: flex;
         flex-direction: column;
-        flex: 1 1 auto;
-        min-height: 0;
+        flex: 1 0 auto;
         margin-inline: var(--spacingHorizontalMNudge);
         row-gap: 10px;
     }
@@ -73,8 +74,10 @@
     // X of Y" count lives inside this area (after the table) so it scrolls
     // into view at the end of the list rather than being pinned out of reach.
     .indexContentContainer {
+        // Reserve room for the header and several rows without making the
+        // height of the entire table part of the list's preferred size.
+        height: 10rem;
         flex: 1 1 auto;
-        min-height: 0;
         // IMPORTANT: Fluent draws sortable header focus outlines outside the cells. Without this
         // inset, the scroller clips the top and outer edges of the focused header.
         padding: index.$focus-outline-inset;
