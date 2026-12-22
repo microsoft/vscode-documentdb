@@ -96,6 +96,17 @@ describe('parseFindExpression', () => {
         });
     });
 
+    it('keeps the projection and cursor options after a path ending in a backslash', () => {
+        const filter = String.raw`{ path: "C:\\reports\\" }`;
+        const result = parseFindExpression(`db.files.find(${filter}, { name: 1 }).sort({ name: 1 }).skip(2).limit(5)`);
+        expect(result).toMatchObject({ filter, project: '{ name: 1 }', sort: '{ name: 1 }', skip: 2, limit: 5 });
+    });
+
+    it('keeps delimiters after an escaped quote inside the filter string', () => {
+        const filter = String.raw`{ note: 'can\'t stop), yet' }`;
+        expect(parseFindExpression(`db.files.find(${filter}).limit(3)`)).toMatchObject({ filter, limit: 3 });
+    });
+
     it('should parse skip and limit', () => {
         const result = parseFindExpression(
             "db.getCollection('orders').find({ status: 'active' }).sort({ date: -1 }).skip(20).limit(10)",

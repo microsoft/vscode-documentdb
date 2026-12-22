@@ -92,6 +92,15 @@ export function parseFindExpression(code: string): ParsedFindExpression {
     return result;
 }
 
+// Backslashes escape each other in pairs. Only an odd run escapes the quote.
+function isEscapedQuote(code: string, index: number): boolean {
+    let escaped = false;
+    for (let i = index - 1; i >= 0 && code[i] === '\\'; i--) {
+        escaped = !escaped;
+    }
+    return escaped;
+}
+
 /**
  * Extract comma-separated arguments from a function call, respecting nested braces.
  */
@@ -107,7 +116,7 @@ function extractBalancedArgs(code: string, startIndex: number): string[] {
         // Handle string literals
         if (inString) {
             currentArg += ch;
-            if (ch === inString && code[i - 1] !== '\\') {
+            if (ch === inString && !isEscapedQuote(code, i)) {
                 inString = null;
             }
             continue;
@@ -157,7 +166,7 @@ function findClosingParen(code: string, startIndex: number): number {
         const ch = code[i];
 
         if (inString) {
-            if (ch === inString && code[i - 1] !== '\\') {
+            if (ch === inString && !isEscapedQuote(code, i)) {
                 inString = null;
             }
             continue;
