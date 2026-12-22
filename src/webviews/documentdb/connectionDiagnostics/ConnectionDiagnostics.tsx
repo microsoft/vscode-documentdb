@@ -611,6 +611,7 @@ export const ConnectionDiagnostics = (): JSX.Element => {
                         <span id={IDENTIFIERS_NOTE_ID}>{identifiersNote}</span>{' '}
                         <Link
                             as="button"
+                            inline
                             className={styles.identifiersLink}
                             aria-describedby={IDENTIFIERS_NOTE_ID}
                             onClick={() => {
