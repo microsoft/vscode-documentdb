@@ -106,8 +106,7 @@ export class StreamingResponseParser {
     //   'beforeValue'    — ':' consumed, expecting the value's first char.
     //   'inStringValue'  — reading a top-level string value (analysis /
     //                       educationalContent, or an unknown string).
-    //   'inArrayValue'   — reading a top-level array value (improvements,
-    //                       or an unknown array).
+    //   'inArrayValue'   — reading the improvements array.
     //   'inSkipValue'    — consuming a top-level value we don't care about
     //                       (primitive / nested object / unknown array).
     //   'done'           — root '}' consumed.
@@ -162,12 +161,6 @@ export class StreamingResponseParser {
      */
     private currentImprovementStart = -1;
     private nextImprovementIndex = 0;
-    /**
-     * True while reading an array value whose key is `improvements` —
-     * the only array we extract per-item events for.
-     */
-    private arrayIsImprovements = false;
-
     // 'inSkipValue' tokenizer state (depth + string-aware).
     private skipDepth = 0;
     private skipInString = false;
@@ -349,19 +342,16 @@ export class StreamingResponseParser {
             this.valueIsReported = this.currentKey !== null && TOP_LEVEL_STRING_KEYS.has(this.currentKey);
             return;
         }
-        if (ch === '[') {
+        if (ch === '[' && this.currentKey === 'improvements') {
             this.state = 'inArrayValue';
             this.arrayInString = false;
             this.arrayEscape = false;
             this.arrayItemDepth = 0;
             this.currentImprovementStart = -1;
-            this.arrayIsImprovements = this.currentKey === 'improvements';
-            // Any non-`improvements` array (e.g. an unknown key) is still
-            // scanned so we know when it closes, but emits no events.
             return;
         }
-        if (ch === '{') {
-            // Nested object value — not part of our schema; skip-consume.
+        if (ch === '{' || ch === '[') {
+            // Unknown containers may nest both arrays and objects.
             this.state = 'inSkipValue';
             this.skipDepth = 1;
             this.skipInString = false;
@@ -472,7 +462,7 @@ export class StreamingResponseParser {
             return;
         }
         if (ch === '{') {
-            if (this.arrayItemDepth === 0 && this.arrayIsImprovements) {
+            if (this.arrayItemDepth === 0) {
                 this.currentImprovementStart = this.pos;
                 events.push({ type: 'recommendationStarted', index: this.nextImprovementIndex });
             }
@@ -481,7 +471,7 @@ export class StreamingResponseParser {
         }
         if (ch === '}') {
             this.arrayItemDepth--;
-            if (this.arrayItemDepth === 0 && this.arrayIsImprovements) {
+            if (this.arrayItemDepth === 0) {
                 this.tryEmitRecommendation(events);
                 this.nextImprovementIndex++;
                 this.currentImprovementStart = -1;
@@ -490,7 +480,6 @@ export class StreamingResponseParser {
         }
         if (ch === ']' && this.arrayItemDepth === 0) {
             // Array closed — back to top level.
-            this.arrayIsImprovements = false;
             this.currentImprovementStart = -1;
             this.currentKey = null;
             this.state = 'objectBetween';
