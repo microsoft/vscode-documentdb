@@ -286,6 +286,22 @@ describe('StreamingResponseParser', () => {
     });
 
     describe('unknown / extra top-level keys', () => {
+        it('keeps analysis inside nested metadata out of the stream', () => {
+            const parser = new StreamingResponseParser();
+            const json = JSON.stringify({
+                metadata: [[1], { analysis: 'metadata only' }],
+                analysis: 'actual summary',
+                improvements: [makeRecommendation()],
+            });
+            const events = Array.from(json).flatMap((ch) => parser.feed(ch));
+
+            expect(events.filter((event) => event.type === 'summary')).toEqual([
+                { type: 'summary', markdown: 'actual summary', complete: true },
+            ]);
+            expect(events.filter((event) => event.type === 'recommendation')).toHaveLength(1);
+            expect(parser.finalize().parsed?.analysis).toBe('actual summary');
+        });
+
         it('skips unknown object, array, number, bool, and null values', () => {
             const json = JSON.stringify({
                 modelMetadata: { model: 'gpt-4', usage: { promptTokens: 100, nested: [1, 2] } },
