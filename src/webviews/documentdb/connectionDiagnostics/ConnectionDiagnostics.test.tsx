@@ -1199,6 +1199,15 @@ describe('ConnectionDiagnostics', () => {
             expect(document.activeElement).toBe(feedback);
         });
 
+        it('underlines the inline report action in both states without hover or focus', async () => {
+            await render();
+            const hide = buttons('Hide identifiers in the report')[0];
+            expect(getComputedStyle(hide).textDecorationLine).toBe('underline');
+            await click(hide);
+            const show = buttons('Show identifiers in the report')[0];
+            expect(getComputedStyle(show).textDecorationLine).toBe('underline');
+        });
+
         it('leaves focus where it is when streamed updates and the result arrive', async () => {
             await render();
             const identifiersLink = buttons('Hide identifiers in the report')[0];
