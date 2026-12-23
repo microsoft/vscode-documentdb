@@ -134,6 +134,15 @@ afterEach((): void => {
     vi.restoreAllMocks();
 });
 
+it('asks only the calling tab to restore a failed Find page', async (): Promise<void> => {
+    const pageId = 'c0f1e4f0-d5f8-4a46-8896-b09f8fcded5a';
+    const restoreFailedFindPage = vi.fn(() => true);
+    mocks.getSession.mockReturnValueOnce({ assertAvailable: vi.fn(), restoreFailedFindPage });
+    await expect(createCaller('nested-tab').restoreFailedFindPage(pageId)).resolves.toBe(true);
+    expect(mocks.getSession).toHaveBeenCalledExactlyOnceWith('nested-tab');
+    expect(restoreFailedFindPage).toHaveBeenCalledExactlyOnceWith(pageId);
+});
+
 it('returns structured unavailability from a Collection View query', async (): Promise<void> => {
     mocks.runFindQueryWithCache.mockRejectedValueOnce(new ConnectionUnavailableError('credentialsRejected'));
 

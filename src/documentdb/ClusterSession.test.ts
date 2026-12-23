@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { fieldColumnKey, getCell, ROOT_ID_COLUMN_KEY, type TreeColumnKey } from '../utils/documentGrid/types';
 import { copyGridCell, registerGridClipboardCommands } from '../webviews/documentdb/collectionView/tableCellClipboard';
+import { ClustersClient } from './ClustersClient';
 import { ClusterSession } from './ClusterSession';
 import { toFilterQueryObj } from './utils/toFilterQuery';
 
@@ -223,7 +224,7 @@ describe('ClusterSession Table pages', () => {
         expect(session.getGridCellCopyText({ ...address, pageId: replacement.copyPageId })).toBe('"replacement"');
     });
 
-    it('invalidates the nested copy page when the database rejects a Find', async () => {
+    it('restores only the matching nested copy page after the database rejects a Find', async () => {
         runFindQuery.mockResolvedValueOnce([{ nested: { field: 'previous value' } }]);
         await session.runFindQueryWithCache('db', 'copy', { project: '{ nested: 1, _id: 0 }' }, 1, 50);
         const page = session.getCurrentPageAsTable(['nested']);
@@ -235,6 +236,35 @@ describe('ClusterSession Table pages', () => {
             session.runFindQueryWithCache('db', 'copy', { filter: '{ invalid: true }' }, 1, 50, 'initial'),
         ).rejects.toThrow('invalid filter');
         expect(session.getGridCellCopyText(address)).toBeUndefined();
+        expect(session.restoreFailedFindPage('another-tab')).toBe(false);
+        expect(session.restoreFailedFindPage(page.copyPageId)).toBe(true);
+        expect(session.getGridCellCopyText(address)).toBe('"previous value"');
+        expect(session.restoreFailedFindPage(page.copyPageId)).toBe(false);
+
+        runFindQuery.mockRejectedValueOnce(new Error('page failed'));
+        await expect(session.runFindQueryWithCache('db', 'copy', {}, 2, 50, 'pagination')).rejects.toThrow(
+            'page failed',
+        );
+        expect(session.restoreFailedFindPage(page.copyPageId)).toBe(false);
+        expect(session.getGridCellCopyText(address)).toBeUndefined();
+    });
+
+    it('refuses to restore a page after reconnecting or from another tab', async () => {
+        runFindQuery.mockResolvedValueOnce([{ nested: { field: 'previous value' } }]);
+        await session.runFindQueryWithCache('db', 'copy', {}, 1, 50);
+        const page = session.getCurrentPageAsTable(['nested']);
+        runFindQuery.mockRejectedValueOnce(new Error('invalid filter'));
+        await expect(session.runFindQueryWithCache('db', 'copy', {}, 1, 50, 'initial')).rejects.toThrow(
+            'invalid filter',
+        );
+        const otherId = await ClusterSession.initNewSession('table-test');
+        try {
+            expect(ClusterSession.getSession(otherId).restoreFailedFindPage(page.copyPageId)).toBe(false);
+        } finally {
+            ClusterSession.closeSession(otherId);
+        }
+        vi.spyOn(ClustersClient, 'getEpoch').mockReturnValue(1);
+        expect(session.restoreFailedFindPage(page.copyPageId)).toBe(false);
     });
 
     function registerCopyMenu(): (command: string, context: object) => Promise<void> {

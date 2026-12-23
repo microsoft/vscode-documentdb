@@ -238,6 +238,8 @@ export const CollectionView = (): JSX.Element => {
     const currentContextRef = useRef(currentContext);
     const dataRequestRef = useRef(0);
     const cachedQueryRef = useRef<CollectionViewContextType['activeQuery'] | undefined>(undefined);
+    const previousFindPageRef = useRef<typeof currentQueryResults>(undefined);
+    const restoredQueryRef = useRef<CollectionViewContextType['activeQuery'] | undefined>(undefined);
     const explicitFindQueryRef = useRef<CollectionViewContextType['activeQuery'] | undefined>(undefined);
     // An acknowledged Find's Root reset survives page-load errors so a view switch can retry it.
     const pendingFindRootRef = useRef<
@@ -715,7 +717,14 @@ export const CollectionView = (): JSX.Element => {
             return;
         }
         const activeQuery = currentContext.activeQuery;
+        if (restoredQueryRef.current === activeQuery) {
+            // The host confirmed this exact page. Reusing its query must not execute it again.
+            restoredQueryRef.current = undefined;
+            return;
+        }
         const isExplicitFind = explicitFindQueryRef.current === activeQuery;
+        const previous = isExplicitFind ? previousFindPageRef.current : undefined;
+        previousFindPageRef.current = undefined;
         const pendingRoot = pendingFindRootRef.current;
         // After Find is acknowledged, only pagination can update the query without starting another Find or Refresh.
         // This includes a retry of the same page, such as Go to start on page one.
@@ -734,7 +743,7 @@ export const CollectionView = (): JSX.Element => {
             isOperationCurrent(lifecycleRevision);
         cancelPendingTableFocusIntent();
         cachedQueryRef.current = undefined;
-        ++dataRequestRef.current;
+        const findRevision = ++dataRequestRef.current;
         setCurrentContext((prev) => ({
             ...prev,
             isLoading: true,
@@ -821,6 +830,28 @@ export const CollectionView = (): JSX.Element => {
                 if (!isCurrent()) {
                     return;
                 }
+                const pageId = previous?.tablePage?.copyPageId;
+                const previousQuery = previous?.tablePageQuery;
+                if (pageId && previousQuery && findRevision === dataRequestRef.current) {
+                    const restored = await trpcClient.mongoClusters.collectionView.restoreFailedFindPage
+                        .mutate(pageId)
+                        .catch(() => false);
+                    if (!isCurrent()) {
+                        return;
+                    }
+                    if (
+                        restored === true &&
+                        findRevision === dataRequestRef.current &&
+                        previous === currentQueryResultsRef.current &&
+                        currentContextRef.current.currentView === Views.TABLE
+                    ) {
+                        restoredQueryRef.current = previousQuery;
+                        cachedQueryRef.current = previousQuery;
+                        gridPageRequestRef.current = findRevision;
+                        setNavigationDisabled(false);
+                        setCurrentContext((prev) => ({ ...prev, activeQuery: previousQuery, isLoading: false }));
+                    }
+                }
                 void trpcClient.common.displayErrorMessage.mutate({
                     message: explained ?? l10n.t('Error while running the query'),
                     modal: true,
@@ -834,7 +865,9 @@ export const CollectionView = (): JSX.Element => {
             });
         return (): void => {
             cancelled = true;
-            ++dataRequestRef.current;
+            if (!restoredQueryRef.current) {
+                ++dataRequestRef.current;
+            }
         };
     }, [currentContext.activeQuery]);
 
@@ -868,6 +901,7 @@ export const CollectionView = (): JSX.Element => {
             pageNumber: 1,
             executionIntent: 'initial',
         };
+        previousFindPageRef.current = isCurrentTablePage(context) ? currentQueryResultsRef.current : undefined;
         explicitFindQueryRef.current = activeQuery;
         setNavigationDisabled(true);
         setCurrentContext((prev) => ({ ...prev, activeQuery }));
