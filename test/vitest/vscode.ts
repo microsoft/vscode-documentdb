@@ -27,6 +27,9 @@ vsCodeMock.l10n = {
     }),
 };
 
+// TerminalLocation enum (not provided by jest-mock-vscode)
+vsCodeMock.TerminalLocation = { Panel: 1, Editor: 2 };
+
 // QuickPickItemKind enum (not provided by jest-mock-vscode)
 if (!vsCodeMock.QuickPickItemKind) {
     vsCodeMock.QuickPickItemKind = { Separator: -1, Default: 0 };
@@ -124,6 +127,7 @@ export const {
     TaskPanelKind,
     TaskRevealKind,
     TaskScope,
+    TerminalLocation,
     TextDocumentSaveReason,
     TextEdit,
     TextEditorLineNumbersStyle,

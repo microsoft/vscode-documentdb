@@ -316,6 +316,7 @@ describe('Share with Agents and Terminals', () => {
         );
         expect(createTerminal).toHaveBeenCalledOnce();
         expect(createTerminal.mock.calls[0][0].name).toBe('Review: Shop');
+        expect(createTerminal.mock.calls[0][0].location).toBe(vscode.TerminalLocation.Editor);
         const command = (createTerminal.mock.calls[0][0].shellArgs as string[]).join(' ');
         expect(command).toContain(`'share' 'allow' 'r1' '--session' '${sessionName}'`);
         await reviewWaitingChange(CLUSTER, 'menu');

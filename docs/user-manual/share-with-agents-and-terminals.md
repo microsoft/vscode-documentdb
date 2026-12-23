@@ -65,7 +65,7 @@ then run the same command again with the `--request` option that the reply shows
 When an agent or terminal wants to change data, VS Code shows a message and the row shows
 **1 change waiting**. Nothing has changed yet.
 
-- **Review in Terminal** opens the review of that change in the DocumentDB CLI.
+- **Review in Terminal** opens the review of that change in the DocumentDB CLI, in an editor tab.
 - **Show Change** opens the change as read-only JSON.
 
 If you close the message, use **Review Waiting Change…** in the connection menu.

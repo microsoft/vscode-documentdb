@@ -214,6 +214,8 @@ export async function openReview(share: Share, write: WaitingWrite, source: 'men
             message: vscode.l10n.t('Review of a change in "{0}"', name),
             iconPath: new vscode.ThemeIcon('question'),
             isTransient: true,
+            // The review refuses to start when the whole change does not fit, and the panel is often too low.
+            location: vscode.TerminalLocation.Editor,
         });
         reviewTerminals.add({ share, writeId: write.id, terminal });
         terminal.show();
