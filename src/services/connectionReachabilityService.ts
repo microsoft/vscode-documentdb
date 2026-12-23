@@ -141,6 +141,11 @@ class ConnectionReachabilityServiceImpl {
         }
     }
 
+    /** Whether the saved address works only after a provider has prepared it, such as a port forward. */
+    public needsPreparation(connectionProperties: Record<string, unknown> | undefined): boolean {
+        return this.providers.some((provider) => provider.appliesTo(connectionProperties));
+    }
+
     /**
      * Runs every applicable provider's preparation step for the given connection properties.
      *
