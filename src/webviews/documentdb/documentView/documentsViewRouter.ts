@@ -56,6 +56,7 @@ type UpsertResult = Awaited<ReturnType<ClustersClient['upsertDocument']>>;
 type SaveTelemetry = IActionContext['telemetry'] | undefined;
 
 interface SaveDocumentInput {
+    readonly isNew?: boolean;
     readonly documentContent: string;
     readonly documentId?: string;
 }
@@ -84,6 +85,9 @@ async function prepareSave(
     const targetId = Object.prototype.hasOwnProperty.call(documentBson, '_id')
         ? EJSON.stringify(documentBson._id, { relaxed: false })
         : (input.documentId ?? '');
+    if (input.isNew) {
+        return { saved: await client.insertDocument(ctx.databaseName, ctx.collectionName, targetId, documentBson) };
+    }
     // An edited _id is allowed (e.g. to create copies), but must not silently replace
     // a different existing document. The view's own document is excluded.
     const originalId = input.documentId;
@@ -175,7 +179,9 @@ export const documentsViewRouter = router({
         }),
     saveDocument: publicProcedureWithTelemetry
         // parameters
-        .input(z.object({ documentContent: z.string(), documentId: z.string().optional() }))
+        .input(
+            z.object({ documentContent: z.string(), documentId: z.string().optional(), isNew: z.boolean().optional() }),
+        )
         // procedure type
         .mutation(async ({ input, ctx }) => {
             const myCtx = ctx as RouterContext & Partial<RpcEnrichment>;

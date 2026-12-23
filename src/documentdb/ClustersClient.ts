@@ -1877,8 +1877,22 @@ export class ClustersClient {
         return existing !== null;
     }
 
-    // TODO: add a dedicated insert function. The original idea of keeping it in upsert was to avoid code duplication,
-    // however it leads to issues with the upsert logic.
+    async insertDocument(
+        databaseName: string,
+        collectionName: string,
+        documentId: string,
+        document: Document,
+    ): Promise<{ documentId: unknown; document: Document | null }> {
+        const id = documentId === '' ? new ObjectId() : parseDocumentId(documentId);
+        const collection = this._mongoClient.db(databaseName).collection(collectionName);
+        // The driver otherwise replaces an explicit null _id with a generated ObjectId.
+        await collection.insertOne({ ...document, _id: id } as Document, { forceServerObjectId: true });
+        return {
+            documentId: id,
+            document: await this.readEditableDocument(collection, { _id: id } as Filter<Document>),
+        };
+    }
+
     async upsertDocument(
         databaseName: string,
         collectionName: string,

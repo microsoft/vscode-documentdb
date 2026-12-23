@@ -205,6 +205,7 @@ it.each([undefined, 'explicit-id'])(
         await edit(JSON.stringify({ _id: explicitId, field: 'first' }));
         await save();
         await edit('{"field":"second"}');
+        expect(mocks.saveDocument.mock.calls[0][0]).toMatchObject({ isNew: true });
         const firstIdentity = mocks.saveDocument.mock.calls[0][0].documentId;
         expect(firstIdentity).toMatch(/^\{"\$oid":"[a-f0-9]{24}"\}$/);
         const savedIdentity = explicitId === undefined ? firstIdentity : JSON.stringify(explicitId);
@@ -222,6 +223,7 @@ it.each([undefined, 'explicit-id'])(
 
         await save();
         expect(mocks.saveDocument).toHaveBeenCalledTimes(2);
+        expect(mocks.saveDocument.mock.calls[1][0]).toMatchObject({ isNew: false });
         expect(mocks.saveDocument.mock.calls[1][0].documentId).toBe(savedIdentity);
     },
 );
@@ -294,9 +296,28 @@ it('keeps the same tab usable for the next explicit save after a recoverable fai
     expect(mocks.closeView).not.toHaveBeenCalled();
 });
 
-it('keeps the edits without an error when the user declines to overwrite another document', async (): Promise<void> => {
-    mocks.saveDocument.mockResolvedValueOnce({ overwriteDeclined: true });
+it('keeps Add insert-only after a duplicate key and reports the error', async () => {
+    mocks.saveDocument.mockRejectedValueOnce(new Error('E11000 duplicate key')).mockResolvedValueOnce({
+        documentId: '"unused"',
+        documentStringified: '{"_id":"unused"}',
+    });
     await render(config('add'));
+    await edit('{"_id":"existing"}');
+    await save();
+    expect(mocks.displayErrorMessage).toHaveBeenCalledWith(expect.objectContaining({ cause: 'E11000 duplicate key' }));
+    expect(host.querySelector('textarea')?.value).toBe('{"_id":"existing"}');
+    await edit('{"_id":"unused"}');
+    await save();
+    expect(mocks.saveDocument.mock.calls[1][0]).toMatchObject({
+        isNew: true,
+        documentId: mocks.saveDocument.mock.calls[0][0].documentId,
+    });
+});
+
+it('keeps the edits without an error when the user declines to overwrite another document', async (): Promise<void> => {
+    mocks.getDocumentById.mockResolvedValueOnce('{"field":"saved"}');
+    mocks.saveDocument.mockResolvedValueOnce({ overwriteDeclined: true });
+    await render(config('edit'));
     await edit('{"_id":"existing","field":"draft"}');
     await save();
 
