@@ -24,7 +24,7 @@ it applies are not documented anywhere in the VS Code API reference.
 
 ## Code map
 
-- `package.json` → `contributes.configuration` — the eight setting groups, their order and scope
+- `package.json` → `contributes.configuration` — the nine setting groups, their order and scope
 - `src/settingsKeys.ts` — every setting ID this extension owns
 - `src/settingsContributions.test.ts` — the contract that keeps the two in sync
 
@@ -118,6 +118,7 @@ machinery. This is specific to this change, not a blanket policy for future sett
 | Date       | PR  | What changed                                                                                                 | Docs                                                                |
 | ---------- | --- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
 | 2026-09-23 | 957 | Eight groups; direct renames with accepted default resets; one connection timeout; setting IDs outside `ext` | [01-settings-regrouping.md](./iterations/01-settings-regrouping.md) |
+| 2026-12-23 | —   | Ninth group, "DocumentDB CLI", with the machine-scoped `documentDB.cli.path`                                 | [cli-sharing](../cli-sharing/README.md)                             |
 
 ## Decisions
 
@@ -134,7 +135,7 @@ connection timeout, no query-execution timeout).
 - **Setting descriptions are not localized.** `package.nls.json` holds only a placeholder, so every
   `description` in `contributes.configuration` is English-only. Converting them to `%key%` is a
   self-contained follow-up.
-- **No automated check that the editor actually renders eight expandable groups.** The contract test
+- **No automated check that the editor actually renders nine expandable groups.** The contract test
   asserts the contribution shape; confirming the rendered tree still needs a manual pass in the
   Extension Development Host.
 

@@ -38,7 +38,7 @@ the CLI, which keeps the session, answers reads and holds every write until it i
 flowchart LR
     menu[Connection menu] --> service[CliSharingService]
     service -- "start: password on stdin" --> cli[DocumentDB CLI session]
-    service -- "list, every 2 s" --> cli
+    service -- "list, every 2 to 5 s" --> cli
     service -- events --> ui[Row text and messages]
     ui -- "share allow <id>" --> terminal[Review in a terminal]
     terminal --> cli
@@ -51,7 +51,12 @@ flowchart LR
   ends the new session, and one that came earlier is what the start reads.
 - **Every way to end a connection ends the share**, because they all pass `commitTeardown`.
 - **Approval stays in the CLI.** The extension says that a write waits and opens the CLI's own review.
-- Asking for the session list does not extend its idle time.
+- **The session list is polled**, and each poll starts a process. It runs every 2 s while the session is used or a
+  write waits, and every 5 s after a quiet minute. It does not extend the idle time of the session.
+- **A window can close while a start still runs.** The CLI finishes without VS Code, so a small detached process
+  repeats the stop until the session is gone.
+- **A failed stop keeps the share.** Until it is stopped, ends or the window reloads, the connection counts as in use
+  and an edit is not saved.
 
 ## Timeline
 
@@ -67,5 +72,10 @@ See [decisions.md](./decisions.md).
 
 - Tried on Windows only. The macOS and Linux paths have unit tests but were not run in VS Code.
 - With a `.cjs` path, Windows terminals need `node` on `PATH`, and PowerShell must allow local scripts.
+- The CLI is not publicly available yet, so the manual has no download link or minimum version.
+- A share is known only to the window that started it. Editing or removing the connection in a second window does not end it.
+- One poll of the CLI program took about 0.5 s of processor time on Windows, for each shared connection.
+- At the default width the row cuts off "shared: 1 change waiting". The tooltip has the full text.
+- VS Code cannot withdraw a message, so one about a decided change stays in the notification list.
 - A window that crashes leaves its session open until it has been idle for 30 minutes. There is no clean-up at the next start.
-- Not covered: Microsoft Entra ID, managed identity, no authentication, Discovery and Azure views, and the DocumentDB Local row.
+- Not covered: Microsoft Entra ID, managed identity, no authentication, Discovery and Azure views, and the instance under **Your own DocumentDB**.
