@@ -336,6 +336,14 @@ export const collectionsViewRouter = router({
                 return toFieldCompletionItems(fieldEntries);
             });
         }),
+    restoreFailedFindPage: publicProcedureWithTelemetry.input(z.string().uuid()).mutation(async ({ input, ctx }) => {
+        const myCtx = ctx as RouterContext;
+        return runCollectionViewOperation(myCtx, () => {
+            const session = ClusterSession.getSession(myCtx.sessionId);
+            session.assertAvailable(myCtx.signal);
+            return Promise.resolve(session.restoreFailedFindPage(input));
+        });
+    }),
     getCurrentPageAsTable: publicProcedureWithTelemetry
         // parameters
         .input(z.array(z.string()))

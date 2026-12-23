@@ -116,6 +116,7 @@ const client = vi.hoisted(() => {
                     deleteDocumentsById: { mutate: vi.fn(async (): Promise<boolean> => true) },
                     editDocumentById: mutation(),
                     getCurrentPageAsJson: { query: vi.fn(async (): Promise<string[]> => []) },
+                    restoreFailedFindPage: { mutate: vi.fn((_id: string): Promise<boolean> => Promise.resolve(false)) },
                     getCurrentPageAsTable: {
                         query: vi.fn((path: readonly string[]): Promise<TablePage> => {
                             const result = tableResults.shift();
@@ -401,7 +402,11 @@ vi.mock('./components/toolbar/CollectionQueryActionBar', () => ({
     ),
 }));
 vi.mock('./components/toolbar/ToolbarDocumentManipulation', () => ({
-    ToolbarDocumentManipulation: (): React.JSX.Element => <div />,
+    ToolbarDocumentManipulation: ({ onViewClick }: { onViewClick: () => void }): React.JSX.Element => (
+        <button type="button" onClick={onViewClick}>
+            View selected
+        </button>
+    ),
 }));
 vi.mock('../../components/ToolbarJsonFolding', () => ({
     ToolbarJsonFolding: (): React.JSX.Element => <div />,
@@ -991,6 +996,34 @@ describe('CollectionView native value Copy', (): void => {
         expect(startValueCopy(address)).toBeUndefined();
         await vi.advanceTimersByTimeAsync(0);
         expect(copyGridCell).not.toHaveBeenCalled();
+    });
+
+    it('restores nested actions only after the host confirms the failed Find page', async (): Promise<void> => {
+        await render();
+        const displayed = {
+            ...nestedPage,
+            copyPageId,
+            rows: nestedPage.rows.map((row, copyRowIndex) => ({ ...row, copyRowIndex, documentId: 'previous-id' })),
+        };
+        const stepIn = await keyboardStepIn();
+        await act(async () => {
+            stepIn.resolve(displayed);
+            await Promise.resolve();
+        });
+        const rpc = client.trpc.mongoClusters.collectionView;
+        rpc.runFindQuery.query.mockClear().mockRejectedValueOnce(new Error('invalid filter'));
+        rpc.restoreFailedFindPage.mutate.mockResolvedValueOnce(true);
+        await click(button('Find Query'));
+        expect(rpc.restoreFailedFindPage.mutate).toHaveBeenCalledExactlyOnceWith(copyPageId);
+        expect(boundaries.latestTableProps?.startValueCopy?.(address)).toEqual({});
+        await vi.advanceTimersByTimeAsync(0);
+        expect(copyGridCell).toHaveBeenCalledExactlyOnceWith(address);
+        await click(button('Select row'));
+        await click(button('View selected'));
+        expect(rpc.viewDocumentById.mutate).toHaveBeenCalledExactlyOnceWith('previous-id');
+        await click(button('Level up'));
+        expect(client.tableRequests.at(-1)?.path).toEqual([]);
+        expect(rpc.runFindQuery.query).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the nested page visible but blocks stale copy and up navigation after a failed Find', async (): Promise<void> => {

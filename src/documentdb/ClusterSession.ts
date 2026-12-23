@@ -166,6 +166,26 @@ export class ClusterSession {
     private _currentPageIdentityTrusted = false;
     private _currentPageProjection: Document | undefined;
     private _queryGeneration = 0;
+    private _pageEpoch?: number;
+    private _failedFindPage?: {
+        grid: Extract<ClusterSession['_currentGridPage'], { view: 'table' }>;
+        documents: WithId<Document>[];
+        epoch: number;
+    };
+
+    public restoreFailedFindPage(pageId: string): boolean {
+        const saved = this._failedFindPage;
+        if (!saved || saved.grid.page.copyPageId !== pageId) {
+            return false;
+        }
+        this._failedFindPage = undefined;
+        if (this._currentGridPage || this._currentRawDocuments !== saved.documents || !this.isCurrent(saved.epoch)) {
+            return false;
+        }
+        this._currentGridPage = saved.grid;
+        return true;
+    }
+
     private _currentGridPage:
         | { view: 'table'; page: TablePage; documents: (Document | undefined)[] }
         | { view: 'tree'; page: TreePage; documents: readonly Document[] }
@@ -311,6 +331,9 @@ export class ClusterSession {
         signal?: AbortSignal,
     ): Promise<number> {
         const generation = ++this._queryGeneration;
+        const previous = this._currentGridPage;
+        const documentsBeforeFind = this._currentRawDocuments;
+        this._failedFindPage = undefined;
         this._currentGridPage = undefined;
         let projection: Document | undefined;
         let identityTrusted = true;
@@ -400,6 +423,18 @@ export class ClusterSession {
                     cause: error,
                 });
             }
+            if (
+                executionIntent === 'initial' &&
+                previous?.view === 'table' &&
+                generation === this._queryGeneration &&
+                databaseName === this._databaseName &&
+                collectionName === this._collectionName &&
+                epoch === this._pageEpoch &&
+                !signal?.aborted &&
+                this.isCurrent(epoch)
+            ) {
+                this._failedFindPage = { grid: previous, documents: documentsBeforeFind, epoch };
+            }
             throw error;
         }
         const { documents, executionTimeMs } = queryResult;
@@ -417,6 +452,7 @@ export class ClusterSession {
 
         // Update current page documents (always replace, not accumulate)
         this._currentGridPage = undefined;
+        this._pageEpoch = epoch;
         this._currentRawDocuments = documents;
         this._currentPageIdentityTrusted = identityTrusted;
         this._currentPageProjection = projection;
