@@ -170,12 +170,14 @@ describe('ClustersClient upsertDocument', () => {
 
     function createUpsertClient(): {
         client: ClustersClient;
+        insertOne: ReturnType<typeof vi.fn>;
         replaceOne: ReplaceOneMock;
         findOne: FindOneMock;
     } {
         const replaceOne = createReplaceOneMock();
         const findOne = createFindOneMock();
-        const collection = { replaceOne, findOne };
+        const insertOne = vi.fn();
+        const collection = { insertOne, replaceOne, findOne };
         const mongoClient = {
             db: vi.fn(() => ({
                 collection: vi.fn(() => collection),
@@ -183,7 +185,7 @@ describe('ClustersClient upsertDocument', () => {
         } as unknown as MongoClient;
         const client = Object.create(ClustersClient.prototype) as ClustersClient;
         Reflect.set(client, '_mongoClient', mongoClient);
-        return { client, replaceOne, findOne };
+        return { client, insertOne, replaceOne, findOne };
     }
 
     function createReplaceOneMock(): ReplaceOneMock {
@@ -210,6 +212,28 @@ describe('ClustersClient upsertDocument', () => {
             },
         );
     }
+
+    it.each([null, false, '', new Int32(0), new ObjectId()])(
+        'inserts the exact Add identity %j without replacing existing documents',
+        async (id) => {
+            const { client, insertOne, replaceOne, findOne } = createUpsertClient();
+            const serialized = EJSON.stringify(id, { relaxed: false });
+            insertOne.mockRejectedValueOnce(new Error('E11000 duplicate key'));
+            await expect(
+                client.insertDocument('database', 'collection', serialized, { value: 'changed' }),
+            ).rejects.toThrow('E11000');
+            expect(insertOne).toHaveBeenCalledExactlyOnceWith(
+                { _id: id, value: 'changed' },
+                { forceServerObjectId: true },
+            );
+            expect(replaceOne).not.toHaveBeenCalled();
+            expect(findOne).not.toHaveBeenCalled();
+            insertOne.mockResolvedValueOnce({ acknowledged: true, insertedId: id });
+            const result = await client.insertDocument('database', 'collection', serialized, { value: 'saved' });
+            expect(result.documentId).toEqual(id);
+            expect(findOne.mock.calls[0][0]).toEqual({ _id: id });
+        },
+    );
 
     it.each([
         ['zero', new Int32(0)],

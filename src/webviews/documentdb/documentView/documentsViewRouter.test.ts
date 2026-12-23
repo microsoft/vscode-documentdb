@@ -42,6 +42,7 @@ vi.mock('../../_integration/trpc', async () => {
 
 const binding = { clusterId: 'cluster', fingerprint: 'host-only-fingerprint', generation: 1 };
 const newerBinding = { ...binding, generation: 2 };
+const insertDocument = vi.fn<ClustersClient['insertDocument']>();
 const upsertDocument = vi.fn<ClustersClient['upsertDocument']>();
 const pointRead = vi.fn<ClustersClient['pointRead']>();
 const hasOtherDocumentWithId = vi.fn<ClustersClient['hasOtherDocumentWithId']>();
@@ -98,6 +99,7 @@ describe('Document View bound operations', () => {
         mocks.getEpoch.mockReturnValue(3);
         mocks.resolveBoundClient.mockResolvedValue({
             binding: newerBinding,
+            insertDocument,
             upsertDocument,
             pointRead,
             hasOtherDocumentWithId,
@@ -331,16 +333,34 @@ describe('Document View bound operations', () => {
         expect(properties.refusalReason).toBe('storedBsonChangesOnDecode');
     });
 
+    it.each([0, false, '', null, 'existing'])(
+        'rejects a duplicate Add ID %j without offering replacement',
+        async (value) => {
+            insertDocument.mockRejectedValueOnce(new Error('E11000 duplicate key'));
+            await expect(
+                createCaller().saveDocument({
+                    isNew: true,
+                    documentId: serializedId,
+                    documentContent: EJSON.stringify({ _id: value, field: 'changed' }),
+                }),
+            ).rejects.toThrow('E11000');
+            expect(insertDocument.mock.calls[0][2]).toBe(EJSON.stringify(value, { relaxed: false }));
+            expect(upsertDocument).not.toHaveBeenCalled();
+            expect(hasOtherDocumentWithId).not.toHaveBeenCalled();
+        },
+    );
+
     it('routes save retries through the preallocated identity so one insert target is reused', async (): Promise<void> => {
         const preallocatedId = '{"$oid":"000000000000000000000099"}';
-        upsertDocument.mockResolvedValue({ documentId: id, document });
+        insertDocument.mockResolvedValue({ documentId: id, document });
 
         await createCaller().saveDocument({
+            isNew: true,
             documentContent: EJSON.stringify({ field: 'value' }),
             documentId: preallocatedId,
         });
 
-        expect(upsertDocument).toHaveBeenCalledExactlyOnceWith('database', 'collection', preallocatedId, {
+        expect(insertDocument).toHaveBeenCalledExactlyOnceWith('database', 'collection', preallocatedId, {
             field: 'value',
         });
     });

@@ -390,9 +390,13 @@ export const DocumentView = (): JSX.Element => {
         const documentId = pendingDocumentIdRef.current;
 
         // A new document keeps one preallocated ID across retries, so a reply lost after an
-        // acknowledged upsert cannot turn an explicit later save into a second insert.
+        // successful insert cannot turn an explicit later save into a second insert.
         void trpcClient.mongoClusters.documentView.saveDocument
-            .mutate({ documentContent: editorContent, documentId })
+            .mutate({
+                documentContent: editorContent,
+                documentId,
+                isNew: configuration.mode === 'add' && !configuration.documentId,
+            })
             .then((response) => {
                 if (!isCurrentOperation(revision)) {
                     return;
