@@ -72,6 +72,7 @@ export class LocalEmulatorsItem implements TreeElement, TreeElementWithContextVa
                 emulatorConfiguration: emulatorConfiguration,
                 selectedAuthMethod: connection.properties.selectedAuthMethod,
                 connectionUser: connection.secrets.nativeAuthConfig?.connectionUser,
+                hasSavedPassword: Boolean(connection.secrets.nativeAuthConfig?.connectionPassword),
             };
 
             return new DocumentDBClusterItem(model);

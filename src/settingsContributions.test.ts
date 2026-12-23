@@ -42,6 +42,11 @@ describe('settings contributions', () => {
         expect(properties[settingsKeys.customEnvironment]?.scope).toBe('machine');
     });
 
+    it('lets only the machine name the program that receives a saved password', () => {
+        const properties = Object.fromEntries(nodes.flatMap((node) => Object.entries(node.properties)));
+        expect(properties[settingsKeys.cliPath]).toMatchObject({ scope: 'machine', default: '', tags: ['preview'] });
+    });
+
     it('validates audience overrides in Settings while allowing an empty setting', () => {
         const setting = packageJson.contributes.configuration
             .flatMap((node) => Object.entries(node.properties))
@@ -129,6 +134,7 @@ describe('settings contributions', () => {
                 'Copy & Paste': 40,
                 'Query Playground': 50,
                 'Interactive Shell': 60,
+                'DocumentDB CLI': 65,
                 'AI Assistant': 70,
                 Accessibility: 80,
             });

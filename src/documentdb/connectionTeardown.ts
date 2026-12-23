@@ -14,6 +14,7 @@ import {
     getPlaygroundEvaluators,
     stopPlaygroundEvaluator,
 } from '../commands/playground/executePlaygroundCode';
+import { CliSharingService, type StopReason } from '../services/cliSharing/CliSharingService';
 import { SettingsService } from '../services/SettingsService';
 import { checkCanProceedAndInformUser } from '../services/taskService/resourceUsageHelper';
 import { TaskService } from '../services/taskService/taskService';
@@ -47,6 +48,12 @@ export interface TeardownOptions {
     readonly refreshTree: () => void;
 }
 
+const SHARE_STOP_REASONS: Readonly<Record<TeardownReason, StopReason>> = {
+    userDisconnected: 'disconnected',
+    connectionRemoved: 'removed',
+    credentialsChanged: 'edited',
+};
+
 function clusterIds(target: string | readonly string[]): readonly string[] {
     return typeof target === 'string' ? [target] : [...new Set(target)];
 }
@@ -68,14 +75,16 @@ function isConnectionIdle(clusterId: string): boolean {
         !ClustersClient.hasPendingStartup(clusterId) &&
         getConnectionSurfaces(clusterId).length === 0 &&
         !getPlaygroundEvaluators().has(clusterId) &&
-        !getRegisteredShellTerminals().some((shell) => shell.info.clusterId === clusterId)
+        !getRegisteredShellTerminals().some((shell) => shell.info.clusterId === clusterId) &&
+        !CliSharingService.isSharing(clusterId)
     );
 }
 
 export function canSaveEdit(clusterId: string, epoch: number): boolean {
     return (
         ClustersClient.getEpoch(clusterId) === epoch &&
-        (ClustersClient.getLatchReason(clusterId) === 'userDisconnected' || isConnectionIdle(clusterId))
+        ((ClustersClient.getLatchReason(clusterId) === 'userDisconnected' && !CliSharingService.isSharing(clusterId)) ||
+            isConnectionIdle(clusterId))
     );
 }
 
@@ -98,7 +107,12 @@ export async function ensureDisconnectedForEdit(clusterId: string, refreshTree: 
         vscode.l10n.t('Disconnect?'),
         {
             modal: true,
-            detail: vscode.l10n.t('You can only update credentials or the connection string while disconnected.'),
+            detail: [
+                vscode.l10n.t('You can only update credentials or the connection string while disconnected.'),
+                ...(CliSharingService.isSharing(clusterId)
+                    ? [vscode.l10n.t('This also ends sharing with agents and terminals.')]
+                    : []),
+            ].join('\n\n'),
         },
         disconnectAndUpdate,
     );
@@ -198,7 +212,7 @@ export async function commitTeardown(
         const latch = ClustersClient.getLatchReason(clusterId);
         if (
             reason === 'userDisconnected' &&
-            (latch === 'userDisconnected' ||
+            ((latch === 'userDisconnected' && !CliSharingService.isSharing(clusterId)) ||
                 latch === 'connectionRemoved' ||
                 latch === 'credentialsUpdating' ||
                 isConnectionIdle(clusterId))
@@ -210,6 +224,9 @@ export async function commitTeardown(
             return 'blockedByTask';
         }
     }
+
+    // Not awaited: a slow CLI must not hold up the disconnect. A failed stop reports itself.
+    void CliSharingService.stop(clusterId, SHARE_STOP_REASONS[reason]);
 
     try {
         const generation = ClustersClient.retireBoundViews(clusterId);

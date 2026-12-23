@@ -6,6 +6,7 @@
 import {
     AzureWizard,
     callWithTelemetryAndErrorHandling,
+    createContextValue,
     UserCancelledError,
     type IActionContext,
 } from '@microsoft/vscode-azext-utils';
@@ -34,6 +35,7 @@ import { ClusterItemBase, type EphemeralClusterCredentials } from '../documentdb
 import { type DiagnosticCredentialRead } from '../documentdb/diagnosticCredentialRead';
 import { type TreeCluster } from '../models/BaseClusterModel';
 import { type TreeElementWithStorageId } from '../TreeElementWithStorageId';
+import { getCliSharingDescription, getCliSharingTags } from './cliSharingPresentation';
 import { buildClusterTreeItem } from './clusterItemPresentation';
 import { resolveStorageZone, type ConnectionClusterModel } from './models/ConnectionClusterModel';
 import { buildSavedConnectionSecrets } from './savedConnectionSecrets';
@@ -489,8 +491,12 @@ export class DocumentDBClusterItem extends ClusterItemBase<ConnectionClusterMode
     getTreeItem(): vscode.TreeItem {
         return buildClusterTreeItem({
             id: this.id,
-            contextValue: this.getClusterTreeItemContextValue(),
+            contextValue: createContextValue([
+                this.getClusterTreeItemContextValue(),
+                ...getCliSharingTags(this.cluster),
+            ]),
             cluster: this.cluster,
+            sharing: getCliSharingDescription(this.cluster.clusterId),
         });
     }
 }

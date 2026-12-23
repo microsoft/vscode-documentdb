@@ -24,6 +24,7 @@ import { PlaygroundDiagnostics } from './documentdb/playground/PlaygroundDiagnos
 import { PLAYGROUND_RESULT_SCHEME, PlaygroundResultProvider } from './documentdb/playground/PlaygroundResultProvider';
 import { SchemaStore } from './documentdb/SchemaStore';
 import { ext } from './extensionVariables';
+import { CliSharingService } from './services/cliSharing/CliSharingService';
 import { flushAccumulatedTelemetry } from './utils/accumulatingTelemetry';
 import { registerReadOnlyJsonDocumentProvider } from './utils/readOnlyJsonDocumentProvider';
 import { globalUriHandler } from './vscodeUriHandler';
@@ -179,10 +180,12 @@ export async function activateInternal(
 }
 
 // this method is called when your extension is deactivated
-export function deactivateInternal(_context: vscode.ExtensionContext): void {
+export async function deactivateInternal(_context: vscode.ExtensionContext): Promise<void> {
     // Flush any pending accumulated telemetry (high-frequency events batched via
     // accumulateTelemetry) so the last partial batch is not lost.
     flushAccumulatedTelemetry();
+    // Best effort: VS Code gives a closing window only a few seconds.
+    await CliSharingService.stopAll('windowClosed');
 }
 
 /**

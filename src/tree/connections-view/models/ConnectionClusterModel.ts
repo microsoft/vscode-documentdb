@@ -51,6 +51,9 @@ export interface ConnectionClusterModel extends BaseClusterModel {
      * Never contains a password.
      */
     connectionUser?: string;
+
+    /** Whether a password is saved for {@link connectionUser}. The password itself is never kept here. */
+    hasSavedPassword?: boolean;
 }
 
 /**

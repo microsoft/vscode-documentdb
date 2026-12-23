@@ -7,6 +7,7 @@ import { AzureWizardExecuteStep } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
 import { window } from 'vscode';
 import { ext } from '../../../extensionVariables';
+import { CliSharingService } from '../../../services/cliSharing/CliSharingService';
 import { ConnectionStorageService, ConnectionType } from '../../../services/connectionStorageService';
 import {
     refreshParentInConnectionsView,
@@ -36,6 +37,7 @@ export class ExecuteStep extends AzureWizardExecuteStep<RenameConnectionWizardCo
 
                 try {
                     await ConnectionStorageService.save(resourceType, connection, true);
+                    CliSharingService.rename(context.storageId, connection.name);
                 } catch (pushError) {
                     ext.outputChannel.error(l10n.t('Failed to rename connection: {0}', String(pushError)));
                     void window.showErrorMessage(l10n.t('Failed to rename the connection.'));

@@ -110,6 +110,7 @@ export class FolderItem implements TreeElement, TreeElementWithContextValue {
                     emulatorConfiguration: child.properties.emulatorConfiguration,
                     selectedAuthMethod: child.properties.selectedAuthMethod,
                     connectionUser: child.secrets?.nativeAuthConfig?.connectionUser,
+                    hasSavedPassword: Boolean(child.secrets?.nativeAuthConfig?.connectionPassword),
                 };
 
                 connectionElements.push(new DocumentDBClusterItem(model));

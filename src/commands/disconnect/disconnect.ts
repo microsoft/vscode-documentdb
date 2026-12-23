@@ -11,6 +11,7 @@ import { teardownConnection } from '../../documentdb/connectionTeardown';
 import { getRegisteredShellTerminals } from '../../documentdb/shell/ShellTerminalLinkProvider';
 import { Views } from '../../documentdb/Views';
 import { ext } from '../../extensionVariables';
+import { CliSharingService } from '../../services/cliSharing/CliSharingService';
 import { ClusterItemBase } from '../../tree/documentdb/ClusterItemBase';
 import { type TreeElement } from '../../tree/TreeElement';
 import { getPlaygroundEvaluators } from '../playground/executePlaygroundCode';
@@ -28,15 +29,17 @@ export async function disconnect(context: IActionContext, node?: TreeElement): P
 
     const { clusterId } = node.cluster;
     const reason = ClustersClient.getLatchReason(clusterId);
+    const isSharing = CliSharingService.isSharing(clusterId);
     if (
-        reason === 'userDisconnected' ||
+        (reason === 'userDisconnected' && !isSharing) ||
         reason === 'connectionRemoved' ||
         reason === 'credentialsUpdating' ||
         (!ClustersClient.exists(clusterId) &&
             !ClustersClient.hasPendingStartup(clusterId) &&
             getConnectionSurfaces(clusterId).length === 0 &&
             !getPlaygroundEvaluators().has(clusterId) &&
-            !getRegisteredShellTerminals().some((shell) => shell.info.clusterId === clusterId))
+            !getRegisteredShellTerminals().some((shell) => shell.info.clusterId === clusterId) &&
+            !isSharing)
     ) {
         if (
             node.cluster.viewId !== String(Views.ConnectionsView) &&

@@ -13,6 +13,7 @@ import { type PlaygroundEvaluator } from '../../documentdb/playground/Playground
 import { getRegisteredShellTerminals } from '../../documentdb/shell/ShellTerminalLinkProvider';
 import { Views } from '../../documentdb/Views';
 import { ext } from '../../extensionVariables';
+import { CliSharingService } from '../../services/cliSharing/CliSharingService';
 import { ClusterItemBase } from '../../tree/documentdb/ClusterItemBase';
 import { getPlaygroundEvaluators } from '../playground/executePlaygroundCode';
 import { refreshAuthenticationNode } from '../retryAuthentication/retryAuthentication';
@@ -227,6 +228,19 @@ describe('tree disconnect recovery', () => {
                 expect.any(Function),
             );
             expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+        },
+    );
+
+    it.each([undefined, 'userDisconnected'] as const)(
+        'disconnects a connection that is only shared (latch: %s)',
+        async (reason): Promise<void> => {
+            vi.mocked(ClustersClient.exists).mockReturnValue(false);
+            vi.mocked(ClustersClient.getLatchReason).mockReturnValue(reason);
+            vi.spyOn(CliSharingService, 'isSharing').mockReturnValueOnce(true);
+
+            await disconnect(actionContext(), clusterNode());
+
+            expect(teardownConnection).toHaveBeenCalledOnce();
         },
     );
 

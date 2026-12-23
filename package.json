@@ -602,6 +602,31 @@
       },
       {
         "category": "DocumentDB",
+        "command": "vscode-documentdb.command.cliSharing.share",
+        "title": "%cliSharing.share%"
+      },
+      {
+        "category": "DocumentDB",
+        "command": "vscode-documentdb.command.cliSharing.review",
+        "title": "%cliSharing.review%"
+      },
+      {
+        "category": "DocumentDB",
+        "command": "vscode-documentdb.command.cliSharing.copyPrompt",
+        "title": "%cliSharing.copyPrompt%"
+      },
+      {
+        "category": "DocumentDB",
+        "command": "vscode-documentdb.command.cliSharing.openTerminal",
+        "title": "%cliSharing.openTerminal%"
+      },
+      {
+        "category": "DocumentDB",
+        "command": "vscode-documentdb.command.cliSharing.stop",
+        "title": "%cliSharing.stop%"
+      },
+      {
+        "category": "DocumentDB",
         "command": "vscode-documentdb.command.diagnoseConnection",
         "title": "Diagnose Connection…"
       },
@@ -1493,6 +1518,31 @@
           "group": "2@3"
         },
         {
+          "command": "vscode-documentdb.command.cliSharing.share",
+          "when": "view == connectionsView && viewItem =~ /\\bcliSharing_available\\b/i && !listMultiSelection",
+          "group": "5@3"
+        },
+        {
+          "command": "vscode-documentdb.command.cliSharing.review",
+          "when": "view == connectionsView && viewItem =~ /\\bcliSharing_waiting\\b/i && !listMultiSelection",
+          "group": "5@4"
+        },
+        {
+          "command": "vscode-documentdb.command.cliSharing.copyPrompt",
+          "when": "view == connectionsView && viewItem =~ /\\bcliSharing_shared\\b/i && !listMultiSelection",
+          "group": "5@5"
+        },
+        {
+          "command": "vscode-documentdb.command.cliSharing.openTerminal",
+          "when": "view == connectionsView && viewItem =~ /\\bcliSharing_shared\\b/i && !listMultiSelection",
+          "group": "5@6"
+        },
+        {
+          "command": "vscode-documentdb.command.cliSharing.stop",
+          "when": "view == connectionsView && viewItem =~ /\\bcliSharing_shared\\b/i && !listMultiSelection",
+          "group": "5@7"
+        },
+        {
           "//": "[Account] Open Interactive Shell",
           "command": "vscode-documentdb.command.shell.open",
           "when": "view =~ /connectionsView|discoveryView|azure(ResourceGroups|FocusView)/ && viewItem =~ /\\btreeitem_documentdbcluster\\b/i && !listMultiSelection",
@@ -2053,6 +2103,26 @@
           "when": "never"
         },
         {
+          "command": "vscode-documentdb.command.cliSharing.share",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.cliSharing.review",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.cliSharing.copyPrompt",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.cliSharing.openTerminal",
+          "when": "never"
+        },
+        {
+          "command": "vscode-documentdb.command.cliSharing.stop",
+          "when": "never"
+        },
+        {
           "command": "vscode-documentdb.command.shell.open",
           "when": "never"
         },
@@ -2393,6 +2463,22 @@
             "type": "boolean",
             "description": "Show informational hints in the Interactive Shell, marked with 🛈. Hints cover command descriptions, collection counts, and previews of what a completion would produce. They are never inserted into your input.",
             "default": true
+          }
+        }
+      },
+      {
+        "title": "DocumentDB CLI",
+        "order": 65,
+        "properties": {
+          "documentDB.cli.path": {
+            "order": 1,
+            "type": "string",
+            "scope": "machine",
+            "default": "",
+            "tags": [
+              "preview"
+            ],
+            "markdownDescription": "%cliSharing.path.description%"
           }
         }
       },

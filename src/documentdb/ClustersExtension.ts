@@ -21,6 +21,7 @@ import * as vscode from 'vscode';
 import { accessDataMigrationServices } from '../commands/accessDataMigrationServices/accessDataMigrationServices';
 import { addConnectionFromRegistry } from '../commands/addConnectionFromRegistry/addConnectionFromRegistry';
 import { addDiscoveryRegistry } from '../commands/addDiscoveryRegistry/addDiscoveryRegistry';
+import { registerCliSharing } from '../commands/cliSharing/registerCliSharing';
 import { createFolder, createSubfolder } from '../commands/connections-view/createFolder/createFolder';
 import { deleteFolder } from '../commands/connections-view/deleteFolder/deleteFolder';
 import { moveItems } from '../commands/connections-view/moveItems/moveItems';
@@ -660,6 +661,8 @@ export class ClustersExtension implements vscode.Disposable {
                     'vscode-documentdb.command.connectionsView.newConnection',
                     withCommandCorrelation(newConnection),
                 );
+
+                registerCliSharing(ext.context);
 
                 registerCommandWithTreeNodeUnwrapping(
                     'vscode-documentdb.command.connectionsView.updateCredentials',

@@ -43,6 +43,9 @@ export namespace settingsKeys {
     export const shellAutocompletion = 'documentDB.shell.display.autocompletion';
     export const shellInlineHints = 'documentDB.shell.display.inlineHints';
 
+    // DocumentDB CLI
+    export const cliPath = 'documentDB.cli.path';
+
     // AI Assistant
     export const enableAIQueryGeneration = 'documentDB.aiAssistant.enableQueryGeneration';
     export const queryGenerationSingleCollectionPromptPath =

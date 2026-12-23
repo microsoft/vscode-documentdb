@@ -145,14 +145,16 @@ export function buildClusterTreeItem(options: {
     id: string;
     contextValue: string;
     cluster: ClusterPresentationModel;
+    /** Comes first, because a narrow row cuts its text and the tooltip repeats the TLS state. */
+    sharing?: string;
 }): vscode.TreeItem {
-    const { id, contextValue, cluster } = options;
+    const { id, contextValue, cluster, sharing } = options;
 
     return {
         id,
         contextValue,
         label: cluster.name,
-        description: buildClusterDescription(cluster),
+        description: [sharing, buildClusterDescription(cluster)].filter(Boolean).join(' · ') || undefined,
         iconPath: cluster.emulatorConfiguration?.isEmulator
             ? new vscode.ThemeIcon('plug')
             : new vscode.ThemeIcon('server-environment'),

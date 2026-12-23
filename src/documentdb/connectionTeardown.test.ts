@@ -5,8 +5,9 @@
 
 import { UserCancelledError } from '@microsoft/vscode-azext-utils';
 import * as l10n from '@vscode/l10n';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import * as vscode from 'vscode';
+import { CliSharingService } from '../services/cliSharing/CliSharingService';
 import {
     getBindingLifetimeSignal,
     getRetiredBindingReason,
@@ -14,6 +15,7 @@ import {
 } from './connectionBindingRetirement';
 import { getConnectionSurfaces, registerConnectionSurface, type ConnectionSurface } from './connectionSurfaces';
 import {
+    canSaveEdit,
     commitTeardown,
     confirmTeardown,
     ensureDisconnectedForEdit,
@@ -913,4 +915,53 @@ describe('connection teardown', () => {
             expect(mocks.deleteClient).not.toHaveBeenCalled();
         },
     );
+
+    describe('a connection shared with agents and terminals', () => {
+        let stop: MockInstance<typeof CliSharingService.stop>;
+        let latch: string | undefined;
+        let epoch: number;
+
+        beforeEach(() => {
+            let shared = true;
+            vi.spyOn(CliSharingService, 'isSharing').mockImplementation((id) => shared && id === clusterId);
+            stop = vi.spyOn(CliSharingService, 'stop').mockImplementation(async () => {
+                shared = false;
+                return true;
+            });
+            mocks.exists.mockReturnValue(false);
+            latch = undefined;
+            epoch = 7;
+            mocks.getLatchReason.mockImplementation(() => latch);
+            mocks.getEpoch.mockImplementation(() => epoch);
+            mocks.latch.mockImplementation((_id: string, reason: string) => {
+                latch = reason;
+                epoch += 1;
+            });
+        });
+
+        it.each([undefined, 'userDisconnected'])(
+            'asks before an edit of an unexpanded connection and ends the share (latch: %s)',
+            async (before) => {
+                latch = before;
+                expect(canSaveEdit(clusterId, 7)).toBe(false);
+                showWarning.mockImplementationOnce(async (_title, _options, ...items) => items[0]);
+
+                await expect(ensureDisconnectedForEdit(clusterId, refreshTree)).resolves.toBe(8);
+
+                expect(showWarning.mock.calls[0][1].detail).toContain('This also ends sharing');
+                expect(stop).toHaveBeenCalledExactlyOnceWith(clusterId, 'disconnected');
+                expect(canSaveEdit(clusterId, 8)).toBe(true);
+            },
+        );
+
+        it('ends the share on disconnect and on removal', async () => {
+            await teardownConnection(clusterId, 'userDisconnected', refreshTree);
+            expect(stop).toHaveBeenLastCalledWith(clusterId, 'disconnected');
+
+            await withConnectionRemoval([clusterId], async (remove) => {
+                await remove(clusterId, async () => undefined);
+            });
+            expect(stop).toHaveBeenLastCalledWith(clusterId, 'removed');
+        });
+    });
 });
