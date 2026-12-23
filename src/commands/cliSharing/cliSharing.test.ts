@@ -13,6 +13,7 @@ import * as vscode from 'vscode';
 import * as packageJson from '../../../package.json';
 import { AuthMethodId } from '../../documentdb/auth/AuthMethod';
 import { ClustersClient } from '../../documentdb/ClustersClient';
+import { refusedEditMessage } from '../../documentdb/connectionTeardown';
 import { Views } from '../../documentdb/Views';
 import { API, DocumentDBExperience } from '../../DocumentDBExperiences';
 import { ext } from '../../extensionVariables';
@@ -28,6 +29,7 @@ import {
 import { ConnectionsBranchDataProvider } from '../../tree/connections-view/ConnectionsBranchDataProvider';
 import { DocumentDBClusterItem } from '../../tree/connections-view/DocumentDBClusterItem';
 import { FolderItem } from '../../tree/connections-view/FolderItem';
+import type * as LocalEmulators from '../../tree/connections-view/LocalEmulators/LocalEmulatorsItem';
 import { resolveConnectionsClusterTreeId } from '../../tree/connections-view/resolveConnectionsClusterTreeId';
 import { readOnlyJsonDocumentProvider } from '../../utils/readOnlyJsonDocumentProvider';
 import { ExecuteStep as RenameStep } from '../connections-view/renameConnection/ExecuteStep';
@@ -305,7 +307,7 @@ describe('Share with Agents and Terminals', () => {
             [text, 'Review in Terminal'],
         ]);
         expect(node().getTreeItem()).toMatchObject({
-            description: 'shared: 1 change waiting',
+            description: '1 change waiting',
             contextValue: expect.stringContaining('cliSharing_waiting') as string,
         });
         expect(openDocument).toHaveBeenCalledExactlyOnceWith(
@@ -313,7 +315,7 @@ describe('Share with Agents and Terminals', () => {
             expect.stringContaining('"status": "old"'),
         );
         expect(createTerminal).toHaveBeenCalledOnce();
-        expect(createTerminal.mock.calls[0][0].name).toBe('Shop: Review Change');
+        expect(createTerminal.mock.calls[0][0].name).toBe('Review: Shop');
         const command = (createTerminal.mock.calls[0][0].shellArgs as string[]).join(' ');
         expect(command).toContain(`'share' 'allow' 'r1' '--session' '${sessionName}'`);
         await reviewWaitingChange(CLUSTER, 'menu');
@@ -371,6 +373,25 @@ describe('Share with Agents and Terminals', () => {
             const item = items?.find((child) => child instanceof DocumentDBClusterItem);
             expect(item && menuFor(item)).toEqual(['share']);
         }
+    });
+
+    it('offers sharing for a saved password under the local connections row', async () => {
+        const { LocalEmulatorsItem } = await vi.importActual<typeof LocalEmulators>(
+            '../../tree/connections-view/LocalEmulators/LocalEmulatorsItem',
+        );
+        vi.mocked(ConnectionStorageService.getChildren).mockImplementation(async (_parent, zone, type) =>
+            zone === ConnectionType.Emulators && type === ItemType.Connection ? [saved()] : [],
+        );
+        Object.assign(ext.context, { asAbsolutePath: (file: string) => file });
+        const items = await new LocalEmulatorsItem(Views.ConnectionsView).getChildren();
+        const item = items.find((child) => child instanceof DocumentDBClusterItem);
+        expect(item && menuFor(item)).toEqual(['share']);
+    });
+
+    it('says why an edit is refused while the connection is still shared', async () => {
+        expect(refusedEditMessage(CLUSTER)).toContain('This connection changed.');
+        await shareConnection(actionContext(), node());
+        expect(refusedEditMessage(CLUSTER)).toContain('Stop sharing, then try again.');
     });
 
     it('is off in a workspace that is not trusted', () => {
@@ -509,7 +530,7 @@ describe('Share with Agents and Terminals', () => {
         const session = { name, writes: true };
         runCli.mockResolvedValue(json({ ok: true, result: { sessions: [session] } }));
         await vi.advanceTimersByTimeAsync(2_000);
-        expect(node().getTreeItem().description).toBe('shared: writes allowed');
+        expect(node().getTreeItem().description).toBe('writes allowed');
         await openCliTerminal(CLUSTER);
         expect(createTerminal.mock.calls[0][0].message).toContain('Some changes run without asking.');
 
@@ -517,7 +538,7 @@ describe('Share with Agents and Terminals', () => {
         runCli.mockResolvedValue(json({ ok: true, result: { sessions: [{ ...session, writeRequests: writes }] } }));
         await vi.advanceTimersByTimeAsync(2_000);
         const { description, tooltip } = node().getTreeItem();
-        expect(description).toBe('shared: 1 change waiting');
+        expect(description).toBe('1 change waiting');
         expect((tooltip as vscode.MarkdownString).value).toContain(
             '**Sharing:** with agents and terminals, writes allowed, 1 change waiting',
         );

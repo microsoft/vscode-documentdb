@@ -88,7 +88,7 @@ export async function openCliTerminal(clusterId: string): Promise<void> {
           );
     vscode.window
         .createTerminal({
-            name: vscode.l10n.t('{0}: DocumentDB CLI', name),
+            name: vscode.l10n.t('CLI: {0}', name),
             env: {
                 PATH: `${directory}${path.delimiter}${process.env.PATH ?? ''}`,
                 DOCUMENTDB_SESSION: share.sessionName,
@@ -207,7 +207,7 @@ export async function openReview(share: Share, write: WaitingWrite, source: 'men
         closeEarlierReviews(share, write.id);
         const name = toPlainText(share.connectionName);
         const terminal = vscode.window.createTerminal({
-            name: vscode.l10n.t('{0}: Review Change', name),
+            name: vscode.l10n.t('Review: {0}', name),
             shellPath: shell.path,
             shellArgs: shell.argsFor(shareAllowArgs(write.id, share.sessionName)),
             env: { DOCUMENTDB_AGENT: null },

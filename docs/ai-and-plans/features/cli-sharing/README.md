@@ -75,7 +75,6 @@ See [decisions.md](./decisions.md).
 - The CLI is not publicly available yet, so the manual has no download link or minimum version.
 - A share is known only to the window that started it. Editing or removing the connection in a second window does not end it.
 - One poll of the CLI program took about 0.5 s of processor time on Windows, for each shared connection.
-- At the default width the row cuts off "shared: 1 change waiting". The tooltip has the full text.
 - VS Code cannot withdraw a message, so one about a decided change stays in the notification list.
 - A window that crashes leaves its session open until it has been idle for 30 minutes. There is no clean-up at the next start.
 - Not covered: Microsoft Entra ID, managed identity, no authentication, Discovery and Azure views, and the instance under **Your own DocumentDB**.

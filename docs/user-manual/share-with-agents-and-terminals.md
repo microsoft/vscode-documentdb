@@ -63,7 +63,7 @@ then run the same command again with the `--request` option that the reply shows
 ## Review a change
 
 When an agent or terminal wants to change data, VS Code shows a message and the row shows
-**shared: 1 change waiting**. Nothing has changed yet.
+**1 change waiting**. Nothing has changed yet.
 
 - **Review in Terminal** opens the review of that change in the DocumentDB CLI.
 - **Show Change** opens the change as read-only JSON.
@@ -71,10 +71,11 @@ When an agent or terminal wants to change data, VS Code shows a message and the 
 If you close the message, use **Review Waiting Change…** in the connection menu.
 
 The review lets you allow this one change, allow more, or deny it. To allow something, enter the password of the
-database user. Approval alone changes nothing: the agent then makes the change, or you run the command again.
+database user. After you approve, a waiting agent makes the change at once. In a terminal, run the same command
+again with `--request`.
 
 If you allow more than one change, **every** agent and terminal can make such changes without asking until sharing
-ends. The row then shows **shared: writes allowed**. To take that back, stop sharing and share again.
+ends. The row then shows **writes allowed**. To take that back, stop sharing and share again.
 
 ## Stop sharing
 

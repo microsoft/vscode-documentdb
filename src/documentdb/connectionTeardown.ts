@@ -88,6 +88,14 @@ export function canSaveEdit(clusterId: string, epoch: number): boolean {
     );
 }
 
+export function refusedEditMessage(clusterId: string): string {
+    return CliSharingService.isSharing(clusterId)
+        ? vscode.l10n.t(
+              'Nothing was saved, because this connection is still shared with agents and terminals. Stop sharing, then try again.',
+          )
+        : vscode.l10n.t('This connection changed. Refresh the tree and try again.');
+}
+
 export async function ensureDisconnectedForEdit(clusterId: string, refreshTree: () => void): Promise<number> {
     const reason = ClustersClient.getLatchReason(clusterId);
     if (reason === 'connectionRemoved' || reason === 'credentialsUpdating') {

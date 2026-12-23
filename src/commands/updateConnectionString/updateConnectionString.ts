@@ -7,7 +7,7 @@ import { AzureWizard, type IActionContext } from '@microsoft/vscode-azext-utils'
 import * as l10n from '@vscode/l10n';
 import { window } from 'vscode';
 import { ClustersClient } from '../../documentdb/ClustersClient';
-import { canSaveEdit, ensureDisconnectedForEdit } from '../../documentdb/connectionTeardown';
+import { canSaveEdit, ensureDisconnectedForEdit, refusedEditMessage } from '../../documentdb/connectionTeardown';
 import { maskSensitiveValuesInTelemetry } from '../../documentdb/utils/connectionStringHelpers';
 import { DocumentDBConnectionString } from '../../documentdb/utils/DocumentDBConnectionString';
 import { Views } from '../../documentdb/Views';
@@ -83,7 +83,7 @@ export async function updateConnectionString(context: IActionContext, node: Docu
 
     await wizard.prompt();
     if (!canSaveEdit(clusterId, epoch)) {
-        void window.showErrorMessage(l10n.t('This connection changed. Refresh the tree and try again.'));
+        void window.showErrorMessage(refusedEditMessage(clusterId));
         return;
     }
     const changed =

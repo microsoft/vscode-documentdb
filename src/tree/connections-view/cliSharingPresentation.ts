@@ -40,16 +40,13 @@ export function getCliSharingPresentation(clusterId: string): { description: str
     const tooltip = [vscode.l10n.t('with agents and terminals')];
     let description = vscode.l10n.t('shared');
     if (share.writesAllowed) {
-        tooltip.push(vscode.l10n.t('writes allowed'));
-        description = vscode.l10n.t('shared: writes allowed');
+        description = vscode.l10n.t('writes allowed');
+        tooltip.push(description);
     }
     // The row has room for one of the two, and a waiting change needs the person.
     if (count > 0) {
-        tooltip.push(count === 1 ? vscode.l10n.t('1 change waiting') : vscode.l10n.t('{0} changes waiting', count));
-        description =
-            count === 1
-                ? vscode.l10n.t('shared: 1 change waiting')
-                : vscode.l10n.t('shared: {0} changes waiting', count);
+        description = count === 1 ? vscode.l10n.t('1 change waiting') : vscode.l10n.t('{0} changes waiting', count);
+        tooltip.push(description);
     }
     return { description, tooltip: tooltip.join(', ') };
 }
