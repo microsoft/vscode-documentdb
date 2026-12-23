@@ -261,11 +261,15 @@ function OptionRow({
  * is nothing to fall out of sync.
  */
 function FieldNameCombobox({
+    label = l10n.t('Field name'),
+    required,
     value,
     suggestions,
     disabled,
     onChange,
 }: {
+    label?: string;
+    required?: boolean;
     value: string;
     suggestions: ReadonlyArray<string>;
     disabled: boolean;
@@ -287,7 +291,8 @@ function FieldNameCombobox({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             onOptionSelect={(_, data) => onChange(data.optionText ?? '')}
-            aria-label={l10n.t('Field name')}
+            aria-label={label}
+            aria-required={required}
         >
             {showCustom ? (
                 <Option key="__custom" text={value.trim()}>
@@ -342,6 +347,7 @@ export const CreateIndexDrawer = ({
     onPrepareInTarget,
     resetSignal,
 }: CreateIndexDrawerProps): JSX.Element => {
+    const vectorFieldLabel = l10n.t('Vector field');
     const [page, setPage] = useState<DrawerPage>('main');
     const [form, setForm] = useState(createInitialIndexFormState);
     const [submitting, setSubmitting] = useState(false);
@@ -1463,7 +1469,7 @@ export const CreateIndexDrawer = ({
                         {indexKind === 'vector' && (
                             <>
                                 <DrawerSection
-                                    title={l10n.t('Vector field')}
+                                    title={vectorFieldLabel}
                                     required
                                     hint={l10n.t(
                                         'The document field that stores the embedding array. Only one vector is indexed per path.',
@@ -1471,6 +1477,8 @@ export const CreateIndexDrawer = ({
                                 >
                                     <div className="fieldRow">
                                         <FieldNameCombobox
+                                            label={vectorFieldLabel}
+                                            required
                                             value={vectorField}
                                             suggestions={fieldSuggestions}
                                             disabled={interactionDisabled}
