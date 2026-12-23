@@ -54,6 +54,7 @@ treat `status: historical` or `status: superseded` as current.
 | [Diagnose connection](./features/connectivity-troubleshooter/README.md)   | Read-only connection diagnosis, a server summary and readable Markdown diagnostics (#100)                | implemented; handover blocked on operator      |
 | [deep-links](./features/deep-links/README.md)                             | `vscode://` links: action routing, `/connect`, `/local`, `/connect/azure` for Azure portal links         | active; iteration 3 implemented                |
 | [connection-lifecycle](./features/connection-lifecycle/README.md)         | Renewal, disconnect and identity-bound tabs, including permanently read-only retained views              | feature branch; integration/live gates pending |
+| [cli-sharing](./features/cli-sharing/README.md)                           | Share a saved connection with AI agents and terminals through the DocumentDB CLI                         | preview; off by default                        |
 
 Everything else is a single file at this root, such as:
 
