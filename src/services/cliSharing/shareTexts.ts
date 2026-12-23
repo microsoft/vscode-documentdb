@@ -26,12 +26,14 @@ export function toCommandWord(programPath: string, platform: NodeJS.Platform = p
     const normalized = platform === 'win32' ? programPath.replace(/\\/g, '/') : programPath;
     return normalized
         .split('/')
-        .map((segment) => {
-            if (/^[\w.:+-]*$/.test(segment)) {
-                return segment;
-            }
-            return segment.includes("'") ? `"${segment.replace(/["$`\\]/g, '\\$&')}"` : `'${segment}'`;
-        })
+        .map((segment) =>
+            /^[\w.:+-]*$/.test(segment)
+                ? segment
+                : // PowerShell also ends a string at a curly quote.
+                  segment.replace(/['\u2018-\u201b]+|[^'\u2018-\u201b]+/g, (part) =>
+                      /['\u2018-\u201b]/.test(part) ? `"${part}"` : `'${part}'`,
+                  ),
+        )
         .join('/');
 }
 
@@ -51,9 +53,12 @@ export function buildAgentPrompt(share: Share, command: string): string {
         `Use my DocumentDB session ${share.sessionName}. It is the connection ${quoted(share.connectionName)}: server ${quoted(share.target)}, user ${quoted(share.user)}.`,
         '',
         `The command is: ${command}`,
-        `First run it with --skill and read the guide. Then add ${session} to every command.`,
+        `First run it with --skill and read the guide. Add ${session} to every command except --skill.`,
         'Where the guide or a reply says documentdb, use the command above. Keep the rest of next.argv unchanged.',
-        'A change waits until I approve it in my own terminal. VS Code tells me about it.',
+        share.writesAllowed
+            ? 'Some changes run without asking me. Any other change waits until I approve it.'
+            : 'Each change waits until I approve it.',
+        'When a change waits, do what next says, but do not send me its message or command line. Only tell me to select "Review in Terminal" in VS Code.',
         'If the session has ended, or a reply names another server or user, stop and tell me. Never start another session and never sign in.',
         '',
         'Task: ',

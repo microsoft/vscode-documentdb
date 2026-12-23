@@ -30,16 +30,26 @@ export function getCliSharingTags(cluster: TreeCluster<ConnectionClusterModel>):
     return hasPassword && getCliPath() ? ['cliSharing_available'] : [];
 }
 
-/** The part of the row text that says a connection is shared. */
-export function getCliSharingDescription(clusterId: string): string | undefined {
+/** What the row and its tooltip say about a shared connection. */
+export function getCliSharingPresentation(clusterId: string): { description: string; tooltip: string } | undefined {
     const share = CliSharingService.get(clusterId);
     if (share?.state !== 'shared') {
         return undefined;
     }
-    if (share.waiting.length > 0) {
-        return share.waiting.length === 1
-            ? vscode.l10n.t('shared: 1 change waiting')
-            : vscode.l10n.t('shared: {0} changes waiting', share.waiting.length);
+    const count = share.waiting.length;
+    const tooltip = [vscode.l10n.t('with agents and terminals')];
+    let description = vscode.l10n.t('shared');
+    if (share.writesAllowed) {
+        tooltip.push(vscode.l10n.t('writes allowed'));
+        description = vscode.l10n.t('shared: writes allowed');
     }
-    return share.writesAllowed ? vscode.l10n.t('shared: writes allowed') : vscode.l10n.t('shared');
+    // The row has room for one of the two, and a waiting change needs the person.
+    if (count > 0) {
+        tooltip.push(count === 1 ? vscode.l10n.t('1 change waiting') : vscode.l10n.t('{0} changes waiting', count));
+        description =
+            count === 1
+                ? vscode.l10n.t('shared: 1 change waiting')
+                : vscode.l10n.t('shared: {0} changes waiting', count);
+    }
+    return { description, tooltip: tooltip.join(', ') };
 }

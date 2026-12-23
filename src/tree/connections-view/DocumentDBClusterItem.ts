@@ -35,7 +35,7 @@ import { ClusterItemBase, type EphemeralClusterCredentials } from '../documentdb
 import { type DiagnosticCredentialRead } from '../documentdb/diagnosticCredentialRead';
 import { type TreeCluster } from '../models/BaseClusterModel';
 import { type TreeElementWithStorageId } from '../TreeElementWithStorageId';
-import { getCliSharingDescription, getCliSharingTags } from './cliSharingPresentation';
+import { getCliSharingPresentation, getCliSharingTags } from './cliSharingPresentation';
 import { buildClusterTreeItem } from './clusterItemPresentation';
 import { resolveStorageZone, type ConnectionClusterModel } from './models/ConnectionClusterModel';
 import { buildSavedConnectionSecrets } from './savedConnectionSecrets';
@@ -496,7 +496,7 @@ export class DocumentDBClusterItem extends ClusterItemBase<ConnectionClusterMode
                 ...getCliSharingTags(this.cluster),
             ]),
             cluster: this.cluster,
-            sharing: getCliSharingDescription(this.cluster.clusterId),
+            sharing: getCliSharingPresentation(this.cluster.clusterId),
         });
     }
 }

@@ -127,3 +127,34 @@ export const runCli: CliRunner = async (program, args, options) =>
         child.stdin?.on('error', () => undefined);
         child.stdin?.end(options.stdin ?? '');
     });
+
+/** Repeats a stop until it has ended the session, or until no start could still open one. */
+const STOP_SCRIPT = `
+const { spawnSync } = require('node:child_process');
+const [file, ...args] = process.argv.slice(1);
+const until = Date.now() + 75000;
+(function stop() {
+    const { stdout } = spawnSync(file, args, { encoding: 'utf8', timeout: 15000, windowsHide: true });
+    try {
+        if (JSON.parse(stdout).result.ended === true) return;
+    } catch {}
+    if (Date.now() < until) setTimeout(stop, 1000);
+})();
+`;
+
+/** Ends a session that may still be opening, from a process that outlives this window. */
+export function stopInBackground(program: CliProgram, stopArgs: readonly string[]): void {
+    try {
+        const child = spawn(process.execPath, ['-e', STOP_SCRIPT, program.file, ...program.args, ...stopArgs], {
+            cwd: os.homedir(),
+            env: { ...cliEnvironment(program), ELECTRON_RUN_AS_NODE: '1' },
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+        });
+        child.on('error', () => undefined);
+        child.unref();
+    } catch {
+        // Best effort: the session still ends by its idle limit.
+    }
+}

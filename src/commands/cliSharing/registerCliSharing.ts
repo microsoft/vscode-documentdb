@@ -118,12 +118,16 @@ async function notifyWrites(share: Share, writes: readonly WaitingWrite[]): Prom
     });
     const review = vscode.l10n.t('Review in Terminal');
     const show = vscode.l10n.t('Show Change');
-    const single = writes.length === 1 ? writes[0] : undefined;
+    const single = share.waiting.length === 1 ? share.waiting[0] : undefined;
     let actions = single ? [review, show] : [review];
     for (;;) {
-        const selected = await vscode.window.showWarningMessage(describeWaitingWrites(share, writes), ...actions);
+        const selected = await vscode.window.showWarningMessage(
+            describeWaitingWrites(share, single ? [single] : share.waiting),
+            ...actions,
+        );
         if (selected === review) {
-            return single
+            // The message can be old: by now another write may be the one that waits.
+            return single && CliSharingService.isWaiting(share, single.id)
                 ? openReview(share, single, 'notification')
                 : reviewWaitingChange(share.clusterId, 'notification');
         }

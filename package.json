@@ -1520,27 +1520,27 @@
         {
           "command": "vscode-documentdb.command.cliSharing.share",
           "when": "view == connectionsView && viewItem =~ /\\bcliSharing_available\\b/i && !listMultiSelection",
-          "group": "5@3"
+          "group": "6@1"
         },
         {
           "command": "vscode-documentdb.command.cliSharing.review",
           "when": "view == connectionsView && viewItem =~ /\\bcliSharing_waiting\\b/i && !listMultiSelection",
-          "group": "5@4"
+          "group": "6@2"
         },
         {
           "command": "vscode-documentdb.command.cliSharing.copyPrompt",
           "when": "view == connectionsView && viewItem =~ /\\bcliSharing_shared\\b/i && !listMultiSelection",
-          "group": "5@5"
+          "group": "6@3"
         },
         {
           "command": "vscode-documentdb.command.cliSharing.openTerminal",
           "when": "view == connectionsView && viewItem =~ /\\bcliSharing_shared\\b/i && !listMultiSelection",
-          "group": "5@6"
+          "group": "6@4"
         },
         {
           "command": "vscode-documentdb.command.cliSharing.stop",
           "when": "view == connectionsView && viewItem =~ /\\bcliSharing_shared\\b/i && !listMultiSelection",
-          "group": "5@7"
+          "group": "6@5"
         },
         {
           "//": "[Account] Open Interactive Shell",

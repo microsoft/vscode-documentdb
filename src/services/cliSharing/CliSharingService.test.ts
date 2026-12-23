@@ -7,7 +7,14 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveCliProgram, type CliProgram, type CliReply, type CliRunner, type CliRunOptions } from './cliProgram';
+import {
+    resolveCliProgram,
+    stopInBackground,
+    type CliProgram,
+    type CliReply,
+    type CliRunner,
+    type CliRunOptions,
+} from './cliProgram';
 import { CliSharingServiceImpl, type CliSharingEvent } from './CliSharingService';
 import { type ShareTarget } from './shareTarget';
 
@@ -75,11 +82,13 @@ describe('sharing connections', () => {
     let cli: FakeCli;
     let service: CliSharingServiceImpl;
     let events: CliSharingEvent[];
+    const stopInBackground = vi.fn();
 
     beforeEach(() => {
         vi.useFakeTimers();
+        stopInBackground.mockClear();
         cli = new FakeCli();
-        service = new CliSharingServiceImpl({ run: cli.run });
+        service = new CliSharingServiceImpl({ run: cli.run, stopInBackground });
         events = [];
         service.onEvent((event) => events.push(event));
     });
@@ -144,18 +153,45 @@ describe('sharing connections', () => {
         expect(cli.count('start')).toBe(0);
     });
 
-    it.each([{ kind: 'timeout' }, { kind: 'malformed' }, json({ ok: true })] as CliReply[])(
-        'ends a session that may have opened without a readable reply %#',
-        async (reply) => {
-            cli.start = async (session) => {
-                cli.open.add(session);
-                return reply;
-            };
-            await service.start('a', 'Shop', program, async () => target());
-            expect(cli.open.size).toBe(0);
-            expect(service.get('a')).toBeUndefined();
-        },
-    );
+    it.each([
+        { kind: 'timeout' },
+        { kind: 'malformed' },
+        json({ ok: true }),
+        json({ ok: false, error: { code: 'OUTCOME_UNKNOWN', message: 'could not confirm' } }),
+    ] as CliReply[])('ends a session that may have opened behind a failed start %#', async (reply) => {
+        cli.start = async (session) => {
+            cli.open.add(session);
+            return reply;
+        };
+        await service.start('a', 'Shop', program, async () => target());
+        expect(cli.open.size).toBe(0);
+        expect(service.get('a')).toBeUndefined();
+        expect(stopInBackground).toHaveBeenCalledTimes(reply.kind === 'timeout' ? 1 : 0);
+    });
+
+    it('keeps trying in the background when it cannot end the session of a failed start', async () => {
+        cli.start = async () => ({ kind: 'malformed' });
+        cli.stop = async () => ({ kind: 'timeout' });
+        await service.start('a', 'Shop', program, async () => target());
+        expect(stopInBackground).toHaveBeenCalledExactlyOnceWith(program, expect.arrayContaining(['share', 'stop']));
+    });
+
+    it('cancels at once while the program is still being checked, without a session to stop', async () => {
+        const probe = deferred<CliReply>();
+        service = new CliSharingServiceImpl({
+            run: async (...args) => (args[1].includes('--password-stdin') ? cli.run(...args) : probe.promise),
+        });
+        const loadTarget = vi.fn(async () => target());
+        const starting = service.start('a', 'Shop', program, loadTarget);
+
+        await expect(service.stop('a', 'cancelled')).resolves.toBe(true);
+        expect(service.get('a')).toBeUndefined();
+
+        probe.resolve(supported);
+        await expect(starting).resolves.toEqual({ kind: 'cancelled' });
+        expect(loadTarget).not.toHaveBeenCalled();
+        expect(cli.calls).toEqual([]);
+    });
 
     it('does not repeat an error text that contains the password', async () => {
         cli.start = async () => json({ ok: false, error: { code: 'CONNECTION_FAILED', message: `bad ${SECRET}` } });
@@ -200,6 +236,30 @@ describe('sharing connections', () => {
         expect(share?.waiting).toEqual([]);
     });
 
+    it('asks less often while nobody uses the session, and at once more often when somebody does', async () => {
+        let idleEndsAt = 'first';
+        let waiting: unknown[] = [];
+        cli.list = async (name) =>
+            json({ ok: true, result: { sessions: [{ name, idleEndsAt, writeRequests: waiting }] } });
+        const pollsIn = async (ms: number): Promise<number> => {
+            const before = cli.count('list');
+            await vi.advanceTimersByTimeAsync(ms);
+            return cli.count('list') - before;
+        };
+        await service.start('a', 'Shop', program, async () => target());
+        expect(await pollsIn(60_000)).toBe(30);
+        await pollsIn(10_000);
+        expect(await pollsIn(60_000)).toBe(12);
+
+        idleEndsAt = 'second';
+        await pollsIn(5_000);
+        expect(await pollsIn(20_000)).toBe(10);
+
+        waiting = [{ request: 'delete shop.orders', requestId: 'r1', outcome: 'pending' }];
+        await pollsIn(120_000);
+        expect(await pollsIn(20_000)).toBe(10);
+    });
+
     it('backs off on unreadable replies and keeps the share', async () => {
         await service.start('a', 'Shop', program, async () => target());
         cli.list = async () => ({ kind: 'malformed' });
@@ -229,18 +289,25 @@ describe('sharing connections', () => {
         await expect(service.stop('a', 'removed')).resolves.toBe(false);
         expect(ofKind('stopFailed')).toHaveLength(1);
         expect(service.get('a')?.state).toBe('shared');
+        // An edit or a second disconnect has to see that there is still something to end.
+        expect(service.isSharing('a')).toBe(true);
 
         cli.stop = stop;
         await expect(service.stop('a', 'command')).resolves.toBe(true);
         expect(service.get('a')).toBeUndefined();
     });
 
-    it('ends every share when the window closes, also one that is starting', async () => {
+    it('does not keep a closing window waiting for a start that is still running', async () => {
         await service.start('a', 'Shop', program, async () => target());
-        const starting = service.start('b', 'Other', program, async () => target());
+        cli.start = async () => new Promise(() => undefined);
+        void service.start('b', 'Other', program, async () => target());
+        await vi.waitFor(() => expect(cli.count('start')).toBe(2));
+        const name = service.get('b')?.sessionName;
+
         await service.stopAll('windowClosed');
-        await starting;
+
         expect(cli.open.size).toBe(0);
+        expect(stopInBackground).toHaveBeenCalledExactlyOnceWith(program, expect.arrayContaining(['stop', name]));
     });
 });
 
@@ -315,6 +382,40 @@ describe('the password', () => {
 
         expect(result).toEqual({ kind: 'notCli' });
         expect(fs.readFileSync(path.join(folder, 'log.jsonl'), 'utf8')).not.toContain(SECRET);
+    }, 30_000);
+});
+
+describe('a stop in the background', () => {
+    it('ends a session that opens after the window has gone', async () => {
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'cli sharing '));
+        try {
+            const session = path.join(folder, 'open');
+            const script = path.join(folder, 'stub.cjs');
+            fs.writeFileSync(
+                script,
+                `const fs = require('node:fs');
+                fs.appendFileSync(${JSON.stringify(path.join(folder, 'calls'))}, process.argv.slice(2).join(' ') + '\\n');
+                const ended = fs.existsSync(${JSON.stringify(session)});
+                fs.rmSync(${JSON.stringify(session)}, { force: true });
+                console.log(JSON.stringify(ended ? { ok: true, result: { ended } } : { ok: false, error: { code: 'NO_SESSION' } }));`,
+            );
+            const found = await resolveCliProgram(script);
+            if (found.kind !== 'found') {
+                throw new Error(found.kind);
+            }
+            stopInBackground(found.program, ['share', 'stop', '--session', 'x']);
+            const calls = (): string[] => fs.readFileSync(path.join(folder, 'calls'), 'utf8').trim().split('\n');
+            await vi.waitFor(() => expect(calls().length).toBeGreaterThan(0), 10_000);
+            fs.writeFileSync(session, '');
+
+            await vi.waitFor(() => expect(fs.existsSync(session)).toBe(false), 10_000);
+            expect(new Set(calls())).toEqual(new Set(['share stop --session x']));
+            const count = calls().length;
+            await new Promise((resolve) => setTimeout(resolve, 1_500));
+            expect(calls()).toHaveLength(count);
+        } finally {
+            fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+        }
     }, 30_000);
 });
 

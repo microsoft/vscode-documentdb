@@ -98,6 +98,7 @@ const sessionSchema = z.object({
     eval: z.boolean().optional(),
     inserts: z.array(z.string()).optional(),
     endsAt: z.string().optional(),
+    idleEndsAt: z.string().nullish(),
     writeRequests: z.array(z.unknown()).optional(),
 });
 
@@ -118,6 +119,7 @@ export interface SessionStatus {
     readonly target: string;
     readonly user: string;
     readonly endsAt: string | undefined;
+    readonly idleEndsAt: string | undefined;
     /** Someone raised access in a terminal, so some changes run without a question. */
     readonly writesAllowed: boolean;
     readonly waiting: readonly WaitingWrite[];
@@ -146,6 +148,7 @@ function toStatus(session: z.infer<typeof sessionSchema>): SessionStatus {
         target: session.target ?? '',
         user: session.user ?? '',
         endsAt: session.endsAt,
+        idleEndsAt: session.idleEndsAt ?? undefined,
         writesAllowed: session.writes === true || session.eval === true || (session.inserts?.length ?? 0) > 0,
         waiting: toWaitingWrites(session.writeRequests),
     };

@@ -7,7 +7,8 @@ import { expect, it, vi } from 'vitest';
 
 import * as vscode from 'vscode';
 import { GIVE_FEEDBACK_COMMAND } from './commands/giveFeedback/giveFeedback';
-import { activateInternal } from './extension';
+import { activateInternal, deactivateInternal } from './extension';
+import { CliSharingService } from './services/cliSharing/CliSharingService';
 import { initializeSurveyService } from './services/survey/SurveyService';
 import { SURVEY_FORM_URL } from './services/survey/surveyConfig';
 
@@ -76,4 +77,15 @@ it('registers working Give Feedback even when survey initialization throws durin
     expect(registration).toBeDefined();
     await registration?.[1]();
     expect(vscode.env.openExternal).toHaveBeenCalledWith(SURVEY_FORM_URL);
+});
+
+it('ends the shared connections when the window closes', async (): Promise<void> => {
+    let ended = false;
+    const stopAll = vi.spyOn(CliSharingService, 'stopAll').mockImplementation(async () => {
+        await Promise.resolve();
+        ended = true;
+    });
+    await deactivateInternal({} as vscode.ExtensionContext);
+    expect(stopAll).toHaveBeenCalledExactlyOnceWith('windowClosed');
+    expect(ended).toBe(true);
 });

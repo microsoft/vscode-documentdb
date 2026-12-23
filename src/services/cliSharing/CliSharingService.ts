@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type CliProgram, type CliRunner, runCli } from './cliProgram';
+import { type CliProgram, type CliRunner, runCli, stopInBackground } from './cliProgram';
 import {
     type EndCause,
     type ListReply,
@@ -72,18 +72,28 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 interface Entry extends Mutable<Share> {
     /** Set as soon as the share has to end, whatever the CLI is doing at that moment. */
     stopReason?: StopReason;
+    stopFailed?: boolean;
     stopping?: Promise<boolean>;
+    /** `running` from the moment the password is handed over: only then can there be a session. */
+    signIn: 'none' | 'running' | 'done';
     started: Promise<unknown>;
     endsAt?: string;
+    idleEndsAt?: string;
+    activeAt: number;
     announced: Set<string>;
     timer?: NodeJS.Timeout;
 }
 
 export interface CliSharingOptions {
     readonly run?: CliRunner;
-    readonly pollMs?: number;
-    readonly maxPollMs?: number;
+    readonly stopInBackground?: typeof stopInBackground;
 }
+
+/** A poll starts a process, so a session that nobody uses is asked less often. */
+const POLL_MS = 2_000;
+const QUIET_POLL_MS = 5_000;
+const QUIET_AFTER_MS = 60_000;
+const MAX_POLL_MS = 30_000;
 
 const PROBE_TIMEOUT_MS = 30_000;
 const START_TIMEOUT_MS = 60_000;
@@ -98,13 +108,11 @@ export class CliSharingServiceImpl {
     private readonly listeners = new Set<(event: CliSharingEvent) => void>();
     private readonly checkedPrograms = new Set<string>();
     private readonly run: CliRunner;
-    private readonly pollMs: number;
-    private readonly maxPollMs: number;
+    private readonly stopInBackground: typeof stopInBackground;
 
     constructor(options: CliSharingOptions = {}) {
         this.run = options.run ?? runCli;
-        this.pollMs = options.pollMs ?? 2_000;
-        this.maxPollMs = options.maxPollMs ?? 30_000;
+        this.stopInBackground = options.stopInBackground ?? stopInBackground;
     }
 
     public onEvent(listener: (event: CliSharingEvent) => void): { dispose(): void } {
@@ -159,7 +167,9 @@ export class CliSharingServiceImpl {
             writesAllowed: false,
             waiting: [],
             announced: new Set(),
+            signIn: 'none',
             started: Promise.resolve(),
+            activeAt: Date.now(),
         };
         this.entries.set(clusterId, entry);
         this.changed(entry);
@@ -167,6 +177,7 @@ export class CliSharingServiceImpl {
         entry.started = starting.catch(() => undefined);
         try {
             const result = await starting;
+            entry.signIn = 'done';
             // A stop that came in between owns the entry and removes it.
             if (entry.stopReason !== undefined) {
                 return { kind: 'cancelled' };
@@ -174,7 +185,7 @@ export class CliSharingServiceImpl {
             if (result.kind === 'started') {
                 entry.state = 'shared';
                 this.changed(entry);
-                this.schedule(entry, this.pollMs);
+                this.schedule(entry, POLL_MS);
             } else {
                 this.remove(entry);
             }
@@ -197,6 +208,7 @@ export class CliSharingServiceImpl {
         entry.target = target.hosts;
         entry.user = target.user;
         const args = shareStartArgs({ ...target, sessionName: entry.sessionName });
+        entry.signIn = 'running';
         const reply = await this.run(entry.program, args, {
             timeoutMs: START_TIMEOUT_MS,
             stdin: `${target.password}\n`,
@@ -212,9 +224,11 @@ export class CliSharingServiceImpl {
         if (started.kind === 'authFailed') {
             return started;
         }
-        // The session may have opened although its reply was lost or could not be read.
+        // Any other reply can come from a start whose session did open, also a readable error.
+        if (!(await this.stopSession(entry)) || reply.kind === 'timeout') {
+            this.stopInBackground(entry.program, shareStopArgs(entry.sessionName));
+        }
         if (reply.kind !== 'json' || started.kind === 'malformed') {
-            await this.stopSession(entry);
             return { kind: reply.kind === 'timeout' ? 'timeout' : 'notCli' };
         }
         // An error text that repeats the password must not reach a message.
@@ -255,6 +269,11 @@ export class CliSharingServiceImpl {
         entry.stopReason = reason;
         entry.state = 'stopping';
         clearTimeout(entry.timer);
+        if (entry.signIn === 'none') {
+            // The start sees `stopReason` before it hands over the password, so there is no session.
+            this.remove(entry);
+            return true;
+        }
         this.changed(entry);
         await entry.started;
         if (await this.stopSession(entry)) {
@@ -265,15 +284,27 @@ export class CliSharingServiceImpl {
             return true;
         }
         entry.state = 'shared';
+        entry.stopReason = undefined;
+        entry.stopFailed = true;
         entry.stopping = undefined;
         this.changed(entry);
-        this.schedule(entry, this.pollMs);
+        this.schedule(entry, POLL_MS);
         this.emit({ kind: 'stopFailed', share: entry, reason });
         return false;
     }
 
     public async stopAll(reason: StopReason): Promise<void> {
-        await Promise.all([...this.entries.keys()].map((clusterId) => this.stop(clusterId, reason)));
+        await Promise.all(
+            [...this.entries.values()].map(async (entry) => {
+                if (reason === 'windowClosed' && entry.signIn === 'running') {
+                    // A sign-in can outlast the few seconds that a closing window has.
+                    entry.stopReason = reason;
+                    this.stopInBackground(entry.program, shareStopArgs(entry.sessionName));
+                    return;
+                }
+                await this.stop(entry.clusterId, reason);
+            }),
+        );
     }
 
     private async stopSession(entry: Entry): Promise<boolean> {
@@ -311,7 +342,8 @@ export class CliSharingServiceImpl {
             reply.kind === 'json' ? parseListReply(reply.value, entry.sessionName) : { kind: 'unknown' };
         if (list.kind === 'open') {
             this.update(entry, list.status);
-            this.schedule(entry, this.pollMs);
+            const quiet = entry.waiting.length === 0 && Date.now() - entry.activeAt > QUIET_AFTER_MS;
+            this.schedule(entry, quiet ? QUIET_POLL_MS : POLL_MS);
             return;
         }
         if (list.kind === 'ended') {
@@ -323,13 +355,13 @@ export class CliSharingServiceImpl {
             this.end(entry, 'limit', entry.endsAt);
             return;
         }
-        this.schedule(entry, Math.min(delayMs * 2, this.maxPollMs));
+        this.schedule(entry, Math.min(delayMs * 2, MAX_POLL_MS));
     }
 
     private end(entry: Entry, cause: EndCause, endedAt: string | undefined): void {
         this.remove(entry);
         // An earlier stop that failed has already told its reason.
-        if (entry.stopReason === undefined) {
+        if (!entry.stopFailed) {
             this.emit({ kind: 'ended', share: entry, cause, endedAt });
         }
     }
@@ -339,6 +371,11 @@ export class CliSharingServiceImpl {
         entry.waiting = status.waiting;
         entry.target = status.target || entry.target;
         entry.endsAt = status.endsAt;
+        // The idle limit moves whenever someone uses the session.
+        if (entry.idleEndsAt !== status.idleEndsAt) {
+            entry.idleEndsAt = status.idleEndsAt;
+            entry.activeAt = Date.now();
+        }
     }
 
     private update(entry: Entry, status: SessionStatus): void {

@@ -14,14 +14,32 @@ import { prepareTerminalCli, type TerminalCli } from '../../services/cliSharing/
 import { showConfirmationAsInSettings } from '../../utils/dialogs/showConfirmation';
 import { readOnlyJsonDocumentProvider } from '../../utils/readOnlyJsonDocumentProvider';
 
-/** The open review terminal of each held write, so that one write is never asked about twice. */
-const reviewTerminals = new Map<string, vscode.Terminal>();
+interface ReviewTerminal {
+    readonly share: Share;
+    readonly writeId: string;
+    readonly terminal: vscode.Terminal;
+}
+
+const reviewTerminals = new Set<ReviewTerminal>();
+
+/** One write is never asked about twice, and decided reviews of the same connection do not pile up. */
+function closeEarlierReviews(share: Share, writeId: string): void {
+    for (const review of reviewTerminals) {
+        if (
+            review.share === share &&
+            (review.writeId === writeId || !CliSharingService.isWaiting(share, review.writeId))
+        ) {
+            reviewTerminals.delete(review);
+            review.terminal.dispose();
+        }
+    }
+}
 
 export function registerReviewTerminalCleanup(): vscode.Disposable {
     return vscode.window.onDidCloseTerminal((closed) => {
-        for (const [writeId, terminal] of reviewTerminals) {
-            if (terminal === closed) {
-                reviewTerminals.delete(writeId);
+        for (const review of reviewTerminals) {
+            if (review.terminal === closed) {
+                reviewTerminals.delete(review);
             }
         }
     });
@@ -58,19 +76,26 @@ export async function openCliTerminal(clusterId: string): Promise<void> {
         return;
     }
     const { directory } = await getTerminalCli(share);
+    const name = toPlainText(share.connectionName);
+    const intro = vscode.l10n.t(
+        'documentdb uses "{0}" in this terminal. Try: documentdb info, documentdb ls <database>, documentdb --help.',
+        name,
+    );
+    const changes = share.writesAllowed
+        ? vscode.l10n.t('Some changes run without asking.')
+        : vscode.l10n.t(
+              'Changes wait for your approval. After you approve one, run it again with the --request option that its reply shows.',
+          );
     vscode.window
         .createTerminal({
-            name: vscode.l10n.t('DocumentDB CLI: {0}', toPlainText(share.connectionName)),
+            name: vscode.l10n.t('{0}: DocumentDB CLI', name),
             env: {
                 PATH: `${directory}${path.delimiter}${process.env.PATH ?? ''}`,
                 DOCUMENTDB_SESSION: share.sessionName,
                 // The person types here, so the CLI may ask questions.
                 DOCUMENTDB_AGENT: null,
             },
-            message: vscode.l10n.t(
-                'documentdb uses "{0}" in this terminal. Try: documentdb info, documentdb ls <database>, documentdb --help. Changes wait for your approval.',
-                toPlainText(share.connectionName),
-            ),
+            message: `${intro} ${changes}`,
             iconPath: new vscode.ThemeIcon('terminal'),
             isTransient: true,
         })
@@ -88,9 +113,9 @@ export async function stopSharing(clusterId: string): Promise<void> {
 export function describeWaitingWrites(share: Share, writes: readonly WaitingWrite[]): string {
     const name = toMessageText(share.connectionName);
     if (writes.length !== 1) {
+        // Without a count, because VS Code replaces an open message only by one with the same text.
         return vscode.l10n.t(
-            'Agents or terminals want to make {0} changes in "{1}". Nothing has changed.',
-            writes.length,
+            'Several changes in "{0}" wait for your approval. Nothing changes until you approve them.',
             name,
         );
     }
@@ -98,31 +123,31 @@ export function describeWaitingWrites(share: Share, writes: readonly WaitingWrit
     switch (writes[0].kind) {
         case 'insert':
             return vscode.l10n.t(
-                'An agent or terminal wants to insert into {0} in "{1}". Nothing has changed.',
+                'An agent or terminal wants to insert into {0} in "{1}". Nothing changes until you approve it.',
                 target,
                 name,
             );
         case 'update':
             return vscode.l10n.t(
-                'An agent or terminal wants to update {0} in "{1}". Nothing has changed.',
+                'An agent or terminal wants to update {0} in "{1}". Nothing changes until you approve it.',
                 target,
                 name,
             );
         case 'delete':
             return vscode.l10n.t(
-                'An agent or terminal wants to delete from {0} in "{1}". Nothing has changed.',
+                'An agent or terminal wants to delete from {0} in "{1}". Nothing changes until you approve it.',
                 target,
                 name,
             );
         case 'createIndex':
             return vscode.l10n.t(
-                'An agent or terminal wants to create an index on {0} in "{1}". Nothing has changed.',
+                'An agent or terminal wants to create an index on {0} in "{1}". Nothing changes until you approve it.',
                 target,
                 name,
             );
         case 'other':
             return vscode.l10n.t(
-                'An agent or terminal wants to change {0} in "{1}". Nothing has changed.',
+                'An agent or terminal wants to change {0} in "{1}". Nothing changes until you approve it.',
                 target,
                 name,
             );
@@ -179,17 +204,18 @@ export async function openReview(share: Share, write: WaitingWrite, source: 'men
             return;
         }
         const { shell } = await getTerminalCli(share);
-        // An earlier review may have been left with Ctrl+C, so it starts again.
-        reviewTerminals.get(write.id)?.dispose();
+        closeEarlierReviews(share, write.id);
+        const name = toPlainText(share.connectionName);
         const terminal = vscode.window.createTerminal({
-            name: vscode.l10n.t('Review Change: {0}', toPlainText(share.connectionName)),
+            name: vscode.l10n.t('{0}: Review Change', name),
             shellPath: shell.path,
             shellArgs: shell.argsFor(shareAllowArgs(write.id, share.sessionName)),
             env: { DOCUMENTDB_AGENT: null },
+            message: vscode.l10n.t('Review of a change in "{0}"', name),
             iconPath: new vscode.ThemeIcon('question'),
             isTransient: true,
         });
-        reviewTerminals.set(write.id, terminal);
+        reviewTerminals.add({ share, writeId: write.id, terminal });
         terminal.show();
     });
 }
@@ -209,7 +235,7 @@ export async function showWaitingChange(share: Share, write: WaitingWrite): Prom
             return false;
         }
         await readOnlyJsonDocumentProvider.openDocument(
-            toPlainText(`${write.kind} ${write.namespace}`),
+            toPlainText(`${share.connectionName}: ${write.kind} ${write.namespace}`),
             JSON.stringify(change, undefined, 2),
         );
         return true;

@@ -3,7 +3,11 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { UserCancelledError, type IActionContext } from '@microsoft/vscode-azext-utils';
+import {
+    callWithTelemetryAndErrorHandling,
+    UserCancelledError,
+    type IActionContext,
+} from '@microsoft/vscode-azext-utils';
 import * as vscode from 'vscode';
 import { ClustersClient } from '../../documentdb/ClustersClient';
 import { resolveCliProgram, type CliProgram } from '../../services/cliSharing/cliProgram';
@@ -61,7 +65,11 @@ export async function shareConnection(context: IActionContext, node?: TreeElemen
     if (result.kind === 'cancelled') {
         throw new UserCancelledError();
     }
-    void reportStart(node, program, result);
+    // Not awaited: the command is done, while its message can stay open for long.
+    void callWithTelemetryAndErrorHandling('cliSharing.startMessage', async (messageContext: IActionContext) => {
+        messageContext.telemetry.maskEntireErrorMessage = true;
+        await reportStart(node, program, result);
+    });
 }
 
 function assertNotBeingChanged(clusterId: string): void {
@@ -110,7 +118,9 @@ async function confirmStart(name: string, target: ShareTarget): Promise<void> {
             toMessageText(target.user),
             toMessageText(target.hosts, 200),
         ),
-        vscode.l10n.t('Sharing starts with read access. Each change waits for your approval.'),
+        vscode.l10n.t(
+            'Sharing starts with read access. Each change waits for your approval, unless you allow more in a review.',
+        ),
         vscode.l10n.t(
             'Sharing ends when you stop it, disconnect, edit or remove the connection, or close this window. It also ends after 30 minutes without use, or after 8 hours.',
         ),

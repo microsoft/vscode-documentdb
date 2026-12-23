@@ -11,5 +11,7 @@ export function getCliPath(): string | undefined {
     if (vscode.workspace.isTrusted === false) {
         return undefined;
     }
-    return vscode.workspace.getConfiguration().get<string>(settingsKeys.cliPath)?.trim() || undefined;
+    const value = vscode.workspace.getConfiguration().get<string>(settingsKeys.cliPath)?.trim();
+    // "Copy as path" in Windows Explorer adds quotes.
+    return value?.replace(/^"(.*)"$/, '$1') || undefined;
 }

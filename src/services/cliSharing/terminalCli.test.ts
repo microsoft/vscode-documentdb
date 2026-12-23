@@ -17,7 +17,7 @@ describe('texts that leave the extension', () => {
     it.each([
         ['C:\\tools\\documentdb.exe', 'C:/tools/documentdb.exe'],
         ['C:\\Program Files\\DocumentDB (x)\\documentdb.exe', "C:/'Program Files'/'DocumentDB (x)'/documentdb.exe"],
-        ["C:\\O'Brien $HOME\\documentdb.exe", 'C:/"O\'Brien \\$HOME"/documentdb.exe'],
+        ["C:\\O'Brien $HOME\\documentdb.exe", `C:/'O'"'"'Brien $HOME'/documentdb.exe`],
     ])('writes %s so that both shells run it', (input, expected) => {
         expect(toCommandWord(input, 'win32')).toBe(expected);
     });
@@ -42,10 +42,12 @@ describe('texts that leave the extension', () => {
         );
         expect(prompt).toContain("C:/'Program Files'/documentdb.exe");
         expect(prompt).toContain('--session shop-0a1b2c3d --agent-mode');
-        expect(prompt).toContain('--skill');
+        expect(prompt).toContain('to every command except --skill');
+        expect(prompt).toContain('Each change waits until I approve it.');
+        expect(buildAgentPrompt({ ...share, writesAllowed: true }, 'x')).toContain('Some changes run without asking');
         expect(prompt.match(/^Task: $/gm)).toHaveLength(1);
         expect(prompt.endsWith('\n\nTask: ')).toBe(true);
-        expect(prompt.length).toBeLessThan(1000);
+        expect(prompt.length).toBeLessThan(1200);
     });
 });
 
@@ -54,7 +56,7 @@ describe('the CLI in a terminal', () => {
     let script: string;
 
     beforeEach(() => {
-        folder = fs.mkdtempSync(path.join(os.tmpdir(), "cli o'terminal é "));
+        folder = fs.mkdtempSync(path.join(os.tmpdir(), "cli o'ter’minal $HOME é "));
         script = path.join(folder, 'cli.cjs');
         fs.writeFileSync(script, 'process.stdout.write(JSON.stringify(process.argv.slice(2)));');
     });

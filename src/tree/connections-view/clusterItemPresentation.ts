@@ -145,20 +145,24 @@ export function buildClusterTreeItem(options: {
     id: string;
     contextValue: string;
     cluster: ClusterPresentationModel;
-    /** Comes first, because a narrow row cuts its text and the tooltip repeats the TLS state. */
-    sharing?: string;
+    sharing?: { readonly description: string; readonly tooltip: string };
 }): vscode.TreeItem {
     const { id, contextValue, cluster, sharing } = options;
+    const tooltip = buildClusterTooltip(cluster);
+    if (sharing) {
+        tooltip.appendMarkdown(`**${l10n.t('Sharing')}:** ${escapeMarkdown(sharing.tooltip)}\n\n`);
+    }
 
     return {
         id,
         contextValue,
         label: cluster.name,
-        description: [sharing, buildClusterDescription(cluster)].filter(Boolean).join(' · ') || undefined,
+        // The sharing state comes first, because a narrow row cuts its text.
+        description: [sharing?.description, buildClusterDescription(cluster)].filter(Boolean).join(' · ') || undefined,
         iconPath: cluster.emulatorConfiguration?.isEmulator
             ? new vscode.ThemeIcon('plug')
             : new vscode.ThemeIcon('server-environment'),
         collapsibleState: vscode.TreeItemCollapsibleState.Collapsed,
-        tooltip: buildClusterTooltip(cluster),
+        tooltip,
     };
 }
